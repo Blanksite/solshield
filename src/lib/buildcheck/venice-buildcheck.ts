@@ -162,6 +162,32 @@ const MARKETING_CONTRADICTION_RULES: ContradictionRule[] = [
       return null;
     },
   },
+  {
+    claimLabel: "Lean 4 formal verification claim",
+    pattern:
+      /\b(lean\s*4|formally\s+verified|formal\s+verification|machine[- ]?checked\s+proofs?|zero[- ]?sorry|mathematically\s+proved)\b/i,
+    penalty: 12,
+    check: ({ input }) => {
+      const gh = input.github;
+      if (!gh || !gh.exists) {
+        return "Copy advertises Lean 4 / formal verification, but no public GitHub repository could be inspected.";
+      }
+      const lean = gh.leanAudit;
+      if (!lean || !lean.detected) {
+        return `Copy advertises Lean 4 / formal verification, but no Lean 4 proof files or lakefile were found in ${gh.fullName}.`;
+      }
+      if (lean.status === "CUSTOM_AXIOM_BYPASS") {
+        return `Lean 4 files in ${gh.fullName} declare ${lean.customAxiomCount} unproved custom axiom(s), bypassing formal proof guarantees.`;
+      }
+      if (lean.status === "INCOMPLETE_PROOFS") {
+        return `Lean 4 files in ${gh.fullName} contain ${lean.sorryCount + lean.admitCount} sorry/admit placeholder(s) across ${lean.theoremCount + lean.lemmaCount} theorem(s).`;
+      }
+      if (lean.status === "SCAFFOLD_ONLY") {
+        return `Lean 4 scaffold detected in ${gh.fullName}, but 0 theorem/lemma proofs were found in inspected .lean files.`;
+      }
+      return null;
+    },
+  },
 ];
 
 function evaluateMarketingContradictions(
@@ -252,6 +278,12 @@ export function buildDeterministicBuildCheck(
       if (input.github.burstCommitRatio >= 0.85 && (input.github.ageDays ?? 0) <= 14) {
         s -= 25;
       }
+      const lean = input.github.leanAudit;
+      if (lean?.detected) {
+        if (lean.status === "ZERO_SORRY_PROVED") s += 8;
+        else if (lean.status === "CUSTOM_AXIOM_BYPASS") s -= 14;
+        else if (lean.status === "INCOMPLETE_PROOFS") s -= 6;
+      }
       codeProof = clampScore(s);
 
       for (const sig of input.github.signals) {
@@ -272,6 +304,20 @@ export function buildDeterministicBuildCheck(
           input.github.hasPackageManifest ? "build manifest present" : "no build manifest"
         }${input.github.isFork ? ` · fork of ${input.github.forkParent || "upstream"}` : ""}`,
       });
+
+      if (lean?.detected) {
+        claimsVsProof.push({
+          claim: `Lean 4 formal proofs (${input.github.fullName})`,
+          status:
+            lean.status === "ZERO_SORRY_PROVED"
+              ? "VERIFIED"
+              : lean.status === "CUSTOM_AXIOM_BYPASS"
+                ? "CONTRADICTED"
+                : "MIXED",
+          source: { label: "GitHub Lean 4 Audit", url: input.github.url },
+          evidence: lean.summary,
+        });
+      }
     }
   }
 

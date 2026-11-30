@@ -1,0 +1,6 @@
+name = "solshield"
+version = "0.1.0"
+defaultTargets = ["SolShield"]
+
+[[lean_lib]]
+name = "SolShield"

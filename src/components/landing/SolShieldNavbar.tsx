@@ -281,6 +281,15 @@ export default function SolShieldNavbar({
           href: "/watchdog",
         },
         {
+          label: "Lean 4 Proofs",
+          desc:
+            lang === "en"
+              ? "20 machine-checked invariants (0 sorry)"
+              : "20 theorem Lean 4 terverifikasi (0 sorry)",
+          icon: ShieldCheck,
+          href: "/proofs",
+        },
+        {
           label: "Agent MCP Firewall",
           desc:
             lang === "en"
@@ -561,6 +570,14 @@ export default function SolShieldNavbar({
             className={`px-3.5 py-2 rounded-lg text-[14px] font-medium tracking-[-0.01em] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] ${navLinkCls}`}
           >
             Agent MCP
+          </Link>
+
+          {/* 3b. Lean 4 Proofs */}
+          <Link
+            href="/proofs"
+            className={`px-3.5 py-2 rounded-lg text-[14px] font-medium tracking-[-0.01em] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] ${navLinkCls}`}
+          >
+            Lean 4 Proofs
           </Link>
 
           {/* 4. GitHub */}

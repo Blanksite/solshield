@@ -1,0 +1,234 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  analyzeLeanSource,
+  buildLeanProofAuditReport,
+  shouldProbeGitHubForLean,
+  stripLeanCommentsAndStrings,
+} from "../src/lib/buildcheck/lean-audit";
+import { buildDeterministicBuildCheck } from "../src/lib/buildcheck/venice-buildcheck";
+import { extractClaimsReceiptsLedger } from "../src/lib/buildcheck/claims-receipts";
+import { buildReportChatContext } from "../src/lib/buildcheck/chat-context";
+import type { BuildCheckReport, GitHubForensicReport } from "../src/lib/buildcheck/types";
+
+describe("Lean 4 Proof Auditor (BuildCheck V2)", () => {
+  it("strips line comments, nested block comments, and string literals without false positives", () => {
+    const src = `
+      /- Zero sorry and zero axiom inside nested /- sorry admit -/ comment -/
+      -- sorry axiom unsafe
+      def msg : String := "zero sorry and no axiom here"
+      theorem ok_proof : 1 + 1 = 2 := rfl
+    `;
+    const clean = stripLeanCommentsAndStrings(src);
+    expect(clean).not.toContain("sorry");
+    expect(clean).not.toContain("axiom");
+    const { audit } = analyzeLeanSource("SolShield/Sample.lean", src);
+    expect(audit.theoremCount).toBe(1);
+    expect(audit.sorryCount).toBe(0);
+    expect(audit.admitCount).toBe(0);
+    expect(audit.customAxiomCount).toBe(0);
+  });
+
+  it("detects sorry/admit placeholders as INCOMPLETE_PROOFS", () => {
+    const report = buildLeanProofAuditReport({
+      toolchain: "leanprover/lean4:v4.16.0",
+      lakefilePath: "lakefile.toml",
+      leanFileCount: 1,
+      hasLeanCiWorkflow: false,
+      files: [
+        {
+          path: "Proofs/Vault.lean",
+          content: `
+            theorem vault_never_drains : True := by
+              sorry
+          `,
+        },
+      ],
+    });
+    expect(report.detected).toBe(true);
+    expect(report.status).toBe("INCOMPLETE_PROOFS");
+    expect(report.sorryCount).toBe(1);
+    expect(report.theoremCount).toBe(1);
+  });
+
+  it("detects custom axioms as CUSTOM_AXIOM_BYPASS", () => {
+    const report = buildLeanProofAuditReport({
+      toolchain: "leanprover/lean4:v4.16.0",
+      lakefilePath: "lakefile.toml",
+      leanFileCount: 1,
+      hasLeanCiWorkflow: false,
+      files: [
+        {
+          path: "Proofs/Fake.lean",
+          content: `
+            axiom trust_me_bro : False
+            theorem anything : 1 = 2 := False.elim trust_me_bro
+          `,
+        },
+      ],
+    });
+    expect(report.status).toBe("CUSTOM_AXIOM_BYPASS");
+    expect(report.customAxiomCount).toBe(1);
+  });
+
+  it("verifies SolShield's own formal Lean 4 modules as ZERO_SORRY_PROVED with 20+ theorems", () => {
+    const formalDir = path.resolve(process.cwd(), "formal");
+    const policySrc = fs.readFileSync(
+      path.join(formalDir, "SolShield", "PolicyVault.lean"),
+      "utf8"
+    );
+    const firewallSrc = fs.readFileSync(
+      path.join(formalDir, "SolShield", "Firewall.lean"),
+      "utf8"
+    );
+    const toolchain = fs.readFileSync(path.join(formalDir, "lean-toolchain"), "utf8").trim();
+
+    const audit = buildLeanProofAuditReport({
+      toolchain,
+      lakefilePath: "formal/lakefile.toml",
+      leanFileCount: 3,
+      hasLeanCiWorkflow: true,
+      files: [
+        { path: "formal/SolShield/PolicyVault.lean", content: policySrc },
+        { path: "formal/SolShield/Firewall.lean", content: firewallSrc },
+      ],
+    });
+
+    expect(audit.detected).toBe(true);
+    expect(audit.status).toBe("ZERO_SORRY_PROVED");
+    expect(audit.sorryCount).toBe(0);
+    expect(audit.admitCount).toBe(0);
+    expect(audit.customAxiomCount).toBe(0);
+    expect(audit.theoremCount).toBeGreaterThanOrEqual(20);
+    expect(audit.solanaLinkage).toContain("Solana Anchor / PDA");
+    expect(audit.solanaLinkage).toContain("Pre-Sign Firewall");
+  });
+
+  it("probes repos with formal/ folder, Lean language, or Lean 4 description", () => {
+    expect(shouldProbeGitHubForLean(["src", "formal", "package.json"], ["TypeScript"])).toBe(true);
+    expect(shouldProbeGitHubForLean(["src", "README.md"], ["Lean", "Rust"])).toBe(true);
+    expect(shouldProbeGitHubForLean(["src", "README.md"], ["TypeScript"], "Regular web app")).toBe(
+      false
+    );
+  });
+
+  it("flags contradicted Lean 4 marketing claims when repo contains sorry or no proofs", () => {
+    const fakeGithub: GitHubForensicReport = {
+      queried: true,
+      exists: true,
+      fullName: "larp/fake-lean-dex",
+      url: "https://github.com/larp/fake-lean-dex",
+      description: "Formally verified in Lean 4",
+      stars: 12,
+      forks: 1,
+      openIssues: 0,
+      isFork: false,
+      forkParent: null,
+      createdAt: "2026-10-01T00:00:00Z",
+      updatedAt: "2026-11-29T00:00:00Z",
+      ageDays: 60,
+      ownerAccountAgeDays: 400,
+      recentCommitCount: 14,
+      uniqueAuthorCount: 2,
+      burstCommitRatio: 0.2,
+      topLanguages: ["Lean", "Rust"],
+      topLevelFiles: ["lakefile.toml", "src", "README.md"],
+      hasTestsOrCi: true,
+      hasPackageManifest: true,
+      leanAudit: buildLeanProofAuditReport({
+        toolchain: "leanprover/lean4:v4.16.0",
+        lakefilePath: "lakefile.toml",
+        leanFileCount: 1,
+        hasLeanCiWorkflow: false,
+        files: [
+          {
+            path: "Main.lean",
+            content: "theorem safe : True := by sorry",
+          },
+        ],
+      }),
+      signals: [
+        {
+          code: "LEAN4_SORRY_DETECTED",
+          severity: "WARNING",
+          message: "Lean 4 proofs are incomplete: found 1 sorry/admit placeholder(s).",
+        },
+      ],
+    };
+
+    const result = buildDeterministicBuildCheck({
+      id: "bc_lean_test",
+      createdAt: "2026-11-30T00:00:00Z",
+      elapsedMs: 1200,
+      target: {
+        rawInput: "https://github.com/larp/fake-lean-dex",
+        kind: "github_repo",
+        githubOwnerRepo: "larp/fake-lean-dex",
+      },
+      browser: {
+        mode: "http-fallback",
+        executableLabel: "test",
+        stops: [
+          {
+            url: "https://fake-lean-dex.xyz",
+            title: "Fake Lean DEX — 100% Formally Verified in Lean 4",
+            stepLabel: "Landing",
+            screenshotBase64: "",
+            textExcerpt: "Our Solana AMM is formally verified in Lean 4 with zero-sorry proofs.",
+            outboundGithub: ["larp/fake-lean-dex"],
+            outboundX: [],
+            outboundSolanaAddresses: [],
+            networkHosts: [],
+            xhrCount: 0,
+            loadTimeMs: 100,
+            hasPlaceholderCopy: false,
+          },
+        ],
+        discoveredGithubRepos: ["larp/fake-lean-dex"],
+        discoveredXUrls: [],
+        discoveredSolanaAddresses: [],
+        discoveredWebsiteUrls: ["https://fake-lean-dex.xyz"],
+        totalXhrObserved: 0,
+        notes: [],
+      },
+      github: fakeGithub,
+      chain: null,
+      domain: null,
+      xPost: null,
+    });
+
+    expect(
+      result.claimsVsProof.some(
+        (r) => r.claim === "Lean 4 formal verification claim" && r.status === "CONTRADICTED"
+      )
+    ).toBe(true);
+
+    const fullReport: BuildCheckReport = {
+      ...result,
+      modelsUsed: ["deterministic"],
+      visionSummary: null,
+      inferenceMode: "deterministic-fallback",
+    };
+
+    const ledger = extractClaimsReceiptsLedger(fullReport);
+    expect(
+      ledger.items.some(
+        (item) =>
+          item.category === "security_audit" &&
+          item.claim.includes("Lean 4") &&
+          item.status === "CONTRADICTED"
+      )
+    ).toBe(true);
+
+    const legacyLedger = extractClaimsReceiptsLedger({
+      ...fullReport,
+      evidenceVersion: undefined,
+      claimsVsProof: [],
+    });
+    expect(legacyLedger.items.some((item) => item.id === "claim-lean4-proofs")).toBe(true);
+
+    const chatCtx = buildReportChatContext(fullReport);
+    expect(chatCtx).toContain("LEAN4_AUDIT: status=INCOMPLETE_PROOFS");
+  });
+});
