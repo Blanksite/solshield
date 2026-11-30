@@ -1,10 +1,16 @@
+import { holderMetric } from "../src/lib/holder-concentration";
+import { renderXEvidenceCard } from "./x-evidence-card";
 import fs from "node:fs";
 import path from "node:path";
-import puppeteer, { type Browser } from "puppeteer-core";
+import puppeteer, { type Browser, type BrowserContext } from "puppeteer-core";
 import { findLocalChromiumExecutable } from "../src/lib/buildcheck/browser-agent";
 import { resolveDisplayTarget } from "../src/lib/buildcheck/proof-dispatch";
+import { summarizeBuildCheckEvidence } from "../src/lib/buildcheck/evidence";
+import { assessmentLabel, caSource, claimSummary, holderExclusions, holderReference, primaryClaim } from "../src/lib/buildcheck/report-presentation";
+import { sellingCardRow } from "../src/lib/buildcheck/selling-presentation";
 import type { BuildCheckReport } from "../src/lib/buildcheck/types";
-import { assertSafePublicHttpUrl } from "../src/lib/buildcheck/url-safety";
+import { assertSafePublicHttpUrl, readPublicBody, requestPublicHttp } from "../src/lib/buildcheck/url-safety";
+import { chromiumConnectionOptions, chromiumEnvironment } from "../src/lib/buildcheck/chromium-options";
 import { formatTokenIdentityLabel } from "./x-client";
 
 const MAX_TOKEN_LOGO_BYTES = 512 * 1024;
@@ -54,7 +60,7 @@ function loadInlineAssetDataUri(
   return null;
 }
 
-function loadInlineLogoDataUri(): string | null {
+export function loadInlineLogoDataUri(): string | null {
   return loadInlineAssetDataUri(
     [
       path.join(process.cwd(), "public", "logo.png"),
@@ -128,51 +134,11 @@ function detectRasterMimeFromBytes(buf: Buffer): string | null {
   return null;
 }
 
-async function readLimitedResponseBytes(
-  res: Response,
-  maxBytes: number
-): Promise<Buffer | null> {
-  const declaredLength = Number(res.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-    await res.body?.cancel().catch(() => {});
-    return null;
-  }
-
-  if (!res.body) {
-    const arr = await res.arrayBuffer();
-    if (arr.byteLength === 0 || arr.byteLength > maxBytes) return null;
-    return Buffer.from(arr);
-  }
-
-  const reader = res.body.getReader();
-  const chunks: Buffer[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value || value.byteLength === 0) continue;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(Buffer.from(value));
-    }
-  } catch {
-    await reader.cancel().catch(() => {});
-    return null;
-  }
-
-  if (total === 0) return null;
-  return Buffer.concat(chunks, total);
-}
-
 /**
  * Safely fetches an external token logo image over HTTPS/HTTP with SSRF validation,
  * bounded redirects, strict raster MIME + signature checks (rejecting SVG), size cap, and timeout.
  */
-export async function loadTokenLogoDataUri(rawUrl?: string | null): Promise<string | null> {
+export async function loadTokenLogoDataUri(rawUrl?: string | null, fixtureTransport?: typeof fetch): Promise<string | null> {
   let currentUrl = normalizeTokenLogoUrl(rawUrl);
   if (!currentUrl) return null;
 
@@ -180,25 +146,21 @@ export async function loadTokenLogoDataUri(rawUrl?: string | null): Promise<stri
 
   try {
     for (let hop = 0; hop <= MAX_TOKEN_LOGO_REDIRECTS; hop++) {
-      const safeUrl = await assertSafePublicHttpUrl(currentUrl);
+      const safeUrl: URL = new URL(currentUrl);
       const remainingMs = deadline - Date.now();
       if (remainingMs <= 0) return null;
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), remainingMs);
-      let res: Response;
-      try {
-        res = await fetch(safeUrl.toString(), {
-          redirect: "manual",
-          signal: controller.signal,
-          headers: {
-            Accept: "image/png,image/jpeg,image/webp,image/gif",
-            "User-Agent": "SolShield-CardRenderer/1.0",
-          },
-        });
-      } finally {
-        clearTimeout(timer);
-      }
+      const read = fixtureTransport
+        ? (url: string, options: RequestInit) => assertSafePublicHttpUrl(url).then(safe => fixtureTransport(safe.href, options))
+        : requestPublicHttp;
+      const res = await read(safeUrl.toString(), {
+        redirect: "manual",
+        signal: AbortSignal.timeout(remainingMs),
+        headers: {
+          Accept: "image/png,image/jpeg,image/webp,image/gif",
+          "User-Agent": "SolShield-CardRenderer/1.0",
+        },
+      });
 
       if (res.status >= 300 && res.status < 400) {
         const location = res.headers.get("location");
@@ -222,8 +184,7 @@ export async function loadTokenLogoDataUri(rawUrl?: string | null): Promise<stri
         return null;
       }
 
-      const buf = await readLimitedResponseBytes(res, MAX_TOKEN_LOGO_BYTES);
-      if (!buf) return null;
+      const buf = await readPublicBody(res, MAX_TOKEN_LOGO_BYTES);
 
       const detectedMime = detectRasterMimeFromBytes(buf);
       if (!detectedMime) return null;
@@ -330,6 +291,277 @@ function buildScoreTicksHtml(score: number, accentColor: string): string {
   return html;
 }
 
+function buildDossier(report: BuildCheckReport) {
+  const evmSec = report.chain?.evmSecurity ?? null;
+  const rh = report.robinhood || report.chain?.robinhood || null;
+  const rhStatus = rh?.status;
+  const isEvm = Boolean(
+    evmSec ||
+      report.chain?.chainFamily === "evm" ||
+      report.target?.mintAddress?.startsWith("0x") ||
+      report.target?.kind === "evm_contract" ||
+      rh?.chainFamily === "evm"
+  );
+  const isHoodChain = rhStatus === "ROBINHOOD_CHAIN_NATIVE";
+  const hasGithub = Boolean(report.github?.exists);
+  const score = Math.max(0, Math.min(100, Math.round(report.authenticityScore || 0)));
+
+  const cardLabel = assessmentLabel(report);
+  const claim = primaryClaim(report);
+  const snapshot = report.chain?.tokenReport?.holderSnapshot;
+  const isCriticalTrap =
+    rhStatus === "IMPOSTOR_ALERT" ||
+    rhStatus === "TICKER_CLONE_WARNING" ||
+    evmSec?.honeypotStatus === "HONEYPOT" ||
+    evmSec?.verdict === "CRITICAL" ||
+    report.verdict === "HIGH_FABRICATION_RISK" ||
+    (score < 45 && cardLabel !== "Insufficient evidence");
+
+  const isCaution =
+    !isCriticalTrap &&
+    (report.verdict === "UNPROVEN_HYPE" ||
+      evmSec?.verdict === "CAUTION" ||
+      score < 70);
+
+  let accentColor = "#10B981";
+  let accentGlow = "rgba(16, 185, 129, 0.20)";
+  const evidence = summarizeBuildCheckEvidence(report);
+  const confirmedStake = claim?.claim === "Mainnet staking" && claim.status === "VERIFIED";
+  const verdictBadgeText = cardLabel?.toUpperCase() ?? (confirmedStake && report.verdict === "UNPROVEN_HYPE" ? "BUILD UNVERIFIED" : report.verdict.replaceAll("_", " "));
+  const scoreSubLabel = `COVERAGE ${evidence.observed}/4 · ${evidence.browserLabel.toUpperCase()}`;
+
+  if (cardLabel === "Insufficient evidence") {
+    accentColor = "#B6C6E2";
+    accentGlow = "rgba(95, 117, 153, 0.20)";
+  } else if (isCriticalTrap) {
+    accentColor = "#EF4444";
+    accentGlow = "rgba(239, 68, 68, 0.25)";
+  } else if (isCaution) {
+    accentColor = "#F59E0B";
+    accentGlow = "rgba(245, 158, 11, 0.20)";
+  } else if (isHoodChain) {
+    accentColor = "#38BDF8";
+    accentGlow = "rgba(56, 189, 248, 0.22)";
+  } else if (rhStatus === "OFFICIAL_LISTED") {
+    accentColor = "#10B981";
+    accentGlow = "rgba(16, 185, 129, 0.22)";
+  }
+
+  const chainHeaderTag = isHoodChain
+    ? "ROBINHOOD CHAIN L2 · ID 4663"
+    : evmSec
+      ? `${evmSec.networkName.toUpperCase()} · ERC-20`
+      : isEvm
+        ? `${(report.chain?.networkName || "EVM").toUpperCase()} · ERC-20`
+        : report.chain?.mintAddress
+          ? `SOLANA · ${report.chain.tokenReport?.tokenProgram?.toUpperCase() || "SPL"}`
+          : "GITHUB / DAPP FORENSICS";
+
+  const { cardTargetLabel: targetLabel } = resolveDisplayTarget(report);
+  const shortTargetDisplay =
+    targetLabel.startsWith("0x") || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(targetLabel)
+      ? shortenMiddle(targetLabel, 7, 5)
+      : targetLabel.slice(0, 34);
+  const tokenIdentity = formatTokenIdentityLabel(report, 26);
+  const hasProjectApi = report.claimsVsProof?.some(row => row.status === "VERIFIED" &&
+    row.claim === "Observed project API responses" && row.source?.label === "Chromium capture");
+
+  const commitCount = report.github?.recentCommitCount || 0;
+  let heroHeadline = "VERIFIED CODE & INFRA.";
+  if (evmSec?.honeypotStatus === "HONEYPOT") {
+    heroHeadline = "HONEYPOT TRAP DETECTED.";
+  } else if (rhStatus === "IMPOSTOR_ALERT" || rhStatus === "TICKER_CLONE_WARNING") {
+    heroHeadline = "FAKE BRAND LOOKALIKE TRAP.";
+  } else if (cardLabel) {
+    heroHeadline = cardLabel.toUpperCase();
+  } else if (report.verdict === "HIGH_FABRICATION_RISK") {
+    heroHeadline = "CRITICAL VAPORWARE RISK.";
+  } else if (confirmedStake) {
+    heroHeadline = "MAINNET STAKING VERIFIED.";
+  } else if (isCaution) {
+    heroHeadline =
+      commitCount > 0 || hasProjectApi
+        ? "EARLY BUILD. LIMITED PROOF."
+        : "BUILD REMAINS UNVERIFIED.";
+  } else if (rhStatus === "OFFICIAL_LISTED") {
+    heroHeadline = "VERIFIED OFFICIAL ASSET.";
+  } else if (hasGithub || hasProjectApi) {
+    heroHeadline = hasGithub ? "PROJECT REPOSITORY FOUND." : "PROJECT API OBSERVED.";
+  } else {
+    heroHeadline = "CLEAN ON-CHAIN CONTRACT.";
+  }
+
+  let row1Val = "Pure Meme";
+  let row1Sub = "No Fake Tech Claims";
+  let row1Color = "#E2E8F0";
+  if (hasGithub && report.github) {
+    row1Val = commitCount > 0 ? `${commitCount} Commits` : "Active Repo";
+    const ageStr =
+      report.github.ageDays !== null ? ` · ${report.github.ageDays}d age` : "";
+    row1Sub = `${report.github.uniqueAuthorCount || 1} Core Dev${
+      (report.github.uniqueAuthorCount || 1) > 1 ? "s" : ""
+    }${ageStr}`;
+    row1Color = report.github.ageDays !== null && report.github.ageDays <= 3 ? "#F59E0B" : "#10B981";
+  } else if (hasProjectApi) {
+    row1Val = "API observed";
+    row1Sub = "First-party JSON response captured";
+    row1Color = accentColor;
+  } else if (evidence.browserLabel === "Chromium") {
+    row1Val = "Page captured";
+    row1Sub = "App functionality unverified";
+    row1Color = "#94A3B8";
+  } else if (isCaution || isCriticalTrap) {
+    row1Val = "Unverified";
+    row1Sub = "0 Verified GitHub Commits";
+    row1Color = "#F59E0B";
+  }
+
+  let row2Val = "Unverified";
+  let row2Sub = "Contract evidence unavailable";
+  let row2Color = "#94A3B8";
+  if (evmSec?.isDeployed && evmSec.bytecodeBytes > 0) {
+    if (evmSec.honeypotStatus === "HONEYPOT") {
+      row2Val = "HONEYPOT";
+      row2Sub = `Sell Blocked${
+        evmSec.sellTaxPct !== null ? ` (${evmSec.sellTaxPct}% Tax)` : ""
+      }`;
+      row2Color = "#EF4444";
+    } else if (evmSec.honeypotStatus === "HIGH_TAX") {
+      row2Val = `${evmSec.buyTaxPct ?? 0}% / ${evmSec.sellTaxPct ?? 0}% Tax`;
+      row2Sub = `${evmSec.isProxy ? evmSec.proxyType || "Proxy" : "Non-Proxy"} · High Fee`;
+      row2Color = "#F59E0B";
+    } else {
+      const hpTag =
+        evmSec.honeypotStatus === "SELLABLE"
+          ? `SELLABLE (${evmSec.buyTaxPct ?? 0}%/${evmSec.sellTaxPct ?? 0}%)`
+          : "Swap unverified";
+      const proxyTag = evmSec.isProxy ? `${evmSec.proxyType || "Proxy"}` : "Non-Proxy";
+      const ownerTag =
+        evmSec.ownershipRenounced === true
+          ? "Renounced"
+          : evmSec.ownershipRenounced === false
+            ? "Active Owner"
+            : "Owner unknown";
+      row2Val = hpTag;
+      row2Sub = `${proxyTag} · ${ownerTag}`;
+      row2Color = evidence.tokenRiskLabel === "Low detected risk" ? "#10B981" : "#F59E0B";
+    }
+  } else if (report.chain?.tokenReport && !isEvm) {
+    const tok = report.chain.tokenReport;
+    if (tok.riskScore >= 55) {
+      row2Val = `Risk ${tok.riskScore}/100`;
+      row2Sub = tok.mintAuthority ? "Mint Authority ACTIVE" : "Inspect Token Flags";
+      row2Color = "#EF4444";
+    } else {
+      row2Val = tok.tokenProgram;
+      row2Sub = tok.mintAuthority || tok.freezeAuthority ? "Issuer or active authority" : "Mint & freeze authorities absent";
+      row2Color = evidence.tokenRiskLabel === "Low detected risk" ? "#10B981" : "#F59E0B";
+    }
+  } else if (hasGithub && report.github) {
+    row2Val = report.github.hasTestsOrCi ? "CI & Tests OK" : "No CI Pipeline";
+    row2Sub = report.github.topLevelFiles.slice(0, 2).join(" · ") || "Repo Inspected";
+    row2Color = report.github.hasTestsOrCi ? "#10B981" : "#94A3B8";
+  }
+
+  let row3Val = "Unverified";
+  let row3Sub = "Unindexed Liquidity";
+  let row3Color = "#94A3B8";
+  if (report.chain?.dexPair?.liquidityUsd && report.chain.dexPair.liquidityUsd > 0) {
+    const liq = report.chain.dexPair.liquidityUsd;
+    row3Val = formatCompactUsd(liq);
+    const lpLock = report.chain.deep?.market?.lpLockedPct;
+    const lpNote =
+      typeof lpLock === "number" && lpLock > 0
+        ? ` · ${lpLock.toFixed(0)}% Locked`
+        : " Pool Depth";
+    const dexLabel = (report.chain.dexPair.dexId || "DEX")
+      .replace(/[-_]+/g, " ")
+      .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+    row3Sub = `${dexLabel}${lpNote}`;
+    row3Color = liq >= 25_000 ? "#10B981" : liq >= 5_000 ? "#F8FAFC" : "#F59E0B";
+  }
+
+  let row4Label = "HOLDERS / CABAL";
+  let row4Val = "Unverified";
+  let row4Sub = "Holder data unavailable";
+  let row4Color = "#E2E8F0";
+
+  if (
+    rhStatus === "OFFICIAL_LISTED" ||
+    (rhStatus === "ROBINHOOD_CHAIN_NATIVE" && report.chain?.tokenReport?.holderSnapshot?.block == null) ||
+    rhStatus === "IMPOSTOR_ALERT" ||
+    rhStatus === "TICKER_CLONE_WARNING"
+  ) {
+    row4Label = "ROBINHOOD CHECK";
+    if (rhStatus === "OFFICIAL_LISTED") {
+      row4Val = rh?.tradingPair || "LISTED";
+      row4Sub = "Official Tradable Asset";
+      row4Color = "#10B981";
+    } else if (rhStatus === "ROBINHOOD_CHAIN_NATIVE") {
+      row4Val = isCriticalTrap ? "Flagged L2" : "Orbit L2 Native";
+      row4Sub = "Deployed on Chain 4663";
+      row4Color = isCriticalTrap ? "#EF4444" : "#38BDF8";
+    } else {
+      row4Val = "IMPOSTOR";
+      row4Sub = "Unauthorized Clone Alert";
+      row4Color = "#EF4444";
+    }
+  } else if (report.chain?.tokenReport || report.chain?.deep?.holders) {
+    const metric = holderMetric(report.chain.tokenReport);
+    row4Label = metric.label.toUpperCase();
+    row4Val = metric.pct === null ? "Unavailable" : `${metric.pct.toFixed(2)}%`;
+    const verdict = report.chain.deep?.holders?.verdict;
+    row4Sub = (snapshot && holderExclusions(snapshot)) || metric.detail;
+    const graded = report.chain.tokenReport?.holderSnapshot?.walletTop5Pct != null ||
+      report.chain.mintAddress?.startsWith("0x");
+    if (graded && metric.pct !== null) {
+      row4Color = metric.pct >= 45 || verdict === "RIGGED" ? "#EF4444" : metric.pct >= 25 || verdict === "SKETCHY" ? "#F59E0B" : "#10B981";
+    }
+  } else if (hasGithub && report.github) {
+    row4Label = "GITHUB TRACTION";
+    row4Val = `★ ${report.github.stars.toLocaleString("en-US")}`;
+    row4Sub = `${report.github.forks} Forks · ${
+      report.github.isFork ? "Forked Repo" : "Original Repo"
+    }`;
+  }
+
+  const proofChips: string[] = [];
+  if (report.github?.topLanguages?.length) {
+    proofChips.push(...report.github.topLanguages.slice(0, 2));
+  }
+  if (evmSec) {
+    proofChips.push("ERC-20", evmSec.verificationBasis);
+  } else if (isEvm) {
+    proofChips.push("EVM ERC-20");
+  } else if (report.chain?.tokenReport) {
+    proofChips.push(report.chain.tokenReport.tokenProgram);
+  }
+  if (isHoodChain) proofChips.push("Orbit L2");
+  if (proofChips.length === 0) proofChips.push("No stack verified");
+  const existingSummary =
+    report.contradictionCallout ||
+    report.executiveSummary ||
+    report.headline;
+  const synthesisSummary = claim ? claimSummary(claim) : existingSummary;
+  const snapshotRef = snapshot ? holderReference(snapshot) : "";
+  const selling = sellingCardRow(report);
+
+  const verifiedSignals = (report.verifiedSignals ?? []).filter(Boolean).slice(0, 2);
+  const keyRedFlags = (report.keyRedFlags ?? []).filter(Boolean).slice(0, 2);
+  if (keyRedFlags.length === 0 && evidence.browserLabel === "HTML only") {
+    keyRedFlags.push("Only static HTML was captured. Live app behavior remains unverified.");
+  }
+
+  return {
+    accentColor, accentGlow, chainHeaderTag, evidence, score, scoreSubLabel, verdictBadgeText,
+    targetLabel, shortTargetDisplay, tokenIdentity, heroHeadline, row1Val, row1Sub, row1Color,
+    row2Val, row2Sub, row2Color, row3Val, row3Sub, row3Color, row4Label, row4Val, row4Sub,
+    row4Color, proofChips, synthesisSummary, verifiedSignals, keyRedFlags, snapshotRef, selling,
+  };
+}
+
+export type EvidenceDossier = ReturnType<typeof buildDossier>;
+
 /**
  * Generates static HTML (zero scripts, escaped user strings) for a 1200x675
  * SolShield BuildCheck PNG evidence card V3 ("Forensic Dossier / Terminal Proof")
@@ -360,82 +592,12 @@ export function buildEvidenceCardHtml(
     .replace(/^https?:\/\//i, "")
     .replace(/\/+$/, "");
 
-  const evmSec = report.chain?.evmSecurity ?? null;
-  const rh = report.robinhood || report.chain?.robinhood || null;
-  const rhStatus = rh?.status;
-  const isEvm = Boolean(
-    evmSec ||
-      report.chain?.chainFamily === "evm" ||
-      report.target?.mintAddress?.startsWith("0x") ||
-      report.target?.kind === "evm_contract" ||
-      rh?.chainFamily === "evm"
-  );
-  const isHoodChain = rhStatus === "ROBINHOOD_CHAIN_NATIVE";
-  const hasGithub = Boolean(report.github?.exists);
-  const score = Math.max(0, Math.min(100, Math.round(report.authenticityScore || 0)));
-
-  const isCriticalTrap =
-    rhStatus === "IMPOSTOR_ALERT" ||
-    rhStatus === "TICKER_CLONE_WARNING" ||
-    evmSec?.honeypotStatus === "HONEYPOT" ||
-    evmSec?.verdict === "CRITICAL" ||
-    report.verdict === "HIGH_FABRICATION_RISK" ||
-    score < 45;
-
-  const isCaution =
-    !isCriticalTrap &&
-    (report.verdict === "UNPROVEN_HYPE" ||
-      evmSec?.verdict === "CAUTION" ||
-      score < 70);
-
-  let accentColor = "#10B981";
-  let accentGlow = "rgba(16, 185, 129, 0.20)";
-  let verdictBadgeText = "VERIFIED BUILD";
-  let scoreSubLabel = "CLEAN POSTURE";
-
-  if (isCriticalTrap) {
-    accentColor = "#EF4444";
-    accentGlow = "rgba(239, 68, 68, 0.25)";
-    verdictBadgeText =
-      evmSec?.honeypotStatus === "HONEYPOT"
-        ? "HONEYPOT TRAP"
-        : rhStatus === "IMPOSTOR_ALERT"
-          ? "IMPOSTOR ALERT"
-          : "HIGH RISK DETECTED";
-    scoreSubLabel = "DO NOT TRUST";
-  } else if (isCaution) {
-    accentColor = "#F59E0B";
-    accentGlow = "rgba(245, 158, 11, 0.20)";
-    verdictBadgeText = "CAUTION · UNPROVEN";
-    scoreSubLabel = "VERIFY BEFORE BUY";
-  } else if (isHoodChain) {
-    accentColor = "#38BDF8";
-    accentGlow = "rgba(56, 189, 248, 0.22)";
-    verdictBadgeText = "VERIFIED · ORBIT L2";
-    scoreSubLabel = "ROBINHOOD L2 CLEAN";
-  } else if (rhStatus === "OFFICIAL_LISTED") {
-    accentColor = "#10B981";
-    accentGlow = "rgba(16, 185, 129, 0.22)";
-    verdictBadgeText = "OFFICIAL LISTING";
-    scoreSubLabel = "ROBINHOOD VERIFIED";
-  }
-
-  const chainHeaderTag = isHoodChain
-    ? "ROBINHOOD CHAIN L2 · ID 4663"
-    : evmSec
-      ? `${evmSec.networkName.toUpperCase()} · ERC-20`
-      : isEvm
-        ? `${(report.chain?.networkName || "EVM").toUpperCase()} · ERC-20`
-        : report.chain?.mintAddress
-          ? `SOLANA · ${report.chain.tokenReport?.tokenProgram?.toUpperCase() || "SPL"}`
-          : "GITHUB / DAPP FORENSICS";
-
-  const { cardTargetLabel: targetLabel } = resolveDisplayTarget(report);
-  const shortTargetDisplay =
-    targetLabel.startsWith("0x") || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(targetLabel)
-      ? shortenMiddle(targetLabel, 7, 5)
-      : targetLabel.slice(0, 34);
-  const tokenIdentity = formatTokenIdentityLabel(report, 26);
+  const {
+    accentColor, accentGlow, chainHeaderTag, evidence, score, scoreSubLabel, verdictBadgeText,
+    targetLabel, shortTargetDisplay, tokenIdentity, heroHeadline, row1Val, row1Sub, row1Color,
+    row2Val, row2Sub, row2Color, row3Val, row3Sub, row3Color, row4Label, row4Val, row4Sub,
+    row4Color, proofChips, synthesisSummary, verifiedSignals, keyRedFlags, selling
+  } = buildDossier(report);
   const tokenIdentityHtml = tokenIdentity
     ? `<span class="token-name-tag">${escapeHtml(tokenIdentity)}</span>`
     : "";
@@ -445,206 +607,10 @@ export function buildEvidenceCardHtml(
       ? `<div class="token-avatar token-avatar-fallback">${escapeHtml(extractTokenMonogram(report))}</div>`
       : "";
 
-  const hasLiveDapp = Boolean(
-    (report.browser &&
-      (report.browser.totalXhrObserved > 0 ||
-        (report.browser.inspectedApiPayloads &&
-          report.browser.inspectedApiPayloads.length > 0))) ||
-      (report.claimsVsProof &&
-        report.claimsVsProof.some(
-          (c) =>
-            c.status === "VERIFIED" &&
-            /product|marketplace|api|platform|dapp|app/i.test(c.claim)
-        ))
-  );
-
-  const commitCount = report.github?.recentCommitCount || 0;
-  let heroHeadline = "VERIFIED CODE & INFRA.";
-  if (evmSec?.honeypotStatus === "HONEYPOT") {
-    heroHeadline = "HONEYPOT TRAP DETECTED.";
-  } else if (rhStatus === "IMPOSTOR_ALERT" || rhStatus === "TICKER_CLONE_WARNING") {
-    heroHeadline = "FAKE BRAND LOOKALIKE TRAP.";
-  } else if (report.verdict === "HIGH_FABRICATION_RISK") {
-    heroHeadline = "CRITICAL VAPORWARE RISK.";
-  } else if (isCaution) {
-    heroHeadline =
-      commitCount > 0 || hasLiveDapp
-        ? "EARLY BUILD. LIMITED PROOF."
-        : "UNVERIFIED HYPE. NO CODE PROOF.";
-  } else if (rhStatus === "OFFICIAL_LISTED") {
-    heroHeadline = "VERIFIED OFFICIAL ASSET.";
-  } else if (hasGithub || hasLiveDapp) {
-    heroHeadline = "REAL CODE. LIVE INFRA.";
-  } else {
-    heroHeadline = "CLEAN ON-CHAIN CONTRACT.";
-  }
-
-  let row1Val = "Pure Meme";
-  let row1Sub = "No Fake Tech Claims";
-  let row1Color = "#E2E8F0";
-  if (hasGithub && report.github) {
-    row1Val = commitCount > 0 ? `${commitCount} Commits` : "Active Repo";
-    const ageStr =
-      report.github.ageDays !== null ? ` · ${report.github.ageDays}d age` : "";
-    row1Sub = `${report.github.uniqueAuthorCount || 1} Core Dev${
-      (report.github.uniqueAuthorCount || 1) > 1 ? "s" : ""
-    }${ageStr}`;
-    row1Color = report.github.ageDays !== null && report.github.ageDays <= 3 ? "#F59E0B" : "#10B981";
-  } else if (hasLiveDapp) {
-    const xhrCount =
-      report.browser?.totalXhrObserved ||
-      report.browser?.inspectedApiPayloads?.length ||
-      0;
-    row1Val = xhrCount > 0 ? "Live dApp" : "Verified App";
-    row1Sub = xhrCount > 0 ? `${xhrCount} Live API Calls` : "Working Web Execution";
-    row1Color = accentColor;
-  } else if (isCaution || isCriticalTrap) {
-    row1Val = "No Repo";
-    row1Sub = "0 Verified GitHub Commits";
-    row1Color = "#F59E0B";
-  }
-
-  let row2Val = "Clean Contract";
-  let row2Sub = "No Critical Backdoors";
-  let row2Color = "#10B981";
-  if (evmSec) {
-    if (evmSec.honeypotStatus === "HONEYPOT") {
-      row2Val = "HONEYPOT";
-      row2Sub = `Sell Blocked${
-        evmSec.sellTaxPct !== null ? ` (${evmSec.sellTaxPct}% Tax)` : ""
-      }`;
-      row2Color = "#EF4444";
-    } else if (evmSec.honeypotStatus === "HIGH_TAX") {
-      row2Val = `${evmSec.buyTaxPct ?? 0}% / ${evmSec.sellTaxPct ?? 0}% Tax`;
-      row2Sub = `${evmSec.isProxy ? evmSec.proxyType || "Proxy" : "Non-Proxy"} · High Fee`;
-      row2Color = "#F59E0B";
-    } else {
-      const hpTag =
-        evmSec.honeypotStatus === "SELLABLE"
-          ? `SELLABLE (${evmSec.buyTaxPct ?? 0}%/${evmSec.sellTaxPct ?? 0}%)`
-          : "Bytecode Clean";
-      const proxyTag = evmSec.isProxy ? `${evmSec.proxyType || "Proxy"}` : "Non-Proxy";
-      const ownerTag =
-        evmSec.ownershipRenounced === true
-          ? "Renounced"
-          : evmSec.ownershipRenounced === false
-            ? "Active Owner"
-            : "No owner()";
-      row2Val = hpTag;
-      row2Sub = `${proxyTag} · ${ownerTag}`;
-      row2Color = evmSec.verdict === "CAUTION" ? "#F59E0B" : "#10B981";
-    }
-  } else if (report.chain?.tokenReport) {
-    const tok = report.chain.tokenReport;
-    if (tok.riskScore >= 55) {
-      row2Val = `Risk ${tok.riskScore}/100`;
-      row2Sub = tok.mintAuthority ? "Mint Authority ACTIVE" : "Inspect Token Flags";
-      row2Color = "#EF4444";
-    } else if (isEvm) {
-      row2Val = "ERC-20 Clean";
-      row2Sub = "On-Chain Bytecode Verified";
-      row2Color = "#10B981";
-    } else {
-      row2Val = "Clean SPL";
-      row2Sub = "Mint & Freeze Revoked";
-      row2Color = "#10B981";
-    }
-  } else if (hasGithub && report.github) {
-    row2Val = report.github.hasTestsOrCi ? "CI & Tests OK" : "No CI Pipeline";
-    row2Sub = report.github.topLevelFiles.slice(0, 2).join(" · ") || "Repo Inspected";
-    row2Color = report.github.hasTestsOrCi ? "#10B981" : "#94A3B8";
-  }
-
-  let row3Val = "No DEX Pool";
-  let row3Sub = "Unindexed Liquidity";
-  let row3Color = "#94A3B8";
-  if (report.chain?.dexPair?.liquidityUsd && report.chain.dexPair.liquidityUsd > 0) {
-    const liq = report.chain.dexPair.liquidityUsd;
-    row3Val = formatCompactUsd(liq);
-    const lpLock = report.chain.deep?.market?.lpLockedPct;
-    const lpNote =
-      typeof lpLock === "number" && lpLock > 0
-        ? ` · ${lpLock.toFixed(0)}% Locked`
-        : " Pool Depth";
-    const dexLabel = (report.chain.dexPair.dexId || "DEX")
-      .replace(/[-_]+/g, " ")
-      .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
-    row3Sub = `${dexLabel}${lpNote}`;
-    row3Color = liq >= 25_000 ? "#10B981" : liq >= 5_000 ? "#F8FAFC" : "#F59E0B";
-  }
-
-  let row4Label = "HOLDERS / CABAL";
-  let row4Val = "Distributed";
-  let row4Sub = "Low Whale Concentration";
-  let row4Color = "#E2E8F0";
-
-  if (
-    rhStatus === "OFFICIAL_LISTED" ||
-    rhStatus === "ROBINHOOD_CHAIN_NATIVE" ||
-    rhStatus === "IMPOSTOR_ALERT" ||
-    rhStatus === "TICKER_CLONE_WARNING"
-  ) {
-    row4Label = "ROBINHOOD CHECK";
-    if (rhStatus === "OFFICIAL_LISTED") {
-      row4Val = rh?.tradingPair || "LISTED";
-      row4Sub = "Official Tradable Asset";
-      row4Color = "#10B981";
-    } else if (rhStatus === "ROBINHOOD_CHAIN_NATIVE") {
-      row4Val = isCriticalTrap ? "Flagged L2" : "Orbit L2 Native";
-      row4Sub = "Deployed on Chain 4663";
-      row4Color = isCriticalTrap ? "#EF4444" : "#38BDF8";
-    } else {
-      row4Val = "IMPOSTOR";
-      row4Sub = "Unauthorized Clone Alert";
-      row4Color = "#EF4444";
-    }
-  } else if (report.chain?.deep?.holders) {
-    const top5 = report.chain.tokenReport?.top5Pct ?? 0;
-    const snipers = report.chain.deep.holders.distribution?.snipersPct ?? 0;
-    row4Val = `Top-5 ${top5.toFixed(1)}%`;
-    row4Sub =
-      snipers > 0
-        ? `Snipers ${snipers.toFixed(1)}% · ${report.chain.deep.holders.verdict}`
-        : `Verdict: ${report.chain.deep.holders.verdict}`;
-    row4Color =
-      report.chain.deep.holders.verdict === "RIGGED" || top5 >= 45
-        ? "#EF4444"
-        : top5 >= 25
-          ? "#F59E0B"
-          : "#10B981";
-  } else if (hasGithub && report.github) {
-    row4Label = "GITHUB TRACTION";
-    row4Val = `★ ${report.github.stars.toLocaleString("en-US")}`;
-    row4Sub = `${report.github.forks} Forks · ${
-      report.github.isFork ? "Forked Repo" : "Original Repo"
-    }`;
-  }
-
-  const proofChips: string[] = [];
-  if (report.github?.topLanguages?.length) {
-    proofChips.push(...report.github.topLanguages.slice(0, 2));
-  }
-  if (evmSec) {
-    proofChips.push("ERC-20", evmSec.verificationBasis);
-  } else if (isEvm) {
-    proofChips.push("EVM ERC-20");
-  } else if (report.chain?.tokenReport) {
-    proofChips.push(report.chain.tokenReport.tokenProgram);
-  }
-  if (isHoodChain) proofChips.push("Orbit L2");
-  if (proofChips.length === 0) proofChips.push("Venice Zero-Retention");
   const stackChipsHtml = Array.from(new Set(proofChips))
     .slice(0, 4)
     .map((chip) => `<span class="stack-chip">${escapeHtml(chip)}</span>`)
     .join("");
-
-  const synthesisSummary =
-    report.contradictionCallout ||
-    report.executiveSummary ||
-    report.headline;
-
-  const verifiedSignals = (report.verifiedSignals ?? []).filter(Boolean).slice(0, 2);
-  const keyRedFlags = (report.keyRedFlags ?? []).filter(Boolean).slice(0, 2);
 
   const greenFlagsHtml =
     verifiedSignals.length > 0
@@ -1010,6 +976,10 @@ export function buildEvidenceCardHtml(
     border-bottom: none;
     padding-bottom: 2px;
   }
+  .matrix-list.with-selling .matrix-row {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
   .matrix-left {
     display: flex;
     flex-direction: column;
@@ -1196,12 +1166,12 @@ export function buildEvidenceCardHtml(
             <span class="target-pill" title="${escapeHtml(targetLabel)}">${escapeHtml(shortTargetDisplay)}</span>
           </div>
           <div class="hero-headline">${escapeHtml(heroHeadline)}</div>
-          <div class="hero-sub">${escapeHtml(report.headline)}</div>
+          <div class="hero-sub">${escapeHtml(caSource(report) ?? report.headline)}</div>
         </div>
       </div>
 
       <div class="score-box">
-        <div class="score-label">TRUST INDEX</div>
+        <div class="score-label">BUILD INTEGRITY</div>
         <div class="score-num-row">
           <span class="score-num">${score}</span>
           <span class="score-denom">/ 100</span>
@@ -1219,7 +1189,7 @@ export function buildEvidenceCardHtml(
           <span>ON-CHAIN &amp; BUILD MATRIX</span>
           <span style="color:#64748B;">MULTI-CHAIN</span>
         </div>
-        <div class="matrix-list">
+        <div class="matrix-list${selling ? " with-selling" : ""}">
           <div class="matrix-row">
             <div class="matrix-left">
               <span class="matrix-k">CODE / PRODUCT</span>
@@ -1230,7 +1200,7 @@ export function buildEvidenceCardHtml(
 
           <div class="matrix-row">
             <div class="matrix-left">
-              <span class="matrix-k">CONTRACT SECURITY</span>
+              <span class="matrix-k">TOKEN RISK · ${escapeHtml(evidence.tokenRiskLabel.toUpperCase())}</span>
               <span class="matrix-sub">${escapeHtml(row2Sub)}</span>
             </div>
             <span class="matrix-v" style="color:${row2Color};">${escapeHtml(row2Val)}</span>
@@ -1251,6 +1221,11 @@ export function buildEvidenceCardHtml(
             </div>
             <span class="matrix-v" style="color:${row4Color};">${escapeHtml(row4Val)}</span>
           </div>
+          ${selling ? `<div class="matrix-row">
+            <div class="matrix-left"><span class="matrix-k">WHO’S SELLING?</span>
+              <span class="matrix-sub">${escapeHtml(selling.detail)}</span></div>
+            <span class="matrix-v" style="color:${selling.color};">${escapeHtml(selling.value)}</span>
+          </div>` : ""}
         </div>
       </div>
 
@@ -1285,13 +1260,37 @@ export function buildEvidenceCardHtml(
     <!-- Footer Bar -->
     <div class="footer-bar">
       <div class="footer-brand">
-        <span>${escapeHtml(cleanAppDomain)}/buildcheck?report=${escapeHtml(report.id)}</span> · Venice Zero-Retention Verified
+        <span>${escapeHtml(cleanAppDomain)}/buildcheck?report=${escapeHtml(report.id)}</span> · ${report.chain?.tokenReport?.holderSnapshot ? escapeHtml(holderReference(report.chain.tokenReport.holderSnapshot)) : "Built in Venice"}
       </div>
       <div class="footer-handle">@${escapeHtml(cleanHandle)}</div>
     </div>
   </div>
 </body>
 </html>`;
+}
+
+/** Renders the same dossier content in the X worker without depending on Chromium. */
+export async function renderXCardPng(report: BuildCheckReport, options: EvidenceCardAssets = {}): Promise<Buffer> {
+  const logoUrls = [report.chain?.deep?.metadata?.imageUrl, report.chain?.dexPair?.imageUrl];
+  let tokenLogo: string | null = null;
+  for (const url of new Set(logoUrls.filter(Boolean))) {
+    const dataUri = await loadTokenLogoDataUri(url);
+    if (!dataUri) continue;
+    try {
+      const { default: sharp } = await import("sharp");
+      const input = Buffer.from(dataUri.slice(dataUri.indexOf(",") + 1), "base64");
+      const png = await sharp(input, { limitInputPixels: 8_000_000 })
+        .resize(128, 128, { fit: "cover" }).png().toBuffer();
+      tokenLogo = "data:image/png;base64," + png.toString("base64");
+      break;
+    } catch {
+      // Try the other project icon when the first image cannot be decoded.
+    }
+  }
+  return renderXEvidenceCard(report, buildDossier(report), {
+    ...options, tokenLogoDataUri: tokenLogo,
+    logoDataUri: loadInlineLogoDataUri(), veniceLogoDataUri: loadInlineVeniceLogoDataUri(),
+  }, extractTokenMonogram(report));
 }
 
 /**
@@ -1313,17 +1312,21 @@ export async function renderEvidenceCardPng(
 
   let browser: Browser | null = null;
   let ownsBrowser = false;
-
+  let context: BrowserContext | undefined;
+  const deadline = AbortSignal.timeout(25_000);
+  const closeContext = () => { void context?.close().catch(() => undefined); };
   try {
     if (remoteWs) {
-      browser = await puppeteer.connect({ browserWSEndpoint: remoteWs });
+      browser = await puppeteer.connect(chromiumConnectionOptions(remoteWs));
     } else if (localExec) {
       browser = await puppeteer.launch({
         executablePath: localExec.path,
         headless: true,
+        env: chromiumEnvironment(),
+        signal: deadline,
+        timeout: 10_000,
+        protocolTimeout: 12_000,
         args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
           "--disable-dev-shm-usage",
           "--disable-gpu",
         ],
@@ -1338,9 +1341,17 @@ export async function renderEvidenceCardPng(
       report.chain?.dexPair?.imageUrl ||
       null
     );
-    const page = await browser.newPage();
+    deadline.throwIfAborted();
+    context = await browser.createBrowserContext();
+    deadline.addEventListener("abort", closeContext, { once: true });
+    deadline.throwIfAborted();
+    const page = await context.newPage();
     try {
       await page.setJavaScriptEnabled(false);
+      await page.setRequestInterception(true);
+      page.on("request", (request) => {
+        void (request.url().startsWith("data:") ? request.continue() : request.abort()).catch(() => undefined);
+      });
       await page.setViewport({ width: 1200, height: 675, deviceScaleFactor: 1 });
       const html = buildEvidenceCardHtml(report, {
         logoDataUri: loadInlineLogoDataUri(),
@@ -1361,6 +1372,8 @@ export async function renderEvidenceCardPng(
       await page.close().catch(() => {});
     }
   } finally {
+    deadline.removeEventListener("abort", closeContext);
+    await context?.close().catch(() => undefined);
     if (browser) {
       if (ownsBrowser) await browser.close().catch(() => {});
       else await browser.disconnect().catch(() => {});

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { assessmentLabel } from "@/lib/buildcheck/report-presentation";
 import BuildCheckWorkbench from "@/components/buildcheck/BuildCheckWorkbench";
 import {
   getBuildCheckReportPermalink,
@@ -54,7 +55,7 @@ export async function generateMetadata({
   }
 
   const label = resolveTargetLabel(report);
-  const verdict = report.verdict.replace(/_/g, " ");
+  const verdict = assessmentLabel(report) ?? report.verdict.replace(/_/g, " ");
   return {
     title: `SolShield® BuildCheck — ${label} (${report.authenticityScore}/100 · ${verdict})`,
     description: report.headline || DEFAULT_DESC,

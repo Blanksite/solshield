@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 
 export type CorsPolicy = "web" | "extension" | "actions";
 
+const BUNDLED_BROWSER_GUARD_ID = "lfcjpkkgdfhbacffgcckppjfjlkefkip";
+
 const BASE_ALLOWED_WEB_HOSTS = new Set(["sol-shield.xyz", "www.sol-shield.xyz"]);
 
 function extractHost(rawUrlOrHost: string | undefined | null): string | null {
@@ -24,10 +26,7 @@ function isTrustedDeployHostSuffix(host: string): boolean {
     hostname === "localhost" ||
     hostname === "127.0.0.1" ||
     hostname === "sol-shield.xyz" ||
-    hostname.endsWith(".sol-shield.xyz") ||
-    hostname.endsWith(".up.railway.app") ||
-    (hostname.endsWith(".vercel.app") &&
-      (hostname.includes("solshield") || hostname.includes("sol-shield")))
+    hostname.endsWith(".sol-shield.xyz")
   );
 }
 
@@ -88,7 +87,7 @@ export function isAllowedWebOrigin(origin: string, req?: Request): boolean {
 
 /**
  * Checks if an Origin belongs to a valid Chromium browser extension (`chrome-extension://<32-char-id>`).
- * When `SOLSHIELD_ALLOWED_EXTENSION_IDS` is set, only explicitly allowlisted extension IDs are accepted.
+ * Production requires explicitly allowlisted extension IDs.
  */
 export function isExtensionOrigin(origin: string | null | undefined): boolean {
   if (!origin) return false;
@@ -96,13 +95,15 @@ export function isExtensionOrigin(origin: string | null | undefined): boolean {
   if (!match) return false;
 
   const allowlistRaw = process.env.SOLSHIELD_ALLOWED_EXTENSION_IDS?.trim();
-  if (!allowlistRaw) return true;
+  if (!allowlistRaw) {
+    return process.env.NODE_ENV === "development" ||
+      match[1].toLowerCase() === BUNDLED_BROWSER_GUARD_ID;
+  }
 
   const allowedIds = allowlistRaw
     .split(",")
     .map((id) => id.trim().toLowerCase())
     .filter(Boolean);
-  if (allowedIds.length === 0) return true;
   return allowedIds.includes(match[1].toLowerCase());
 }
 
@@ -113,7 +114,7 @@ export function buildCorsHeaders(
   const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, Authorization, X-SolShield-Api-Key",
+      "Content-Type, Authorization, X-SolShield-Api-Key, X-SolShield-Sync-Key",
     Vary: "Origin",
   };
 

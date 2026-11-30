@@ -1,4 +1,10 @@
+import { getRugCheckReport, indexedHolderAmount, indexedPoolAccounts, indexedPoolOwners, type RugCheckReport } from "./rugcheck-report";
+import { isPoolHolderAccount, KNOWN_POOL_AND_LOCK_OWNERS, KNOWN_BURN_OWNERS } from "../holder-concentration";
 import { PublicKey } from "@solana/web3.js";
+import { pumpCurveForMint, pumpCurveTokenAccounts } from "../holder-vaults";
+import { mainnetSignature } from "../rings-receipt-input";
+import { collectPumpCreatorFees } from "./pump-creator-fees";
+import { collectPumpFeePayouts } from "./pump-fee-payouts";
 import type { TokenScanReport } from "../token-scanner";
 import type {
   DevLaunchedTokenSummary,
@@ -12,12 +18,14 @@ import type {
   TokenDeepForensics,
   TokenDeepMarketStats,
   TokenDeepMetadata,
+  SolanaSellingSample,
 } from "./types";
-import { fetchPublicHttpUrl } from "./url-safety";
+import { fetchPublicHttpUrl, readPublicBody } from "./url-safety";
 import {
   buildSolanaWalletsToWatch,
   type SolanaWalletSwapActivityInput,
 } from "./wallet-watch";
+import { solanaSellingVenue, solanaTradingAddress, verifySolanaPoolSells } from "./solana-selling";
 
 const METAPLEX_PROGRAM_ID = new PublicKey(
   "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
@@ -25,19 +33,6 @@ const METAPLEX_PROGRAM_ID = new PublicKey(
 
 const SOLANA_HISTORY_RPC =
   process.env.SOLANA_RPC_URL?.trim() || "https://solana-rpc.publicnode.com";
-
-const KNOWN_POOL_AND_LOCK_OWNERS = new Set([
-  "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1", // Raydium Authority V4
-  "WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh", // Raydium LaunchLab Vault Authority
-  "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC", // Meteora DAMM v2 Pool Authority
-  "GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL", // Raydium CPMM Vault
-]);
-
-const KNOWN_BURN_OWNERS = new Set([
-  "11111111111111111111111111111111",
-  "1nc1nerator11111111111111111111111111111111",
-  "deadbeef11111111111111111111111111111111111",
-]);
 
 interface JsonRpcResponse<T> {
   result?: T;
@@ -84,8 +79,11 @@ async function fetchJsonSafe<T>(
       signal: controller.signal,
       cache: "no-store",
     });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return null;
+    }
+    return JSON.parse((await readPublicBody(res, 1024 * 1024)).toString("utf8")) as T;
   } catch {
     return null;
   } finally {
@@ -261,6 +259,7 @@ interface ParsedRpcTx {
     }>;
   };
   transaction?: {
+    signatures?: string[];
     message?: {
       accountKeys?: Array<{ pubkey: string; signer?: boolean } | string>;
       instructions?: Array<{
@@ -337,34 +336,51 @@ interface RpcSigRow {
   err?: unknown;
 }
 
+let historyRpcIsMainnet = false;
+
+async function verifyHistoryNetwork() {
+  if (!historyRpcIsMainnet) {
+    historyRpcIsMainnet = await rpcCall<string>("getGenesisHash", [], 2800) === "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+  }
+  return historyRpcIsMainnet;
+}
+
 async function sampleSolanaPoolSwapActivity(params: {
   poolAddress: string | null;
   mintAddress: string;
   poolVaultOwners: Set<string>;
-}): Promise<Record<string, SolanaWalletSwapActivityInput>> {
-  if (!params.poolAddress) return {};
+}): Promise<{ wallets: Record<string, SolanaWalletSwapActivityInput>; selling?: SolanaSellingSample }> {
+  const pool = params.poolAddress;
+  if (!solanaTradingAddress(pool)) return { wallets: {} };
+  const now = Math.floor(Date.now() / 1000);
+  const selling: SolanaSellingSample = {
+    pool, status: "unavailable", checkedAt: new Date(now * 1000).toISOString(), inspected: 0, receipts: [],
+  };
   try {
-    const sigs = await rpcCall<RpcSigRow[]>(
-      "getSignaturesForAddress",
-      [params.poolAddress, { limit: 24 }],
-      3600
-    );
-    const validSigs = (Array.isArray(sigs) ? sigs : [])
-      .filter((s) => !s.err && Boolean(s.signature))
-      .slice(0, 10);
-    if (validSigs.length === 0) return {};
+    const [sigs, state] = await Promise.all([
+      rpcCall<RpcSigRow[]>("getSignaturesForAddress", [pool, { limit: 24, commitment: "finalized" }], 3600),
+      rpcCall<{ value: { owner: string } | null }>("getAccountInfo", [pool, { encoding: "base64", commitment: "finalized" }], 2800),
+    ]);
+    const program = state?.value?.owner;
+    selling.venue = solanaSellingVenue(program);
+    if (program && !selling.venue) selling.status = "unsupported";
+    const network = selling.venue ? verifyHistoryNetwork() : Promise.resolve(false);
+    const successful = Array.isArray(sigs) ? sigs.filter(s => s?.err === null && mainnetSignature(s.signature ?? "") === s.signature) : [];
+    const validSigs = [...new Map(successful.map(row => [row.signature, row])).values()].slice(0, 10);
 
-    const txs = await Promise.all(
-      validSigs.map((s) =>
+    const [txs, isMainnet] = await Promise.all([
+      Promise.all(validSigs.map(s =>
         rpcCall<ParsedRpcTx>(
           "getTransaction",
-          [s.signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 }],
+          [s.signature, { encoding: "jsonParsed", commitment: "finalized", maxSupportedTransactionVersion: 1 }],
           3600
         )
-      )
-    );
+      )),
+      network,
+    ]);
 
     const out: Record<string, SolanaWalletSwapActivityInput> = {};
+    if (selling.venue && isMainnet && Array.isArray(sigs)) selling.status = "sampled";
     const poolExclude = new Set([
       ...KNOWN_POOL_AND_LOCK_OWNERS,
       ...KNOWN_BURN_OWNERS,
@@ -374,6 +390,18 @@ async function sampleSolanaPoolSwapActivity(params: {
     for (let i = 0; i < validSigs.length; i += 1) {
       const tx = txs[i];
       const slot = validSigs[i].slot;
+      if (selling.status === "sampled" || selling.status === "partial") {
+        if (tx?.meta?.err !== null || tx.slot !== slot || tx.transaction?.signatures?.[0] !== validSigs[i].signature ||
+            tx.blockTime == null || !Array.isArray(tx.meta.preTokenBalances) || !Array.isArray(tx.meta.postTokenBalances)) {
+          selling.status = "partial";
+        } else {
+          selling.inspected++;
+          selling.receipts.push(...verifySolanaPoolSells(tx, {
+            mint: params.mintAddress, pool, program: program!,
+            signature: validSigs[i].signature, slot, now,
+          }));
+        }
+      }
       if (!tx?.meta || tx.meta.err) continue;
 
       const deltaByOwner = new Map<string, number>();
@@ -407,15 +435,16 @@ async function sampleSolanaPoolSwapActivity(params: {
         out[owner] = entry;
       }
     }
-    return out;
+    selling.receipts = selling.receipts.sort((a, b) => b.slot - a.slot).slice(0, 6);
+    return { wallets: out, selling };
   } catch {
-    return {};
+    return { wallets: {}, selling: { ...selling, status: "unavailable", receipts: [] } };
   }
 }
 
 async function analyzeHoldersAndCabal(params: {
   rawHolders: RawHolderRow[];
-  poolVaultOwners: Set<string>;
+  poolAccounts: Set<string>;
   devAddress: string | null;
   totalHolders: number | null;
   lpLockedPct: number | null;
@@ -425,7 +454,7 @@ async function analyzeHoldersAndCabal(params: {
     | Record<string, SolanaWalletSwapActivityInput>
     | Promise<Record<string, SolanaWalletSwapActivityInput>>;
 }): Promise<HoldersDeepAnalysis> {
-  const poolOwners = new Set([...KNOWN_POOL_AND_LOCK_OWNERS, ...params.poolVaultOwners]);
+  const isPool = (h: RawHolderRow) => isPoolHolderAccount(h.address, h.owner, params.poolAccounts);
 
   let poolPct = 0;
   let burnPct = 0;
@@ -438,7 +467,7 @@ async function analyzeHoldersAndCabal(params: {
       burnPct += h.pct;
       continue;
     }
-    if (poolOwners.has(h.owner)) {
+    if (isPool(h)) {
       poolPct += h.pct;
       continue;
     }
@@ -603,7 +632,7 @@ async function analyzeHoldersAndCabal(params: {
 
   // Add pool & burn anchor nodes so graph can visualize full supply ecology
   const poolAndBurnNodes: HolderClusterNode[] = params.rawHolders
-    .filter((h) => poolOwners.has(h.owner) || KNOWN_BURN_OWNERS.has(h.owner))
+    .filter((h) => isPool(h) || KNOWN_BURN_OWNERS.has(h.owner))
     .slice(0, 3)
     .map((h) => ({
       address: h.owner,
@@ -698,7 +727,9 @@ async function analyzeHoldersAndCabal(params: {
     });
   }
 
-  if (top10NonPoolPct >= 35) {
+  if (topOwners.length < 10) {
+    checks.push({ label: "Top 10 non-pool concentration", value: "Insufficient indexed wallets", status: "watch" });
+  } else if (top10NonPoolPct >= 35) {
     score -= 18;
     checks.push({
       label: "Top 10 non-pool concentration",
@@ -1002,7 +1033,8 @@ async function traceDevWalletHistory(params: {
  */
 export async function collectTokenDeepIntel(
   mintAddress: string,
-  mintReport: TokenScanReport | null
+  mintReport: TokenScanReport | null,
+  indexedReport: Promise<RugCheckReport | null> = getRugCheckReport(mintAddress),
 ): Promise<TokenDeepForensics | null> {
   const [metaPda, jupRes, rcRes, geckoPoolsRes] = await Promise.all([
     fetchMetaplexUriMetadata(mintAddress),
@@ -1029,29 +1061,7 @@ export async function collectTokenDeepIntel(
         audit?: { devMints?: number };
       }>
     >(`https://lite-api.jup.ag/tokens/v2/search?query=${encodeURIComponent(mintAddress)}`),
-    fetchJsonSafe<{
-      creator?: string;
-      creatorBalance?: number;
-      totalHolders?: number;
-      totalMarketLiquidity?: number;
-      price?: number;
-      graphInsidersDetected?: number;
-      creatorTokens?: Array<{ mint?: string; name?: string | null; symbol?: string | null; createdAt?: string | null }>;
-      topHolders?: Array<{
-        address?: string;
-        owner?: string;
-        pct?: number;
-        uiAmount?: number;
-        insider?: boolean;
-      }>;
-      markets?: Array<{
-        pubkey?: string;
-        marketType?: string;
-        liquidityAAccount?: { owner?: string };
-        liquidityBAccount?: { owner?: string };
-        lp?: { lpLockedPct?: number; lpLockedUSD?: number };
-      }>;
-    }>(`https://api.rugcheck.xyz/v1/tokens/${encodeURIComponent(mintAddress)}/report`),
+    indexedReport,
     fetchJsonSafe<{
       data?: Array<{
         attributes?: {
@@ -1155,10 +1165,14 @@ export async function collectTokenDeepIntel(
 
   const devAddress = jup?.dev || rc?.creator || metaPda.updateAuthority || null;
 
-  const poolVaultOwners = new Set<string>();
-  for (const m of rc?.markets || []) {
-    if (m.liquidityAAccount?.owner) poolVaultOwners.add(m.liquidityAAccount.owner);
-    if (m.liquidityBAccount?.owner) poolVaultOwners.add(m.liquidityBAccount.owner);
+  const poolVaultOwners = indexedPoolOwners(rc);
+  const poolAccounts = indexedPoolAccounts(rc, mintAddress);
+  for (const address of pumpCurveTokenAccounts(new PublicKey(mintAddress))) poolAccounts.add(address);
+  for (const entry of mintReport?.holderSnapshot?.excluded ?? []) {
+    if (entry.kind === "pool" || entry.kind === "staking") {
+      poolAccounts.add(entry.address);
+      poolVaultOwners.add(entry.owner);
+    }
   }
 
   const rawHolders: RawHolderRow[] = (rc?.topHolders || [])
@@ -1167,7 +1181,7 @@ export async function collectTokenDeepIntel(
       address: h.address || h.owner!,
       owner: h.owner!,
       pct: h.pct!,
-      uiAmount: h.uiAmount ?? 0,
+      uiAmount: indexedHolderAmount(h, mintReport?.decimals),
       insider: Boolean(h.insider),
     }));
 
@@ -1183,22 +1197,23 @@ export async function collectTokenDeepIntel(
           .filter((h) => devAddress && h.owner === devAddress)
           .reduce((acc, h) => acc + h.pct, 0);
 
+  const pumpCandidate = mintAddress.endsWith("pump") ||
+    [metadata.launchpad, market.dexId].some(venue => venue && /^pump(?:[. _-]?(?:fun|swap|amm))?$/i.test(venue));
   const swapActivityPromise = sampleSolanaPoolSwapActivity({
-    poolAddress: market.poolAddress,
+    poolAddress: market.poolAddress || (pumpCandidate ? pumpCurveForMint(new PublicKey(mintAddress)).toBase58() : null),
     mintAddress,
     poolVaultOwners,
   });
-
-  const [holders, devHistory] = await Promise.all([
+  const [holders, devHistory, creatorFeeRoute, { selling }] = await Promise.all([
     analyzeHoldersAndCabal({
       rawHolders,
-      poolVaultOwners,
+      poolAccounts,
       devAddress,
       totalHolders: rc?.totalHolders ?? jup?.holderCount ?? null,
       lpLockedPct,
       mintReport,
       insiderNetworksCount: rc?.graphInsidersDetected ?? 0,
-      swapActivityByWallet: swapActivityPromise,
+      swapActivityByWallet: swapActivityPromise.then(sample => sample.wallets),
     }),
     traceDevWalletHistory({
       devAddress,
@@ -1207,6 +1222,14 @@ export async function collectTokenDeepIntel(
       devTokenHoldingPct,
       mintAddress,
     }),
+    pumpCandidate ? (async () => {
+      const mint = new PublicKey(mintAddress);
+      const route = await collectPumpCreatorFees(mint, addresses =>
+        rpcCall("getMultipleAccounts", [addresses, { encoding: "base64", commitment: "finalized" }], 2600));
+      if (!route) return;
+      return { ...route, history: await collectPumpFeePayouts(mint, route, rpcCall) };
+    })() : undefined,
+    swapActivityPromise,
   ]);
 
   return {
@@ -1214,5 +1237,7 @@ export async function collectTokenDeepIntel(
     market,
     holders,
     devHistory,
+    creatorFeeRoute,
+    selling,
   };
 }

@@ -1,0 +1,54 @@
+.page {
+  --paper: #f7f8fc; --panel: #fff; --ink: #15213a; --muted: #475671; --line: #ccd3e0; --link: #3046a5;
+  min-height: 100vh; background: var(--paper); color: var(--ink);
+}
+:global(html.dark) .page {
+  --paper: #090d17; --panel: #0e1524; --ink: #edf1fb; --muted: #b0bbce; --line: #303b52; --link: #aebfff;
+}
+.shell { width: min(1080px, calc(100% - 40px)); margin: auto; }
+.header, .brand, .tabs, .footer { display: flex; align-items: center; }
+.header, .footer { justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.header { padding: 18px 0; }
+.brand { gap: 9px; font-size: 1.1rem; font-weight: 700; letter-spacing: -.04em; }
+.brand img { border-radius: 8px; }
+.tabs { gap: 4px; }
+.tabs a { padding: 9px 12px; border-radius: 7px; font-size: .88rem; color: var(--muted); }
+.tabs a[aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.page a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.page a:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+.hero {
+  padding: clamp(26px, 5vw, 62px); border: 1px solid #354466; border-radius: 18px;
+  background: linear-gradient(90deg, #10182b 10%, #10182bf7 48%, #10182b60), url("/shield-guardian.webp") 90% 36% / auto 160% no-repeat, #10182b; color: #f5f7ff;
+}
+.hero p:first-child, .contents h2 {
+  font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: .76rem; letter-spacing: .045em;
+}
+.hero p:first-child { color: #b9caff; }
+.hero h1 { max-width: 16ch; margin: 13px 0; font-size: clamp(2.1rem, 5.5vw, 4.3rem); line-height: 1.02; font-weight: 700; letter-spacing: -.058em; }
+.hero p:last-child { max-width: 50ch; font-size: 1rem; line-height: 1.55; color: #dce5fc; }
+.reader { display: grid; grid-template-columns: minmax(170px, 210px) minmax(0, 1fr); align-items: start; gap: clamp(24px, 6vw, 82px); margin: 40px auto 0; }
+.contents { position: sticky; top: 22px; border-left: 2px solid var(--line); padding-left: 16px; }
+.contents h2 { color: var(--muted); margin: 0 0 9px; }
+.contents ul { list-style: none; margin: 0; padding: 0; }
+.contents a { display: inline-block; padding: 6px 0; font-size: .88rem; color: var(--link); line-height: 1.55; }
+.article { max-width: 71ch; min-width: 0; }
+.article section { scroll-margin-top: 16px; border-bottom: 1px solid var(--line); padding: 27px 0; }
+.article section:first-child { padding-top: 0; }
+.article section:last-child { border-bottom: 0; }
+.article h2 { margin-bottom: 10px; font-size: clamp(1.35rem, 2.7vw, 1.85rem); font-weight: 700; line-height: 1.22; letter-spacing: -.04em; }
+.article p, .article li { font-size: 1rem; line-height: 1.7; color: var(--muted); }
+.article p + p, .article p + ul, .article ul + p { margin-top: 10px; }
+.article ul { padding-left: 1.25rem; list-style: disc; }
+.article li + li { margin-top: 5px; }
+.article strong { color: var(--ink); font-weight: 650; }
+.article a, .footer a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.article aside { margin-top: 16px; padding: 14px 18px; border-left: 3px solid #738ef8; border-radius: 0 8px 8px 0; background: var(--panel); }
+.footer { margin-top: 12px; padding: 22px 0 36px; border-top: 1px solid var(--line); font-size: .9rem; }
+@media (max-width: 720px) {
+  .shell { width: min(100% - 28px, 610px); }
+  .tabs a { padding: 8px; }
+  .hero { background-position: center, 76% center; background-image: linear-gradient(90deg,#10182bf7,#10182be8 50%,#10182baf),url("/shield-guardian.webp"); }
+  .reader { grid-template-columns: minmax(0, 1fr); margin-top: 24px; gap: 24px; }
+  .contents { position: static; }
+  .contents ul { display: flex; flex-wrap: wrap; gap: 0 16px; }
+}

@@ -1,5 +1,9 @@
-import { getCachedEntry, setCachedEntry } from "../scan-cache";
+import { createCacheKeyHash, getCachedEntry, setCachedEntry, type CacheLookupResult } from "../scan-cache";
 import { runUpstashCommand } from "../upstash-rest";
+import { archiveBuildCheckReport, getArchivedBuildCheckReport } from "./archive-store";
+import { normalizeSavedBuildVerdict } from "./evidence";
+import { recordTokenHistoryReference } from "./token-history-index";
+import { publicBrowserNavigationLog, publicInteractiveProbes } from "./browser-receipts";
 import type { BuildCheckReport } from "./types";
 
 export const BUILDCHECK_REPORT_NAMESPACE = "buildcheck-report";
@@ -11,6 +15,61 @@ export const MAX_REDIS_REPORT_BYTES = 450_000;
 
 function redisReportKey(id: string): string {
   return `solshield:buildcheck:report:${id.toLowerCase()}`;
+}
+
+interface SharedBuildCheckReference {
+  reportId: string;
+  cachedAt: string;
+  expiresAt: string;
+}
+
+function sharedReportKey(cacheKey: string): string {
+  return `solshield:buildcheck:reuse:v3:${createCacheKeyHash(cacheKey)}`;
+}
+
+export async function storeSharedBuildCheckReference(
+  cacheKey: string,
+  reference: SharedBuildCheckReference
+): Promise<void> {
+  const remainingMs = Date.parse(reference.expiresAt) - Date.now();
+  if (remainingMs <= 0 || !Number.isFinite(remainingMs)) return;
+  const ttlSeconds = Math.ceil(remainingMs / 1000);
+  await runUpstashCommand([
+    "SET", sharedReportKey(cacheKey), JSON.stringify(reference), "EX", ttlSeconds,
+  ]);
+}
+
+function readSharedReference(raw: unknown): SharedBuildCheckReference | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const reference = JSON.parse(raw) as Partial<SharedBuildCheckReference> | null;
+    if (!reference || !isValidBuildCheckReportId(reference.reportId) ||
+        typeof reference.expiresAt !== "string" || typeof reference.cachedAt !== "string") {
+      return null;
+    }
+    const expiresAt = Date.parse(reference.expiresAt);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
+        !Number.isFinite(Date.parse(reference.cachedAt))) return null;
+    return { reportId: reference.reportId, cachedAt: reference.cachedAt, expiresAt: reference.expiresAt };
+  } catch {
+    return null;
+  }
+}
+
+export async function getSharedBuildCheckCacheEntry(
+  cacheKeys: string[]
+): Promise<CacheLookupResult<BuildCheckReport> | null> {
+  const entries = await runUpstashCommand<unknown[]>(["MGET", ...cacheKeys.map(sharedReportKey)]);
+  if (!Array.isArray(entries)) return null;
+  for (const [index, cacheKey] of cacheKeys.entries()) {
+    const reference = readSharedReference(entries[index]);
+    if (!reference) continue;
+    const value = await getBuildCheckReportPermalink(reference.reportId);
+    if (value && Date.parse(reference.expiresAt) > Date.now()) {
+      return { value, cacheKey, cachedAt: reference.cachedAt, expiresAt: reference.expiresAt };
+    }
+  }
+  return null;
 }
 
 /**
@@ -66,6 +125,86 @@ export function compactBuildCheckReportForPermalink(
         : undefined,
     },
   };
+}
+
+const PUBLIC_FIELDS = [
+  "id", "createdAt", "elapsedMs", "target", "evidenceVersion", "evidenceCoverage",
+  "authenticityScore", "verdict", "headline", "contradictionCallout", "executiveSummary",
+  "inferenceMode", "modelsUsed", "inferenceUsage", "visionSummary", "privacyAttestation",
+  "componentScores", "claimsVsProof", "verifiedSignals", "keyRedFlags", "browser",
+  "github", "chain", "domain", "xPost", "social", "robinhood", "stakingUsage", "escrowUsage", "contractOrigin", "claimReceipt", "coverScreenshotPath",
+] as const satisfies ReadonlyArray<keyof BuildCheckReport>;
+
+function stripUrlCredentialsAndParameters(value: string): string {
+  return value.replace(/https?:\/\/[^\s<>"']+/gi, (candidate) => {
+    try {
+      const url = new URL(candidate);
+      url.username = "";
+      url.password = "";
+      url.search = "";
+      url.hash = "";
+      return url.toString();
+    } catch {
+      return "[invalid URL]";
+    }
+  });
+}
+
+function sanitizePublishedValues(value: unknown): unknown {
+  if (typeof value === "string") return stripUrlCredentialsAndParameters(value);
+  if (Array.isArray(value)) return value.map(sanitizePublishedValues);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, sanitizePublishedValues(entry)])
+    );
+  }
+  return value;
+}
+
+export function projectPublicBuildCheckReport(original: BuildCheckReport): BuildCheckReport {
+  const report = normalizeSavedBuildVerdict(original);
+  const allowed = Object.fromEntries(PUBLIC_FIELDS.map((key) => [key, report[key]]));
+  const target = report.target;
+  return sanitizePublishedValues({
+    ...allowed,
+    target: {
+      kind: target.kind,
+      mintAddress: target.mintAddress,
+      contractAddress: target.contractAddress,
+      chainFamily: target.chainFamily,
+      githubOwnerRepo: target.githubOwnerRepo,
+      xHandle: target.xHandle,
+      xTweetId: target.xTweetId,
+      normalizedUrl: target.normalizedUrl,
+      hostname: target.hostname,
+      rawInput: target.mintAddress || target.normalizedUrl || target.hostname || "",
+    },
+    browser: {
+      ...report.browser,
+      stops: (report.browser?.stops ?? []).map((stop) => ({
+        url: stop.url,
+        title: stop.title,
+        stepLabel: stop.stepLabel,
+        screenshotBase64: "",
+        textExcerpt: "",
+        outboundGithub: stop.outboundGithub,
+        outboundX: stop.outboundX,
+        outboundSolanaAddresses: stop.outboundSolanaAddresses,
+        outboundEvmAddresses: stop.outboundEvmAddresses,
+        networkHosts: stop.networkHosts,
+        xhrCount: stop.xhrCount,
+        loadTimeMs: stop.loadTimeMs,
+        hasPlaceholderCopy: stop.hasPlaceholderCopy,
+        statusCode: typeof stop.statusCode === "number" ? stop.statusCode : undefined,
+        ...(stop.interactiveProbes?.length
+          ? { interactiveProbes: publicInteractiveProbes(stop.interactiveProbes) }
+          : {}),
+      })),
+      navigationLog: publicBrowserNavigationLog(report.browser?.navigationLog),
+      inspectedApiPayloads: undefined,
+    },
+    xPost: report.xPost && { ...report.xPost, textContent: null },
+  }) as BuildCheckReport;
 }
 
 function serializeWithinSizeBudget(report: BuildCheckReport): string {
@@ -239,8 +378,10 @@ export function compactBuildCheckReportWithinBudget(
  * and Upstash Redis (when configured) so permalink URLs resolve across instances.
  */
 export async function saveBuildCheckReportPermalink(
-  report: BuildCheckReport
-): Promise<{ id: string; storedInRedis: boolean }> {
+  report: BuildCheckReport,
+  explicitCoverBase64?: string
+): Promise<{ id: string; storedInRedis: boolean; archived: boolean; seoPath: string }> {
+  if (report.shareable === false) throw new Error("Private BuildCheck reports cannot be published.");
   const id = report?.id?.trim();
   if (!isValidBuildCheckReportId(id)) {
     throw new Error("Invalid BuildCheck report ID.");
@@ -248,10 +389,27 @@ export async function saveBuildCheckReportPermalink(
 
   const cleanId = id.trim();
   const normalizedId = cleanId.toLowerCase();
-  const compact = compactBuildCheckReportForPermalink({
+  const rawCoverBase64 =
+    (typeof explicitCoverBase64 === "string" && explicitCoverBase64.length > 32
+      ? explicitCoverBase64
+      : undefined) ||
+    report.browser?.stops?.find(
+      (s) => typeof s.screenshotBase64 === "string" && s.screenshotBase64.length > 32
+    )?.screenshotBase64;
+
+  let compact = projectPublicBuildCheckReport({
     ...report,
     id: cleanId,
   });
+
+  const archiveResult = await archiveBuildCheckReport(compact, rawCoverBase64);
+  if (archiveResult.coverUrl) {
+    compact = {
+      ...compact,
+      coverScreenshotPath: archiveResult.coverUrl,
+    };
+  }
+  const seoPath = `/buildcheck/c/${encodeURIComponent(normalizedId)}/${encodeURIComponent(archiveResult.slug)}`;
 
   await setCachedEntry(
     BUILDCHECK_REPORT_NAMESPACE,
@@ -289,11 +447,13 @@ export async function saveBuildCheckReportPermalink(
     storedInRedis = false;
   }
 
-  return { id: normalizedId, storedInRedis };
+  if (storedInRedis) await recordTokenHistoryReference(compact, BUILDCHECK_REPORT_TTL_SEC);
+  return { id: normalizedId, storedInRedis, archived: archiveResult.archived, seoPath };
 }
 
 /**
- * Retrieves a persisted BuildCheck report by `report.id` from local cache or Upstash Redis.
+ * Retrieves a persisted BuildCheck report by `report.id` from local cache,
+ * Upstash Redis, or permanent SQLite archive (survives Redis 7-day TTL).
  */
 export async function getBuildCheckReportPermalink(
   rawId: string
@@ -306,7 +466,7 @@ export async function getBuildCheckReportPermalink(
     normalizedId
   );
   if (cached?.value) {
-    return cached.value;
+    return cached.value.shareable === false ? null : projectPublicBuildCheckReport(cached.value);
   }
 
   try {
@@ -314,26 +474,41 @@ export async function getBuildCheckReportPermalink(
       ["GET", redisReportKey(normalizedId)],
       3500
     );
-    if (!raw || typeof raw !== "string") return null;
-    const parsed = JSON.parse(raw) as Partial<BuildCheckReport>;
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      typeof parsed.id !== "string" ||
-      !parsed.target ||
-      typeof parsed.authenticityScore !== "number"
-    ) {
-      return null;
+    if (raw && typeof raw === "string") {
+      const parsed = JSON.parse(raw) as Partial<BuildCheckReport>;
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        typeof parsed.id === "string" &&
+        parsed.target &&
+        parsed.shareable !== false &&
+        typeof parsed.authenticityScore === "number"
+      ) {
+        const report = projectPublicBuildCheckReport(parsed as BuildCheckReport);
+        await setCachedEntry(
+          BUILDCHECK_REPORT_NAMESPACE,
+          normalizedId,
+          report,
+          BUILDCHECK_REPORT_TTL_MS
+        );
+        return report;
+      }
     }
-    const report = parsed as BuildCheckReport;
+  } catch {
+    // Fall through to permanent archive lookup
+  }
+
+  const archived = await getArchivedBuildCheckReport(normalizedId);
+  if (archived && archived.shareable !== false) {
+    const projected = projectPublicBuildCheckReport(archived);
     await setCachedEntry(
       BUILDCHECK_REPORT_NAMESPACE,
       normalizedId,
-      report,
+      projected,
       BUILDCHECK_REPORT_TTL_MS
     );
-    return report;
-  } catch {
-    return null;
+    return projected;
   }
+
+  return null;
 }

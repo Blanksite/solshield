@@ -11,6 +11,7 @@ import {
   wrapWalletStandardWallet,
 } from "./provider-wrapper";
 import type { ProviderProtectionStatus } from "./types";
+import { approvalFingerprint } from "./approval-receipts";
 
 (() => {
   const WIN = window as unknown as Record<string, unknown>;
@@ -19,19 +20,31 @@ import type { ProviderProtectionStatus } from "./types";
 
   // Snapshot native references at t0 before any page script executes
   const nativeDefineProperty = Object.defineProperty.bind(Object);
+  const hasOwn = Object.hasOwn;
   const nativeGetOwnPropertyDescriptor =
     Object.getOwnPropertyDescriptor.bind(Object);
   const nativePostMessage = window.postMessage.bind(window);
   const nativeAddEventListener = window.addEventListener.bind(window);
   const nativeDispatchEvent = window.dispatchEvent.bind(window);
+  const browserRuntime = globalThis.chrome?.runtime;
+  const sendToExtension = browserRuntime?.sendMessage?.bind(browserRuntime);
+  const NativePromise = Promise;
+  const schedule = window.setTimeout.bind(window);
+  const cancel = window.clearTimeout.bind(window);
+  const postPortMessage = Function.prototype.call.bind(MessagePort.prototype.postMessage) as
+    (port: MessagePort, message: unknown) => void;
 
   let bridgePort: MessagePort | null = null;
+  let extensionId: string | null = null;
   const queuedMessages: unknown[] = [];
   const pendingDecisions = new Map<
     string,
     { resolve: (decision: { allow: boolean; reason?: string }) => void }
   >();
-  let requestSeq = 0;
+  const requestUuid = crypto.randomUUID?.bind(crypto);
+  const remember = pendingDecisions.set.bind(pendingDecisions);
+  const lookup = pendingDecisions.get.bind(pendingDecisions);
+  const forget = pendingDecisions.delete.bind(pendingDecisions);
 
   const trackedStatus: ProviderProtectionStatus = {
     legacyProvidersWrapped: [],
@@ -43,7 +56,7 @@ import type { ProviderProtectionStatus } from "./types";
 
   function postToBridge(msg: unknown) {
     if (bridgePort) {
-      bridgePort.postMessage(msg);
+      postPortMessage(bridgePort, msg);
     } else {
       queuedMessages.push(msg);
     }
@@ -53,7 +66,7 @@ import type { ProviderProtectionStatus } from "./types";
     if (!bridgePort || queuedMessages.length === 0) return;
     while (queuedMessages.length > 0) {
       const next = queuedMessages.shift();
-      bridgePort.postMessage(next);
+      postPortMessage(bridgePort, next);
     }
   }
 
@@ -77,49 +90,52 @@ import type { ProviderProtectionStatus } from "./types";
     }
   }
 
-  function interceptRequest(input: {
+  async function interceptRequest(input: {
     walletName: string;
     walletMethod: ExtensionRequestKind;
     base64Transactions?: string[];
     evmRequest?: EvmRpcInspectionInput;
     signMessageBytesBase64?: string;
+    signMessageFormat?: "bytes" | "string";
     signMessagePreviewText?: string;
     signInInput?: SignInInspectionInput;
   }): Promise<{ allow: boolean; reason?: string }> {
-    const requestId = `solsh-${Date.now()}-${++requestSeq}`;
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        if (pendingDecisions.has(requestId)) {
-          pendingDecisions.delete(requestId);
-          resolve({
-            allow: false,
-            reason:
-              "SolShield Guard verification timed out waiting for user/extension response.",
-          });
-        }
+    if (!requestUuid || !sendToExtension) return { allow: false, reason: "SolShield could not connect to Chrome for this wallet review." };
+    const requestId = requestUuid();
+    const payload = { ...input, requestId, originUrl: window.location.href, hostname: window.location.hostname };
+    const fingerprint = await approvalFingerprint(payload);
+    return new NativePromise((resolve) => {
+      const timer = schedule(() => {
+        forget(requestId);
+        resolve({ allow: false, reason: "SolShield wallet review timed out." });
       }, 120000);
 
-      pendingDecisions.set(requestId, {
+      remember(requestId, {
         resolve: (res) => {
-          clearTimeout(timer);
-          resolve(res);
+          if (!res.allow || !extensionId) {
+            cancel(timer);
+            resolve({ allow: false, reason: res.reason });
+            return;
+          }
+          // Only Chrome's direct response may release this reviewed request.
+          // A message on the page bridge is merely a notification to check.
+          try {
+            sendToExtension(extensionId, { type: "SOLSHIELD_VERIFY_APPROVAL", requestId, fingerprint }, (reply) => {
+              cancel(timer);
+              const verified = !browserRuntime.lastError && !!reply && typeof reply === "object" &&
+                hasOwn(reply, "verified") && (reply as { verified?: boolean }).verified === true;
+              resolve({ allow: verified, reason: verified ? undefined : "Chrome could not verify this review. Submit the request again." });
+            });
+          } catch {
+            cancel(timer);
+            resolve({ allow: false, reason: "The extension could not verify this review." });
+          }
         },
       });
 
       postToBridge({
         type: "SOLSHIELD_INTERCEPT_REQUEST",
-        payload: {
-          requestId,
-          walletName: input.walletName,
-          walletMethod: input.walletMethod,
-          originUrl: window.location.href,
-          hostname: window.location.hostname,
-          base64Transactions: input.base64Transactions,
-          evmRequest: input.evmRequest,
-          signMessageBytesBase64: input.signMessageBytesBase64,
-          signMessagePreviewText: input.signMessagePreviewText,
-          signInInput: input.signInInput,
-        },
+        payload,
       });
     });
   }
@@ -129,30 +145,34 @@ import type { ProviderProtectionStatus } from "./types";
     port.onmessage = (event: MessageEvent) => {
       const data = event.data;
       if (!data || typeof data !== "object") return;
-      if (data.type === "SOLSHIELD_INTERCEPT_DECISION") {
-        const entry = pendingDecisions.get(data.requestId);
+      if (event.isTrusted && hasOwn(data, "type") && data.type === "SOLSHIELD_INTERCEPT_DECISION" &&
+          hasOwn(data, "requestId") && typeof data.requestId === "string" && hasOwn(data, "allow")) {
+        const entry = lookup(data.requestId);
         if (entry) {
-          pendingDecisions.delete(data.requestId);
+          forget(data.requestId);
           entry.resolve({
-            allow: Boolean(data.allow),
+            allow: data.allow === true,
             reason: data.errorMessage || data.verdict?.headline,
           });
         }
       }
     };
-    port.postMessage({ type: "SOLSHIELD_PORT_ACK" });
+    postPortMessage(port, { type: "SOLSHIELD_PORT_ACK" });
     flushQueuedToBridge();
     emitStatus();
   }
 
   nativeAddEventListener("message", (event: MessageEvent) => {
-    if (event.source !== window) return;
+    if (!event.isTrusted || event.source !== window) return;
     if (
-      event.data &&
+      event.data && typeof event.data === "object" && hasOwn(event.data, "source") && hasOwn(event.data, "extensionId") &&
       event.data.source === "SOLSHIELD_PORT_INIT" &&
       event.ports?.[0] &&
-      !bridgePort
+      !bridgePort &&
+      (event.data.extensionId === "dkddplibjobnngcgdhiglallpgclfhih" ||
+        event.data.extensionId === "lfcjpkkgdfhbacffgcckppjfjlkefkip")
     ) {
+      extensionId = event.data.extensionId;
       attachBridgePort(event.ports[0]);
     }
   });

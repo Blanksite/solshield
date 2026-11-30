@@ -12,5 +12,6 @@ extension/dist
 extension/dist-test-dapp
 worker/data
 worker/out
+scratch
 *.tsbuildinfo
 *.log

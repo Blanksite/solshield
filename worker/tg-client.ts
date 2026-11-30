@@ -1,5 +1,7 @@
+import { holderMetricText } from "../src/lib/holder-concentration";
 import { extractEntitiesFromText, parseBuildCheckInput } from "../src/lib/buildcheck/input-parser";
 import type { BuildCheckReport } from "../src/lib/buildcheck/types";
+import { isEvmChainEvidence, summarizeBuildCheckEvidence } from "../src/lib/buildcheck/evidence";
 import { isValidWatchedChain, type WatchWalletChain } from "../src/lib/wallet-watch-client";
 import { formatTokenIdentityLabel } from "./x-client";
 
@@ -540,9 +542,9 @@ export function formatTelegramAuditCaption(
   const tokenIdentity = formatTokenIdentityLabel(report, 34);
   let targetBlock = "";
   if (report.target.mintAddress) {
-    const titlePart = tokenIdentity
-      ? `🪙 <b>${escapeTgHtml(tokenIdentity)}</b>\n`
-      : "🪙 <b>Solana Token Audit</b>\n";
+    const isEvm = report.chain ? isEvmChainEvidence(report.chain) : report.target.kind === "evm_contract";
+    const title = tokenIdentity ?? (isEvm ? "EVM Token Audit" : "Solana Token Audit");
+    const titlePart = `🪙 <b>${escapeTgHtml(title)}</b>\n`;
     targetBlock = `${titlePart}<code>${escapeTgHtml(report.target.mintAddress)}</code>`;
   } else if (report.target.githubOwnerRepo) {
     targetBlock = `💻 <b>${escapeTgHtml(report.target.githubOwnerRepo)}</b>`;
@@ -579,14 +581,14 @@ export function formatTelegramAuditCaption(
     const liq = formatCompactUsd(market?.liquidityUsd ?? report.chain?.dexPair?.liquidityUsd);
     if (mc) chainStats.push(`MC ${mc}`);
     if (liq) chainStats.push(`Liq ${liq}`);
-    if (tokenReport) {
+    if (tokenReport && report.chain && !isEvmChainEvidence(report.chain)) {
       chainStats.push(
-        tokenReport.mintAuthority === null ? "Mint Revoked" : "Mint Active ⚠️"
+        tokenReport.mintAuthority === null ? "Mint Revoked" : tokenReport.verifiedAsset ? "Issuer mint authority" : "Mint Active ⚠️"
       );
       chainStats.push(
-        tokenReport.freezeAuthority === null ? "Freeze Revoked" : "Freeze Active ⚠️"
+        tokenReport.freezeAuthority === null ? "Freeze Revoked" : tokenReport.verifiedAsset ? "Issuer freeze authority" : "Freeze Active ⚠️"
       );
-      chainStats.push(`Top5 ${tokenReport.top5Pct.toFixed(1)}%`);
+      chainStats.push(holderMetricText(tokenReport));
     }
     if (holders?.distribution && holders.distribution.devPct > 0) {
       chainStats.push(`Dev ${holders.distribution.devPct.toFixed(1)}%`);
@@ -615,9 +617,13 @@ export function formatTelegramAuditCaption(
       ? `🛡 <i>Venice AI Zero-Retention · ${escapeTgHtml(cleanDomain)}</i>`
       : `🛡 <i>Deterministic Forensics · ${escapeTgHtml(cleanDomain)}</i>`;
 
+  const evidence = summarizeBuildCheckEvidence(report);
+  const integrityLine = `${verdictBadge} · Build Integrity <b>${report.authenticityScore}/100</b>`;
+  const evidenceLine = `Token Risk <b>${escapeTgHtml(evidence.tokenRiskLabel)}</b> · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})`;
   const headerSections = [
-    `${verdictBadge} · <b>${report.authenticityScore}/100</b>`,
+    integrityLine,
     targetBlock,
+    evidenceLine,
     scoresLine,
     onChainLine,
     `<i>${escapeTgHtml(truncateLine(report.headline, 140))}</i>`,
@@ -644,8 +650,9 @@ export function formatTelegramAuditCaption(
 
   // Compact header fallback keeping valid closed HTML tags (never slice mid-tag)
   const minimalSections = [
-    `${verdictBadge} · <b>${report.authenticityScore}/100</b>`,
+    integrityLine,
     targetBlock,
+    evidenceLine,
     scoresLine,
   ];
   const minimalCandidate = `${minimalSections.join("\n")}\n\n${footerLine}`;

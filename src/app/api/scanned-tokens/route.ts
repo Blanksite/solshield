@@ -4,6 +4,7 @@ import { corsJson, corsOptionsResponse } from "../../../lib/cors";
 import {
   normalizeScannedTokenProgram,
   type ScannedTokenBuildVerdict,
+  type ScannedTokenBuildEvidence,
   type ScannedTokenSummary,
   type TokenCheckCheckpoint,
 } from "../../../lib/scanned-token-types";
@@ -21,6 +22,16 @@ const VALID_BUILD_VERDICTS = new Set([
   "UNPROVEN_HYPE",
   "HIGH_FABRICATION_RISK",
 ]);
+
+function parseBuildEvidence(raw: unknown): ScannedTokenBuildEvidence | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const { observed, browserLabel, tokenRiskLabel } = raw as Record<string, unknown>;
+  if (typeof observed !== "number" || !Number.isInteger(observed) || observed < 0 || observed > 4) return undefined;
+  if (browserLabel !== "Chromium" && browserLabel !== "HTML only" && browserLabel !== "Blocked" && browserLabel !== "Unavailable") return undefined;
+  if (tokenRiskLabel !== "Unverified" && tokenRiskLabel !== "Low detected risk" &&
+      tokenRiskLabel !== "Caution" && tokenRiskLabel !== "Critical" && tokenRiskLabel !== "N/A") return undefined;
+  return { observed, browserLabel, tokenRiskLabel };
+}
 
 function optPositiveNum(raw: unknown): number | null {
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return null;
@@ -126,6 +137,7 @@ function parseSummaryPayload(raw: unknown): ScannedTokenSummary | null {
     VALID_BUILD_VERDICTS.has(candidate.buildVerdict)
       ? (candidate.buildVerdict as ScannedTokenBuildVerdict)
       : null;
+  const buildEvidence = buildCheckId ? parseBuildEvidence(candidate.buildEvidence) : undefined;
   const priceUsd = optPositiveNum(candidate.priceUsd);
   const marketCapUsd = optPositiveNum(candidate.marketCapUsd);
   const liquidityUsd = optNonNegNum(candidate.liquidityUsd);
@@ -164,6 +176,7 @@ function parseSummaryPayload(raw: unknown): ScannedTokenSummary | null {
     ...(buildCheckId ? { buildCheckId } : {}),
     ...(buildScore !== null ? { buildScore } : {}),
     ...(buildVerdict ? { buildVerdict } : {}),
+    ...(buildEvidence ? { buildEvidence } : {}),
     ...(priceUsd !== null ? { priceUsd } : {}),
     ...(marketCapUsd !== null ? { marketCapUsd } : {}),
     ...(liquidityUsd !== null ? { liquidityUsd } : {}),

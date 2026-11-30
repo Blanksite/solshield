@@ -1,5 +1,7 @@
 "use client";
 
+import { formatHolderPercentage, holderMetric, holderMetricText } from "../../lib/holder-concentration";
+import { assessmentLabel, caSource, caSourceUrl, claimSummary, primaryClaim, reportVerdictSlug, stakingDepositAmount } from "../../lib/buildcheck/report-presentation";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
@@ -23,6 +25,7 @@ import {
   Layers,
   Link2,
   Loader2,
+  MessageSquare,
   Monitor,
   Network,
   Radio,
@@ -65,7 +68,9 @@ import {
   saveLocalScannedToken,
   type ScannedTokenSummary,
 } from "@/lib/scanned-token-types";
+import { AskBuildCheckPanel } from "./AskBuildCheckPanel";
 import { AuditLedgerSection } from "./AuditLedgerSection";
+import { BrowserInvestigationLog } from "./BrowserInvestigationLog";
 import { ClaimsReceiptsPanel } from "./ClaimsReceiptsPanel";
 import { DevHistoryPanel } from "./DevHistoryPanel";
 import { generateBuildCheckEvidencePng } from "./evidence-card-canvas";
@@ -78,7 +83,10 @@ import { ShieldedSwapPanel } from "./ShieldedSwapPanel";
 import { SniperCabalGraph } from "./SniperCabalGraph";
 import { TradingViewTokenChart } from "./TradingViewTokenChart";
 import { WalletsToWatchPanel } from "./WalletsToWatchPanel";
+import { WhoIsSellingPanel } from "./WhoIsSellingPanel";
 import { WarRoomDualAxisStrip } from "./WarRoomDualAxisStrip";
+import { stakingUsageLabel, summarizeBuildCheckEvidence } from "@/lib/buildcheck/evidence";
+import { identifyReportToken } from "@/lib/buildcheck/report-token";
 import {
   readLocalWatchedWallets,
   WATCHLIST_CHANGED_EVENT,
@@ -231,7 +239,7 @@ function buildLogsFromReport(
   entries.push({
     id: `perm_verdict_${entries.length}`,
     elapsedMs: report.elapsedMs || 0,
-    title: `${report.verdict} (${report.authenticityScore}/100)`,
+    title: `${assessmentLabel(report) ?? report.verdict} (${report.authenticityScore}/100)`,
     detail: report.headline,
     phase: "done",
   });
@@ -271,6 +279,7 @@ export default function BuildCheckWorkbench({
     buildCollectorsFromReport(initialReport)
   );
   const [report, setReport] = useState<BuildCheckReport | null>(initialReport);
+  const evidenceSummary = report ? summarizeBuildCheckEvidence(report) : null;
 
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -281,7 +290,7 @@ export default function BuildCheckWorkbench({
   const [showResultLedger, setShowResultLedger] = useState(false);
   const [watchedCount, setWatchedCount] = useState(0);
   const [forensicTab, setForensicTab] = useState<
-    "proof" | "mindshare" | "robinhood" | "holders" | "wallets" | "autopsy" | "dev" | "browser" | "telemetry"
+    "proof" | "ask" | "mindshare" | "robinhood" | "holders" | "wallets" | "autopsy" | "dev" | "browser" | "telemetry"
   >("proof");
   const [isScanningMindshare, setIsScanningMindshare] = useState(false);
   const [mindshareScanError, setMindshareScanError] = useState<string | null>(null);
@@ -304,10 +313,10 @@ export default function BuildCheckWorkbench({
       let veniceKey = veniceApiKey.trim();
       if (!veniceKey) {
         try {
-          const stored = localStorage.getItem("solshield_venice_key");
+          const stored = sessionStorage.getItem("solshield_venice_key");
           if (stored) veniceKey = stored.trim();
         } catch {
-          // Ignore localStorage errors
+          // Ignore session storage errors
         }
       }
 
@@ -385,6 +394,9 @@ export default function BuildCheckWorkbench({
     if (typeof window === "undefined" || !reportId) return;
     try {
       const url = new URL(window.location.href);
+      if (url.pathname.toLowerCase().startsWith(`/buildcheck/c/${reportId.toLowerCase()}`)) {
+        return;
+      }
       url.searchParams.delete("target");
       url.searchParams.set("report", reportId);
       window.history.replaceState(null, "", `${url.pathname}${url.search}`);
@@ -692,11 +704,13 @@ export default function BuildCheckWorkbench({
           } else if (event.type === "verdict") {
             setReport(event.report);
             setShowResultLedger(false);
-            syncUrlWithReportId(event.report.id);
-            void import("@/lib/buildcheck/local-report-cache").then((m) =>
-              m.saveLocalBuildCheckReport(event.report)
-            );
-            if (event.report.chain?.tokenReport) {
+            if (event.report.shareable !== false) {
+              syncUrlWithReportId(event.report.id);
+              void import("@/lib/buildcheck/local-report-cache").then((m) =>
+                m.saveLocalBuildCheckReport(event.report)
+              );
+            }
+            if (event.report.shareable !== false && event.report.chain?.tokenReport) {
               saveLocalScannedToken(
                 event.report.chain.tokenReport,
                 "buildcheck",
@@ -781,12 +795,13 @@ export default function BuildCheckWorkbench({
   }
 
   async function handleCopyShareLink() {
-    if (!report) return;
+    if (!report || report.shareable === false) return;
     const shareOrigin =
       typeof window !== "undefined"
         ? window.location.origin
         : "https://sol-shield.xyz";
-    const shareUrl = `${shareOrigin}/buildcheck?report=${encodeURIComponent(report.id)}`;
+    const slug = reportVerdictSlug(report);
+    const shareUrl = `${shareOrigin}/buildcheck/c/${encodeURIComponent(report.id.toLowerCase())}/${encodeURIComponent(slug)}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedShareLink(true);
@@ -830,7 +845,21 @@ export default function BuildCheckWorkbench({
       (t) => !t.err && t.action === "burn"
     ).length ?? 0;
 
-  const verdictStyle =
+  const reading = report && assessmentLabel(report);
+  const historyAvailable = report && identifyReportToken(report);
+  const previousHolderScan = matchedDirectoryEntry?.scoreHistory?.filter(point =>
+    report && point.reportId && point.reportId !== report.id && Date.parse(point.scannedAt) < Date.parse(report.createdAt)
+  ).sort((a,b) => Date.parse(b.scannedAt) - Date.parse(a.scannedAt))[0]?.reportId;
+  const featuredClaim = report && primaryClaim(report);
+  const contractSource = report && caSource(report);
+  const sourceLink = report && caSourceUrl(report);
+  const verdictStyle = reading === "Insufficient evidence"
+    ? { badge: "bg-slate-500/15 text-slate-200 border-slate-500/40", scoreText: "text-slate-200",
+        barColor: "bg-slate-400", label: reading, Icon: AlertTriangle }
+    : reading === "Claim contradicted"
+    ? { badge: "bg-red-500/15 text-red-300 border-red-500/45", scoreText: "text-red-400",
+        barColor: "bg-red-400", label: reading, Icon: ShieldAlert }
+    :
     report?.verdict === "VERIFIED_BUILD"
       ? {
           badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
@@ -844,7 +873,7 @@ export default function BuildCheckWorkbench({
             badge: "bg-amber-500/15 text-amber-300 border-amber-500/40",
             scoreText: "text-amber-300",
             barColor: "bg-amber-400",
-            label: "Mixed / Unproven Hype",
+            label: "Build Unverified",
             Icon: AlertTriangle,
           }
         : {
@@ -903,6 +932,28 @@ export default function BuildCheckWorkbench({
             alt={`Live browser observation of ${activeFrame.url}`}
             className="w-full h-full object-contain rb-fade-up"
           />
+        ) : !isRunning && report && report.coverScreenshotPath ? (
+          <div className="w-full h-full relative group">
+            <img
+              src={report.coverScreenshotPath}
+              alt={`Archived capture of ${report.browser?.stops?.[0]?.url || report.id}`}
+              className="w-full h-full object-contain"
+            />
+            <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
+              <span className="px-2.5 py-1 rounded-md bg-black/75 backdrop-blur border border-[#2934FF]/40 text-[11px] font-mono text-[#93C5FD]">
+                Archived Capture · {report.id}
+              </span>
+              <button
+                type="button"
+                onClick={() => runCheck(report.target.rawInput, { forceRefresh: true })}
+                disabled={isRunning}
+                className="pointer-events-auto px-2.5 py-1 rounded-md bg-black/75 hover:bg-black/90 border border-white/20 text-[11px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Re-run Live</span>
+              </button>
+            </div>
+          </div>
         ) : !isRunning && report ? (
           <div className="p-6 w-full h-full flex flex-col justify-between gap-4 overflow-y-auto">
             <div className="space-y-2">
@@ -917,7 +968,7 @@ export default function BuildCheckWorkbench({
                   className="px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[11px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <RefreshCw className="w-3 h-3" />
-                  <span>Load Live Browser Captures</span>
+                  <span>Run a fresh browser check</span>
                 </button>
               </div>
               <p className="text-xs text-slate-400">
@@ -1235,6 +1286,20 @@ export default function BuildCheckWorkbench({
             <span>Rug Autopsy</span>
           </button>
 
+          <button
+            type="button"
+            data-testid="tab-ask-buildcheck"
+            onClick={() => setForensicTab("ask")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              forensicTab === "ask"
+                ? "bg-[#2934FF]/22 text-white border border-[#2934FF]/50"
+                : "text-slate-400 hover:text-white border border-transparent hover:bg-white/[0.04]"
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-[#84A7FF]" />
+            <span>Ask BuildCheck</span>
+          </button>
+
           {report.chain?.deep?.devHistory && (
             <button
               type="button"
@@ -1255,7 +1320,7 @@ export default function BuildCheckWorkbench({
             </button>
           )}
 
-          {isTokenReport && frames.length > 0 && (
+          {(report.browser.stops.length > 0 || (report.browser.navigationLog?.length ?? 0) > 0) && (
             <button
               type="button"
               onClick={() => setForensicTab("browser")}
@@ -1266,7 +1331,7 @@ export default function BuildCheckWorkbench({
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
-              <span>Browser Captures ({frames.length})</span>
+              <span>Browser Investigation</span>
             </button>
           )}
 
@@ -1349,16 +1414,27 @@ export default function BuildCheckWorkbench({
           </div>
         )}
 
-        {forensicTab === "browser" && isTokenReport && (
-          <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {renderBrowserStageCard("lg:col-span-7")}
-            {renderAgentFeedCard("lg:col-span-5")}
+        {forensicTab === "browser" && (
+          <div className="divide-y divide-white/10">
+            <BrowserInvestigationLog browser={report.browser} />
+            {activeFrame && (
+              <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {renderBrowserStageCard("lg:col-span-7")}
+                {renderAgentFeedCard("lg:col-span-5")}
+              </div>
+            )}
           </div>
         )}
 
         {forensicTab === "autopsy" && (
           <div className="p-5">
             <RugAutopsyPanel report={report} />
+          </div>
+        )}
+
+        {forensicTab === "ask" && (
+          <div className="p-5">
+            <AskBuildCheckPanel report={report} veniceApiKey={veniceApiKey} />
           </div>
         )}
 
@@ -1603,18 +1679,41 @@ export default function BuildCheckWorkbench({
                     : "Mint"}
                   : {report.chain.mintAddress}
                 </div>
+                {contractSource && <div>{sourceLink ? <a href={sourceLink} target="_blank" rel="noopener noreferrer" className="text-blue-300 underline">{contractSource}</a> : contractSource}</div>}
                 {report.chain.tokenReport && (
                   <>
                     <div>
                       Program: {report.chain.tokenReport.tokenProgram} · Symbol:{" "}
                       {report.chain.tokenReport.symbol || "N/A"}
                     </div>
+                    {report.chain.chainFamily !== "evm" && !report.chain.mintAddress.startsWith("0x") && (
+                      <div>
+                        MintAuth: {report.chain.tokenReport.mintAuthority || "Revoked"} ·
+                        FreezeAuth: {report.chain.tokenReport.freezeAuthority || "Revoked"}
+                      </div>
+                    )}
                     <div>
-                      MintAuth: {report.chain.tokenReport.mintAuthority || "Revoked"} ·
-                      FreezeAuth: {report.chain.tokenReport.freezeAuthority || "Revoked"}
-                    </div>
-                    <div>
-                      Top-5 Supply: {report.chain.tokenReport.top5Pct.toFixed(2)}%
+                      {holderMetricText(report.chain.tokenReport)} · {holderMetricText(report.chain.tokenReport, 10)}
+                      <br />{holderMetric(report.chain.tokenReport).detail}
+                      {report.chain.tokenReport.holderSnapshot && (
+                        <>
+                          <br />{report.chain.tokenReport.holderSnapshot.sampledAccounts} token accounts sampled
+                          {" · "}{report.chain.tokenReport.holderSnapshot.block != null ? `RPC block ${report.chain.tokenReport.holderSnapshot.block}`
+                            : report.chain.tokenReport.holderSnapshot.source === "indexer" ? "Indexer, slot unavailable"
+                            : `RPC${report.chain.tokenReport.holderSnapshot.slot === null ? ", slot unavailable" : " slot " + report.chain.tokenReport.holderSnapshot.slot}`}
+                          {report.chain.tokenReport.holderSnapshot.excluded.length > 0 && (
+                            <details className="mt-2">
+                              <summary className="cursor-pointer">Accounts excluded from holder ranks</summary>
+                              <ul className="space-y-1 mt-2">{report.chain.tokenReport.holderSnapshot.excluded.map(row =>
+                                <li key={row.address} className="break-all">{row.protocol ?? row.kind} · {formatHolderPercentage(row.pctOfSupply)} · {row.address}</li>)}</ul>
+                            </details>
+                          )}
+                          {report.chain.tokenReport.holderSnapshot.sampledAccounts > 0 && (
+                            <> · Before exclusions, top 5 accounts held {formatHolderPercentage(report.chain.tokenReport.holderSnapshot.rawTop5Pct)}
+                              {" and top 10 held "}{formatHolderPercentage(report.chain.tokenReport.holderSnapshot.rawTop10Pct)} of total supply.</>
+                          )}
+                        </>
+                      )}
                     </div>
                   </>
                 )}
@@ -1767,6 +1866,28 @@ export default function BuildCheckWorkbench({
                   {enableBrowser ? "Live Browser: On" : "API Only Mode"}
                 </span>
               </button>
+
+              <Link
+                href="/buildcheck/feed"
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+              >
+                <Layers className="w-3.5 h-3.5 text-[#84A7FF]" />
+                <span>Feed</span>
+              </Link>
+              <Link
+                href="/buildcheck/pulse"
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+              >
+                <Radio className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Pulse</span>
+              </Link>
+              <Link
+                href="/buildcheck/deployers"
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+              >
+                <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
+                <span>Deployers</span>
+              </Link>
 
               <button
                 type="button"
@@ -1960,6 +2081,11 @@ export default function BuildCheckWorkbench({
 
           {/* MODE 1 IDLE LANDING CAPABILITIES (Replaces giant empty Waiting box) */}
           {!isRunning && !report && (
+            <Link href="/buildcheck/compare?example=shield" className="inline-flex items-center gap-1 text-sm text-blue-300 hover:underline">
+              Compare holder snapshots · $SHIELD example <ExternalLink size={14}/>
+            </Link>
+          )}
+          {!isRunning && !report && (
             <section className="rounded-xl border border-white/[0.08] bg-[#0D1017] divide-y md:divide-y-0 md:divide-x divide-white/[0.07] grid grid-cols-1 md:grid-cols-3">
               <div className="p-5 space-y-2">
                 <div className="inline-flex items-center gap-2 text-xs font-medium text-[#93C5FD]">
@@ -2070,6 +2196,20 @@ export default function BuildCheckWorkbench({
                               )}
                             </button>
 
+                            {historyAvailable && (
+                              <Link href={"/buildcheck/history?report=" + encodeURIComponent(report.id)}
+                                className="text-blue-300 underline underline-offset-2">
+                                Scan history
+                              </Link>
+                            )}
+
+                            {report.shareable !== false && report.chain.tokenReport && (
+                              <Link href={"/buildcheck/compare?to=" + encodeURIComponent(report.id) +
+                                (previousHolderScan ? "&from=" + encodeURIComponent(previousHolderScan) : "")}
+                                className="text-blue-300 underline underline-offset-2">
+                                Compare holder snapshots
+                              </Link>
+                            )}
                             {websiteLink && (
                               <a
                                 href={websiteLink}
@@ -2189,11 +2329,29 @@ export default function BuildCheckWorkbench({
                           {report.headline}
                         </h3>
                         <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                          {report.executiveSummary}
+                          {featuredClaim ? claimSummary(featuredClaim) : report.executiveSummary}
                         </p>
+                        {featuredClaim && <div className="text-xs text-slate-400">{featuredClaim.claim} · {featuredClaim.status} · {featuredClaim.source?.label}</div>}
+                        {report.claimReceipt && <a className="text-xs text-blue-300 underline" target="_blank" rel="noopener noreferrer"
+                          href={"https://solscan.io/tx/" + encodeURIComponent(report.claimReceipt.signature)}>
+                          View project-linked transaction · slot {report.claimReceipt.slot}
+                        </a>}
+                        {evidenceSummary && (
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
+                            <span><strong>Token Risk</strong> {evidenceSummary.tokenRiskLabel}</span>
+                            <span><strong>Evidence Coverage</strong> {evidenceSummary.observed}/4 · {evidenceSummary.browserLabel}</span>
+                            {evidenceSummary.missing.length > 0 && (
+                              <span className="basis-full text-slate-400">Missing: {evidenceSummary.missing.join(", ")}</span>
+                            )}
+                            {!report.evidenceVersion && (
+                              <span className="basis-full text-slate-400">Saved report from an earlier scoring version.</span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-col sm:items-end gap-3 shrink-0">
+                        <span className="text-xs font-medium text-slate-300">Build Integrity</span>
                         <div className="flex items-baseline gap-1.5">
                           <CountUp
                             to={report.authenticityScore}
@@ -2240,6 +2398,8 @@ export default function BuildCheckWorkbench({
                           <button
                             type="button"
                             onClick={handleCopyShareLink}
+                            disabled={report.shareable === false}
+                            title={report.shareable === false ? "Private scan" : undefined}
                             className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/12 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
                             {copiedShareLink ? (
@@ -2250,7 +2410,7 @@ export default function BuildCheckWorkbench({
                             ) : (
                               <>
                                 <Link2 className="w-3.5 h-3.5" />
-                                <span>Copy Share Link</span>
+                                <span>{report.shareable === false ? "Private scan" : "Copy Share Link"}</span>
                               </>
                             )}
                           </button>
@@ -2287,6 +2447,42 @@ export default function BuildCheckWorkbench({
 
                   {/* Dual-Axis Forensic Profile + Deployer Track Record */}
                   <WarRoomDualAxisStrip report={report} />
+
+                  {report.stakingUsage && (
+                    <section aria-label="Solana staking evidence" className="border-y border-white/10 bg-[#0e1220] px-5 py-5 sm:px-7">
+                      <p className="font-mono text-xs uppercase tracking-wider text-slate-400">Solana mainnet · Staking evidence</p>
+                      <h3 className="mt-2 text-lg font-semibold text-white">{stakingUsageLabel(report.stakingUsage)}</h3>
+                      <p className="mt-1 text-sm text-slate-300">{report.stakingUsage.detail}</p>
+                      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400">
+                        <span>Transactions inspected · {report.stakingUsage.inspected}</span>
+                        {report.stakingUsage.checkedAt && <span>Checked · {report.stakingUsage.checkedAt}</span>}
+                        {report.stakingUsage.receipt?.amountRaw && (
+                          <span>Amount deposited · {stakingDepositAmount(report.stakingUsage.receipt)}</span>
+                        )}
+                        {report.stakingUsage.receipt?.blockTime && (
+                          <span>Deposit time · {new Date(report.stakingUsage.receipt.blockTime * 1000).toUTCString()}</span>
+                        )}
+                        {report.stakingUsage.receipt?.sourceAccount && (
+                          <a className="text-sky-300 underline" target="_blank" rel="noopener noreferrer"
+                            href={"https://solscan.io/account/" + encodeURIComponent(report.stakingUsage.receipt.sourceAccount)}>Source token account</a>
+                        )}
+                        {report.stakingUsage.receipt?.vaultAccount && (
+                          <a className="text-sky-300 underline" target="_blank" rel="noopener noreferrer"
+                            href={"https://solscan.io/account/" + encodeURIComponent(report.stakingUsage.receipt.vaultAccount)}>Receiving vault account</a>
+                        )}
+                        {report.stakingUsage.receipt && (
+                          <a className="text-sky-300 underline" target="_blank" rel="noopener noreferrer"
+                            href={"https://solscan.io/tx/" + encodeURIComponent(report.stakingUsage.receipt.signature)}>
+                            View finalized transaction · slot {report.stakingUsage.receipt.slot.toLocaleString("en-US")}
+                          </a>
+                        )}
+                        {report.stakingUsage.programId && (
+                          <a className="text-sky-300 underline" target="_blank" rel="noopener noreferrer"
+                            href={"https://explorer.solana.com/address/" + encodeURIComponent(report.stakingUsage.programId)}>View staking program</a>
+                        )}
+                      </div>
+                    </section>
+                  )}
 
                   {/* 4/5 Pillar Scores Strip */}
                   <div
@@ -2517,6 +2713,9 @@ export default function BuildCheckWorkbench({
 
               {/* SolShield Proof Dispatch — Original Structured Narrative & Forensic Balance Sheet */}
               <ProofDispatchCard report={report} />
+              {report.chain?.chainFamily === "solana" && report.chain.deep?.selling && (
+                <WhoIsSellingPanel sample={report.chain.deep.selling} symbol={tokenSymbol || undefined} />
+              )}
 
               {/* RESULT BODY — Asymmetric War-Room for Tokens vs Clean Observation+Proof for Repos/Sites */}
               {isTokenReport && report.chain ? (
@@ -2698,11 +2897,9 @@ export default function BuildCheckWorkbench({
                           </>
                         )}
                         <div className="py-2.5 flex items-center justify-between gap-2">
-                          <span className="text-slate-400">Top-5 Holders</span>
+                          <span className="text-slate-400">{holderMetric(report.chain.tokenReport).label}</span>
                           <span className="font-mono tabular-nums text-white">
-                            {report.chain.tokenReport
-                              ? `${report.chain.tokenReport.top5Pct.toFixed(1)}%`
-                              : "—"}
+                            {formatHolderPercentage(holderMetric(report.chain.tokenReport).pct)}
                           </span>
                         </div>
                         {report.chain.deep?.devHistory.devAddress && (

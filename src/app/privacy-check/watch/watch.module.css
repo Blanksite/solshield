@@ -1,0 +1,150 @@
+.page {
+  background: radial-gradient(ellipse at 15% 0%, #111932 0, transparent 45rem), #090d17;
+}
+
+.brands { display: flex; align-items: center; gap: clamp(10px, 1.5vw, 18px); }
+.divider { height: 19px; width: 1px; background: #41495c; transform: rotate(16deg); }
+.helius { min-height: 44px; }
+.helius img { display: block; width: clamp(70px, 8vw, 95px); height: auto; }
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(250px, 24vw, 322px);
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background:
+    linear-gradient(105deg, #101935 0%, #151a38 41%, #291a28 72%, #3b1c19 100%) padding-box,
+    linear-gradient(108deg, #404f8b, #38334a 52%, #854730) border-box;
+}
+
+.art {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 58%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 86% 68%, #9c361e 0%, #56231e 25%, transparent 62%),
+    radial-gradient(ellipse at 34% 68%, #373e96, #171b38 56%, #24171e 92%);
+  mask-image: linear-gradient(to right, transparent, #000 15%);
+}
+.art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, #0e12234a, transparent 18%, transparent 90%, #0e12232e);
+}
+.statue {
+  position: absolute;
+  width: 93%;
+  height: 120%;
+  left: -13%;
+  top: -4%;
+  object-fit: cover;
+  object-position: center 33%;
+  mask-image: linear-gradient(to right, transparent, #000 21%, #000 65%, transparent 97%);
+}
+.ring {
+  position: absolute;
+  width: 74%;
+  max-width: none;
+  height: auto;
+  top: 49%;
+  right: -7%;
+  transform: translateY(-50%) rotate(-12deg);
+  filter: saturate(1.35) hue-rotate(-10deg);
+}
+
+.copy {
+  padding: clamp(30px, 4.7vw, 60px);
+  width: 55%;
+}
+.copy .eyebrow {
+  color: #f7bd9e;
+  font: 650 .72rem/1.6 ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: .11em;
+}
+.eyebrow span { color: #a6aeda; padding-inline: .28em; }
+.copy h1 {
+  color: #fbf9f7;
+  font-size: clamp(3rem, 5.9vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -.055em;
+  font-weight: 650;
+  margin: 12px 0 14px;
+}
+.copy p:last-child { max-width: 420px; color: #d5ddf0; line-height: 1.55; }
+
+.page .wallet, .page .alerts, .page .activity {
+  background: var(--panel-bg) padding-box, var(--panel-edge) border-box;
+  border-color: transparent;
+}
+.wallet {
+  --panel-bg: linear-gradient(140deg, #151d33, #101522 64%);
+  --panel-edge: linear-gradient(140deg, #5163a2, #303a51 50%);
+  --icon-color: #a1b5ff;
+  --icon-bg: #222e50;
+}
+.alerts {
+  --panel-bg: linear-gradient(150deg, #231a22, #121622 72%);
+  --panel-edge: linear-gradient(150deg, #73503e, #343745 56%);
+  --icon-color: #ffac7f;
+  --icon-bg: #382726;
+}
+.activity {
+  --panel-bg: linear-gradient(145deg, #1d1a2a, #101522 70%);
+  --panel-edge: linear-gradient(140deg, #594457, #303a51 58%);
+  --icon-color: #f2a3a0;
+  --icon-bg: #352331;
+}
+.page .heading { display: flex; align-items: center; gap: 11px; }
+.heading > svg {
+  box-sizing: content-box;
+  flex-shrink: 0;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--icon-bg);
+  color: var(--icon-color);
+}
+.page .start {
+  background: #465bb4;
+  border: 1px solid #778be4;
+  color: #fff;
+}
+.page .start:enabled:hover { background: #5168c6; }
+.page .start:disabled {
+  background: #222d4b;
+  border-color: #364567;
+  color: #a5b2d1;
+  opacity: 1;
+}
+
+@media (min-width: 621px) and (max-width: 850px) {
+  .copy { width: 58%; padding: 32px; }
+  .art { width: 50%; }
+}
+
+@media (max-width: 620px) {
+  .hero { display: block; }
+  .art {
+    width: 100%;
+    height: 136px;
+    mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  }
+  .statue { width: 78%; height: 168%; left: 4%; top: -10%; object-position: 50% 32%; }
+  .ring { width: 54%; right: -1%; top: 50%; }
+  .copy { width: 100%; padding: 126px 23px 24px; }
+  .copy h1 { font-size: clamp(2.65rem, 10vw, 3.55rem); margin: 6px 0 8px; }
+  .copy p:last-child { font-size: .95rem; }
+  .copy .eyebrow { font-size: .65rem; }
+}
+@media (max-width: 370px) {
+  .brands { gap: 8px; }
+  .helius img { width: 61px; }
+}

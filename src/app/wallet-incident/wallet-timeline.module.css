@@ -1,0 +1,30 @@
+.panel {margin:20px 0 10px; padding:clamp(16px,3vw,28px); background:#fafaf8; border:1px solid #d8dee2; border-radius:14px; color:#192534; color-scheme:light; overflow-wrap:anywhere}
+.panel h3 {font-size:1.55rem;font-weight:700;letter-spacing:-.035em}
+.panel p,.side small,.side time {color:#505e6b;font-size:.82rem;line-height:1.55}
+.header,.line {display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.header>div {flex:1 1 280px}
+.header label {font-size:.78rem;font-weight:650}
+.header select,.panel button {display:block;margin-top:4px;padding:5px 9px;border:1px solid #a7b6c5;border-radius:6px;min-height:36px;background:#fff;color:#214f78;font-size:.82rem}
+.anchor {display:grid;gap:3px;margin:14px 0;padding:10px 14px;border-left:3px solid #356ea9;background:#edf3f7}
+.anchor span,.anchor code,.side time {font-size:.74rem}
+.anchor strong,.side time {font-variant-numeric:tabular-nums}
+.columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.side h4 {font-size:1rem;font-weight:680;padding:6px 0}
+.side ol {list-style:none;margin:0;padding:0}
+.side li {padding:9px 0;border-top:1px solid #d8dee2;font-size:.82rem}
+.line span {color:#47596a}.side a {color:#1c5486;text-decoration:underline;text-underline-offset:2px}
+.panel>p {margin:10px 0 4px}
+@media (max-width: 620px){.columns {grid-template-columns:1fr}.header label,.header select {width:100%}}
+.trace {color:#162c37;background:#f6f6ef;border:1px solid #cbcec4;border-radius:14px;padding:clamp(16px,3vw,32px);margin:20px 0;overflow-wrap:anywhere}
+.trace header {display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.trace header p,.trace header span,.trace time {font:600 .76rem/1.5 ui-monospace,monospace;color:#385861}
+.trace header p {margin-bottom:5px}
+.trace h4 {font-size:clamp(1.5rem,3vw,2.35rem);font-weight:720;letter-spacing:-.045em;line-height:1.14}
+.trace ol {list-style:none;margin:19px 0 11px;padding:0}
+.trace li {display:grid;grid-template-columns:10.5em minmax(0,1fr) auto;align-items:baseline;gap:6px 14px;border-top:1px solid #cbd3cb;padding:14px 0}
+.trace li strong {font-size:1.03rem;font-weight:660}
+.trace li p,.trace footer {font-size:.87rem;line-height:1.55;color:#43565c}
+.trace li code {font-size:.9em}
+.trace li a {color:#155b69;text-decoration:underline;text-underline-offset:3px;font-size:.82rem}
+.trace footer {border-left:3px solid #55827c;padding:6px 12px}
+@media (max-width: 660px){.trace li {grid-template-columns:1fr auto}.trace li time {grid-column:1/-1}}

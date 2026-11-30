@@ -1,5 +1,6 @@
 "use client";
 
+import { holderMetric, holderMetricText } from "../lib/holder-concentration";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { VeniceSecurityAuditResult } from "@/lib/venice-ai";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/scanned-token-types";
 import { getSolShieldTokenConfig } from "@/lib/token-config";
 import {
+  DEMO_SET_AUTHORITY_DRAINER_BASE64,
   extractSolanaMintFromFirewallInput,
   getLiveAuditSwapBlinkUrl,
 } from "@/lib/firewall-input";
@@ -34,6 +36,7 @@ import {
 import SolShieldNavbar from "@/components/landing/SolShieldNavbar";
 import UltraModernBento from "@/components/landing/UltraModernBento";
 import ArchitecturalProofStrip from "@/components/landing/ArchitecturalProofStrip";
+import suiteStyles from "@/components/landing/SecuritySuite.module.css";
 import SiteFooter from "@/components/landing/SiteFooter";
 import {
   DecryptedText,
@@ -161,9 +164,9 @@ const GUARD_STAGES: GuardStage[] = [
   {
     id: "enforce",
     label: "Enforce",
-    tagTop: "anchor pda",
-    tagBottom: "policy vault",
-    statement: "On-chain 24h spend guardrails & emergency circuit breaker",
+    tagTop: "devnet beta",
+    tagBottom: "policy pda",
+    statement: "Optional Devnet Anchor Policy PDA lab (mainnet scanner runs live)",
     targetMode: "vault",
   },
   {
@@ -350,8 +353,13 @@ export default function SolShieldHexaCorePage() {
   };
 
   useEffect(() => {
-    const savedKey = localStorage.getItem("solshield_venice_key");
-    if (savedKey) setVeniceApiKey(savedKey);
+    try {
+      localStorage.removeItem("solshield_venice_key");
+      const savedKey = sessionStorage.getItem("solshield_venice_key");
+      if (savedKey) setVeniceApiKey(savedKey);
+    } catch {
+      // Storage can be unavailable in restricted browser sessions.
+    }
 
     const savedTheme = localStorage.getItem("solshield_theme_v3");
     if (savedTheme === "light") {
@@ -417,11 +425,9 @@ export default function SolShieldHexaCorePage() {
       );
       return;
     }
-    const activeCluster = vaultStatus?.cluster ?? "devnet";
-    const isDeployedOnCluster = Boolean(
-      vaultStatus?.programDeployedOnMainnet || vaultStatus?.programDeployedOnDevnet
-    );
-    const clusterLabel = activeCluster === "mainnet" ? "Mainnet" : "Devnet";
+    const activeCluster = "devnet";
+    const isDeployedOnCluster = vaultStatus?.cluster === "devnet" && vaultStatus.programDeployedOnDevnet;
+    const clusterLabel = "Devnet";
     const latestBh =
       vaultStatus?.latestBlockhash ||
       vaultStatus?.latestDevnetBlockhash ||
@@ -1159,8 +1165,8 @@ export default function SolShieldHexaCorePage() {
                 <DecryptedText
                   text={
                     lang === "en"
-                      ? "NON-CUSTODIAL SOLANA TX FIREWALL, BLINKS INSPECTOR & ANCHOR POLICY VAULT ON VENICE AI."
-                      : "FIREWALL TRANSAKSI SOLANA, INSPEKTOR BLINKS & POLICY VAULT ANCHOR DI VENICE AI."
+                      ? "FORENSIC BUILDCHECK V2, PRE-SIGN TX FIREWALL, BLINKS INSPECTOR & MCP AGENT GUARD ON VENICE AI."
+                      : "FORENSIK BUILDCHECK V2, FIREWALL TX PRA-SIGN, INSPEKTOR BLINKS & MCP AGENT GUARD DI VENICE AI."
                   }
                   speed={22}
                   maxIterations={8}
@@ -1246,6 +1252,9 @@ export default function SolShieldHexaCorePage() {
                 >
                   <span>BuildCheck</span>
                   <ArrowUpRight className="w-4 h-4 opacity-70" />
+                </Link>
+                <Link href="/airdrop" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-indigo-400/50 px-4 text-sm font-semibold hover:underline">
+                  Airdrop Check <ArrowUpRight size={16} />
                 </Link>
               </div>
 
@@ -1427,8 +1436,6 @@ export default function SolShieldHexaCorePage() {
             setTechnicalMode("payload");
             scrollToTechnicalSide();
           }}
-          onOpenIntent={scrollToIntentSide}
-          onOpenVault={scrollToVaultSide}
         />
 
         {/* ====================================================================
@@ -1438,86 +1445,39 @@ export default function SolShieldHexaCorePage() {
         <section
           id="technical-side"
           aria-label="SolShield Live Security Command Studio"
-          className={`relative w-full transition-colors overflow-x-clip ${
-            darkMode
-              ? "bg-[#06080E] text-[#F4F6FA]"
-              : "bg-[#FAF9F6] text-[#141413]"
-          }`}
+          className={`relative w-full overflow-x-clip ${suiteStyles.studio} ${darkMode ? suiteStyles.dark : suiteStyles.light}`}
         >
-          {/* Subtle Electric Cobalt studio backlight behind floating frame */}
-          {darkMode && (
-            <div
-              className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[780px] max-w-[92vw] h-[320px] rounded-full opacity-[0.14] blur-[110px]"
-              style={{ background: "#2934FF" }}
-            />
-          )}
-
-          <div className="relative z-10 max-w-[1440px] mx-auto px-5 sm:px-8 xl:px-12 py-10 sm:py-12">
-            {/* Section Eyebrow */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+          <div className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8 sm:py-16 xl:px-12">
+            <header className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
               <div>
-                <div className="inline-flex items-center gap-2 text-[11.5px] font-mono uppercase tracking-[0.12em] text-[#2934FF] font-semibold mb-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>
-                    {lang === "en"
-                      ? "INTERACTIVE COMMAND STUDIO · LIVE RPC ENGINE"
-                      : "STUDIO KOMANDO INTERAKTIF · MESIN RPC LIVE"}
-                  </span>
-                </div>
-                <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-tight">
+                <p className={suiteStyles.eyebrow}>{lang === "en" ? "Command Studio" : "Studio Keamanan"}</p>
+                <h2 className={suiteStyles.sectionTitle}>
                   {lang === "en"
                     ? "Simulate, decode, and verify before signing."
                     : "Simulasi, decode, dan verifikasi sebelum sign."}
                 </h2>
               </div>
-              <p
-                className={`text-[13.5px] max-w-md ${
-                  darkMode ? "text-[#8E98AD]" : "text-[#575653]"
-                }`}
-              >
+              <p className={`max-w-[32ch] text-sm leading-relaxed ${suiteStyles.studioMuted}`}>
                 {lang === "en"
-                  ? "Every pre-sign tool in one cohesive workspace — zero data retention powered by Venice AI."
-                  : "Seluruh alat keamanan pra-sign dalam satu ruang kerja terpadu — zero data retention oleh Venice AI."}
+                  ? "Preview transaction effects with Solana RPC and private Venice AI inference."
+                  : "Lihat dampak transaksi lewat Solana RPC dan inference privat Venice AI."}
               </p>
-            </div>
+            </header>
 
-            {/* Floating Smoked-Glass Application Window */}
-            <div
-              className={`relative rounded-2xl border overflow-hidden ${
-                darkMode
-                  ? "bg-[#0B0E17] border-white/15 shadow-[0_28px_80px_rgba(0,0,0,0.68)]"
-                  : "bg-[#FFFFFF] border-black/15 shadow-[0_20px_56px_rgba(10,10,12,0.08)]"
-              }`}
-            >
-              {/* Luminous 1px top specular highlight */}
-              {darkMode && (
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#2934FF]/75 to-transparent" />
-              )}
-
-              {/* Studio Top Bar: Frosted Segmented Pill Switcher + Live Slot + BYOK */}
-              <div
-                className={`px-5 sm:px-7 py-3.5 border-b flex flex-wrap items-center justify-between gap-3 ${
-                  darkMode
-                    ? "border-white/10 bg-[#080B13]"
-                    : "border-black/10 bg-[#F4F3EF]"
-                }`}
-              >
+            <div className={suiteStyles.studioFrame}>
+              <div className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6 ${suiteStyles.studioToolbar}`}>
                 {/* 5 Frosted Workspace Tabs */}
                 <div
                   role="tablist"
                   aria-label="Security Workbench Modes"
-                  className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border ${
-                    darkMode
-                      ? "bg-white/[0.03] border-white/10"
-                      : "bg-black/[0.03] border-black/10"
-                  }`}
+                  className={suiteStyles.studioTabs}
                 >
                   {(
                     [
                       { id: "payload", label: "Tx Firewall", icon: Layers },
                       { id: "token", label: "Token Audit", icon: ShieldCheck },
                       { id: "intent", label: "Intent Copilot", icon: Sparkles },
-                      { id: "vault", label: "Policy Vault", icon: Lock },
+                      { id: "vault", label: "Policy Lab (Devnet)", icon: Lock },
                       { id: "blinks", label: "Blinks", icon: Share2 },
                     ] as const
                   ).map((tab) => {
@@ -1528,17 +1488,25 @@ export default function SolShieldHexaCorePage() {
                         key={tab.id}
                         type="button"
                         role="tab"
+                        id={`security-tab-${tab.id}`}
                         aria-selected={active}
+                        aria-controls="security-workspace"
+                        tabIndex={active ? 0 : -1}
                         onClick={() => setTechnicalMode(tab.id)}
-                        className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-all cursor-pointer whitespace-nowrap ${
-                          active
-                            ? darkMode
-                              ? "bg-[#182038] text-white border border-white/15 shadow-[0_2px_10px_rgba(41,52,255,0.22)]"
-                              : "bg-[#2934FF] text-white shadow-sm"
-                            : darkMode
-                              ? "text-[#8E98AD] hover:text-white border border-transparent"
-                              : "text-[#575653] hover:text-[#141413] border border-transparent"
-                        }`}
+                        onKeyDown={(event) => {
+                          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                          const tabList = event.currentTarget.parentElement;
+                          if (!tabList) return;
+                          const tabs = Array.from(tabList.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+                          const index = tabs.indexOf(event.currentTarget);
+                          const nextIndex = event.key === "Home" ? 0
+                            : event.key === "End" ? tabs.length - 1
+                            : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+                          event.preventDefault();
+                          tabs[nextIndex]?.focus();
+                          tabs[nextIndex]?.click();
+                        }}
+                        className={suiteStyles.studioTab}
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0" />
                         <span>{tab.label}</span>
@@ -1582,6 +1550,9 @@ export default function SolShieldHexaCorePage() {
                   UNIFIED 2-PANE WORKSPACE INTERIOR (COHESIVE OBSIDIAN / PAPER)
                   ============================================================== */}
               <div
+                role="tabpanel"
+                id="security-workspace"
+                aria-labelledby={`security-tab-${technicalMode}`}
                 className={`grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x ${
                   darkMode ? "divide-white/10" : "divide-black/10"
                 }`}
@@ -1590,9 +1561,7 @@ export default function SolShieldHexaCorePage() {
                     LEFT PANE (5 COLS) — INPUTS, CONTROLS & PRESETS
                     ------------------------------------------------------------ */}
                 <div
-                  className={`lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-5 ${
-                    darkMode ? "bg-[#0A0D16]" : "bg-[#FFFFFF]"
-                  }`}
+                  className={`flex flex-col justify-between gap-6 p-4 sm:p-7 lg:col-span-5 ${suiteStyles.studioPane}`}
                 >
                   {/* TAB 1: TX FIREWALL INPUTS */}
                   {technicalMode === "payload" && (
@@ -1614,6 +1583,14 @@ export default function SolShieldHexaCorePage() {
                         </p>
                       </div>
 
+                      <div className="flex flex-wrap gap-2">
+                        <Link href="/airdrop" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-indigo-400/50 px-4 text-sm font-semibold hover:underline">
+                          Airdrop Check <ArrowUpRight size={16} />
+                        </Link>
+                        <Link href="/privacy-check" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-indigo-400/50 px-4 text-sm font-semibold hover:underline">
+                          Privacy Check <ArrowUpRight size={16} />
+                        </Link>
+                      </div>
                       {/* Segmented Input Mode Pill */}
                       <div
                         className={`inline-grid grid-cols-2 w-full p-1 rounded-xl border gap-1 ${
@@ -1628,6 +1605,7 @@ export default function SolShieldHexaCorePage() {
                             setPayloadInputMode("base64");
                             setAuditError(null);
                           }}
+                          aria-pressed={payloadInputMode === "base64"}
                           className={`py-2 px-3 rounded-lg text-[12px] font-mono uppercase tracking-[0.05em] transition-colors cursor-pointer ${
                             payloadInputMode === "base64"
                               ? "bg-[#2934FF] text-white font-semibold"
@@ -1636,7 +1614,7 @@ export default function SolShieldHexaCorePage() {
                                 : "text-[#575653] hover:text-black"
                           }`}
                         >
-                          Base64 Tx
+                          Base64 transaction
                         </button>
                         <button
                           type="button"
@@ -1644,6 +1622,7 @@ export default function SolShieldHexaCorePage() {
                             setPayloadInputMode("blink");
                             setAuditError(null);
                           }}
+                          aria-pressed={payloadInputMode === "blink"}
                           className={`py-2 px-3 rounded-lg text-[12px] font-mono uppercase tracking-[0.05em] transition-colors cursor-pointer ${
                             payloadInputMode === "blink"
                               ? "bg-[#2934FF] text-white font-semibold"
@@ -1663,9 +1642,15 @@ export default function SolShieldHexaCorePage() {
                         }}
                         className="space-y-3"
                       >
+                        <label htmlFor="tx-audit-payload" className={suiteStyles.studioFieldLabel}>
+                          {payloadInputMode === "base64"
+                            ? (lang === "en" ? "Transaction payload" : "Payload transaksi")
+                            : (lang === "en" ? "Blink Action URL" : "URL Blink Action")}
+                        </label>
                         {payloadInputMode === "base64" ? (
                           <textarea
-                            rows={3}
+                            id="tx-audit-payload"
+                            rows={4}
                             value={txPayloadInput}
                             onChange={(e) => setTxPayloadInput(e.target.value)}
                             placeholder={
@@ -1673,14 +1658,11 @@ export default function SolShieldHexaCorePage() {
                                 ? "Paste serialized Legacy or Versioned (V0) Base64 transaction, or a Solana Mint CA..."
                                 : "Tempel transaksi Base64 Legacy/V0, atau Mint CA Solana..."
                             }
-                            className={`w-full rounded-xl p-3.5 text-[13px] font-mono border focus:border-[#2934FF] focus:outline-none leading-relaxed ${
-                              darkMode
-                                ? "bg-[#06080E] border-white/15 text-white placeholder:text-white/35"
-                                : "bg-[#FAF9F6] border-black/15 text-[#141413] placeholder:text-black/40"
-                            }`}
+                            className={`w-full resize-y rounded-xl border p-3.5 font-mono text-sm leading-relaxed ${suiteStyles.studioField}`}
                           />
                         ) : (
                           <input
+                            id="tx-audit-payload"
                             type="url"
                             value={txPayloadInput}
                             onChange={(e) => setTxPayloadInput(e.target.value)}
@@ -1693,7 +1675,11 @@ export default function SolShieldHexaCorePage() {
                           />
                         )}
 
+                        <label htmlFor="tx-audit-signer" className={suiteStyles.studioFieldLabel}>
+                          {lang === "en" ? "Signer address (optional)" : "Alamat signer (opsional)"}
+                        </label>
                         <input
+                          id="tx-audit-signer"
                           type="text"
                           value={txSignerInput}
                           onChange={(e) => setTxSignerInput(e.target.value)}
@@ -1729,6 +1715,25 @@ export default function SolShieldHexaCorePage() {
 
                         {/* Quick-Test Preset Chips */}
                         <div className="flex flex-wrap gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={isAuditing}
+                            onClick={() => {
+                              setPayloadInputMode("base64");
+                              setTxPayloadInput(DEMO_SET_AUTHORITY_DRAINER_BASE64);
+                              void runPayloadAudit({
+                                mode: "base64",
+                                payload: DEMO_SET_AUTHORITY_DRAINER_BASE64,
+                              });
+                            }}
+                            className={`px-3 py-1.5 rounded-lg border text-[11.5px] font-mono transition-colors cursor-pointer disabled:opacity-50 ${
+                              darkMode
+                                ? "border-rose-500/40 bg-rose-500/10 hover:border-rose-400 text-rose-200"
+                                : "border-rose-600/35 bg-rose-50 hover:border-rose-600 text-rose-800"
+                            }`}
+                          >
+                            Test Drainer Block (SetAuthority) ⚡
+                          </button>
                           <button
                             type="button"
                             disabled={isAuditing}
@@ -2171,16 +2176,15 @@ export default function SolShieldHexaCorePage() {
                           </span>
                         </div>
                         <h3 className="text-[22px] sm:text-[24px] font-semibold tracking-[-0.025em]">
-                          On-Chain Spending Guardrails
+                          Devnet Policy Settings
                         </h3>
                         <p
                           className={`text-[13.5px] mt-1 leading-relaxed ${
                             darkMode ? "text-[#8E98AD]" : "text-[#575653]"
                           }`}
                         >
-                          Configure rolling 24h spend caps, maximum Venice risk
-                          thresholds, and a 1-click Emergency Circuit Breaker on
-                          your per-wallet{" "}
+                          Configure spend caps, risk thresholds, and an emergency
+                          lock flag for the Devnet program on your wallet&apos;s{" "}
                           <code className="font-mono text-[12.5px]">
                             SecurityPolicy
                           </code>{" "}
@@ -2382,9 +2386,7 @@ export default function SolShieldHexaCorePage() {
                     RIGHT PANE (7 COLS) — COHESIVE LIVE VERDICT & AI BAR
                     ------------------------------------------------------------ */}
                 <div
-                  className={`lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4 ${
-                    darkMode ? "bg-[#0D111C]" : "bg-[#F7F6F2]"
-                  }`}
+                  className={`flex flex-col justify-between gap-5 p-4 sm:p-7 lg:col-span-7 ${suiteStyles.studioPane} ${suiteStyles.studioOutput}`}
                 >
                   {/* RIGHT PANE: TX FIREWALL VERDICT */}
                   {technicalMode === "payload" && (
@@ -2442,10 +2444,10 @@ export default function SolShieldHexaCorePage() {
                               : isAuditing
                                 ? "Auditing..."
                                 : !hasActiveTxAudit
-                                  ? "Standby"
+                                  ? (lang === "en" ? "Ready to scan" : "Siap dipindai")
                                   : isCritical
-                                    ? "Threat Detected"
-                                    : "Safe to Sign"}
+                                    ? (lang === "en" ? "Review flagged risks" : "Tinjau risiko")
+                                    : (lang === "en" ? "Audit complete" : "Audit selesai")}
                           </span>
                         </div>
 
@@ -2486,13 +2488,9 @@ export default function SolShieldHexaCorePage() {
 
                       {/* Visual Asset Flow Graphic (Leaving -> SolShield -> Entering) */}
                       <div
-                        className={`rounded-xl border p-4 sm:p-5 ${
-                          darkMode
-                            ? "bg-[#080B13] border-white/10"
-                            : "bg-white border-black/10"
-                        }`}
+                        className={suiteStyles.resultCard}
                       >
-                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
+                        <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
                           <div
                             className={`rounded-xl border px-3.5 py-3 ${
                               darkMode
@@ -2507,7 +2505,7 @@ export default function SolShieldHexaCorePage() {
                             >
                               Leaving Wallet
                             </div>
-                            <div className="font-mono text-[14px] font-semibold mt-1 text-rose-400 truncate">
+                            <div className={`mt-1 break-words font-mono text-sm font-semibold ${hasActiveTxAudit ? (darkMode ? "text-rose-300" : "text-rose-700") : suiteStyles.studioMuted}`}>
                               {rpcSimulationReport?.status === "SIMULATED_OK" &&
                               rpcSimulationReport.balanceDiffs.some(
                                 (d) => d.direction === "OUT"
@@ -2519,7 +2517,7 @@ export default function SolShieldHexaCorePage() {
                                     .join(" · ")
                                 : hasActiveTxAudit
                                   ? "0 Direct Outflows"
-                                  : "Awaiting Simulation"}
+                                  : (lang === "en" ? "Awaiting simulation" : "Menunggu simulasi")}
                             </div>
                           </div>
 
@@ -2551,7 +2549,7 @@ export default function SolShieldHexaCorePage() {
                             >
                               Entering Wallet
                             </div>
-                            <div className="font-mono text-[14px] font-semibold mt-1 text-emerald-500 truncate">
+                            <div className={`mt-1 break-words font-mono text-sm font-semibold ${hasActiveTxAudit ? (darkMode ? "text-emerald-300" : "text-emerald-700") : suiteStyles.studioMuted}`}>
                               {rpcSimulationReport?.status === "SIMULATED_OK" &&
                               rpcSimulationReport.balanceDiffs.some(
                                 (d) => d.direction === "IN"
@@ -2563,7 +2561,7 @@ export default function SolShieldHexaCorePage() {
                                     .join(" · ")
                                 : hasActiveTxAudit
                                   ? "Verified Route Checked"
-                                  : "Verified Output Preview"}
+                                  : (lang === "en" ? "No output yet" : "Belum ada hasil")}
                             </div>
                           </div>
                         </div>
@@ -2572,61 +2570,24 @@ export default function SolShieldHexaCorePage() {
                         <p className="mt-3.5 text-[13.5px] leading-relaxed">
                           {isAuditing
                             ? "Decompiling instructions, simulating on-chain RPC balance deltas, and running zero-retention Venice AI scoring..."
-                            : auditResult?.executiveSummary ||
-                              "Submit a Base64 Solana transaction or click 'Live 0.5 SOL Jupiter Blink' on the left to run live bytecode & Venice AI risk inspection."}
+                            : auditResult?.executiveSummary || (lang === "en"
+                              ? "Paste a transaction or try the Jupiter Blink example to see balance changes here."
+                              : "Tempel transaksi atau coba contoh Jupiter Blink untuk melihat perubahan saldo di sini.")}
                         </p>
 
-                        {/* 3-Stage Readiness Pipeline (Standby State — Fills Void Cleanly) */}
                         {!hasActiveTxAudit && !isAuditing && (
-                          <div
-                            className={`mt-3.5 pt-3 border-t grid grid-cols-1 sm:grid-cols-3 gap-2 ${
-                              darkMode ? "border-white/10" : "border-black/10"
-                            }`}
-                          >
+                          <ul className={`mt-4 grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-3 ${darkMode ? "border-white/10" : "border-black/10"}`}>
                             {[
-                              {
-                                step: "01",
-                                title: "Bytecode Decoder",
-                                sub: "Legacy & V0 + Hooks",
-                              },
-                              {
-                                step: "02",
-                                title: "RPC Balance Diff",
-                                sub: "Pre-Sign Outflow Sim",
-                              },
-                              {
-                                step: "03",
-                                title: "Venice Zero-Log",
-                                sub: "llama-3.3-70b Score",
-                              },
-                            ].map((item) => (
-                              <div
-                                key={item.step}
-                                className={`rounded-lg border px-3 py-2 flex items-center justify-between gap-2 ${
-                                  darkMode
-                                    ? "bg-white/[0.02] border-white/10"
-                                    : "bg-[#FAF9F6] border-black/10"
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-[11.5px] font-semibold truncate">
-                                    <span className="font-mono text-[#2934FF] mr-1">
-                                      {item.step}
-                                    </span>
-                                    {item.title}
-                                  </div>
-                                  <div
-                                    className={`text-[10.5px] font-mono truncate ${
-                                      darkMode ? "text-[#8E98AD]" : "text-[#575653]"
-                                    }`}
-                                  >
-                                    {item.sub}
-                                  </div>
-                                </div>
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                              </div>
+                              { title: lang === "en" ? "Instruction decoding" : "Decode instruksi", icon: Layers },
+                              { title: lang === "en" ? "Balance changes" : "Perubahan saldo", icon: ArrowRight },
+                              { title: lang === "en" ? "Private inference" : "Inference privat", icon: Sparkles },
+                            ].map(({ title, icon: Icon }) => (
+                              <li key={title} className="flex min-w-0 items-center gap-2 text-xs font-medium">
+                                <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--suite-accent)]" />
+                                <span>{title}</span>
+                              </li>
                             ))}
-                          </div>
+                          </ul>
                         )}
 
                         {/* Clean Hairline Diagnostics (When Active) */}
@@ -2973,12 +2934,11 @@ export default function SolShieldHexaCorePage() {
                                   !tokenScanReport.transferHookProgramId,
                               },
                               {
-                                label: "Top Holder Concentration",
-                                value:
-                                  tokenScanReport.topHolders.length > 0
-                                    ? `Top 5: ${tokenScanReport.top5Pct}% · Top 10: ${tokenScanReport.top10Pct}%`
-                                    : "Inspect on Solscan",
-                                ok: tokenScanReport.top5Pct < 55,
+                                label: "Sampled holder concentration · total supply",
+                                value: [holderMetricText(tokenScanReport), holderMetricText(tokenScanReport, 10),
+                                  holderMetric(tokenScanReport).detail].join(" · "),
+                                ok: tokenScanReport.holderSnapshot?.walletTop5Pct != null &&
+                                  tokenScanReport.holderSnapshot.walletTop5Pct < 55,
                               },
                             ].map((row) => (
                               <div
@@ -3278,7 +3238,7 @@ export default function SolShieldHexaCorePage() {
                           ) : (
                             <>
                               <Lock className="w-4 h-4" />
-                              <span>Engage Emergency Circuit Breaker</span>
+                              <span>Set Devnet Emergency Lock</span>
                             </>
                           )}
                         </button>
@@ -3361,14 +3321,12 @@ export default function SolShieldHexaCorePage() {
 
                   {/* DOCKED RAYCAST-STYLE VENICE AI SECURITY COPILOT BAR */}
                   <div
-                    className={`pt-4 border-t space-y-3 ${
-                      darkMode ? "border-white/10" : "border-black/10"
-                    }`}
+                    className={`space-y-3 ${suiteStyles.copilot}`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-mono uppercase tracking-[0.08em] opacity-80">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-sm font-semibold">
                         <VeniceAiLogo className="w-3.5 h-3.5 text-[#E05A2D]" />
-                        <span>Live Venice AI Copilot</span>
+                        <span>Venice AI Copilot</span>
                       </span>
                       <button
                         type="button"
@@ -3386,7 +3344,7 @@ export default function SolShieldHexaCorePage() {
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
-                        <span>{copiedCurl ? "Copied" : "Zero-Log Proof"}</span>
+                        <span>{copiedCurl ? "Copied" : (lang === "en" ? "Copy API example" : "Salin contoh API")}</span>
                       </button>
                     </div>
 
@@ -3527,7 +3485,12 @@ export default function SolShieldHexaCorePage() {
                 </button>
                 <button
                   onClick={() => {
-                    localStorage.setItem("solshield_venice_key", veniceApiKey);
+                    try {
+                      localStorage.removeItem("solshield_venice_key");
+                      sessionStorage.setItem("solshield_venice_key", veniceApiKey);
+                    } catch {
+                      // The key remains available in application state for this page.
+                    }
                     setShowKeyModal(false);
                     if (technicalMode === "token" && tokenMintInput.trim()) {
                       runTokenScan();

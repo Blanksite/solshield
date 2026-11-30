@@ -21,6 +21,7 @@ import {
   sha256HexPrefix,
 } from "./upstash-rest";
 import { NextResponse } from "next/server";
+import { isIP } from "node:net";
 
 export type ApiGuardProfile =
   | "buildcheck"
@@ -69,8 +70,18 @@ interface RateLimitSpec {
 interface GlobalApiGuardStore {
   windows: Map<string, number[]>;
   dailyUsage: { dateUtc: string; freshServerScans: number };
+  buildCheckWork?: { dateUtc: string; count: number };
   activeBrowsers: number;
 }
+
+const MCP_TOOL_LIMITS = {
+  "guard-trade": { limit: 10, windowMs: 5 * 60_000 },
+  "token-security": { limit: 10, windowMs: 5 * 60_000 },
+  "wallet-approvals": { limit: 6, windowMs: 5 * 60_000 },
+  "wallet-activity": { limit: 8, windowMs: 5 * 60_000 },
+} satisfies Record<string, RateLimitSpec>;
+
+export type McpNetworkTool = keyof typeof MCP_TOOL_LIMITS;
 
 const RATE_POLICY_TABLE: Record<string, RateLimitSpec> = {
   "buildcheck:fresh": { limit: 6, windowMs: 15 * 60_000 },
@@ -80,11 +91,13 @@ const RATE_POLICY_TABLE: Record<string, RateLimitSpec> = {
   "web-ai:fresh": { limit: 15, windowMs: 5 * 60_000 },
   "web-ai:read": { limit: 40, windowMs: 60_000 },
   "web-tool:fresh": { limit: 45, windowMs: 60_000 },
+  "watchdog-create:fresh": { limit: 4, windowMs: 15 * 60_000 },
   "web-tool:read": { limit: 60, windowMs: 60_000 },
   "solana-actions:fresh": { limit: 15, windowMs: 5 * 60_000 },
   "solana-actions:read": { limit: 45, windowMs: 60_000 },
   "mcp-agent:fresh": { limit: 20, windowMs: 5 * 60_000 },
   "mcp-agent:read": { limit: 60, windowMs: 60_000 },
+  ...Object.fromEntries(Object.entries(MCP_TOOL_LIMITS).map(([tool, spec]) => [`mcp-agent:${tool}:fresh`, spec])),
 };
 
 function getGuardStore(): GlobalApiGuardStore {
@@ -114,16 +127,11 @@ function profileToCorsPolicy(profile: ApiGuardProfile): CorsPolicy {
  * Extracts normalized client IP behind Railway / reverse proxies.
  */
 export function getClientIp(req: Request): string {
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first && first.length <= 64) return first;
-  }
-  const realIp =
-    req.headers.get("x-real-ip")?.trim() ||
-    req.headers.get("cf-connecting-ip")?.trim();
-  if (realIp && realIp.length <= 64) return realIp;
-  return "local";
+  const header = process.env.VERCEL === "1"
+    ? "x-vercel-forwarded-for"
+    : process.env.SOLSHIELD_TRUSTED_CLIENT_IP_HEADER?.trim().toLowerCase();
+  const ip = header ? req.headers.get(header)?.trim() : undefined;
+  return ip && isIP(ip) ? ip : "unknown";
 }
 
 function parseCookieHeader(cookieHeader: string | null, name: string): string | null {
@@ -347,8 +355,10 @@ function buildRateLimitHeaders(
 /**
  * Checks sliding-window rate limits per IP and route category.
  */
+type RateLimitProfile = ApiGuardProfile | "watchdog-create" | `mcp-agent:${McpNetworkTool}`;
+
 export function checkRouteRateLimit(
-  profile: ApiGuardProfile,
+  profile: RateLimitProfile,
   kind: "read" | "fresh",
   clientIp: string,
   authMode: ApiAuthMode,
@@ -407,7 +417,7 @@ export function checkRouteRateLimit(
  * so horizontal serverless instances cannot reset per-IP limits. Falls back cleanly to in-memory.
  */
 export async function checkDistributedFreshRateLimit(
-  profile: ApiGuardProfile,
+  profile: RateLimitProfile,
   clientIp: string,
   authMode: ApiAuthMode,
   nowMs = Date.now()
@@ -573,6 +583,28 @@ export async function tryConsumeDailyServerBudgetAsync(
   return remoteCount <= maxDaily;
 }
 
+export async function tryConsumeDailyBuildCheckWorkBudget(): Promise<boolean> {
+  const configured = Number(process.env.BUILDCHECK_DAILY_WORK_LIMIT);
+  const limit = Number.isSafeInteger(configured) && configured > 0 ? configured : 250;
+  const dateUtc = new Date().toISOString().slice(0, 10);
+  const store = getGuardStore();
+  if (store.buildCheckWork?.dateUtc !== dateUtc) {
+    store.buildCheckWork = { dateUtc, count: 0 };
+  }
+  if (store.buildCheckWork.count >= limit) return false;
+  store.buildCheckWork.count += 1;
+  if (!getUpstashConfig()) return true;
+
+  const key = `solshield:guard:buildcheck-work:${dateUtc}`;
+  const result = await runUpstashPipeline([["INCR", key], ["EXPIRE", key, 172800]]);
+  const count = Number(result?.[0]);
+  if (!Number.isSafeInteger(count) || count < 1) return false;
+  if (store.buildCheckWork.dateUtc === dateUtc) {
+    store.buildCheckWork.count = Math.max(store.buildCheckWork.count, count);
+  }
+  return count <= limit;
+}
+
 export function getMaxConcurrentBrowsers(): number {
   const parsed = Number(process.env.BUILDCHECK_MAX_CONCURRENT_BROWSERS || 2);
   return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 2;
@@ -657,6 +689,7 @@ export async function guardApiRoute(
     kind?: "read" | "fresh";
     byokKey?: string | null;
     consumeDailyBudget?: boolean;
+    mcpNetworkTool?: McpNetworkTool;
   }
 ): Promise<
   | (GuardAuthSuccess & { rateHeaders: Record<string, string> })
@@ -693,6 +726,18 @@ export async function guardApiRoute(
         ...rate.headers,
       },
     };
+  }
+
+  if (kind === "fresh" && options.profile === "mcp-agent" && options.mcpNetworkTool) {
+    const toolRate = await checkDistributedFreshRateLimit(
+      `mcp-agent:${options.mcpNetworkTool}`, auth.clientIp, auth.authMode
+    );
+    if (!toolRate.allowed) {
+      return {
+        ok: false, status: 429, error: "This MCP tool is temporarily rate limited.",
+        headers: { ...buildCorsHeaders(req, auth.corsPolicy), ...toolRate.headers },
+      };
+    }
   }
 
   const shouldConsumeBudget =
@@ -737,7 +782,7 @@ export async function runGuardedCachedOperation<T>(
     profile: ApiGuardProfile;
     byokKey?: string | null;
     namespace: string;
-    cacheKey: string;
+    cacheKey: string | null;
     ttlMs: number;
     resolveTtlMs?: (value: T) => number;
     forceRefresh?: boolean;
@@ -783,8 +828,13 @@ export async function runGuardedCachedOperation<T>(
   const allowForceRefresh =
     Boolean(options.forceRefresh) && auth.authMode === "api-key";
 
-  if (!allowForceRefresh) {
-    const hit = await getCachedEntry<T>(options.namespace, options.cacheKey);
+  const cache = options.cacheKey === null ? null : {
+    key: options.cacheKey,
+    operation: `${options.namespace}:${options.cacheKey}`,
+  };
+  const opMap = getOperationInFlightMap();
+  if (cache && !allowForceRefresh) {
+    const hit = await getCachedEntry<T>(options.namespace, cache.key);
     if (hit) {
       return {
         ok: true,
@@ -800,9 +850,7 @@ export async function runGuardedCachedOperation<T>(
       };
     }
 
-    const opMap = getOperationInFlightMap();
-    const compositeOp = `${options.namespace}:${options.cacheKey}`;
-    const existing = opMap.get(compositeOp) as Promise<T> | undefined;
+    const existing = opMap.get(cache.operation) as Promise<T> | undefined;
     if (existing) {
       recordCoalescedHit();
       const value = await existing;
@@ -851,24 +899,17 @@ export async function runGuardedCachedOperation<T>(
     };
   }
 
-  const opMap = getOperationInFlightMap();
-  const compositeOp = `${options.namespace}:${options.cacheKey}`;
   const execPromise = (async () => {
     const value = await compute();
-    const resolvedTtlMs = options.resolveTtlMs
-      ? options.resolveTtlMs(value)
-      : options.ttlMs;
-    if (resolvedTtlMs > 0) {
-      await setCachedEntry(
-        options.namespace,
-        options.cacheKey,
-        value,
-        resolvedTtlMs
-      );
+    if (cache) {
+      const ttlMs = options.resolveTtlMs?.(value) ?? options.ttlMs;
+      if (ttlMs > 0) {
+        await setCachedEntry(options.namespace, cache.key, value, ttlMs);
+      }
     }
     return value;
   })();
-  opMap.set(compositeOp, execPromise);
+  if (cache) opMap.set(cache.operation, execPromise);
 
   try {
     const value = await execPromise;
@@ -885,7 +926,9 @@ export async function runGuardedCachedOperation<T>(
       },
     };
   } finally {
-    opMap.delete(compositeOp);
+    if (cache && opMap.get(cache.operation) === execPromise) {
+      opMap.delete(cache.operation);
+    }
   }
 }
 
@@ -899,6 +942,7 @@ export function resetApiGuardState(): void {
     dateUtc: new Date().toISOString().slice(0, 10),
     freshServerScans: 0,
   };
+  delete store.buildCheckWork;
   store.activeBrowsers = 0;
   getOperationInFlightMap().clear();
 }

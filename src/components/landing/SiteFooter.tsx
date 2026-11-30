@@ -210,6 +210,10 @@ export default function SiteFooter({
             <span className="opacity-35">·</span>
             <span>MIT License</span>
             <span className="opacity-35">·</span>
+            <Link href="/docs" className={linkClass}>{lang === "en" ? "Docs" : "Dokumentasi"}</Link>
+            <span className="opacity-35">·</span>
+            <Link href="/methodology" className={linkClass}>{lang === "en" ? "Methodology" : "Metodologi"}</Link>
+            <span className="opacity-35">·</span>
             <Link href="/privacy" className={linkClass}>
               {lang === "en" ? "Privacy Policy" : "Kebijakan Privasi"}
             </Link>

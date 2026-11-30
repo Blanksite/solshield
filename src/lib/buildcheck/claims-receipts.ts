@@ -1,4 +1,5 @@
 import type { BuildCheckReport, ClaimStatus } from "./types";
+import { withStakingDepositClaim } from "./evidence";
 
 export type ClaimCategory =
   | "code_open_source"
@@ -20,7 +21,9 @@ export interface ClaimReceiptItem {
   id: string;
   category: ClaimCategory;
   claim: string;
-  source: ClaimSourceLabel;
+  source: string;
+  sourceUrl?: string;
+  chain?: string;
   status: ClaimStatus;
   receipt: string;
 }
@@ -100,7 +103,7 @@ function inferCategory(claimText: string): ClaimCategory {
   if (/open[- ]?source|github|repo|commit|codebase/.test(lower)) {
     return "code_open_source";
   }
-  if (/dapp|api|live|app|terminal|website|browser/.test(lower)) {
+  if (/dapp|api|live|app|terminal|website|browser|staking deposit|escrow/.test(lower)) {
     return "live_product";
   }
   if (/proxy|mint|freeze|immutable|owner|bytecode|contract/.test(lower)) {
@@ -129,25 +132,8 @@ function normalizeClaimKey(claim: string): string {
     .slice(0, 48);
 }
 
-/**
- * Builds a structured "Claims vs Receipts" verification ledger from a BuildCheckReport.
- * Merges Venice/engine claims with deterministic receipts from RPC bytecode, Chromium DOM,
- * GitHub provenance, holder distribution, and Robinhood verification.
- */
-export function extractClaimsReceiptsLedger(
-  report: BuildCheckReport
-): ClaimsReceiptsLedger {
+function collectLegacyReceipts(report: BuildCheckReport, pushItem: (item: ClaimReceiptItem) => void) {
   const sources = getSourceTexts(report);
-  const items: ClaimReceiptItem[] = [];
-  const seenKeys = new Set<string>();
-
-  const pushItem = (item: ClaimReceiptItem) => {
-    const key = normalizeClaimKey(item.claim);
-    if (!key || seenKeys.has(key)) return;
-    seenKeys.add(key);
-    items.push(item);
-  };
-
   // 1. Deterministic high-signal claim detectors across marketing copy & metadata
   const openSourceSrc = findMatchingSource(
     sources,
@@ -324,15 +310,39 @@ export function extractClaimsReceiptsLedger(
       receipt: rh.summary,
     });
   }
+}
 
-  // 6. Merge existing Venice/deterministic claimsVsProof rows without duplicates
+/**
+ * Builds a structured "Claims vs Receipts" verification ledger from a BuildCheckReport.
+ * Merges Venice/engine claims with deterministic receipts from RPC bytecode, Chromium DOM,
+ * GitHub provenance, holder distribution, and Robinhood verification.
+ */
+export function extractClaimsReceiptsLedger(
+  report: BuildCheckReport
+): ClaimsReceiptsLedger {
+  report = withStakingDepositClaim(report);
+  const items: ClaimReceiptItem[] = [];
+  const seenKeys = new Set<string>();
+
+  const pushItem = (item: ClaimReceiptItem) => {
+    const key = item.id.startsWith("receipt:") ? item.id : normalizeClaimKey(item.claim);
+    if (!key || seenKeys.has(key)) return;
+    seenKeys.add(key);
+    items.push(item);
+  };
+
+  if (!report.evidenceVersion) collectLegacyReceipts(report, pushItem);
+
   for (let i = 0; i < (report.claimsVsProof || []).length; i++) {
     const row = report.claimsVsProof[i];
     pushItem({
-      id: `engine-claim-${i + 1}`,
+      id: row.id ? "receipt:" + row.id : report.evidenceVersion ? `engine-${normalizeClaimKey(row.claim)}` : `engine-claim-${i + 1}`,
       category: inferCategory(row.claim),
       claim: row.claim,
-      source: "BuildCheck Engine",
+      source: row.source?.label ?? "BuildCheck Engine",
+      sourceUrl: row.source?.url && /^https:\/\/(?:solscan\.io\/tx\/[1-9A-HJ-NP-Za-km-z]{64,88}|robinhoodchain\.blockscout\.com\/tx\/0x[0-9a-f]{64})$/i.test(row.source.url)
+        ? row.source.url : undefined,
+      chain: row.source?.chain,
       status: row.status,
       receipt: row.evidence,
     });
@@ -410,7 +420,7 @@ export function diffClaimSnapshots(
   const prevByKey = new Map<string, ClaimReceiptItem>();
   for (const item of baseline.items) {
     prevByKey.set(item.id, item);
-    prevByKey.set(normalizeClaimKey(item.claim), item);
+    if (!item.id.startsWith("receipt:")) prevByKey.set(normalizeClaimKey(item.claim), item);
   }
 
   const changes: ClaimsDiffChange[] = [];
@@ -419,7 +429,7 @@ export function diffClaimSnapshots(
 
   for (const cur of current.items) {
     const prev =
-      prevByKey.get(cur.id) || prevByKey.get(normalizeClaimKey(cur.claim));
+      prevByKey.get(cur.id) || (!cur.id.startsWith("receipt:") ? prevByKey.get(normalizeClaimKey(cur.claim)) : undefined);
     if (!prev || prev.status === cur.status) continue;
 
     const prevRank = STATUS_RANK[prev.status];

@@ -1,3 +1,4 @@
+import { getRugCheckReport } from "./rugcheck-report";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { evaluateDomainSafety, normalizeHostname } from "../domain-guard";
 import { inspectEvmContractSecurity, type EvmChainKey } from "../evm-security";
@@ -13,6 +14,7 @@ import {
 } from "./input-parser";
 import { collectTokenDeepIntel } from "./token-forensics";
 import { collectEvmWalletsToWatch } from "./wallet-watch";
+import { robinhoodHolderSnapshot } from "./robinhood-holders";
 import {
   fetchRobinhoodChainErc20Metadata,
   verifyRobinhoodChainDeployment,
@@ -341,19 +343,18 @@ async function collectGitHubFromPublicWeb(
 export async function collectGitHubForensics(
   ownerRepo: string
 ): Promise<GitHubForensicReport> {
-  const [owner] = ownerRepo.split("/");
-  const ghHeaders: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-  };
-  const ghToken = process.env.GITHUB_TOKEN?.trim();
-  if (ghToken) {
-    ghHeaders.Authorization = `Bearer ${ghToken}`;
-  }
-
+  const [owner, repoName] = ownerRepo.split("/");
+  const validRepo = /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(ownerRepo) &&
+    repoName !== "." && repoName !== "..";
+  const ghHeaders = { Accept: "application/vnd.github+json" };
   const baseUrl = `https://api.github.com/repos/${ownerRepo}`;
-  const [repoRes, commitsRes, contentsRes, langsRes, userRes] = await Promise.all([
-    fetchJsonWithTimeout<{
+
+  // Use GitHub's public view for repositories selected by a caller.
+  const repoRes = validRepo
+    ? await fetchJsonWithTimeout<{
       full_name?: string;
+      private?: boolean;
+      visibility?: string;
       html_url?: string;
       description?: string | null;
       stargazers_count?: number;
@@ -363,27 +364,11 @@ export async function collectGitHubForensics(
       parent?: { full_name?: string };
       created_at?: string;
       pushed_at?: string;
-    }>(baseUrl, ghHeaders),
-    fetchJsonWithTimeout<
-      Array<{
-        commit?: {
-          author?: { name?: string; email?: string; date?: string };
-        };
-        author?: { login?: string } | null;
-      }>
-    >(`${baseUrl}/commits?per_page=30`, ghHeaders),
-    fetchJsonWithTimeout<Array<{ name?: string; type?: string }>>(
-      `${baseUrl}/contents`,
-      ghHeaders
-    ),
-    fetchJsonWithTimeout<Record<string, number>>(`${baseUrl}/languages`, ghHeaders),
-    fetchJsonWithTimeout<{ created_at?: string }>(
-      `https://api.github.com/users/${encodeURIComponent(owner)}`,
-      ghHeaders
-    ),
-  ]);
+    }>(baseUrl, ghHeaders)
+    : { ok: false, status: 404, data: null };
 
-  if (!repoRes.ok || !repoRes.data) {
+  if (!repoRes.ok || !repoRes.data || repoRes.data.private === true ||
+      (repoRes.data.visibility && repoRes.data.visibility !== "public")) {
     if (repoRes.status === 403 || repoRes.status === 429 || repoRes.status === 0) {
       const publicWebReport = await collectGitHubFromPublicWeb(ownerRepo);
       if (publicWebReport) {
@@ -427,6 +412,26 @@ export async function collectGitHubForensics(
     };
   }
 
+
+  const [commitsRes, contentsRes, langsRes, userRes] = await Promise.all([
+    fetchJsonWithTimeout<
+      Array<{
+        commit?: {
+          author?: { name?: string; email?: string; date?: string };
+        };
+        author?: { login?: string } | null;
+      }>
+    >(`${baseUrl}/commits?per_page=30`, ghHeaders),
+    fetchJsonWithTimeout<Array<{ name?: string; type?: string }>>(
+      `${baseUrl}/contents`,
+      ghHeaders
+    ),
+    fetchJsonWithTimeout<Record<string, number>>(`${baseUrl}/languages`, ghHeaders),
+    fetchJsonWithTimeout<{ created_at?: string }>(
+      `https://api.github.com/users/${encodeURIComponent(owner)}`,
+      ghHeaders
+    ),
+  ]);
   const repo = repoRes.data;
   const nowMs = Date.now();
   const createdMs = repo.created_at ? Date.parse(repo.created_at) : NaN;
@@ -913,7 +918,7 @@ export async function collectChainTokenIntel(
     }
 
     const targetChainForSecurity = isDeployedOnHood ? "robinhood" : topPairChain;
-    const [robinhoodReport, evmSecurity] = await Promise.all([
+    const [robinhoodReport, evmSecurity, hoodSnapshot] = await Promise.all([
       verifyRobinhoodStatus({
         address: resolvedContractAddress,
         name: tokenName,
@@ -922,6 +927,7 @@ export async function collectChainTokenIntel(
         isRobinhoodChain: isDeployedOnHood,
       }),
       inspectEvmContractSecurity(resolvedContractAddress, targetChainForSecurity),
+      isDeployedOnHood ? robinhoodHolderSnapshot(resolvedContractAddress) : undefined,
     ]);
 
     const evmWatch = await collectEvmWalletsToWatch({
@@ -931,7 +937,8 @@ export async function collectChainTokenIntel(
         onChainSupply !== "0" && /^\d+$/.test(onChainSupply)
           ? BigInt(onChainSupply)
           : undefined,
-      pairAddress: dexPair?.pairAddress || null,
+      pairAddress: isDeployedOnHood ? hoodSnapshot?.excluded.find(e => e.kind === "pool")?.address ?? null : dexPair?.pairAddress || null,
+      reserveAddresses: hoodSnapshot?.excluded.filter(e => e.kind === "pool").map(e => e.address),
       creatorAddress: evmSecurity.creatorAddress ?? null,
       ownerAddress: evmSecurity.ownerAddress ?? null,
       goPlusHolders: evmSecurity.topHolders,
@@ -968,6 +975,10 @@ export async function collectChainTokenIntel(
         ? "Robinhood Chain L2 (ERC-20)"
         : `${topPairChain.toUpperCase()} ERC-20`,
       programId: isDeployedOnHood ? "ROBINHOOD_CHAIN_L2" : "EVM_ERC20",
+      ...(isDeployedOnHood ? { holderSnapshot: hoodSnapshot ?? {
+        source: "rpc" as const, slot: null, block: null, sampledAccounts: 0, rawTop5Pct: 0, rawTop10Pct: 0,
+        walletTop5Pct: null, walletTop10Pct: null, poolPct: null, burnPct: null, excluded: [],
+      } } : {}),
       isToken2022: false,
       isPumpFunSuffix: false,
       name: tokenName,
@@ -999,7 +1010,7 @@ export async function collectChainTokenIntel(
       permanentDelegate: null,
       transferHookProgramId: null,
       defaultAccountState: null,
-      topHolders: evmWatch
+      topHolders: isDeployedOnHood ? hoodSnapshot?.rankedHolders ?? [] : evmWatch
         ? evmWatch.nodes
             .filter((n) => n.role !== "pool" && n.role !== "burn")
             .slice(0, 10)
@@ -1009,7 +1020,7 @@ export async function collectChainTokenIntel(
               pctOfSupply: n.pct,
             }))
         : [],
-      top5Pct: evmWatch
+      top5Pct: isDeployedOnHood ? hoodSnapshot?.walletTop5Pct ?? 0 : evmWatch
         ? Number(
             evmWatch.nodes
               .filter((n) => n.role !== "pool" && n.role !== "burn")
@@ -1018,7 +1029,7 @@ export async function collectChainTokenIntel(
               .toFixed(1)
           )
         : 0,
-      top10Pct: evmWatch ? evmWatch.topHoldersPct : 0,
+      top10Pct: isDeployedOnHood ? hoodSnapshot?.walletTop10Pct ?? 0 : evmWatch ? evmWatch.topHoldersPct : 0,
       riskScore: combinedRisk,
       classification: isHighRisk ? "CRITICAL" : isCautionRisk ? "CAUTION" : "SAFE",
       recommendedAction: isHighRisk
@@ -1065,7 +1076,7 @@ export async function collectChainTokenIntel(
 
     const mergedEvmChecks = [
       ...evmHolderChecks,
-      ...(evmWatch?.checks || []),
+      ...(evmWatch?.checks || []).filter(check => !isDeployedOnHood || !check.label.startsWith("Top 10 non-pool")),
     ];
 
     let evmHolderScore = evmSecurity.honeypotStatus === "HONEYPOT" ? 10 : 85;
@@ -1081,8 +1092,9 @@ export async function collectChainTokenIntel(
         evmHolderScore -= bundlePenalty;
       }
       if (evmWatch.distribution.snipersPct >= 15) evmHolderScore -= 16;
-      if (evmWatch.topHoldersPct >= 40) evmHolderScore -= 14;
-      else if (evmWatch.topHoldersPct >= 25) evmHolderScore -= 6;
+      const concentration = isDeployedOnHood ? hoodSnapshot?.walletTop10Pct : evmWatch.topHoldersPct;
+      if (concentration != null && concentration >= 40) evmHolderScore -= 14;
+      else if (concentration != null && concentration >= 25) evmHolderScore -= 6;
       evmHolderScore = Math.max(20, Math.min(96, Math.round(evmHolderScore)));
     }
     const evmHolderVerdict: HoldersDeepAnalysis["verdict"] =
@@ -1180,8 +1192,9 @@ export async function collectChainTokenIntel(
     };
   }
 
+  const indexedReport = getRugCheckReport(mintAddress);
   const [tokenRes, dexRes, sigRes] = await Promise.allSettled([
-    scanSolanaTokenMint(mintAddress),
+    scanSolanaTokenMint(mintAddress, { indexedReport }),
     fetchJsonWithTimeout<{
       pairs?: Array<{
         chainId?: string;
@@ -1256,7 +1269,7 @@ export async function collectChainTokenIntel(
   const accountRecentTxCount =
     sigRes.status === "fulfilled" ? sigRes.value.length : null;
 
-  const deep = await collectTokenDeepIntel(mintAddress, tokenReport).catch(() => null);
+  const deep = await collectTokenDeepIntel(mintAddress, tokenReport, indexedReport).catch(() => null);
 
   if (deep) {
     // Merge websites & socials discovered from Jupiter v2 / Metaplex URI / GeckoTerminal
@@ -1298,30 +1311,6 @@ export async function collectChainTokenIntel(
       }
       if (!dexPair.fdv && deep.market.fdvUsd) {
         dexPair.fdv = deep.market.fdvUsd;
-      }
-    }
-
-    // Backfill topHolders concentration when public Solana RPC rate-limits getTokenLargestAccounts
-    if (tokenReport && tokenReport.topHolders.length === 0 && deep.holders.nodes.length > 0) {
-      const nonPool = deep.holders.nodes.filter((n) => n.role !== "pool" && n.role !== "burn");
-      if (nonPool.length > 0) {
-        tokenReport.topHolders = nonPool.slice(0, 10).map((n) => ({
-          address: n.address,
-          uiAmount: n.uiAmount,
-          pctOfSupply: n.pct,
-        }));
-        tokenReport.top5Pct = Number(
-          nonPool
-            .slice(0, 5)
-            .reduce((acc, n) => acc + n.pct, 0)
-            .toFixed(1)
-        );
-        tokenReport.top10Pct = Number(
-          nonPool
-            .slice(0, 10)
-            .reduce((acc, n) => acc + n.pct, 0)
-            .toFixed(1)
-        );
       }
     }
 

@@ -20,14 +20,15 @@ import {
 function buildMockVersionedJupiterSwapTx(
   payer: PublicKey,
   blockhash: string,
-  programIds: PublicKey[]
+  programIds: PublicKey[],
+  transferLamports = 1_000_000
 ): string {
   const instructions = programIds.map((programId) => {
     if (programId.equals(SystemProgram.programId)) {
       return SystemProgram.transfer({
         fromPubkey: payer,
         toPubkey: payer,
-        lamports: 1_000_000,
+        lamports: transferLamports,
       });
     }
     return new TransactionInstruction({
@@ -121,6 +122,16 @@ describe("SolShield Jupiter Blink Builder & Pre-Sign Audit", () => {
         fetchImpl: makeMockFetch(badTx),
       })
     ).rejects.toThrow("valid live Mainnet blockhash");
+  });
+
+  it("preserves the decoded funding amount and estimated fee in the swap audit", async () => {
+    const tx = buildMockVersionedJupiterSwapTx(payer, realBlockhash, [
+      SystemProgram.programId, new PublicKey(JUPITER_V6_PROGRAM_ID),
+    ], 1_002_000_000);
+    const result = await buildAuditedJupiterBlinkSwap({
+      account: payer.toBase58(), amountUi: 1, outputMintRaw: "USDC", fetchImpl: makeMockFetch(tx),
+    });
+    expect(result.simulationReport.estimatedSpendLamports).toBe(1_002_005_000);
   });
 
   it("rejects transactions missing Jupiter v6 Aggregator instruction", async () => {

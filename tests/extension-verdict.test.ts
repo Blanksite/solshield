@@ -15,7 +15,7 @@ function getPresetBase64(id: string): string {
 }
 
 describe("M1/M2/M3 Merged Extension Verdict Engine", () => {
-  it("returns SAFE for clean Jupiter swap on verified jup.ag when server verified", () => {
+  it("reports low detected risk for a clean Jupiter swap with successful simulation", () => {
     const safeB64 = getPresetBase64("safe-jupiter-swap");
     const verdict = buildExtensionVerdict({
       walletMethod: "signTransaction",
@@ -26,7 +26,18 @@ describe("M1/M2/M3 Merged Extension Verdict Engine", () => {
         verified: true,
         timedOutOrError: null,
         veniceAudit: null,
-        rpcSimulation: null,
+        rpcSimulation: {
+          status: "SIMULATED_OK",
+          network: "mainnet",
+          rpcError: null,
+          unitsConsumed: 1000,
+          balanceDiffs: [],
+          authorityChanges: [],
+          hiddenCpiPrograms: [],
+          discoveredMints: [],
+          tokenAudits: [],
+          logsPreview: [],
+        },
         domainReputation: null,
       },
     });
@@ -34,6 +45,15 @@ describe("M1/M2/M3 Merged Extension Verdict Engine", () => {
     expect(verdict.decision).toBe("SAFE");
     expect(verdict.requiresTypedConfirmation).toBe(false);
     expect(verdict.timeoutUnverified).toBe(false);
+  });
+
+  it("keeps a verified origin at WARNING if a swap has no simulation evidence", () => {
+    const verdict = buildExtensionVerdict({
+      walletMethod: "signTransaction",
+      hostname: "app.jup.ag",
+      base64Transactions: [getPresetBase64("safe-jupiter-swap")],
+    });
+    expect(verdict.decision).toBe("WARNING");
   });
 
   it("returns BLOCK with requiresTypedConfirmation=true for SetAuthority drainer or typosquat", () => {

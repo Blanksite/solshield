@@ -1,5 +1,7 @@
+import { holderMetricText } from "../holder-concentration";
 import { normalizeHostname } from "../domain-guard";
 import { isSocialXHost } from "./input-parser";
+import { isEvmChainEvidence, summarizeBuildCheckEvidence } from "./evidence";
 import type { BuildCheckReport } from "./types";
 import {
   computeDualAxisSummary,
@@ -242,19 +244,15 @@ export function buildProofDispatch(
     );
   }
   if (
+    !report.evidenceVersion &&
     confirmedCandidates.length < 2 &&
     report.chain?.tokenReport &&
+    !isEvmChainEvidence(report.chain) &&
+    !report.chain.tokenReport.verifiedAsset &&
     report.chain.tokenReport.mintAuthority === null &&
     report.chain.tokenReport.freezeAuthority === null
   ) {
-    const isEvmToken =
-      report.chain.chainFamily === "evm" ||
-      report.chain.mintAddress?.startsWith("0x");
-    confirmedCandidates.push(
-      isEvmToken
-        ? "Contract verified on-chain with clean mint hygiene"
-        : "Mint & freeze authorities revoked on Solana Mainnet"
-    );
+    confirmedCandidates.push("Mint & freeze authorities revoked on Solana");
   }
 
   const gapCandidates: string[] = [
@@ -337,7 +335,7 @@ export function buildProofDispatch(
         traceParts.push(`Dev ${holders.distribution.devPct.toFixed(1)}%`);
       }
     } else if (report.chain.tokenReport) {
-      traceParts.push(`Top5 ${report.chain.tokenReport.top5Pct.toFixed(1)}%`);
+      traceParts.push(holderMetricText(report.chain.tokenReport));
     }
 
     const liqStr = formatCompactUsd(liquidityUsd);
@@ -369,7 +367,9 @@ export function buildProofDispatch(
     targetNameForHeader,
     shortMint,
     indexScore: report.authenticityScore,
-    verdictLabel: verdictToTag(report.verdict),
+    verdictLabel: report.evidenceVersion === 3 && report.verdict === "UNPROVEN_HYPE"
+      ? dual.buildIntegrity.label
+      : verdictToTag(report.verdict),
     buildScore: dual.buildIntegrity.score,
     buildLabel: dual.buildIntegrity.label,
     postureScore: dual.holderPosture.score,
@@ -402,8 +402,9 @@ export function formatSolShieldDispatchText(
       ? `BUILD: ${d.buildScore ?? "N/A"} (${d.buildLabel}) · POSTURE: ${d.postureScore} (${d.postureLabel})`
       : `BUILD: ${d.buildScore ?? "N/A"} (${d.buildLabel}) · TARGET: ${d.postureLabel}`;
 
+  const evidence = summarizeBuildCheckEvidence(report);
   const sections: string[] = [
-    `${d.subjectLabel} · INDEX ${d.indexScore}/100 · [${d.verdictLabel}]\n${axisLine}`,
+    `${d.subjectLabel} · Build Integrity ${d.indexScore}/100 · [${d.verdictLabel}]\nToken Risk ${evidence.tokenRiskLabel} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})\n${axisLine}`,
   ];
 
   if (d.leadBrief) {
@@ -455,7 +456,7 @@ export function formatSolShieldDispatchText(
 export function formatSolShieldThreadReplies(
   report: BuildCheckReport,
   appPublicUrl = "https://sol-shield.xyz",
-  options: { includeUrl?: boolean } = {}
+  options: { includeUrl?: boolean; sourceLine?: string } = {}
 ): { primary: string; followup: string } {
   const includeUrl = options.includeUrl ?? true;
   const d = buildProofDispatch(report, {
@@ -464,20 +465,9 @@ export function formatSolShieldThreadReplies(
     includeUrl,
   });
 
-  const codeTxt =
-    report.componentScores.codeProof !== null
-      ? `${report.componentScores.codeProof}`
-      : "N/A";
-  const chainTxt =
-    report.componentScores.chainProof !== null
-      ? `${report.componentScores.chainProof}`
-      : "N/A";
-  const webTxt =
-    report.componentScores.domainProof !== null
-      ? `${report.componentScores.domainProof}`
-      : "N/A";
-
-  const header = `[${d.verdictLabel}] ${d.indexScore}/100 — ${d.targetNameForHeader}\nCode ${codeTxt} | Chain ${chainTxt} | Web ${webTxt}`;
+  const evidence = summarizeBuildCheckEvidence(report);
+  const header = `[${d.verdictLabel}] Build Integrity ${d.indexScore}/100 — ${trimSentence(d.targetNameForHeader, options.sourceLine ? 30 : 48)}\nToken Risk ${evidence.tokenRiskLabel} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})` +
+    (options.sourceLine ? "\n" + options.sourceLine : "");
   const cleanBaseUrl = `${appPublicUrl.replace(/\/+$/, "")}/buildcheck`;
   const selectedAppUrl =
     header.length + d.reportUrl.length + 28 <= 272 ? d.reportUrl : cleanBaseUrl;
@@ -556,8 +546,10 @@ export function formatTelegramProofDispatchHtml(
     includeUrl: true,
   });
 
+  const evidence = summarizeBuildCheckEvidence(report);
   const blocks: string[] = [
     `📋 <b>SOLSHIELD PROOF DISPATCH · ${escapeHtmlBasic(d.subjectLabel)}</b>`,
+    `Build Integrity ${d.indexScore}/100 · Token Risk ${escapeHtmlBasic(evidence.tokenRiskLabel)} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})`,
     `<i>${escapeHtmlBasic(d.buildLabel)}${d.postureScore !== null ? ` (${d.buildScore ?? "N/A"}) · ${escapeHtmlBasic(d.postureLabel)} (${d.postureScore})` : ""}</i>`,
   ];
 

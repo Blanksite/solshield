@@ -45,7 +45,7 @@ export const EVM_CHAINS: Record<EvmChainKey, EvmChainConfig> = {
     name: "Robinhood Chain L2",
     shortName: "Robinhood L2",
     nativeSymbol: "ETH",
-    rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"],
+    rpcUrls: ["https://rpc.mainnet.chain.robinhood.com", "https://robinhood.rpc.pinax.network"],
     explorerUrl: "https://robinhoodchain.blockscout.com",
     geckoNetwork: "robinhood",
     permit2Address: PERMIT2_SINGLETON,
@@ -440,6 +440,14 @@ export function normalizeEvmAddress(address: string): string {
   return address.trim().toLowerCase();
 }
 
+export function findEvmChainKey(raw: string): EvmChainKey | undefined {
+  const hint = raw.trim().toLowerCase();
+  const chainId = /^(?:[0-9]+|0x[0-9a-f]+)$/.test(hint) ? Number(hint) : undefined;
+  return Object.values(EVM_CHAINS).find(
+    (chain) => chain.key === hint || chain.chainId === chainId
+  )?.key;
+}
+
 export function resolveEvmChainKey(raw?: string | number | null): EvmChainKey {
   if (typeof raw === "number") {
     const match = Object.values(EVM_CHAINS).find((c) => c.chainId === raw);
@@ -754,7 +762,7 @@ export async function inspectEvmContractSecurity(
   const fetcher = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 4200;
 
-  const emptyReport = (reason: string): EvmContractSecurityReport => ({
+  const emptyReport = (reason: string, codeAvailable = true): EvmContractSecurityReport => ({
     chainKey: chain.key,
     chainId: chain.chainId,
     networkName: chain.name,
@@ -789,9 +797,9 @@ export async function inspectEvmContractSecurity(
     verdict: "CAUTION",
     flags: [
       {
-        code: "EVM_NO_CODE",
+        code: codeAvailable ? "EVM_NO_CODE" : "EVM_RPC_UNAVAILABLE",
         severity: "MEDIUM",
-        title: "No Contract Bytecode Found",
+        title: codeAvailable ? "No Contract Bytecode Found" : "Bytecode Check Unavailable",
         description: reason,
       },
     ],
@@ -838,7 +846,10 @@ export async function inspectEvmContractSecurity(
       : Promise.resolve(null),
   ]);
 
-  const code = codeHex || "0x";
+  if (codeHex === null || !/^0x[0-9a-f]*$/i.test(codeHex)) {
+    return emptyReport(`Could not verify contract bytecode on ${chain.name}.`, false);
+  }
+  const code = codeHex;
   if (code.length <= 2 || code === "0x") {
     return emptyReport(
       `No contract bytecode found at ${cleanAddr} on ${chain.name} (Chain ID ${chain.chainId}).`

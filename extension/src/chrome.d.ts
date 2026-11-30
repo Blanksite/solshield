@@ -2,9 +2,11 @@ declare namespace chrome {
   namespace runtime {
     const id: string;
     interface MessageSender {
+      id?: string;
       tab?: { id?: number; url?: string };
       url?: string;
       origin?: string;
+      documentId?: string;
     }
     const onMessage: {
       addListener(
@@ -16,6 +18,9 @@ declare namespace chrome {
       ): void;
     };
     function getURL(path: string): string;
+    const onMessageExternal: typeof onMessage;
+    const lastError: { message?: string } | undefined;
+    function sendMessage(id: string, message: unknown, callback: (response: unknown) => void): void;
     function openOptionsPage(): Promise<void>;
     function sendMessage<T = unknown>(message: unknown): Promise<T>;
   }
@@ -39,6 +44,21 @@ declare namespace chrome {
           areaName: string
         ) => void
       ): void;
+    };
+  }
+
+  namespace windows {
+    function create(options: {
+      url: string;
+      type: "popup";
+      focused: boolean;
+      width: number;
+      height: number;
+    }): Promise<{ id?: number } | undefined>;
+    function remove(windowId: number): Promise<void>;
+    const onRemoved: {
+      addListener(callback: (windowId: number) => void): void;
+      removeListener(callback: (windowId: number) => void): void;
     };
   }
 

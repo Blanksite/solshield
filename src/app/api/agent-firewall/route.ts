@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { JsonBodyTooLargeError, readBoundedJsonObject } from "../../../lib/bounded-json";
 import {
   evaluateAgentPreTradeGuard,
   inspectPromptInjection,
@@ -14,23 +15,24 @@ export async function OPTIONS(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const guard = await guardApiRoute(req, {
-    profile: "mcp-agent",
-    kind: "fresh",
-  });
-  if (!guard.ok) return buildGuardErrorResponse(guard);
-
   let body: Record<string, unknown>;
   try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
+    body = await readBoundedJsonObject(req, 64 * 1024);
+  } catch (error) {
+    const tooLarge = error instanceof JsonBodyTooLargeError;
     return corsJson(
-      { error: "Invalid JSON payload." },
-      { status: 400, req, policy: guard.corsPolicy, headers: guard.rateHeaders }
+      { error: tooLarge ? "Request body exceeds 64 KiB." : "Invalid JSON payload." },
+      { status: tooLarge ? 413 : 400, req, policy: "actions" }
     );
   }
 
-  const mode = String(body.mode || "guard_trade");
+  const mode = body.mode ?? "guard_trade";
+  const guard = await guardApiRoute(req, {
+    profile: "mcp-agent",
+    kind: mode === "sanitize_prompt" ? "read" : "fresh",
+    mcpNetworkTool: mode === "sanitize_prompt" ? undefined : "guard-trade",
+  });
+  if (!guard.ok) return buildGuardErrorResponse(guard);
 
   if (mode === "sanitize_prompt") {
     const text = String(body.text || "");
@@ -73,7 +75,6 @@ export async function POST(req: NextRequest) {
     dappUrl: typeof body.dappUrl === "string" ? body.dappUrl : undefined,
     maxSellTaxPct:
       typeof body.maxSellTaxPct === "number" ? body.maxSellTaxPct : undefined,
-    skipLiveRpc: body.skipLiveRpc === true,
   });
 
   return corsJson(report, {

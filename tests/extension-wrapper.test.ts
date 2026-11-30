@@ -8,10 +8,13 @@ import {
 } from "@solana/web3.js";
 import bs58 from "bs58";
 import {
+  createFrozenEthereumProxy,
   createFrozenProviderProxy,
+  wrapEthereumProvider,
   wrapLegacyProvider,
   wrapWalletStandardWallet,
 } from "../extension/src/provider-wrapper";
+import { ApprovalReceipts, approvalFingerprint } from "../extension/src/approval-receipts";
 
 function makeSampleTx() {
   const payer = Keypair.generate().publicKey;
@@ -24,6 +27,124 @@ function makeSampleTx() {
 }
 
 describe("M0 Legacy & Wallet Standard Provider Interception", () => {
+  it("uses one RPC envelope snapshot for the read-only, signing and callback APIs", async () => {
+    const observed: unknown[] = [];
+    const provider = {
+      async request(input: { method: string; params?: unknown }) { observed.push(input); return input.method; },
+      sendAsync(input: { method: string; id: number }, callback: (err: unknown, result?: unknown) => void) {
+        observed.push(input); callback(null, input.id);
+      },
+    };
+    const reviews = vi.fn(async () => ({ allow: true }));
+    wrapEthereumProvider(provider, "Fixture", { interceptRequest: reviews });
+    const data = { method: "personal_sign", params: ["hello"] };
+    const result = provider.request(data);
+    data.params[0] = "next request";
+    expect(await result).toBe("personal_sign");
+    await provider.request({ method: "eth_chainId" });
+    const callbackResult = await new Promise((resolve, reject) => {
+      provider.sendAsync({ method: "eth_requestAccounts", id: 4 }, (err, reply) => err ? reject(err) : resolve(reply));
+    });
+    expect(callbackResult).toBe(4);
+    expect(observed).toEqual([{ method: "personal_sign", params: ["hello"] }, { method: "eth_chainId" }, { method: "eth_requestAccounts", id: 4 }]);
+    expect(reviews).toHaveBeenCalledTimes(2);
+  });
+
+  it("exposes the reviewed methods consistently through frozen provider reflection", () => {
+    const hooks = { interceptRequest: async () => ({ allow: true }) };
+    const solana = createFrozenProviderProxy(Object.freeze({ signMessage: async () => "message" }), "Solana", hooks);
+    const evm = createFrozenEthereumProxy(Object.freeze({ get request() { return async () => "rpc"; } }), "EVM", hooks);
+    expect(Object.getOwnPropertyDescriptor(solana, "signMessage")?.value).toBe(solana.signMessage);
+    expect(Object.getOwnPropertyDescriptor(evm, "request")?.get?.()).toBe(evm.request);
+  });
+
+  it("preserves synchronous legacy EVM reads and routes legacy signing through review", async () => {
+    const provider = { send(method: string | { method: string }, _params?: unknown) {
+      return typeof method === "string" ? method : method.method;
+    } };
+    const hooks = { interceptRequest: vi.fn(async () => ({ allow: true })) };
+    wrapEthereumProvider(provider, "Fixture", hooks);
+    expect(provider.send({ method: "eth_chainId" })).toBe("eth_chainId");
+    expect(await provider.send("personal_sign", ["hello"])).toBe("personal_sign");
+    expect(hooks.interceptRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("reviews every supplied sign-in field and preserves the full RPC message past its preview", async () => {
+    const inputs: Array<{ signInInput?: unknown; signMessageBytesBase64?: string }> = [];
+    const provider = { async request(input: { method: string; params: unknown }) { return input.params; } };
+    wrapLegacyProvider(provider, "Fixture", { interceptRequest: async (input) => {
+      inputs.push(input); return { allow: true };
+    } });
+    const signIn = { address: "demo-address", domain: "example.org", version: "1", chainId: "solana:devnet",
+      nonce: "demo1234", statement: "Sign in", uri: "https://example.org", issuedAt: "2026-01-01T10:00:00Z",
+      notBefore: "2026-01-01T10:01:00Z", expirationTime: "2026-01-01T11:00:00Z", requestId: "demo",
+      resources: ["https://example.org/account"] };
+    const signing = provider.request({ method: "signIn", params: signIn });
+    const captured = structuredClone(signIn);
+    signIn.resources[0] = "https://example.org/next";
+    expect(await signing).toEqual(captured);
+    expect(inputs[0].signInInput).toEqual(captured);
+    const message = "message ".repeat(64) + "final";
+    await provider.request({ method: "signMessage", params: { message } });
+    expect(Buffer.from(inputs[1].signMessageBytesBase64!, "base64").toString("utf8")).toBe(message);
+    await expect(provider.request({ method: "signIn", params: { extra: "unrecognized" } })).rejects.toMatchObject({ code: 4001 });
+  });
+
+  it("passes independent legacy and versioned Solana transactions with the reviewed wire bytes", async () => {
+    const { payer, to, blockhash, tx } = makeSampleTx();
+    const v0 = new VersionedTransaction(new TransactionMessage({
+      payerKey: payer, recentBlockhash: blockhash,
+      instructions: [SystemProgram.transfer({ fromPubkey: payer, toPubkey: to, lamports: 2500 })],
+    }).compileToV0Message());
+    const wallet = { async signAllTransactions(batch: Array<Transaction | VersionedTransaction>) { return batch; } };
+    wrapLegacyProvider(wallet, "Fixture", { interceptRequest: async () => ({ allow: true }) });
+    const reviewed = Buffer.from(v0.serialize());
+    const pending = wallet.signAllTransactions([tx, v0]);
+    v0.message.recentBlockhash = Keypair.generate().publicKey.toBase58();
+    const result = await pending;
+    expect(result[0]).toBeInstanceOf(Transaction);
+    expect(result[0]).not.toBe(tx);
+    expect(result[1]).toBeInstanceOf(VersionedTransaction);
+    expect(Buffer.from(result[1].serialize())).toEqual(reviewed);
+  });
+
+  it("keeps Wallet Standard messages and sign-ins individually reviewable", async () => {
+    const message = { message: new Uint8Array([65]) };
+    const signMessage = vi.fn(async (...inputs: typeof message[]) => inputs[0].message[0]);
+    const signIn = vi.fn(async (..._inputs: { domain: string }[]) => "signed");
+    const features = { "solana:signMessage": { signMessage }, "solana:signIn": { signIn } };
+    const hooks = { interceptRequest: vi.fn(async () => ({ allow: true })) };
+    wrapWalletStandardWallet({ features }, hooks);
+    const one = features["solana:signMessage"].signMessage(message);
+    message.message[0] = 66;
+    expect(await one).toBe(65);
+    const domain = { domain: "example.org" };
+    await expect(features["solana:signMessage"].signMessage(message, message)).rejects.toMatchObject({ code: 4001 });
+    await expect(features["solana:signIn"].signIn(domain, domain)).rejects.toMatchObject({ code: 4001 });
+    expect(await features["solana:signIn"].signIn(domain)).toBe("signed");
+    expect(hooks.interceptRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("issues one short-lived receipt for the reviewed data in the calling document", async () => {
+    const payload = { requestId: "sample", walletName: "Fixture", walletMethod: "signMessage" as const,
+      originUrl: "https://example.org/", hostname: "example.org", signMessageBytesBase64: "QQ==" };
+    const receipt = await approvalFingerprint(payload);
+    expect(receipt).not.toBe(await approvalFingerprint({ ...payload, signMessageBytesBase64: "Qg==" }));
+    const approvals = new ApprovalReceipts();
+    approvals.issue("doc1", "sample", receipt);
+    expect(approvals.consume("doc2", "sample", receipt)).toBe(false);
+    expect(approvals.consume("doc1", "sample", receipt)).toBe(true);
+    expect(approvals.consume("doc1", "sample", receipt)).toBe(false);
+    vi.useFakeTimers();
+    try {
+      approvals.issue("doc3", "sample", receipt);
+      vi.advanceTimersByTime(15_001);
+      expect(approvals.consume("doc3", "sample", receipt)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("intercepts legacy provider methods without mutating transaction and preserves this binding", async () => {
     const { tx } = makeSampleTx();
     const internalToken = "phantom-internal-ok";
@@ -62,8 +183,10 @@ describe("M0 Legacy & Wallet Standard Provider Interception", () => {
 
     const sigCountBefore = tx.signatures.length;
     const out = await mockProvider.signTransaction(tx);
-    expect(out).toBe(tx);
+    expect(out).toBeInstanceOf(Transaction);
+    expect(out).not.toBe(tx);
     expect(tx.signatures.length).toBe(sigCountBefore);
+    expect(out.serializeMessage()).toEqual(tx.serializeMessage());
     expect(interceptSpy).toHaveBeenCalledTimes(1);
     const firstArg = interceptSpy.mock.calls[0]?.[0];
     expect(firstArg?.base64Transactions).toHaveLength(1);

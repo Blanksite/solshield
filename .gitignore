@@ -20,3 +20,7 @@ extension/dist-test-dapp/
 worker/data/
 worker/out/
 
+.env*
+
+scratch/
+/solshield-mcp-promo.mp4

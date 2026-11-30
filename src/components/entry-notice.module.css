@@ -1,0 +1,116 @@
+.bar {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+}
+
+.inner {
+  pointer-events: auto;
+  width: min(74rem, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(12, 16, 28, 0.94);
+  border: 1px solid rgba(147, 197, 253, 0.24);
+  box-shadow: 0 14px 40px rgba(2, 6, 23, 0.55);
+  backdrop-filter: blur(10px);
+  color: #e2e8f0;
+  font-size: 0.81rem;
+  line-height: 1.45;
+}
+
+:global(html:not(.dark)) .inner {
+  background: rgba(251, 251, 255, 0.96);
+  border-color: rgba(24, 36, 58, 0.16);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+  color: #1e293b;
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(41, 52, 255, 0.18);
+  border: 1px solid rgba(129, 140, 248, 0.4);
+  color: #a5b4fc;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:global(html:not(.dark)) .badge {
+  background: rgba(41, 52, 255, 0.09);
+  color: #2934ff;
+}
+
+.text {
+  margin: 0;
+  opacity: 0.9;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  flex-shrink: 0;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.links a {
+  color: #93c5fd;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+:global(html:not(.dark)) .links a {
+  color: #2934ff;
+}
+
+.dismiss {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #2934ff;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dismiss:hover {
+  background: #1e28e6;
+}
+
+.dismiss:focus-visible,
+.links a:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}

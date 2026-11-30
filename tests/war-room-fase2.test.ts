@@ -479,6 +479,7 @@ describe("Fase 2 War-Room Metrics, Baselines, Telemetry & Audit Ledger", () => {
         buildCheckId: "bc_sync01",
         buildScore: 60,
         buildVerdict: "UNPROVEN_HYPE",
+        buildEvidence: { observed: 1, browserLabel: "Blocked", tokenRiskLabel: "Caution" },
         priceUsd: 0.0002,
         marketCapUsd: 200_000,
         liquidityUsd: 40_000,
@@ -505,6 +506,7 @@ describe("Fase 2 War-Room Metrics, Baselines, Telemetry & Audit Ledger", () => {
         buildCheckId: "bc_sync02",
         buildScore: 84,
         buildVerdict: "VERIFIED_BUILD",
+        buildEvidence: { observed: 3, browserLabel: "Chromium", tokenRiskLabel: "Low detected risk" },
         priceUsd: 0.0003,
         marketCapUsd: 300_000,
         liquidityUsd: 55_000,
@@ -553,5 +555,8 @@ describe("Fase 2 War-Room Metrics, Baselines, Telemetry & Audit Ledger", () => {
     expect(getBody.ok).toBe(true);
     expect(getBody.tokens[0].firstMarketCapUsd).toBe(200_000);
     expect(getBody.tokens[0].marketCapUsd).toBe(300_000);
+    expect(getBody.tokens[0].buildEvidence).toEqual({
+      observed: 3, browserLabel: "Chromium", tokenRiskLabel: "Low detected risk",
+    });
   });
 });

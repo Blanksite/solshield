@@ -252,6 +252,10 @@ function evaluateOnChainPolicy(
     };
   }
 
+  if (report.threatFlags.some(flag => flag.code === "INCOMPLETE_NATIVE_SPEND")) {
+    return { passesPolicy: false, reason: "Native spend could not be fully verified against the configured policy." };
+  }
+
   if (report.estimatedSpendLamports > policy.maxDailyLamports) {
     return {
       passesPolicy: false,

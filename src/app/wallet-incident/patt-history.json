@@ -1,0 +1,163 @@
+{
+  "wallets": {
+    "0x9d2e069b8caa35d55fedcbf2cd17c6a16382598a": {
+      "before": {
+        "rows": [
+          {
+            "chain": "Robinhood L2",
+            "network": "robinhood",
+            "time": 1794681122,
+            "hash": "0x9c5eee4e7009ea4bc0986fe4c116ffbbfdc3c5e730161a036f2df87eadfe7377",
+            "url": "https://robinhoodchain.blockscout.com/tx/0x9c5eee4e7009ea4bc0986fe4c116ffbbfdc3c5e730161a036f2df87eadfe7377",
+            "activity": "Assets sent and received",
+            "detail": "0.06 ETH · Method: buy",
+            "source": "Rabby index",
+            "status": "Indexed success"
+          },
+          {
+            "chain": "Robinhood L2",
+            "network": "robinhood",
+            "time": 1794712187,
+            "hash": "0x382f98b80cf3ec6dc7372b6683310204274b19ee2e1b50ca7b6301575c97a32e",
+            "url": "https://robinhoodchain.blockscout.com/tx/0x382f98b80cf3ec6dc7372b6683310204274b19ee2e1b50ca7b6301575c97a32e",
+            "activity": "Sent assets",
+            "detail": "12446880.14972385 PINELY",
+            "source": "RPC receipt",
+            "status": "Block 114655668"
+          },
+          {
+            "chain": "Robinhood L2",
+            "network": "robinhood",
+            "time": 1794797319,
+            "hash": "0x3106622ec208cfebb8026b1637c6085847a558449a8491c1c14ae9c2f12778ca",
+            "url": "https://robinhoodchain.blockscout.com/tx/0x3106622ec208cfebb8026b1637c6085847a558449a8491c1c14ae9c2f12778ca",
+            "activity": "Sent assets",
+            "detail": "60 USDG · Unlimited allowance recorded",
+            "source": "RPC receipt",
+            "status": "Block 115435596"
+          },
+          {
+            "chain": "Elysium",
+            "time": 1795334698,
+            "hash": "0x64ec09bd60c9d9335cb5e7437742ddb14d9bb97b13855f1c17615f1af49a406f",
+            "url": "https://elysiumexplore.com/tx/0x64ec09bd60c9d9335cb5e7437742ddb14d9bb97b13855f1c17615f1af49a406f",
+            "activity": "Sent assets",
+            "detail": "60 USDC · Method: transfer",
+            "source": "Rabby index",
+            "status": "Indexed success"
+          },
+          {
+            "chain": "Elysium",
+            "time": 1795414240,
+            "hash": "0x26bab9b7a308de6d3ebb57dc64c6c0406503527058485af2bff6608d5b22544c",
+            "url": "https://elysiumexplore.com/tx/0x26bab9b7a308de6d3ebb57dc64c6c0406503527058485af2bff6608d5b22544c",
+            "activity": "Sent assets",
+            "detail": "100 USDC · Method: transfer",
+            "source": "Rabby index",
+            "status": "Indexed success"
+          }
+        ],
+        "skipped": 11,
+        "status": "available"
+      },
+      "after": {
+        "rows": [],
+        "skipped": 1,
+        "status": "available"
+      },
+      "asOf": 1795543396
+    },
+    "0xe74101191eaa38638bb3040ff54ca05cd423ea51": {
+      "before": {
+        "rows": [
+          {
+            "chain": "Robinhood L2",
+            "network": "robinhood",
+            "time": 1789421579,
+            "hash": "0xb985c23eea4ecfcda672ba4ec7695f023a86fda714ec3aa2f4f367d50805341e",
+            "url": "https://robinhoodchain.blockscout.com/tx/0xb985c23eea4ecfcda672ba4ec7695f023a86fda714ec3aa2f4f367d50805341e",
+            "activity": "Received assets",
+            "detail": "0.002437465727157821 ETH",
+            "source": "RPC receipt",
+            "status": "Block 63129057"
+          }
+        ],
+        "skipped": 0,
+        "status": "available"
+      },
+      "after": {
+        "rows": [],
+        "skipped": 0,
+        "status": "available"
+      },
+      "asOf": 1795543396
+    },
+    "0xb5a550262f63c50dc75bc0d12e83e905942d0c49": {
+      "before": {
+        "rows": [],
+        "skipped": 0,
+        "status": "available"
+      },
+      "after": {
+        "rows": [
+          {
+            "chain": "Robinhood L2",
+            "network": "robinhood",
+            "time": 1795540609,
+            "hash": "0xc818a53a42e89afca8676aeefdac81c89ec7ad9e9ea15f9908733ae3ca31aed9",
+            "url": "https://robinhoodchain.blockscout.com/tx/0xc818a53a42e89afca8676aeefdac81c89ec7ad9e9ea15f9908733ae3ca31aed9",
+            "activity": "Sent assets",
+            "detail": "0.001 ETH",
+            "source": "RPC receipt",
+            "status": "Block 122393354"
+          },
+          {
+            "chain": "Ethereum",
+            "network": "ethereum",
+            "time": 1795540619,
+            "hash": "0xdcb856bb61f570feddbef89cada203ce7f824c671ae5e876c80dfdbf7ad5adaa",
+            "url": "https://etherscan.io/tx/0xdcb856bb61f570feddbef89cada203ce7f824c671ae5e876c80dfdbf7ad5adaa",
+            "activity": "Received assets",
+            "detail": "0.000973361834005502 ETH",
+            "source": "Rabby index",
+            "status": "Indexed success"
+          },
+          {
+            "chain": "Elysium",
+            "time": 1795541625,
+            "hash": "0x45b1d4c26ffc6efad9e0a785c094968e05a7b6b28cde3bda34eca226a70e6105",
+            "url": "https://elysiumexplore.com/tx/0x45b1d4c26ffc6efad9e0a785c094968e05a7b6b28cde3bda34eca226a70e6105",
+            "activity": "Token approval activity",
+            "detail": "Method: approve",
+            "source": "Rabby index",
+            "status": "Indexed success"
+          },
+          {
+            "chain": "Robinhood L2",
+            "network": "robinhood",
+            "time": 1795541649,
+            "hash": "0xc09c49fbcae75f4357e4ed6b0fa6bb6e701e754e740545bf7359426cca9db37f",
+            "url": "https://robinhoodchain.blockscout.com/tx/0xc09c49fbcae75f4357e4ed6b0fa6bb6e701e754e740545bf7359426cca9db37f",
+            "activity": "Token approval activity",
+            "detail": "Method: approve",
+            "source": "Rabby index",
+            "status": "Indexed success"
+          },
+          {
+            "chain": "Elysium",
+            "time": 1795541677,
+            "hash": "0xeb274180b648b309144b624271ac2d484108be1efb438e56998a6fabe43b3d79",
+            "url": "https://elysiumexplore.com/tx/0xeb274180b648b309144b624271ac2d484108be1efb438e56998a6fabe43b3d79",
+            "activity": "Sent assets",
+            "detail": "750.079082 USDC · Method: depositErc20",
+            "source": "Rabby index",
+            "status": "Indexed success"
+          }
+        ],
+        "skipped": 6,
+        "status": "available"
+      },
+      "asOf": 1795543395
+    }
+  }
+}

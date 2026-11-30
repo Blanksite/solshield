@@ -95,7 +95,7 @@ export async function syncScannedTokenToWeb(
   appPublicUrl: string,
   syncEnabled: boolean
 ): Promise<void> {
-  if (!syncEnabled || !report.chain?.tokenReport) return;
+  if (!syncEnabled || report.shareable === false || !report.chain?.tokenReport) return;
   const endpoint = `${appPublicUrl.replace(/\/+$/, "")}/api/scanned-tokens`;
   const summary = tokenReportToSummary(
     report.chain.tokenReport,
@@ -120,12 +120,20 @@ export async function syncBuildCheckReportToWeb(
   appPublicUrl: string,
   syncEnabled: boolean
 ): Promise<boolean> {
-  if (!syncEnabled || !report?.id) return false;
+  if (!syncEnabled || !report?.id || report.shareable === false) return false;
   const endpoint = `${appPublicUrl.replace(/\/+$/, "")}/api/buildcheck/report`;
+  const coverScreenshotBase64 = report.browser?.stops?.find(
+    (s) =>
+      typeof s.screenshotBase64 === "string" &&
+      s.screenshotBase64.length > 32 &&
+      s.screenshotBase64.length <= 420_000
+  )?.screenshotBase64;
   const compact = compactBuildCheckReportWithinBudget(report);
   return postAuthenticatedWebSync(
     endpoint,
-    { report: compact },
+    coverScreenshotBase64
+      ? { report: compact, coverScreenshotBase64 }
+      : { report: compact },
     `[Sync] Published BuildCheck permalink ${report.id} to web archive.`,
     `Report archive (${report.id})`
   );

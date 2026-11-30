@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prepareBuildCheckRequest } from "@/lib/buildcheck/request-guard";
-import { runBuildCheckInvestigation } from "@/lib/buildcheck/orchestrator";
+import { BuildCheckReuseExpiredError, runBuildCheckInvestigation } from "@/lib/buildcheck/orchestrator";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
       model: prepared.veniceModel,
       enableBrowser: prepared.enableBrowser,
       forceRefresh: prepared.forceRefresh,
+      requireReuse: prepared.cacheHit || prepared.inFlight,
     });
 
     // Omit heavy raw screenshot base64 bytes from compact JSON API unless needed
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
         policy: "web",
         headers: {
           ...prepared.responseHeaders,
+          "Cache-Control": "private, no-store",
           "X-SolShield-Cache": report.cache?.hit ? "HIT" : "MISS",
         },
       }
@@ -56,7 +58,12 @@ export async function POST(req: NextRequest) {
       err instanceof Error ? err.message : "BuildCheck audit failed.";
     return corsJson(
       { ok: false, error: message },
-      { status: 400, req, policy: "web", headers: prepared.responseHeaders }
+      {
+        status: err instanceof BuildCheckReuseExpiredError ? 409 : 400,
+        req,
+        policy: "web",
+        headers: { ...prepared.responseHeaders, "Cache-Control": "no-store" },
+      }
     );
   } finally {
     prepared.releaseConcurrency?.();

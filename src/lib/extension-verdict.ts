@@ -26,8 +26,17 @@ export type ExtensionRequestKind =
 
 export interface SignInInspectionInput {
   domain?: string;
+  address?: string;
   statement?: string;
   uri?: string;
+  version?: string;
+  chainId?: string;
+  nonce?: string;
+  issuedAt?: string;
+  expirationTime?: string;
+  notBefore?: string;
+  requestId?: string;
+  resources?: string[];
 }
 
 export interface LocalOffchainMessageInspection {
@@ -378,6 +387,11 @@ export function buildExtensionVerdict(params: {
     (rpcSim?.authorityChanges.length ?? 0) > 0 ||
     (rpcSim?.tokenAudits.some((t) => t.classification === "CRITICAL") ?? false);
 
+  const isSolanaTransaction = ["signTransaction", "signAndSendTransaction", "signAllTransactions"].includes(params.walletMethod);
+  const incompleteSimulation = isSolanaTransaction &&
+    (txs.length !== 1 || rpcSim?.status !== "SIMULATED_OK");
+  if (incompleteSimulation) reasons.push("Live simulation did not cover every transaction in this request.");
+
   if (timeoutUnverified) {
     reasons.push(
       `Belum terverifikasi server SolShield (${remote?.timedOutOrError || "timeout/offline"}) — keputusan berdasarkan pemeriksaan lokal saja.`
@@ -392,7 +406,7 @@ export function buildExtensionVerdict(params: {
     parseFailureError !== null ||
     domainEval.status === "SUSPICIOUS" ||
     domainEval.status === "UNVERIFIED" ||
-    (timeoutUnverified && !domainEval.isAllowlisted)
+    timeoutUnverified || incompleteSimulation
   ) {
     decision = "WARNING";
   } else {
@@ -406,7 +420,7 @@ export function buildExtensionVerdict(params: {
       ? timeoutUnverified
         ? "CAUTION — UNVERIFIED BY SERVER (LOCAL CHECKS ONLY)"
         : "CAUTION — REVIEW PERMISSIONS BEFORE SIGNING"
-      : "VERIFIED SAFE — NO DRAINER SIGNATURES DETECTED";
+      : "LOW DETECTED RISK — REVIEW IN YOUR WALLET";
 
   return {
     decision,

@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   const ownerAddress = req.nextUrl.searchParams.get("owner") ?? undefined;
   const rawCluster = req.nextUrl.searchParams.get("cluster")?.trim().toLowerCase();
   const cluster: PolicyVaultProbeMode =
-    rawCluster === "mainnet" || rawCluster === "devnet" ? rawCluster : "auto";
+    rawCluster === "mainnet" ? "mainnet" : "devnet";
 
   const status = await fetchPolicyVaultStatus({ ownerAddress, cluster });
   return corsJson(

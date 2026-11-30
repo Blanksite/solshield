@@ -1,3 +1,4 @@
+import { ApprovalReceipts, approvalFingerprint } from "./approval-receipts";
 import {
   evaluateDomainSafety,
   normalizeHostname,
@@ -13,6 +14,7 @@ import {
   InterceptRequestPayload,
   PopupStateSnapshot,
   ProviderProtectionStatus,
+  ReviewDetails,
   SolShieldSettings,
   VerdictHistoryEntry,
 } from "./types";
@@ -150,8 +152,7 @@ async function runAudit(payload: InterceptRequestPayload) {
   const messageInspection =
     payload.walletMethod === "signMessage"
       ? inspectOffchainSignMessage(
-          base64ToBytes(payload.signMessageBytesBase64 || ""),
-          payload.signMessagePreviewText
+          base64ToBytes(payload.signMessageBytesBase64 || "")
         )
       : null;
 
@@ -242,7 +243,6 @@ async function runAudit(payload: InterceptRequestPayload) {
           base64Transaction: deepTx,
           simulateRpc: true,
           network: settings.network,
-          rpcUrl: settings.customRpcUrl.trim() || undefined,
           inspectTokens: true,
           veniceApiKey: settings.veniceApiKey.trim() || undefined,
         },
@@ -255,7 +255,7 @@ async function runAudit(payload: InterceptRequestPayload) {
             rpcSimulation =
               (res.rpcSimulation as RemoteAuditSnapshot["rpcSimulation"]) ??
               null;
-            txAuditOk = true;
+            txAuditOk = rpcSimulation?.status === "SIMULATED_OK" && txs.length === 1;
           } else {
             timedOutOrError =
               timedOutOrError ?? "Tx audit/simulation API returned non-ok status";
@@ -370,6 +370,110 @@ async function getPopupState(): Promise<PopupStateSnapshot> {
   };
 }
 
+interface PendingReview {
+  payload: ReviewDetails;
+  verdict: ReturnType<typeof buildExtensionVerdict>;
+  finish: (allow: boolean) => void;
+}
+
+const reviews = new Map<string, PendingReview>();
+const reviewingTabs = new Set<number>();
+const approvals = new ApprovalReceipts();
+const reviewPage = chrome.runtime.getURL("review.html");
+
+function requestExtensionReview(
+  payload: PendingReview["payload"],
+  verdict: PendingReview["verdict"]
+): Promise<boolean> {
+  const id = crypto.randomUUID();
+  let windowId: number | undefined;
+  return new Promise((resolve) => {
+    const closeWindow = () => {
+      if (windowId !== undefined) void chrome.windows.remove(windowId).catch(() => undefined);
+    };
+    const finish = (allow: boolean) => {
+      if (!reviews.delete(id)) return;
+      clearTimeout(timer);
+      chrome.windows.onRemoved.removeListener(onClosed);
+      closeWindow();
+      resolve(allow);
+    };
+    const onClosed = (closedId: number) => {
+      if (closedId === windowId) finish(false);
+    };
+    const timer = setTimeout(() => finish(false), 75_000);
+    reviews.set(id, { payload, verdict, finish });
+    chrome.windows.onRemoved.addListener(onClosed);
+    void chrome.windows.create({
+      url: `${reviewPage}?id=${id}`,
+      type: "popup",
+      focused: true,
+      width: 620,
+      height: 780,
+    }).then((window) => {
+      windowId = window?.id;
+      if (!reviews.has(id)) closeWindow();
+    }).catch(() => finish(false));
+  });
+}
+
+async function auditFromTab(payload: InterceptRequestPayload, sender: chrome.runtime.MessageSender) {
+  const tabId = sender.tab?.id;
+  if (tabId === undefined || !sender.documentId || !sender.url || !/^https?:\/\//i.test(sender.url) ||
+      typeof payload?.requestId !== "string" || reviewingTabs.has(tabId) || reviewingTabs.size >= 4) {
+    return { ok: false, error: "This tab already has a review or cannot start a SolShield review." };
+  }
+
+  const origin = new URL(sender.url);
+  const trustedPayload = { ...payload, originUrl: origin.origin, hostname: origin.hostname };
+  reviewingTabs.add(tabId);
+  try {
+    const audit = await runAudit(trustedPayload);
+    const verdict = audit.verdict;
+    const isConnect = ["connect", "eth_requestAccounts", "wallet_requestPermissions"].includes(payload.walletMethod);
+    const allow = audit.bypass || (isConnect && verdict.decision === "SAFE" && !verdict.timeoutUnverified) ||
+      await requestExtensionReview({
+        walletName: String(payload.walletName).slice(0, 80),
+        walletMethod: payload.walletMethod,
+        signInInput: payload.signInInput,
+        signMessageBytesBase64: payload.signMessageBytesBase64,
+        signMessageFormat: payload.signMessageFormat,
+      }, verdict);
+    if (!audit.bypass) {
+      await appendHistory({
+        id: payload.requestId.slice(0, 128),
+        timestamp: Date.now(),
+        hostname: verdict.domainEvaluation.hostname,
+        walletMethod: payload.walletMethod,
+        decision: verdict.decision,
+        riskScore: verdict.riskScore,
+        headline: verdict.headline,
+        apiVerified: verdict.apiVerified,
+        timeoutUnverified: verdict.timeoutUnverified,
+        userAction: allow ? "APPROVED" : "REJECTED",
+        txCount: verdict.txCount,
+      }).catch(() => undefined);
+    }
+    if (allow) approvals.issue(sender.documentId, payload.requestId, await approvalFingerprint(trustedPayload));
+    return { ok: true, allow, verdict };
+  } finally {
+    reviewingTabs.delete(tabId);
+  }
+}
+
+// Web pages can only consume a short-lived receipt for their own document.
+// Settings, history, audit initiation and review decisions remain internal.
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  const msg = message as { type?: string; requestId?: string; fingerprint?: string } | null;
+  const allowed = msg?.type === "SOLSHIELD_VERIFY_APPROVAL" && !sender.id &&
+    typeof sender.tab?.id === "number" && !!sender.documentId && /^https?:\/\//i.test(sender.url || "") &&
+    typeof msg.requestId === "string" && msg.requestId.length === 36 &&
+    typeof msg.fingerprint === "string" && /^[a-f0-9]{64}$/.test(msg.fingerprint) &&
+    approvals.consume(sender.documentId, msg.requestId, msg.fingerprint);
+  sendResponse({ verified: allowed === true });
+  return false;
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const msg = message as Record<string, unknown>;
 
@@ -383,7 +487,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (msg?.type === "SOLSHIELD_RUN_AUDIT") {
-    runAudit(msg.payload as InterceptRequestPayload)
+    auditFromTab(msg.payload as InterceptRequestPayload, sender)
       .then((res) => sendResponse(res))
       .catch((err) =>
         sendResponse({
@@ -394,11 +498,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (msg?.type === "SOLSHIELD_RECORD_HISTORY" && msg.entry) {
-    appendHistory(msg.entry as VerdictHistoryEntry)
-      .then(() => sendResponse({ ok: true }))
-      .catch(() => sendResponse({ ok: false }));
-    return true;
+  if (msg?.type === "SOLSHIELD_REVIEW_GET" || msg?.type === "SOLSHIELD_REVIEW_FINISH") {
+    const id = typeof msg.id === "string" ? msg.id : "";
+    const pending = reviews.get(id);
+    if (!pending || sender.id !== chrome.runtime.id || sender.url !== `${reviewPage}?id=${id}`) {
+      sendResponse({ ok: false });
+      return false;
+    }
+    if (msg.type === "SOLSHIELD_REVIEW_GET") {
+      sendResponse({ ok: true, payload: pending.payload, verdict: pending.verdict });
+    } else {
+      sendResponse({ ok: true });
+      pending.finish(msg.allow === true);
+    }
+    return false;
   }
 
   if (msg?.type === "SOLSHIELD_GET_POPUP_STATE") {

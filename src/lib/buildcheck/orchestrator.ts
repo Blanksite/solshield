@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import { venueForInput } from "./launch-links";
+import { attachPrivacyReceipt } from "./privacy-claim";
+import { normalizeSavedBuildVerdict, withStakingDepositClaim } from "./evidence";
 import { runLiveBrowserObservation } from "./browser-agent";
 import {
   collectChainTokenIntel,
@@ -16,7 +19,10 @@ import {
   parseXUrl,
 } from "./input-parser";
 import { TOKEN_EXPLORER_URL_RE } from "../firewall-input";
+import { collectStakingUsage } from "./staking-usage";
+import { collectRobinhoodEscrow, attachEscrowClaims } from "./robinhood-escrow";
 import type {
+  BrowserRunSummary,
   BuildCheckReport,
   BuildCheckStreamEvent,
   ChainTokenIntelReport,
@@ -36,7 +42,12 @@ import {
   setCachedEntry,
 } from "../scan-cache";
 import { recordScannedToken } from "../scanned-tokens";
-import { saveBuildCheckReportPermalink } from "./report-store";
+import {
+  getSharedBuildCheckCacheEntry,
+  projectPublicBuildCheckReport,
+  saveBuildCheckReportPermalink,
+  storeSharedBuildCheckReference,
+} from "./report-store";
 import {
   collectSocialMindshare,
   computeMindshareBuildAlignment,
@@ -49,6 +60,8 @@ import type { ParsedTargetInput } from "./types";
 
 export interface SupplementaryBuildCheckContext {
   extraText?: string;
+  contractOrigin?: BuildCheckReport["contractOrigin"];
+  websiteOnly?: boolean;
   preferredXUrl?: string;
   preferredHandle?: string;
   preferredAuthorImageUrl?: string;
@@ -59,39 +72,27 @@ export interface RunBuildCheckOptions extends VeniceBuildCheckOptions {
   enableSocial?: boolean;
   forceRefresh?: boolean;
   bypassCache?: boolean;
+  requireReuse?: boolean;
   supplementaryContext?: SupplementaryBuildCheckContext;
   onEvent?: (event: BuildCheckStreamEvent) => void;
 }
 
+const BUILDCHECK_CACHE_NAMESPACE = "buildcheck-evidence-v6";
 const DEFAULT_BUILDCHECK_CACHE_TTL_MS = 30 * 60_000; // 30 minutes
 const DEGRADED_VENICE_CACHE_TTL_MS = 2 * 60_000; // 2 minutes if Venice transiently fell back
 
-interface InFlightBuildCheck {
-  promise: Promise<BuildCheckReport>;
-  bufferedEvents: BuildCheckStreamEvent[];
-  subscribers: Set<(ev: BuildCheckStreamEvent) => void>;
-}
-
-function getInFlightMap(): Map<string, InFlightBuildCheck> {
+function getInFlightMap(): Map<string, Promise<BuildCheckReport>> {
   const g = globalThis as unknown as {
-    __solshieldInFlightBuildChecks?: Map<string, InFlightBuildCheck>;
+    __solshieldPublicBuildChecks?: Map<string, Promise<BuildCheckReport>>;
   };
-  if (!g.__solshieldInFlightBuildChecks) {
-    g.__solshieldInFlightBuildChecks = new Map();
-  }
-  return g.__solshieldInFlightBuildChecks;
+  return g.__solshieldPublicBuildChecks ??= new Map();
 }
 
 function normalizeWebsiteForCacheKey(rawUrl: string): string {
   try {
-    const parsed = new URL(rawUrl);
-    for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "fbclid"]) {
-      parsed.searchParams.delete(key);
-    }
-    const cleanPath = parsed.pathname.replace(/\/+$/, "") || "";
-    return `${parsed.protocol.toLowerCase()}//${parsed.hostname.toLowerCase()}${cleanPath}${parsed.search}`.toLowerCase();
+    return new URL(rawUrl).href;
   } catch {
-    return rawUrl.trim().toLowerCase();
+    return rawUrl.trim();
   }
 }
 
@@ -125,6 +126,57 @@ export function buildBuildCheckCacheKeys(
   return { primaryKey, fallbackKeys };
 }
 
+function isReusableReport(target: ParsedTargetInput, report: BuildCheckReport): boolean {
+  if (report.shareable === false) return false;
+  if (target.kind === "token_ca" && report.chain?.tokenReport && !report.chain.tokenReport.holderSnapshot) return false;
+  if (target.kind === "token_ca" || target.kind === "evm_contract") {
+    return Boolean(report.chain?.deep?.metadata?.imageUrl || report.chain?.dexPair?.imageUrl);
+  }
+  return !(["x_post", "x_profile"].includes(target.kind) &&
+    ["x.com", "twitter.com"].includes(report.domain?.hostname ?? ""));
+}
+
+async function getReusableBuildCheckReport(
+  target: ParsedTargetInput,
+  primaryKey: string,
+  fallbackKeys: string[]
+) {
+  const local = await getCachedEntry<BuildCheckReport>(BUILDCHECK_CACHE_NAMESPACE, primaryKey, fallbackKeys);
+  if (local && isReusableReport(target, local.value)) {
+    return { ...local, value: normalizeSavedBuildVerdict(local.value) };
+  }
+
+  const shared = await getSharedBuildCheckCacheEntry([primaryKey, ...fallbackKeys]);
+  if (!shared || !isReusableReport(target, shared.value)) return null;
+  const remainingMs = Date.parse(shared.expiresAt) - Date.now();
+  if (remainingMs >= 1000) {
+    await setCachedEntry(BUILDCHECK_CACHE_NAMESPACE, shared.cacheKey, shared.value, remainingMs);
+  }
+  return shared;
+}
+
+export function isPrivateBuildCheck(target: ParsedTargetInput, options: VeniceBuildCheckOptions): boolean {
+  if (options.apiKey?.trim() || options.model?.trim()) return true;
+  const submitted = target.rawInput.trim();
+  // Free-form context belongs to this request, even when it identifies a public target.
+  if (!submitted || /[\s"'<>]/u.test(submitted)) return true;
+  if (target.mintAddress === submitted) return false;
+  try {
+    const url = new URL(/^https?:\/\//i.test(submitted) ? submitted : `https://${submitted}`);
+    const publicMintQuery = !!target.mintAddress && venueForInput(url.href, target.mintAddress) === "Raydium" &&
+      [...url.searchParams.keys()].every(key => key === "mint");
+    return Boolean(url.username || url.password || (url.search && !publicMintQuery) || url.hash);
+  } catch {
+    return true;
+  }
+}
+
+export class BuildCheckReuseExpiredError extends Error {
+  constructor() {
+    super("The shared scan is no longer available. Retry to start a fresh scan.");
+  }
+}
+
 /**
  * Checks whether a BuildCheck target already has a stored scan or an active
  * in-flight investigation, allowing routes to skip rate-limit / concurrency
@@ -132,7 +184,8 @@ export function buildBuildCheckCacheKeys(
  */
 export async function peekBuildCheckReuseState(
   rawInput: string,
-  enableBrowser = true
+  enableBrowser = true,
+  options: VeniceBuildCheckOptions = {}
 ): Promise<{
   target: ParsedTargetInput;
   primaryKey: string;
@@ -141,11 +194,10 @@ export async function peekBuildCheckReuseState(
 }> {
   const target = parseBuildCheckInput(rawInput);
   const { primaryKey, fallbackKeys } = buildBuildCheckCacheKeys(target, enableBrowser);
-  const cached = await getCachedEntry<BuildCheckReport>(
-    "buildcheck",
-    primaryKey,
-    fallbackKeys
-  );
+  if (isPrivateBuildCheck(target, options)) {
+    return { target, primaryKey, cacheHit: false, inFlight: false };
+  }
+  const cached = await getReusableBuildCheckReport(target, primaryKey, fallbackKeys);
   const inFlightMap = getInFlightMap();
   const inFlight = [primaryKey, ...fallbackKeys].some((k) => inFlightMap.has(k));
   return {
@@ -315,43 +367,23 @@ export async function runBuildCheckInvestigation(
 
   const { primaryKey, fallbackKeys } = buildBuildCheckCacheKeys(target, enableBrowser);
 
-  if (!options.forceRefresh && !options.bypassCache) {
-    const cached = await getCachedEntry<BuildCheckReport>(
-      "buildcheck",
-      primaryKey,
-      fallbackKeys
-    );
+  const privateReport = isPrivateBuildCheck(target, options);
+  const shareWork = !privateReport &&
+    !options.bypassCache && !options.supplementaryContext;
+  if (shareWork && !options.forceRefresh) {
+    const cached = await getReusableBuildCheckReport(target, primaryKey, fallbackKeys);
     if (cached) {
-      const lacksLogo = Boolean(
-        (target.kind === "token_ca" || target.kind === "evm_contract") &&
-        !cached.value.chain?.deep?.metadata?.imageUrl &&
-        !cached.value.chain?.dexPair?.imageUrl
-      );
-      const staleXCache = Boolean(
-        (target.kind === "x_post" || target.kind === "x_profile") &&
-        ((options.supplementaryContext?.extraText &&
-          !cached.value.github &&
-          !cached.value.chain &&
-          !cached.value.domain) ||
-          cached.value.domain?.hostname === "x.com" ||
-          cached.value.domain?.hostname === "twitter.com")
-      );
-      if (!lacksLogo && !staleXCache) {
-        const reusedReport: BuildCheckReport = {
-          ...cached.value,
-          cache: {
-            hit: true,
-            cachedAt: cached.cachedAt,
-            expiresAt: cached.expiresAt,
-            cacheKey: cached.cacheKey,
-          },
-        };
-        await saveBuildCheckReportPermalink(reusedReport).catch(() => undefined);
-        if (options.onEvent) {
-          replayCachedReportEvents(reusedReport, options.onEvent);
-        }
-        return reusedReport;
-      }
+      const reusedReport: BuildCheckReport = {
+        ...cached.value,
+        cache: {
+          hit: true,
+          cachedAt: cached.cachedAt,
+          expiresAt: cached.expiresAt,
+          cacheKey: cached.cacheKey,
+        },
+      };
+      if (options.onEvent) replayCachedReportEvents(reusedReport, options.onEvent);
+      return reusedReport;
     }
 
     const inFlightMap = getInFlightMap();
@@ -359,64 +391,43 @@ export async function runBuildCheckInvestigation(
     const existing = activeKey ? inFlightMap.get(activeKey) : undefined;
     if (existing) {
       recordCoalescedHit();
-      const subscriber = options.onEvent;
-      if (subscriber) {
-        for (const ev of existing.bufferedEvents) {
-          subscriber(ev);
-        }
-        existing.subscribers.add(subscriber);
-      }
-      try {
-        const sharedReport = await existing.promise;
-        return {
-          ...sharedReport,
-          cache: sharedReport.cache
-            ? { ...sharedReport.cache, hit: true }
-            : undefined,
-        };
-      } finally {
-        if (subscriber) existing.subscribers.delete(subscriber);
-      }
+      const sharedReport = await existing;
+      const reusedReport = {
+        ...projectPublicBuildCheckReport(sharedReport),
+        cache: sharedReport.cache ? { ...sharedReport.cache, hit: true } : undefined,
+      };
+      if (options.onEvent) replayCachedReportEvents(reusedReport, options.onEvent);
+      return reusedReport;
     }
   }
 
-  const inFlightMap = getInFlightMap();
-  const subscribers = new Set<(ev: BuildCheckStreamEvent) => void>();
-  if (options.onEvent) subscribers.add(options.onEvent);
-  const bufferedEvents: BuildCheckStreamEvent[] = [];
+  if (options.requireReuse) throw new BuildCheckReuseExpiredError();
 
+  const inFlightMap = getInFlightMap();
+  let subscriber = options.onEvent;
   const broadcast = (ev: BuildCheckStreamEvent) => {
-    if (bufferedEvents.length < 80) {
-      bufferedEvents.push(ev);
-    }
-    for (const sub of Array.from(subscribers)) {
-      try {
-        sub(ev);
-      } catch {
-        subscribers.delete(sub);
-      }
-    }
+    try { subscriber?.(ev); } catch { subscriber = undefined; }
   };
 
   const investigationPromise = executeFreshBuildCheckInvestigation(
     rawInput,
-    target,
+    privateReport ? target : { ...target, rawInput: target.mintAddress || target.normalizedUrl || target.hostname || "" },
     primaryKey,
+    privateReport,
     options,
     broadcast
   );
 
-  inFlightMap.set(primaryKey, {
-    promise: investigationPromise,
-    bufferedEvents,
-    subscribers,
-  });
+  if (shareWork && !inFlightMap.has(primaryKey)) {
+    inFlightMap.set(primaryKey, investigationPromise);
+  }
 
   try {
     return await investigationPromise;
   } finally {
-    inFlightMap.delete(primaryKey);
-    subscribers.clear();
+    if (inFlightMap.get(primaryKey) === investigationPromise) {
+      inFlightMap.delete(primaryKey);
+    }
   }
 }
 
@@ -424,6 +435,7 @@ async function executeFreshBuildCheckInvestigation(
   rawInput: string,
   target: ParsedTargetInput,
   cacheKey: string,
+  privateReport: boolean,
   options: RunBuildCheckOptions,
   emit: (ev: BuildCheckStreamEvent) => void
 ): Promise<BuildCheckReport> {
@@ -446,7 +458,7 @@ async function executeFreshBuildCheckInvestigation(
 
   // Also parse extra entities if user pasted multi-token context around a link or bot mention context
   const supplementaryText = options.supplementaryContext?.extraText || "";
-  const combinedSeedText = [rawInput, supplementaryText].filter(Boolean).join("\n");
+  const combinedSeedText = [target.rawInput, supplementaryText].filter(Boolean).join("\n");
   const inlineEntities = extractEntitiesFromText(combinedSeedText);
 
   let githubReport: GitHubForensicReport | null = null;
@@ -454,7 +466,10 @@ async function executeFreshBuildCheckInvestigation(
   let domainReport: DomainIntelReport | null = null;
   let xPostReport: XPostIntelReport | null = null;
 
-  const initialMint =
+  // A bot mention can identify a project website without identifying its token.
+  // Wallets and third-party tokens found on that page are not a project mint.
+  const websiteOnly = target.kind === "website" && options.supplementaryContext?.websiteOnly === true;
+  const initialMint = websiteOnly ? undefined :
     target.mintAddress ||
     inlineEntities.evmAddresses[0] ||
     inlineEntities.solanaAddresses[0];
@@ -616,7 +631,12 @@ async function executeFreshBuildCheckInvestigation(
         : "Preparing telemetry inspection...",
   });
 
-  const browserSummary =
+  const reportBrowserVisit: NonNullable<Parameters<typeof runLiveBrowserObservation>[0]["onNavigation"]> = receipt => {
+    emit({ type: "step", stepId: "browser-navigation", elapsedMs: elapsed(), phase: "browser",
+      title: receipt.source === "linked-product" ? "Opening a linked product page" : "Opening a public page",
+      detail: receipt.target });
+  };
+  const browserSummary: BrowserRunSummary =
     options.enableBrowser === false
       ? {
           mode: "http-fallback" as const,
@@ -633,6 +653,8 @@ async function executeFreshBuildCheckInvestigation(
       : await runLiveBrowserObservation({
           initialUrls: browserUrls,
           maxStops: 2,
+          followPublicProductLink: !privateReport,
+          onNavigation: reportBrowserVisit,
           onFrame: (stop) => {
             emit({
               type: "frame",
@@ -710,6 +732,8 @@ async function executeFreshBuildCheckInvestigation(
       const followUp = await runLiveBrowserObservation({
         initialUrls: followUpTargets.slice(0, 2),
         maxStops: followUpTargets.length > 1 ? 2 : 1,
+        followPublicProductLink: !privateReport && !browserSummary.navigationLog?.some(receipt => receipt.source === "linked-product"),
+        onNavigation: reportBrowserVisit,
         onFrame: (stop) => {
           emit({
             type: "frame",
@@ -722,6 +746,7 @@ async function executeFreshBuildCheckInvestigation(
           });
         },
       });
+      browserSummary.navigationLog = [...(browserSummary.navigationLog ?? []), ...(followUp.navigationLog ?? [])].slice(0, 8);
       if (followUp.stops.length > 0) {
         browserSummary.stops = [...followUp.stops, ...browserSummary.stops];
         browserSummary.discoveredGithubRepos = Array.from(
@@ -785,7 +810,7 @@ async function executeFreshBuildCheckInvestigation(
     : null;
 
   const discoveredMint =
-    !chainReport
+    !websiteOnly && !chainReport
       ? browserSummary.discoveredSolanaAddresses[0] ||
         browserSummary.discoveredEvmAddresses?.[0] ||
         xPostReport?.extractedSolanaAddresses[0] ||
@@ -1050,14 +1075,14 @@ async function executeFreshBuildCheckInvestigation(
     stepId: "venice",
     elapsedMs: elapsed(),
     phase: "venice",
-    title: "Running Venice AI Zero-Retention audit",
+    title: "Scoring collected evidence",
     detail:
       options.apiKey?.trim() || process.env.VENICE_API_KEY?.trim()
-        ? "Evaluating live browser screenshot & hard forensic facts via Venice AI..."
-        : "Running deterministic proof engine (connect Venice API key in UI or server for LLM Vision + Reasoning)...",
+        ? "The proof engine scores the evidence. Venice AI selects receipts for the report summary."
+        : "The proof engine scores and summarizes the collected evidence.",
   });
 
-  const finalReport = await synthesizeWithVeniceBuildCheck(
+  const synthesis = synthesizeWithVeniceBuildCheck(
     {
       id,
       createdAt: new Date().toISOString(),
@@ -1075,6 +1100,30 @@ async function executeFreshBuildCheckInvestigation(
       enableVision: options.enableBrowser !== false,
     }
   );
+
+  const [finalReport, stakingUsage, escrowUsage] = await Promise.all([
+    synthesis, collectStakingUsage(chainReport, browserSummary), collectRobinhoodEscrow(target),
+  ]);
+  const mint = chainReport?.mintAddress;
+  if (mint) {
+    const same = (address?: string) => mint.startsWith("0x") ? mint.toLowerCase() === address?.toLowerCase() : mint === address;
+    const supplied = options.supplementaryContext?.contractOrigin;
+    if (supplied && same(supplied.address)) {
+      finalReport.contractOrigin = supplied;
+    } else if (same(initialMint)) {
+      finalReport.contractOrigin = { address: mint, location: "scan input", venue: venueForInput(rawInput, mint) };
+    } else if (browserSummary.stops.some(stop =>
+      [...stop.outboundSolanaAddresses, ...(stop.outboundEvmAddresses ?? [])].some(same))) {
+      finalReport.contractOrigin = { address: mint, location: "captured page" };
+    } else if (xPostReport && [...xPostReport.extractedSolanaAddresses, ...(xPostReport.extractedEvmAddresses ?? [])].some(same)) {
+      finalReport.contractOrigin = { address: mint, location: "project post", postId: xPostReport.tweetId ?? undefined };
+    }
+  }
+  if (stakingUsage) {
+    finalReport.stakingUsage = stakingUsage;
+    finalReport.claimsVsProof = withStakingDepositClaim(finalReport).claimsVsProof;
+  }
+  await attachPrivacyReceipt(finalReport);
 
   if (socialReport) {
     const dualAxis = computeDualAxisSummary(finalReport);
@@ -1097,10 +1146,13 @@ async function executeFreshBuildCheckInvestigation(
   }
 
   finalReport.robinhood = chainReport?.robinhood || null;
+  attachEscrowClaims(finalReport, escrowUsage);
 
   finalReport.elapsedMs = elapsed();
 
-  if (finalReport.chain?.tokenReport) {
+  if (privateReport) finalReport.shareable = false;
+
+  if (!privateReport && finalReport.chain?.tokenReport) {
     await recordScannedToken(
       finalReport.chain.tokenReport,
       "buildcheck",
@@ -1108,9 +1160,11 @@ async function executeFreshBuildCheckInvestigation(
     );
   }
 
-  await saveBuildCheckReportPermalink(finalReport).catch(() => undefined);
+  const permalink = privateReport
+    ? undefined
+    : await saveBuildCheckReportPermalink(finalReport).catch(() => undefined);
 
-  if (!options.bypassCache) {
+  if (!privateReport && !options.bypassCache && !options.supplementaryContext) {
     const rawTtl = Number(process.env.BUILDCHECK_CACHE_TTL_MS || DEFAULT_BUILDCHECK_CACHE_TTL_MS);
     const baseTtl = Number.isFinite(rawTtl) && rawTtl >= 1000 ? rawTtl : DEFAULT_BUILDCHECK_CACHE_TTL_MS;
     const hadVeniceKey = Boolean(options.apiKey?.trim() || process.env.VENICE_API_KEY?.trim());
@@ -1119,7 +1173,10 @@ async function executeFreshBuildCheckInvestigation(
         ? Math.min(baseTtl, DEGRADED_VENICE_CACHE_TTL_MS)
         : baseTtl;
 
-    const stored = await setCachedEntry("buildcheck", cacheKey, finalReport, ttlMs);
+    const stored = await setCachedEntry(BUILDCHECK_CACHE_NAMESPACE, cacheKey, projectPublicBuildCheckReport(finalReport), ttlMs);
+    if (permalink?.storedInRedis && isReusableReport(target, finalReport)) {
+      await storeSharedBuildCheckReference(cacheKey, { reportId: permalink.id, ...stored });
+    }
     finalReport.cache = {
       hit: false,
       cachedAt: stored.cachedAt,

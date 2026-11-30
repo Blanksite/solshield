@@ -1,0 +1,85 @@
+"use client";
+import { useEffect, useId, useState } from "react";
+import { walletReceiptFacts, type ActivityContext, type ActivityRow, type ActivitySide, type WalletWindow } from "@/lib/incident-timeline";
+import type { IncidentReport } from "@/lib/wallet-incident";
+import s from "./wallet-timeline.module.css";
+
+const utc = (t: number) => new Date(t * 1000).toISOString().replace("T"," ").slice(0,19);
+const short = (address: string) => address.slice(0,7) + "…" + address.slice(-5);
+
+function ReceiptCheck({row,wallet}: {row: ActivityRow;wallet:string}) {
+  const [facts,setFacts]=useState<string[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  if (!row.network) return null;
+  async function inspect() {
+    setBusy(true); setError("");
+    try {
+      const r=await fetch("/api/wallet-incident",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({network:row.network,signature:row.hash,wallet}),signal:AbortSignal.timeout(42000)});
+      if(!r.ok)throw Error();
+      const report:IncidentReport=await r.json();
+      if(report.network!==row.network || report.signature!==row.hash)throw Error();
+      setFacts(walletReceiptFacts(report,wallet));
+    } catch {setError("Could not verify this receipt.");} finally {setBusy(false);}
+  }
+  return <div>{facts.length ? <div aria-label="Receipt details">{facts.map((v,i)=><p key={i}>{v}</p>)}</div> :
+    <button disabled={busy} type="button" onClick={inspect}>{busy?"Checking…":"Check transfers and permissions"}</button>}{error && <p role="status">{error}</p>}</div>;
+}
+
+function Entries({ side, label, wallet }: { side: ActivitySide; label: string; wallet:string }) {
+  return <section className={s.side}><h4>{label}</h4>
+    {side.rows.length > 0 ? <ol>{side.rows.map(row => <li key={row.url}>
+      <div className={s.line}><strong>{row.activity}</strong><span>{row.chain}</span></div>
+      <div>{row.detail}</div><time dateTime={new Date(row.time*1000).toISOString()}>{utc(row.time)} UTC</time>
+      <div className={s.line}><small>{row.source} · {row.status}</small><a href={row.url} target="_blank" rel="noreferrer" aria-label={"Open transaction " + row.hash}>Receipt ↗</a></div>
+      <ReceiptCheck key={wallet+"/"+row.hash} row={row} wallet={wallet}/>
+    </li>)}</ol> : <p>{side.status === "unavailable" ? "The history provider did not respond." : "No matching activity in the sampled records."}</p>}
+    {side.status === "partial" && <p>Partial sample. Other transactions may be closer to the selected window.</p>}
+    {side.skipped > 0 && <p>{side.skipped} {side.skipped === 1 ? "entry omitted" : "entries omitted"} due to provider flags, unsupported data or an unconfirmed address match.</p>}
+  </section>;
+}
+
+export default function WalletTimeline({windows, saved}: {windows: WalletWindow[]; saved?: Record<string, ActivityContext>}) {
+  const id = useId();
+  const [address, setAddress] = useState("");
+  const [attempt, retry] = useState(0);
+  const [refresh, setRefresh] = useState(false);
+  const [reply, setReply] = useState<{key: string; data?: ActivityContext; error?: string} | null>(null);
+  const w = windows.find(v => v.address === address) ?? windows[0];
+  const snapshot = w && !refresh ? saved?.[w.address] : undefined;
+  const request = w ? JSON.stringify({family:w.family,address:w.address,first:w.first,last:w.last}) : "";
+  const key = request + "/" + attempt;
+  useEffect(() => {
+    if (!request || snapshot) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(),44000);
+    let current = true;
+    async function read() {
+      try {
+        const response = await fetch("/api/wallet-incident/history", { method:"POST",headers:{"Content-Type":"application/json"},body:request,signal:controller.signal });
+        if (!response.ok) throw new Error(response.status === 429 ? "Too many checks. Try again shortly." : "Could not load wallet history.");
+        const data: ActivityContext = await response.json();
+        if (current) setReply({key,data});
+      } catch (err) {
+        if (current) setReply({key,error:controller.signal.aborted ? "The history request timed out." : err instanceof Error ? err.message : "History unavailable."});
+      } finally {clearTimeout(timer);}
+    }
+    void read();
+    return () => { current = false; clearTimeout(timer); controller.abort(); };
+  },[request,key,snapshot]);
+  if (!w) return null;
+  const data = snapshot ?? (reply?.key === key ? reply.data : undefined);
+  const error = !data && reply?.key === key ? reply.error : null;
+  return <section className={s.panel} aria-labelledby={id+"title"}>
+    <div className={s.header}><div><h3 id={id+"title"}>Before and after</h3>
+      <p>Compare wallet activity around the selected transfers. Timing alone does not establish what caused an incident.</p></div>
+      <label>Wallet<select value={w.address} onChange={e=>{setAddress(e.target.value);setRefresh(false);}}>
+        {windows.map(v=><option key={v.address} value={v.address}>{v.label} · {short(v.address)}</option>)}</select></label></div>
+    <div className={s.anchor}><span>Selected transfer window · UTC</span><strong>{utc(w.first.time)}{w.last.time !== w.first.time && " → " + utc(w.last.time)}</strong><code>{w.address}</code></div>
+    {data ? <>
+      <div className={s.columns}><Entries side={data.before} label="Before the first transfer" wallet={w.address}/><Entries side={data.after} label="After the last transfer" wallet={w.address}/></div>
+      <p>{snapshot ? "Saved history" : "History checked"} {utc(data.asOf)} UTC. Up to five entries per side. Entries in the same {w.family==="solana"?"slot":"second"} as a boundary are excluded. Later activity is sampled through seven days after the window or the check time, whichever comes first.{w.family === "evm" && " EVM history covers transactions where this address appears as the sender or direct recipient. Transfers recorded only in contract logs can be missing."}</p>
+    </> : <p role="status">{error || "Reading wallet history…"}</p>}
+    {(data || error) && <button type="button" onClick={()=>{setRefresh(true);retry(n=>n+1);}}>Refresh history</button>}
+  </section>;
+}

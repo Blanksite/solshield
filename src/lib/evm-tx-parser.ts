@@ -23,6 +23,7 @@ export interface EvmTransactionObjectInput {
   to?: string;
   value?: string;
   data?: string;
+  input?: string;
   chainId?: string | number;
 }
 
@@ -70,7 +71,7 @@ const UNLIMITED_UINT256_THRESHOLD = BigInt(1) << BigInt(250);
 const UNLIMITED_UINT160_THRESHOLD = BigInt(1) << BigInt(155);
 
 const KNOWN_EVM_SELECTORS: Record<string, string> = {
-  "095ea7b3": "ERC-20 approve(spender, amount)",
+  "095ea7b3": "Token approve(spender, amount or NFT ID)",
   "39509351": "ERC-20 increaseAllowance(spender, addedValue)",
   a22cb465: "NFT setApprovalForAll(operator, approved)",
   d505accf: "EIP-2612 permit(owner, spender, value, ...)",
@@ -168,7 +169,19 @@ function inspectSingleEvmCall(
   const toAddr =
     tx.to && isValidEvmAddress(tx.to) ? normalizeEvmAddress(tx.to) : null;
   const valueEth = decodeHexWeiToEth(tx.value);
-  const rawData = (tx.data || "0x").trim().toLowerCase();
+  const data = typeof tx.data === "string" ? tx.data.trim().toLowerCase() : undefined;
+  const input = typeof tx.input === "string" ? tx.input.trim().toLowerCase() : undefined;
+  if ((tx.data !== undefined && data === undefined) || (tx.input !== undefined && input === undefined) ||
+      (data !== undefined && input !== undefined && data !== input)) {
+    return {
+      summary: { to: toAddr, valueEth, selector: null, actionLabel: "Conflicting transaction calldata",
+        spender: null, isUnlimited: false },
+      flags: [{ code: "CONFLICTING_CALLDATA", severity: "HIGH", title: "Cannot verify the contract call",
+        description: "The calldata fields disagree or contain an unsupported value. Request a transaction with one unambiguous payload." }],
+      riskScore: 85,
+    };
+  }
+  const rawData = data ?? input ?? "0x";
   const cleanData = rawData.startsWith("0x") ? rawData.slice(2) : rawData;
 
   if (cleanData.length === 0) {
@@ -223,8 +236,16 @@ function inspectSingleEvmCall(
         tokenContract: toAddr || undefined,
       });
     } else if (amount === 0n && selector === "095ea7b3") {
-      riskScore = 5;
-      actionLabel = "ERC-20 Revoke approve(spender, 0)";
+      riskScore = 44;
+      actionLabel = "Token approval with value 0 (contract standard unverified)";
+      flags.push({
+        code: "AMBIGUOUS_ZERO_APPROVAL",
+        severity: "MEDIUM",
+        title: "Verify the token standard before signing",
+        description: `On ERC-20 this clears the allowance. On ERC-721 it sets the approved address for NFT #0 to ${spender || "the specified address"}. Check the contract type on the active network.`,
+        spender: spender || undefined,
+        tokenContract: toAddr || undefined,
+      });
     } else {
       riskScore = 44;
       flags.push({

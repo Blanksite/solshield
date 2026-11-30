@@ -13,11 +13,15 @@ const testDappDistDir = path.join(extensionDir, "dist-test-dapp");
 const publicDir = path.join(extensionDir, "public");
 const iconsSrcDir = path.join(publicDir, "icons");
 const iconsOutDir = path.join(distDir, "icons");
+const { version } = JSON.parse(fs.readFileSync(path.join(publicDir, "manifest.json"), "utf8"));
+if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
+  throw new Error("Browser Guard manifest must have a numeric version.");
+}
 const releaseZipPath = path.join(
   repoRoot,
   "public",
   "downloads",
-  "solshield-browser-guard-v0.3.0.zip"
+  `solshield-browser-guard-v${version}.zip`
 );
 
 const requireFromRoot = createRequire(path.join(repoRoot, "package.json"));
@@ -164,6 +168,7 @@ async function runBuild() {
     { in: "background.ts", out: "background.js", needsBuffer: false },
     { in: "popup.ts", out: "popup.js", needsBuffer: false },
     { in: "options.ts", out: "options.js", needsBuffer: false },
+    { in: "review.ts", out: "review.js", needsBuffer: false },
   ];
 
   for (const entry of extensionEntries) {
@@ -181,7 +186,7 @@ async function runBuild() {
     inject: [path.join(extensionDir, "src", "buffer-shim.ts")],
   });
 
-  for (const staticFile of ["manifest.json", "popup.html", "options.html"]) {
+  for (const staticFile of ["manifest.json", "popup.html", "options.html", "review.html"]) {
     copyIfExists(path.join(publicDir, staticFile), path.join(distDir, staticFile));
   }
   copyIfExists(

@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
           </Link>
           <div className="flex items-center gap-2.5">
             <span className="text-[12px] font-mono uppercase tracking-[0.08em] px-3 py-1 border border-white/15 text-slate-300">
-              Last Updated: Nov 14, 2026
+              Updated November 26, 2026
             </span>
             <ThemeToggleButton />
           </div>
@@ -41,9 +41,9 @@ export default function PrivacyPolicyPage() {
             SolShield® &amp; Browser Guard Privacy Policy
           </h1>
           <p className="mt-4 text-[16px] text-slate-300 leading-relaxed">
-            SolShield is built to inspect Solana transactions before you sign
-            without ever learning who you are, which sites you browse, or your
-            wallet private keys.
+            SolShield inspects supported wallet requests before signing.
+            Remote checks can process a hostname, public wallet address, transaction,
+            or audit target. Private keys and seed phrases stay in your wallet.
           </p>
         </header>
 
@@ -51,21 +51,20 @@ export default function PrivacyPolicyPage() {
           <section className="p-6 border border-white/12 bg-[#0B101B]">
             <h2 className="text-[18px] font-semibold text-white mb-3 flex items-center gap-2">
               <Lock className="w-4 h-4 text-[#2934FF]" />
-              <span>1. What Data Never Leaves Your Browser</span>
+              <span>1. What Browser Guard Collects</span>
             </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>No browsing history:</strong> Visiting regular web pages
-                does not phone home. Domain checks trigger only on active wallet{" "}
-                <code className="font-mono text-[#93C5FD]">connect</code>,{" "}
-                <code className="font-mono text-[#93C5FD]">signIn</code>, or{" "}
-                <code className="font-mono text-[#93C5FD]">sign*</code> prompts.
+                <strong>Site and wallet activity.</strong> Browser Guard reads the
+                requesting site&apos;s hostname when reviewing a supported wallet
+                request. Opening the popup also uses the active tab&apos;s hostname
+                to show its domain status.
               </li>
               <li>
-                <strong>No full URLs or tokens:</strong> Before any remote check
-                leaves your device, query parameters, OAuth tokens, paths, ports,
-                and fragments are stripped locally so only the normalized ASCII
-                hostname is inspected.
+                <strong>Signing requests.</strong> Depending on the wallet method,
+                Browser Guard inspects public wallet addresses, assets, amounts,
+                spending permissions, or the message or structured data the site
+                asks you to sign. Your wallet handles the final signature.
               </li>
               <li>
                 <strong>No private keys or seed phrases:</strong> SolShield wraps
@@ -73,12 +72,10 @@ export default function PrivacyPolicyPage() {
                 access to private key material.
               </li>
               <li>
-                <strong>Local verdict history:</strong> The Browser Guard popup
-                stores only the latest 20 high-level verdict summaries locally in{" "}
-                <code className="font-mono text-[#93C5FD]">
-                  chrome.storage.local
-                </code>
-                , editable and clearable anytime.
+                <strong>Local review history.</strong> Browser Guard keeps up to
+                20 recent review summaries in your browser, including the hostname,
+                time, wallet method, risk assessment, and your decision to approve
+                or reject the request. You can clear this history in the popup.
               </li>
             </ul>
           </section>
@@ -90,10 +87,14 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc pl-5 space-y-2">
               <li>
                 <code className="font-mono text-[#93C5FD]">&lt;all_urls&gt;</code>{" "}
-                (MAIN &amp; ISOLATED content scripts): Required solely to wrap{" "}
-                <code className="font-mono text-[#93C5FD]">window.solana</code>,
-                Phantom, Solflare, Backpack, Glow, and Wallet Standard providers
-                before malicious dApps invoke a transaction signature prompt.
+                (MAIN &amp; ISOLATED content scripts) lets Browser Guard review
+                supported requests sent through the wallet providers it wraps. Your
+                wallet controls signing and may receive requests through other paths.
+              </li>
+              <li>
+                HTTP and HTTPS pages can ask Chrome to verify a single-use receipt
+                for a request reviewed in that same document. The review window
+                records your decision.
               </li>
               <li>
                 <code className="font-mono text-[#93C5FD]">storage</code>: Stores
@@ -111,45 +112,80 @@ export default function PrivacyPolicyPage() {
 
           <section className="p-6 border border-white/12 bg-[#0B101B]">
             <h2 className="text-[18px] font-semibold text-white mb-3">
-              3. Dual-Lane Remote Verification &amp; Venice AI Zero-Retention
+              3. What remote checks send
             </h2>
             <p className="mb-3">
               Offline bytecode decoding, typosquat Levenshtein checks, homoglyph
               folding, SIWS cross-domain checks, and batch analysis run 100%
-              locally in your browser first in under 1 ms.
+              locally in your browser first.
             </p>
             <p>
-              When remote enrichment is enabled (default{" "}
-              <code className="font-mono text-[#93C5FD]">
-                https://sol-shield.xyz
-              </code>
-              , or self-hosted backend in Settings):
+              For remote checks, Browser Guard contacts sol-shield.xyz by default.
+              You can choose your own backend in Settings.
             </p>
             <ul className="list-disc pl-5 space-y-2 mt-2">
               <li>
-                <strong>Domain Lane (</strong>
-                <code className="font-mono text-[#93C5FD]">
-                  POST /api/domain-reputation
-                </code>
-                <strong>):</strong> Receives only the bare ASCII hostname (when
-                not already allowlisted).
+                <strong>Site reputation.</strong> When a lookup is needed, the
+                backend receives the hostname, your configured trusted and blocked
+                domain lists, and your optional Venice API key if supplied.
+                SolShield can send the hostname and its risk signals to Venice AI
+                for a reputation check.
               </li>
               <li>
-                <strong>Transaction Simulation &amp; Audit Lane (</strong>
-                <code className="font-mono text-[#93C5FD]">POST /api/audit</code>
-                <strong>):</strong> Runs pre-sign Solana RPC simulation and
-                sends sanitized instruction AST metadata to Venice AI (
-                <code className="font-mono text-[#93C5FD]">
-                  include_venice_system_prompt: false
-                </code>
-                ) for zero-retention risk explanation.
+                <strong>Transaction review.</strong> For a supported check, the
+                backend receives the serialized Solana transaction selected for
+                inspection or the EVM request payload and, if configured, your
+                Venice API key. SolShield can send the Solana transaction to an
+                RPC provider for simulation and decoded transaction details to
+                Venice AI for a risk explanation. For EVM requests, it can look up
+                a contract referenced in the request.
+              </li>
+              <li>
+                <strong>Rate limiting.</strong> The SolShield API uses the client
+                IP address supplied by its hosting proxy, when available, to
+                limit request frequency and protect the service from abuse.
+                Deployments with a hosted Privacy Watch worker also use a keyed hash
+                of the network identifier to limit simultaneous registrations.
+              </li>
+              <li>
+                <strong>Privacy Watch in your browser.</strong> When you start a watch,
+                your browser asks PublicNode for finalized Solana activity. PublicNode
+                receives your IP address, the public wallet address you enter, and
+                transaction signatures it looks up. The watched address, recent history,
+                and alerts are saved in this browser. The watch expires after 24 hours.
+                Stop the watch to remove its local data sooner.
               </li>
             </ul>
           </section>
 
           <section className="p-6 border border-white/12 bg-[#0B101B]">
+            <h2 className="text-[18px] font-semibold text-white mb-3">4. BYOK and BuildCheck Reports</h2>
+            <p>
+              The web app keeps your Venice AI key in the current tab&apos;s session storage.
+              Browser Guard saves its key in local extension storage. For requested inference,
+              SolShield receives the key and relays it to Venice AI.
+            </p>
+            <p className="mt-3">
+              Public BuildCheck permalinks expire after seven days. BuildCheck scans using BYOK
+              or a custom model stay outside shared result storage, public reports, and feeds.
+            </p>
+          </section>
+
+          <section className="p-6 border border-white/12 bg-[#0B101B]">
+            <h2 className="text-[18px] font-semibold text-white mb-3">5. Chrome Web Store Limited Use</h2>
+            <p>
+              SolShield handles Browser Guard user data in accordance with the{" "}
+              <a className="text-[#93C5FD] underline" href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">
+                Chrome Web Store User Data Policy and its Limited Use requirements
+              </a>. We use this data to provide, secure, and improve the wallet
+              request review feature. We do not sell it or use it for advertising,
+              creditworthiness assessments, or lending decisions.
+            </p>
+          </section>
+
+          <section className="p-6 border border-white/12 bg-[#0B101B]">
             <h2 className="text-[18px] font-semibold text-white mb-3">
-              4. Source Transparency &amp; Contact
+              6. Source Transparency &amp; Contact
             </h2>
             <p className="mb-4">
               Every line of SolShield&apos;s parser, provider wrapper, and API is
@@ -157,12 +193,12 @@ export default function PrivacyPolicyPage() {
             </p>
             <div className="flex flex-wrap gap-3">
               <a
-                href="/downloads/solshield-browser-guard-v0.3.0.zip"
+                href="/downloads/solshield-browser-guard-v0.3.2.zip"
                 download
                 className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#2934FF] text-white text-[13px] font-mono uppercase tracking-[0.06em] hover:opacity-95 transition-opacity"
               >
                 <Download className="w-4 h-4" />
-                <span>Download MV3 Extension v0.3.0</span>
+                <span>Download MV3 Extension v0.3.2</span>
               </a>
               <a
                 href="https://github.com/Blanksite/solshield/tree/main/extension"

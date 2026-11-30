@@ -116,7 +116,7 @@ export default function WalletTrackerPanel() {
 
     const syncKey = getOrCreateLocalWatchlistSyncKey();
     if (syncKey && readLocalWatchedWallets().length === 0) {
-      void fetch(`/api/wallet-tracker?syncKey=${encodeURIComponent(syncKey)}`)
+      void fetch("/api/wallet-tracker", { headers: { "X-SolShield-Sync-Key": syncKey } })
         .then((r) => r.json())
         .then((data: { ok?: boolean; wallets?: TrackedWalletItem[] }) => {
           if (data.ok && Array.isArray(data.wallets) && data.wallets.length > 0) {

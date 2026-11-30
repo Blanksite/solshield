@@ -1,6 +1,8 @@
+import { Buffer } from "buffer";
 import {
   PublicKey,
   Transaction,
+  TransactionInstruction,
   VersionedTransaction,
   SystemProgram,
   SystemInstruction,
@@ -22,6 +24,8 @@ export interface DecodedInstructionInfo {
   warnings: string[];
 }
 
+export const ESTIMATED_SIGNATURE_FEE_LAMPORTS = 5000;
+
 export interface BalanceDelta {
   asset: string;
   mint: string;
@@ -38,6 +42,7 @@ export interface ThreatFlag {
     | "TOKEN_2022_UNVERIFIED_TRANSFER_HOOK"
     | "UNKNOWN_EXTERNAL_PROGRAM"
     | "SOL_DRAIN_TRANSFER"
+    | "INCOMPLETE_NATIVE_SPEND"
     | "BLINK_ENDPOINT_UNVERIFIED";
   severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   title: string;
@@ -314,11 +319,63 @@ export function analyzeBase64Transaction(
   let feePayer = "UnknownFeePayer";
   let recentBlockhash = "UnknownBlockhash";
   let hasUnverifiedTransferHook = false;
-  let estimatedSpendLamports = 5000; // Base network fee
+  let estimatedSpendLamports = ESTIMATED_SIGNATURE_FEE_LAMPORTS;
 
+  function incompleteSpend(idx: number, warnings: string[], description: string) {
+    warnings.push(description);
+    threatFlags.push({
+      code: "INCOMPLETE_NATIVE_SPEND", severity: "MEDIUM",
+      title: "Native spend review is incomplete", description, instructionIndex: idx,
+    });
+  }
+
+  function inspectSystem(data: Uint8Array, accounts: DecodedInstructionInfo["accounts"], idx: number, warnings: string[]) {
+    try {
+      const ix = new TransactionInstruction({ programId: SystemProgram.programId, keys: [], data: Buffer.from(data) });
+      const name = SystemInstruction.decodeInstructionType(ix);
+      let lamports: number | undefined;
+      if (name === "CreateWithSeed") {
+        ix.keys = accounts.map(a => ({ ...a, pubkey: new PublicKey(a.pubkey) }));
+        lamports = SystemInstruction.decodeCreateWithSeed(ix).lamports;
+      } else if (["Transfer", "TransferWithSeed", "Create", "WithdrawNonceAccount"].includes(name)) {
+        // The u64 amount follows the u32 instruction tag, independent of account lookup tables.
+        lamports = Number(ix.data.readBigUInt64LE(4));
+      }
+      if (lamports !== undefined) {
+        if (lamports < 0 || !Number.isSafeInteger(estimatedSpendLamports + lamports)) {
+          throw new Error("Unrepresentable lamport amount");
+        }
+        estimatedSpendLamports += lamports;
+        const amount = lamports / 1e9;
+        const recipient = accounts[name === "TransferWithSeed" ? 2 : 1]?.pubkey;
+        balanceDeltas.push({
+          asset: "SOL", mint: "So11111111111111111111111111111111111111112",
+          deltaUiAmount: -amount, direction: "OUT",
+        });
+        if (!recipient || recipient.startsWith("ALT_Account_")) {
+          incompleteSpend(idx, warnings, "The SOL amount is decoded, but the destination account is unresolved.");
+        }
+        if ((name === "Transfer" || name === "TransferWithSeed") && amount >= 5) {
+          const description = `Transfers ${amount.toFixed(4)} SOL to ${recipient ?? "an unresolved recipient"}.`;
+          warnings.push(description);
+          threatFlags.push({
+            code: "SOL_DRAIN_TRANSFER", severity: "HIGH", title: `Direct Native SOL Transfer (${amount.toFixed(2)} SOL)`,
+            description, instructionIndex: idx,
+          });
+        }
+      }
+      return `System::${name}`;
+    } catch {
+      incompleteSpend(idx, warnings, "The system instruction could not be fully decoded. Its spend is unverified.");
+      return "System::UnverifiedInstruction";
+    }
+  }
+
+  let legacyTx: Transaction | undefined;
   try {
-    // Attempt Legacy Transaction decode first
-    const legacyTx = Transaction.from(buffer);
+    legacyTx = Transaction.from(buffer);
+  } catch { /* Versioned messages use a different decoder. */ }
+  if (legacyTx) {
     feePayer = legacyTx.feePayer?.toBase58() ?? "UnknownFeePayer";
     recentBlockhash = legacyTx.recentBlockhash ?? "UnknownBlockhash";
 
@@ -337,36 +394,7 @@ export function analyzeBase64Transaction(
       }));
 
       if (programId === SystemProgram.programId.toBase58()) {
-        try {
-          const sysType = SystemInstruction.decodeInstructionType(ix);
-          instructionName = `System::${sysType}`;
-          if (sysType === "Transfer") {
-            const decodedTransfer = SystemInstruction.decodeTransfer(ix);
-            const lamports = Number(decodedTransfer.lamports);
-            estimatedSpendLamports += lamports;
-            const solAmount = lamports / 1e9;
-            balanceDeltas.push({
-              asset: "SOL",
-              mint: "So11111111111111111111111111111111111111112",
-              deltaUiAmount: -solAmount,
-              direction: "OUT",
-            });
-            if (solAmount >= 5) {
-              warnings.push(
-                `Large native SOL transfer (${solAmount.toFixed(4)} SOL) to ${decodedTransfer.toPubkey.toBase58()}.`
-              );
-              threatFlags.push({
-                code: "SOL_DRAIN_TRANSFER",
-                severity: "HIGH",
-                title: `Direct Native SOL Transfer (${solAmount.toFixed(2)} SOL)`,
-                description: `Transfers ${solAmount.toFixed(4)} SOL directly to recipient ${decodedTransfer.toPubkey.toBase58().slice(0, 8)}... with no escrow or swap return guaranteed.`,
-                instructionIndex: idx,
-              });
-            }
-          }
-        } catch {
-          instructionName = "System::Instruction";
-        }
+        instructionName = inspectSystem(ix.data, accounts, idx, warnings);
       } else if (
         programId === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" ||
         programId === "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
@@ -419,8 +447,7 @@ export function analyzeBase64Transaction(
         warnings,
       });
     });
-  } catch {
-    // Fallback to VersionedTransaction (V0) deserialization
+  } else {
     const vTx = VersionedTransaction.deserialize(buffer);
     const msg = vTx.message;
     const staticKeys = msg.staticAccountKeys;
@@ -429,9 +456,7 @@ export function analyzeBase64Transaction(
 
     msg.compiledInstructions.forEach((cIx, idx) => {
       const programKey = staticKeys[cIx.programIdIndex];
-      const programId = programKey
-        ? programKey.toBase58()
-        : new PublicKey( new Uint8Array(32) ).toBase58();
+      const programId = programKey?.toBase58() ?? `UnresolvedProgram_${cIx.programIdIndex}`;
       const known = KNOWN_SOLANA_PROGRAMS[programId];
       const isVerified = Boolean(known?.verified);
       const programName = known?.name ?? "Unverified External Program";
@@ -447,8 +472,10 @@ export function analyzeBase64Transaction(
         };
       });
 
-      if (programId === SystemProgram.programId.toBase58()) {
-        instructionName = "System::TransferOrConfigure";
+      if (!programKey) {
+        incompleteSpend(idx, warnings, "The program account could not be resolved. Native spend is unverified.");
+      } else if (programId === SystemProgram.programId.toBase58()) {
+        instructionName = inspectSystem(cIx.data, accounts, idx, warnings);
       } else if (
         programId === "ComputeBudget111111111111111111111111111111"
       ) {

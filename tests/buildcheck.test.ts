@@ -17,6 +17,7 @@ import {
 import {
   extractHtmlStopSignals,
   runHttpFallbackObservation,
+  runLiveBrowserObservation,
 } from "../src/lib/buildcheck/browser-agent";
 import {
   collectChainTokenIntel,
@@ -785,6 +786,17 @@ describe("BuildCheck Deterministic Scoring Engine", () => {
     expect(extracted.outboundX).toEqual(["https://x.com/usesolshield"]);
   });
 
+  it("falls back to the HTTP collector when Chromium cannot start securely", async () => {
+    vi.stubEnv("BUILDCHECK_BROWSER_WS_ENDPOINT", "https://browser.example.test");
+    try {
+      const result = await runLiveBrowserObservation({ initialUrls: [] });
+      expect(result.mode).toBe("http-fallback");
+      expect(result.stops).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("fetches public SSR HTML in http-fallback mode and blocks SSRF redirects", async () => {
     const dnsSpy = vi
       .spyOn(dns, "lookup")
@@ -823,7 +835,7 @@ describe("BuildCheck Deterministic Scoring Engine", () => {
         maxStops: 3,
         onFrame: (f) => frames.push(f),
         onNote: (n) => notes.push(n),
-      });
+      }, globalThis.fetch);
 
       expect(summary.mode).toBe("http-fallback");
       expect(summary.discoveredGithubRepos).toContain("Blanksite/solshield");
@@ -894,14 +906,16 @@ describe("BuildCheck Deterministic Scoring Engine", () => {
     }
   });
 
-  it("prevents Venice LLM subjectivity from slashing an authentic verified open-source build below VERIFIED_BUILD", async () => {
+  it("lets Venice select receipts while preserving a verified deterministic build", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
+          usage: { prompt_tokens: 143, completion_tokens: 12 },
           choices: [
             {
               message: {
                 content: JSON.stringify({
+                  highlightIndices: [0, 1, 999],
                   authenticityScore: 42,
                   headline: "Overly skeptical landing summary",
                   executiveSummary: "Suspicious young domain.",
@@ -1057,12 +1071,17 @@ describe("BuildCheck Deterministic Scoring Engine", () => {
       expect(report.authenticityScore).toBeGreaterThanOrEqual(70);
       expect(report.verdict).toBe("VERIFIED_BUILD");
       expect(report.contradictionCallout).toBeNull();
+      expect(report.executiveSummary).toContain("Active codebase");
+      expect(report.headline).not.toContain("Overly skeptical");
+      expect(report.inferenceUsage).toEqual([
+        { model: report.modelsUsed[0], inputTokens: 143, outputTokens: 12 },
+      ]);
     } finally {
       fetchSpy.mockRestore();
     }
   });
 
-  it("flags cross-claim marketing contradictions in deterministic mode and surfaces single-call Venice contradictionCallout", async () => {
+  it("keeps deterministically proven contradictions and rejects model-authored callouts", async () => {
     const contradictoryInput = {
       id: "bc_contradict_01",
       createdAt: "2026-11-16T09:00:00Z",
@@ -1187,7 +1206,8 @@ describe("BuildCheck Deterministic Scoring Engine", () => {
               {
                 message: {
                   content: JSON.stringify({
-                    authenticityScore: 22,
+                    highlightIndices: [0],
+                    authenticityScore: 99,
                     headline: "Open-source and live AI claims directly contradict observed evidence.",
                     contradictionCallout:
                       "Pitches a 100% open-source CertiK-audited live AI stack, yet ships a 1-day Coming Soon site with no GitHub repo and active Mint authority.",
@@ -1212,7 +1232,10 @@ describe("BuildCheck Deterministic Scoring Engine", () => {
       });
       // Ensures zero additional external Venice API calls beyond the existing synthesis call
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(report.contradictionCallout).toContain("100% open-source CertiK-audited");
+      expect(report.authenticityScore).toBe(deterministic.authenticityScore);
+      expect(report.contradictionCallout).toBe(deterministic.contradictionCallout);
+      expect(report.contradictionCallout).toContain("Coming Soon");
+      expect(report.claimsVsProof).toEqual(deterministic.claimsVsProof);
       expect(report.verdict).toBe("HIGH_FABRICATION_RISK");
     } finally {
       fetchSpy.mockRestore();

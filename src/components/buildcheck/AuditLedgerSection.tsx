@@ -10,8 +10,8 @@ import {
   formatRelativeTime,
   formatSignedPct,
   type AuditLedgerFilter,
-} from "@/lib/buildcheck/war-room-metrics";
-import type { ScannedTokenSummary } from "@/lib/scanned-token-types";
+} from "../../lib/buildcheck/war-room-metrics";
+import type { ScannedTokenSummary } from "../../lib/scanned-token-types";
 
 interface AuditLedgerSectionProps {
   tokens: ScannedTokenSummary[];
@@ -63,7 +63,7 @@ export function AuditLedgerSection({
             <span>Verified Audit Ledger ({tokens.length})</span>
           </div>
           <p className="text-[11px] text-slate-400">
-            Live index of genuine Solana audits synced across web, X bot, and Telegram.
+            Solana and EVM scans from web, X, and Telegram.
           </p>
         </div>
 
@@ -183,7 +183,7 @@ export function AuditLedgerSection({
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border ${tierBadgeCls}`}
                         >
-                          Risk {tok.riskScore}
+                          Token Risk {tok.riskScore}
                         </span>
                       )}
                     </div>
@@ -204,9 +204,25 @@ export function AuditLedgerSection({
                               : "text-slate-300"
                       }
                     >
-                      {deltaPct !== null ? `${formatSignedPct(deltaPct)} vs 1st` : tok.classification}
+                      {deltaPct !== null ? `${formatSignedPct(deltaPct)} vs 1st` : "—"}
                     </span>
                   </div>
+                  {tok.buildVerdict && (
+                    <p className="text-[10px] font-medium text-slate-300">
+                      {tok.buildVerdict.replaceAll("_", " ")}
+                    </p>
+                  )}
+                  <p className="text-[10px] text-slate-400">
+                    Token Risk · {tok.buildEvidence?.tokenRiskLabel ??
+                      (tok.classification === "SAFE"
+                        ? tok.mintAddress.startsWith("0x") ? "Unverified" : "Low detected risk"
+                        : tok.classification)}
+                  </p>
+                  {tok.buildEvidence && (
+                    <p className="text-[10px] text-slate-400">
+                      Evidence Coverage {tok.buildEvidence.observed}/4 · {tok.buildEvidence.browserLabel}
+                    </p>
+                  )}
                 </button>
 
                 <div className="px-3 py-1.5 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[10px] font-mono text-slate-500">

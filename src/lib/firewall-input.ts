@@ -17,6 +17,14 @@ export function extractSolanaMintFromFirewallInput(raw: string): string | null {
 }
 
 /**
+ * Real wire-format serialized Solana test transaction (SPL Token SetAuthority
+ * AccountOwner hijack + 12.5 SOL SystemProgram transfer) for 1-click live
+ * pre-sign firewall verification via `POST /api/audit` without wallet connection.
+ */
+export const DEMO_SET_AUTHORITY_DRAINER_BASE64 =
+  "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAIEhQ8tbgKkevgk0Jq2ncQtcMsoy/okn7fuV7nSVsEnYu/OAQ5gr+2yJxe9YxkvVBRaP5ZaM7uC0scCnrLOHiCCZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABt324ddloZPZy+FGzut5rBy0he1fWzeROoz1hX7/AKkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIDAwAAASMGAgHOAQ5gr+2yJxe9YxkvVBRaP5ZaM7uC0scCnrLOHiCCZAICAAEMAgAAAADdDukCAAAA";
+
+/**
  * Builds an HTTPS Solana Action (Blink) URL for SolShield's live swap endpoint.
  * Falls back to `https://sol-shield.xyz` on non-HTTPS origins (e.g. local dev) so
  * server-side SSRF validation in `inspectLiveBlinkUrl` succeeds out of the box.

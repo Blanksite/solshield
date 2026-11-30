@@ -2,6 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as postDeepCheck } from "../src/app/api/buildcheck/deep-check/route";
 import { GET as getReportHandler, POST as postReportHandler } from "../src/app/api/buildcheck/report/route";
 import { resetApiGuardState } from "../src/lib/api-guard";
 import {
@@ -14,7 +15,10 @@ import {
   MAX_REDIS_REPORT_BYTES,
   compactBuildCheckReportForPermalink,
   compactBuildCheckReportWithinBudget,
+  projectPublicBuildCheckReport,
   getBuildCheckReportPermalink,
+  getSharedBuildCheckCacheEntry,
+  storeSharedBuildCheckReference,
   isValidBuildCheckReportId,
   saveBuildCheckReportPermalink,
 } from "../src/lib/buildcheck/report-store";
@@ -24,8 +28,40 @@ import {
   getLiveAuditSwapBlinkUrl,
 } from "../src/lib/firewall-input";
 import { GUARD_COOKIE_NAME, signGuardToken } from "../src/lib/guard-token";
-import { clearScanCache } from "../src/lib/scan-cache";
+import { clearScanCache, setCachedEntry } from "../src/lib/scan-cache";
+import { buildBuildCheckCacheKeys, BuildCheckReuseExpiredError, runBuildCheckInvestigation } from "../src/lib/buildcheck/orchestrator";
+import { parseBuildCheckInput } from "../src/lib/buildcheck/input-parser";
 import { formatBuildCheckReplyTweet } from "../worker/x-client";
+import * as browserAgent from "../src/lib/buildcheck/browser-agent";
+import * as collectors from "../src/lib/buildcheck/collectors";
+import * as synthesis from "../src/lib/buildcheck/venice-buildcheck";
+import { evaluateDomainSafety } from "../src/lib/domain-guard";
+import { STAKE_FAST_HISTORICAL_RECEIPT, STAKE_FAST_MINT, STAKE_FAST_PROGRAM } from "../src/lib/buildcheck/staking-usage";
+
+it("projects public BuildCheck evidence without raw browser data or URL parameters", async () => {
+  const report = makeSampleReport("bc_privacytest");
+  report.browser.stops[0].url = "https://example.com/demo?view=summary#overview";
+  report.browser.navigationLog = [{
+    target: "https://example.com/app?access_token=secret", source: "linked-product", transport: "chromium",
+    outcome: "opened", durationMs: 100, status: 200, responses: [{
+      endpoint: "https://example.com/api/tokens/private-id?session=secret", method: "GET", status: 200, json: true, origin: "same-origin",
+    }],
+  }];
+  const projected = projectPublicBuildCheckReport(report);
+  expect(projected.authenticityScore).toBe(report.authenticityScore);
+  expect(projected.browser.stops[0]).toMatchObject({
+    url: "https://example.com/demo", textExcerpt: "", screenshotBase64: "",
+  });
+  expect(projected.browser.stops[0].apiPayloads).toBeUndefined();
+  expect(projected.browser.navigationLog).toMatchObject([{
+    target: "https://example.com/app", source: "linked-product", status: 200,
+    responses: [{ endpoint: "https://example.com/api/tokens/:value", status: 200, json: true }],
+  }]);
+  expect(JSON.stringify(projected.browser.navigationLog)).not.toMatch(/secret|private-id/);
+  await expect(saveBuildCheckReportPermalink({ ...report, shareable: false })).rejects.toThrow(
+    "Private BuildCheck reports cannot be published."
+  );
+});
 
 function makeSampleReport(id = "bc_a1b2c3d4e5"): BuildCheckReport {
   return {
@@ -95,7 +131,13 @@ function makeSampleReport(id = "bc_a1b2c3d4e5"): BuildCheckReport {
       totalXhrObserved: 4,
       notes: [],
     },
-    github: null,
+    github: {
+      queried: true, exists: true, fullName: "Blanksite/solshield", url: "https://github.com/Blanksite/solshield",
+      description: null, stars: 1, forks: 0, openIssues: 0, isFork: false, forkParent: null,
+      createdAt: "2026-10-15T00:00:00.000Z", updatedAt: "2026-11-15T00:00:00.000Z",
+      ageDays: 31, ownerAccountAgeDays: 100, recentCommitCount: 5, uniqueAuthorCount: 1, burstCommitRatio: 0.2,
+      topLanguages: ["TypeScript"], topLevelFiles: ["package.json"], hasTestsOrCi: true, hasPackageManifest: true, signals: [],
+    },
     chain: null,
     domain: null,
     xPost: null,
@@ -104,6 +146,62 @@ function makeSampleReport(id = "bc_a1b2c3d4e5"): BuildCheckReport {
 
 describe("BuildCheck Permalink Store, API & X Reply Links", () => {
   const prevEnv = { ...process.env };
+
+  it("keeps a website-only X report independent of addresses in the page or mention context", async () => {
+    const url = "https://1.1.1.1/";
+    const sample = makeSampleReport();
+    const browser = {
+      ...sample.browser,
+      discoveredGithubRepos: [], discoveredXUrls: [], discoveredWebsiteUrls: [],
+      discoveredSolanaAddresses: ["So11111111111111111111111111111111111111112"],
+      stops: [{ ...sample.browser.stops[0], url, textExcerpt: "Project homepage" }],
+    };
+    const scanPage = vi.spyOn(browserAgent, "runLiveBrowserObservation").mockResolvedValue(browser);
+    const scanChain = vi.spyOn(collectors, "collectChainTokenIntel").mockImplementation(async () => {
+      throw new Error("A website-only report must not attach an incidental token");
+    });
+    const scanDomain = vi.spyOn(collectors, "collectDomainIntel").mockResolvedValue({
+      hostname: "1.1.1.1", registrableDomain: "1.1.1.1", domainEval: evaluateDomainSafety(url),
+      pageTitle: "Project homepage", generatorHints: [], rdapCreatedAt: null, domainAgeDays: null,
+    });
+    const summarize = vi.spyOn(synthesis, "synthesizeWithVeniceBuildCheck").mockImplementation(async input => ({
+      ...sample, id: input.id, target: input.target, browser: input.browser, chain: input.chain,
+    }));
+    try {
+      const report = await runBuildCheckInvestigation(url, {
+        enableSocial: false,
+        supplementaryContext: { websiteOnly: true, extraText: "Unverified address 0xda4283f14b487034b90d865aac489994f2c680c4" },
+      });
+      expect(scanPage).toHaveBeenCalledOnce();
+      expect(report.target.kind).toBe("website");
+      expect(report.chain).toBeNull();
+      expect(report.contractOrigin).toBeUndefined();
+      expect(scanChain).not.toHaveBeenCalled();
+    } finally {
+      scanPage.mockRestore();
+      scanChain.mockRestore();
+      scanDomain.mockRestore();
+      summarize.mockRestore();
+    }
+  });
+
+  it("serves projected public evidence on reuse and keeps a contextual submission independent", async () => {
+    const input = "https://1.1.1.1/";
+    const target = parseBuildCheckInput(input);
+    const report = { ...makeSampleReport(), target };
+    const { primaryKey } = buildBuildCheckCacheKeys(target, false);
+    await setCachedEntry("buildcheck-evidence-v6", primaryKey, projectPublicBuildCheckReport(report), 60_000);
+    const events: string[] = [];
+    const reused = await runBuildCheckInvestigation(input, {
+      enableBrowser: false, requireReuse: true, onEvent: event => events.push(event.type),
+    });
+    expect(reused.cache?.hit).toBe(true);
+    expect(reused.browser.stops[0].screenshotBase64).toBe("");
+    expect(events).toContain("verdict");
+    await expect(runBuildCheckInvestigation(`Project notes ${input}`, {
+      enableBrowser: false, requireReuse: true,
+    })).rejects.toBeInstanceOf(BuildCheckReuseExpiredError);
+  });
 
   beforeEach(async () => {
     process.env.SOLSHIELD_API_SECRET = "test-permalink-secret-987654321";
@@ -132,6 +230,44 @@ describe("BuildCheck Permalink Store, API & X Reply Links", () => {
     expect(isValidBuildCheckReportId("")).toBe(false);
     expect(isValidBuildCheckReportId("../bc_hack")).toBe(false);
     expect(isValidBuildCheckReportId("not_a_report")).toBe(false);
+  });
+
+  it("only deep-checks an existing shared staking claim and validates user-supplied transaction links", async () => {
+    const report = makeSampleReport("bc_deep_stake");
+    report.target = { rawInput: STAKE_FAST_MINT, kind: "token_ca", mintAddress: STAKE_FAST_MINT, chainFamily: "solana" };
+    report.stakingUsage = { status: "unverified", mint: STAKE_FAST_MINT, programId: STAKE_FAST_PROGRAM,
+      detail: "Deposit missing from initial sample.", tradingObserved: true, inspected: 0 };
+    await saveBuildCheckReportPermalink(report);
+    const before = await getBuildCheckReportPermalink(report.id);
+    const statusUrl = "http://localhost:3000/api/buildcheck/deep-check";
+    const post = (body: object, authenticated = true) => postDeepCheck(new NextRequest(statusUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", origin: "http://localhost:3000",
+        ...(authenticated ? { "x-solshield-api-key": "test-permalink-secret-987654321" } : {}) },
+      body: JSON.stringify(body),
+    }));
+    const payload = { reportId: report.id, claim: "staking" };
+    const wrongNetwork = `https://explorer.solana.com/tx/${STAKE_FAST_HISTORICAL_RECEIPT}?cluster=devnet`;
+    expect((await post(payload, false)).status).toBe(401);
+    expect((await post({ ...payload, signature: wrongNetwork })).status).toBe(400);
+    expect((await post({ ...payload, claim: "escrow" })).status).toBe(400);
+    expect((await post({ ...payload, reportId: "bc_missing_stake", report })).status).toBe(404);
+    const rpc = vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, options) => {
+      const body = JSON.parse(String(options?.body));
+      if (body.method === "getGenesisHash") return Response.json({ jsonrpc: "2.0", id: 1, result: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d" });
+      expect(body.method).toBe("getTransaction");
+      expect(body.params[0]).toBe(STAKE_FAST_HISTORICAL_RECEIPT);
+      return Response.json({ jsonrpc: "2.0", id: 1, result: null });
+    });
+    try {
+      const res = await post({ ...payload, signature: `https://solscan.io/tx/${STAKE_FAST_HISTORICAL_RECEIPT}` });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(await res.json()).toMatchObject({ ok: true, check: { status: "incomplete", signature: STAKE_FAST_HISTORICAL_RECEIPT } });
+      expect(await getBuildCheckReportPermalink(report.id)).toEqual(before);
+    } finally {
+      rpc.mockRestore();
+    }
   });
 
   it("compacts heavy browser screenshots while preserving forensic proof", () => {
@@ -408,6 +544,44 @@ describe("BuildCheck Permalink Store, API & X Reply Links", () => {
       );
     } finally {
       globalThis.fetch = origFetch;
+    }
+  });
+
+  it("reuses a public permalink from Redis after local cache eviction", async () => {
+    process.env.UPSTASH_REDIS_REST_URL = "https://upstash.example.test";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "test-only";
+    const records = new Map<string, string>();
+    const mockRedis = vi.fn(async (_input, init?: RequestInit) => {
+      const [command, ...args] = JSON.parse(String(init?.body)) as string[];
+      let result: string | Array<string | null> | null = null;
+      if (command === "SET") {
+        records.set(args[0], args[1]);
+        result = "OK";
+      } else if (command === "GET") {
+        result = records.get(args[0]) ?? null;
+      } else if (command === "MGET") {
+        result = args.map((key) => records.get(key) ?? null);
+      }
+      return Response.json({ result });
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mockRedis as typeof fetch;
+    try {
+      const report = makeSampleReport("bc_shared_cache");
+      const saved = await saveBuildCheckReportPermalink(report);
+      expect(saved.storedInRedis).toBe(true);
+      const cachedAt = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + 60_000).toISOString();
+      const key = "gh:blanksite/solshield:b1";
+      await storeSharedBuildCheckReference(key, { reportId: saved.id, cachedAt, expiresAt });
+
+      await clearScanCache();
+      const hit = await getSharedBuildCheckCacheEntry(["gh:blanksite/solshield:b0", key]);
+      expect(hit).toMatchObject({ cacheKey: key, cachedAt, expiresAt, value: { id: report.id } });
+      expect(hit?.value.browser.stops[0].screenshotBase64).toBe("");
+      expect(hit?.value.browser.stops[0].apiPayloads).toBeUndefined();
+    } finally {
+      globalThis.fetch = originalFetch;
     }
   });
 

@@ -20,14 +20,15 @@ import {
   Trash2,
 } from "lucide-react";
 import type { WatchedProjectRecord } from "@/lib/project-watchdog";
+import { isWatchdogSyncKey, WATCH_SYNC_KEY_HEADER } from "@/lib/watch-sync-key";
 
 const SYNC_KEY_STORAGE = "solshield_watchdog_sync_key_v1";
 
 export function getOrCreateWatchdogSyncKey(): string {
-  if (typeof window === "undefined") return "000000000000000000000000";
+  if (typeof window === "undefined") return "";
   try {
     const existing = localStorage.getItem(SYNC_KEY_STORAGE);
-    if (existing && /^[a-f0-9]{16,48}$/i.test(existing)) return existing;
+    if (existing && isWatchdogSyncKey(existing)) return existing;
     const bytes = new Uint8Array(12);
     crypto.getRandomValues(bytes);
     const hex = Array.from(bytes)
@@ -36,7 +37,7 @@ export function getOrCreateWatchdogSyncKey(): string {
     localStorage.setItem(SYNC_KEY_STORAGE, hex);
     return hex;
   } catch {
-    return "0123456789abcdef01234567";
+    return "";
   }
 }
 
@@ -67,17 +68,23 @@ export default function WatchdogDashboard() {
       if (p.get("repo")) setGithubRepo(p.get("repo") || "");
     }
 
-    void (async () => {
-      const res = await fetch(`/api/watchdog?syncKey=${encodeURIComponent(key)}`, {
-        credentials: "same-origin",
-      });
-      if (res.ok) {
+    if (!key) {
+      setError("Watchdog sync requires browser storage. Enable storage and reload to monitor projects.");
+      return;
+    }
+
+    void fetch("/api/watchdog", {
+      credentials: "same-origin",
+      headers: { [WATCH_SYNC_KEY_HEADER]: key },
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Watchdog could not load your watchlist.");
         const data = await res.json();
         if (Array.isArray(data?.projects)) {
           setProjects(data.projects as WatchedProjectRecord[]);
         }
-      }
-    })();
+      })
+      .catch(() => setError("Watchdog could not load your watchlist."));
   }, []);
 
   async function handleAddProject(e: React.FormEvent) {
@@ -337,7 +344,7 @@ export default function WatchdogDashboard() {
               />
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !syncKey}
                 className="sm:col-span-3 h-10 rounded-lg bg-[#2934FF] hover:bg-[#3843FF] disabled:opacity-60 text-sm font-semibold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {loading ? (

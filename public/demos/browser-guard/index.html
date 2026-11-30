@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Test SolShield Browser Guard with a simulated wallet and a harmless signing request.">
+<title>Browser Guard Demo | SolShield</title>
+<script src="./demo.js" defer></script>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0 18px 50px; background: radial-gradient(ellipse at 66% 0,#1b2343,transparent 48%),#0a0d16; color: #f0f3ff; font: 16px/1.55 Inter,"Segoe UI",sans-serif; }
+main { max-width: 900px; margin: auto; }
+nav { display: flex; align-items: center; justify-content: space-between; min-height: 66px; }
+nav a { color: #c6d1ee; text-decoration: none; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: white; }
+.brand img { border-radius: 8px; }
+.hero { padding: clamp(23px,6vw,53px); border: 1px solid #34415e; border-radius: 20px; background: linear-gradient(90deg,#10172a 29%,rgba(16,23,42,.84) 54%,rgba(16,23,42,.3)), url("/shield-guardian.webp") 78% 40%/cover; }
+h1 { font-size: clamp(2.25rem,6vw,3.7rem); letter-spacing: -.06em; line-height: 1.02; margin: 5px 0 16px; }
+h2 { font-size: 1.16rem; margin: 0 0 7px; }
+p { margin: 0 0 10px; }
+.hero p { color: #d6ddf3; max-width: 37ch; }
+.panel { margin-top: 15px; padding: clamp(19px,4vw,30px); background: #111828; border: 1px solid #34415e; border-radius: 17px; }
+.panel p { color: #c6d0e8; }
+ol { padding-left: 1.3rem; margin: 9px 0 18px; color: #c6d0e8; }
+li + li { margin-top: 5px; }
+a { color: #b6c5ff; text-underline-offset: 3px; }
+.sample { padding: 10px 12px; border: 1px solid #39486c; border-radius: 8px; background: #0a101e; }
+button { font: inherit; font-weight: 700; color: white; background: #554bd3; border: 0; border-radius: 9px; min-height: 45px; padding: 0 16px; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+.status { padding: 13px; margin-top: 15px; border: 1px solid #3e506f; border-radius: 9px; background: #172138; }
+.status.rejected { border-color: #3a7d6d; background: #122926; }
+#demo-result { margin: 0; overflow-wrap: anywhere; }
+#demo-count { display: block; color: #c0cdf0; font-size: .89rem; margin-top: 6px; }
+:focus-visible { outline: 2px solid #b9c0ff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <nav><a class="brand" href="/"><img src="/logo.png" width="34" height="34" alt="">SolShield</a><a href="/">Home</a></nav>
+  <header class="hero"><h1>Browser Guard Demo</h1><p>See what happens when you reject a signing request before it reaches a wallet.</p></header>
+  <section class="panel" aria-labelledby="steps">
+    <h2 id="steps">Try the signing review</h2>
+    <ol>
+      <li>Use a separate Chrome profile with <a href="/downloads/solshield-browser-guard-v0.3.1.zip">SolShield Browser Guard v0.3.1</a> enabled. Unzip the download and choose <strong>Load unpacked</strong> at <code>chrome://extensions</code>.</li>
+      <li>Reload this page and click <strong>Request demo review</strong>.</li>
+      <li>In the SolShield review window, select <strong>Reject Transaction</strong>. The mock wallet call counter stays at zero.</li>
+    </ol>
+    <p>This page uses a mock wallet and a harmless message. It cannot sign a real transaction or spend SOL.</p>
+    <p class="sample"><code>SolShield Browser Guard demo. This is a test message.</code></p>
+    <button type="button" id="demo-request" disabled>Request demo review</button>
+    <div id="demo-status" class="status" role="status">
+      <p id="demo-result">Waiting for your request.</p>
+      <output id="demo-count">Mock wallet calls: 0</output>
+    </div>
+  </section>
+</main>
+</body>
+</html>

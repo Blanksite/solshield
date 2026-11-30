@@ -126,7 +126,6 @@ async function runSingleCheckCli(rawTarget: string): Promise<void> {
   console.log(`[SolShield TG Bot CLI] Auditing target: ${rawTarget}`);
 
   const report = await runBuildCheckInvestigation(rawTarget, {
-    apiKey: process.env.VENICE_API_KEY?.trim() || undefined,
     enableBrowser: true,
     onEvent: (ev) => {
       if (ev.type === "step") {
@@ -194,6 +193,8 @@ async function executeScanAndReply(params: {
   let renderedFilePath: string | null = null;
 
   try {
+    recordTgScanCompleted(params.state, params.chatId, params.userId);
+    saveTgBotState(params.stateFile, params.state);
     await sendTgChatAction(params.config, params.chatId, "typing").catch(() => {});
     const safeTargetPreview = escapeTgHtml(
       params.target.length > 56 ? `${params.target.slice(0, 53)}...` : params.target
@@ -207,10 +208,18 @@ async function executeScanAndReply(params: {
     }).catch(() => null);
 
     const report = await runBuildCheckInvestigation(params.target, {
-      apiKey: process.env.VENICE_API_KEY?.trim() || undefined,
       enableBrowser: true,
       forceRefresh: params.forceRefresh,
     });
+
+    if (report.shareable === false) {
+      await sendTgTextMessage(params.config, {
+        chatId: params.chatId,
+        replyToMessageId: params.replyToMessageId,
+        text: "Submit a public URL without parameters to run a shareable audit here.",
+      });
+      return;
+    }
 
     await Promise.all([
       syncScannedTokenToWeb(
@@ -225,15 +234,14 @@ async function executeScanAndReply(params: {
       ),
     ]);
 
-    await sendTgChatAction(params.config, params.chatId, "upload_photo").catch(
-      () => {}
-    );
-
     const rendered = await renderEvidenceCardPng(report, undefined, {
       botHandle: params.config.botUsername || "usesolshield",
       appPublicUrl: params.config.appPublicUrl,
+    }).catch(() => {
+      console.warn("[Evidence Card] PNG rendering unavailable. Using the text report.");
+      return null;
     });
-    renderedFilePath = rendered.filePath;
+    renderedFilePath = rendered?.filePath ?? null;
 
     const callbackHash = report.target.mintAddress
       ? undefined
@@ -245,13 +253,27 @@ async function executeScanAndReply(params: {
       callbackHash
     );
 
-    const sentPhoto = await sendTgEvidencePhoto(params.config, {
+    const destination = {
       chatId: params.chatId,
-      pngBuffer: rendered.pngBuffer,
-      caption,
       replyToMessageId: params.replyToMessageId,
       replyMarkup,
-    });
+    };
+    let sentMessage: TgMessage | null;
+    if (rendered) {
+      await sendTgChatAction(params.config, params.chatId, "upload_photo").catch(() => {});
+      sentMessage = await sendTgEvidencePhoto(params.config, {
+        ...destination,
+        pngBuffer: rendered.pngBuffer,
+        caption,
+      });
+    } else {
+      sentMessage = await sendTgTextMessage(params.config, {
+        ...destination,
+        text: caption,
+        parseMode: "HTML",
+        disableWebPagePreview: true,
+      });
+    }
 
     if (parseBooleanEnv(process.env.TG_SEND_DISPATCH_STORY, true)) {
       const dispatchHtml = formatTelegramProofDispatchHtml(
@@ -260,7 +282,7 @@ async function executeScanAndReply(params: {
       );
       await sendTgTextMessage(params.config, {
         chatId: params.chatId,
-        replyToMessageId: sentPhoto?.message_id || params.replyToMessageId,
+        replyToMessageId: sentMessage?.message_id || params.replyToMessageId,
         parseMode: "HTML",
         disableWebPagePreview: true,
         text: dispatchHtml,
@@ -272,8 +294,6 @@ async function executeScanAndReply(params: {
       });
     }
 
-    recordTgScanCompleted(params.state, params.chatId, params.userId);
-    saveTgBotState(params.stateFile, params.state);
     console.log(
       `[TG POSTED] chat=${params.chatId} verdict=${report.verdict} (${report.authenticityScore}/100) target=${params.target}`
     );

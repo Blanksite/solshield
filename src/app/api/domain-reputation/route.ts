@@ -204,14 +204,24 @@ export async function POST(req: NextRequest) {
       })
     ).slice(0, 16);
 
+    const ttlMs = 30 * 60_000;
+    const usesCallerKey = Boolean(veniceApiKey?.trim());
+    const hasServerKey = Boolean(process.env.VENICE_API_KEY?.trim());
     const guarded = await runGuardedCachedOperation(
       req,
       {
         profile: "extension-hybrid",
         byokKey: veniceApiKey,
-        namespace: "domain-reputation",
-        cacheKey: `${hostname}:${listsHash}`,
-        ttlMs: 30 * 60_000,
+        namespace: "domain-reputation-v2",
+        cacheKey: usesCallerKey ? null : `${hostname}:${listsHash}`,
+        ttlMs,
+        resolveTtlMs: ({ domainEvaluation, reputation }) =>
+          hasServerKey &&
+          !domainEvaluation.isAllowlisted &&
+          domainEvaluation.status !== "DEV_LOCAL" &&
+          reputation.inferenceMode === "deterministic-fallback"
+            ? 0
+            : ttlMs,
         forceRefresh: body?.forceRefresh === true,
       },
       async () => {
