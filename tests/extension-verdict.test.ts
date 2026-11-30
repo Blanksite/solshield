@@ -98,9 +98,34 @@ describe("M1/M2/M3 Merged Extension Verdict Engine", () => {
     expect(warnVerdict.timeoutUnverified).toBe(true);
     expect(warnVerdict.apiVerified).toBe(false);
     expect(warnVerdict.decision).toBe("WARNING");
-    expect(warnVerdict.reasons.some((r) => r.includes("Belum terverifikasi server"))).toBe(
-      true
-    );
+    expect(
+      warnVerdict.reasons.some(
+        (r) =>
+          r.includes("Unverified by SolShield server") &&
+          r.includes("request timed out")
+      )
+    ).toBe(true);
+
+    const rawAbortVerdict = buildExtensionVerdict({
+      walletMethod: "connect",
+      hostname: "bond.rip",
+      strictMode: false,
+      remote: {
+        attempted: true,
+        verified: false,
+        timedOutOrError: "signal is aborted without reason",
+        veniceAudit: null,
+        rpcSimulation: null,
+        domainReputation: null,
+      },
+    });
+    expect(
+      rawAbortVerdict.reasons.some(
+        (r) =>
+          r.includes("Unverified by SolShield server (request timed out)") &&
+          !r.includes("signal is aborted")
+      )
+    ).toBe(true);
 
     const strictVerdict = buildExtensionVerdict({
       walletMethod: "signTransaction",
