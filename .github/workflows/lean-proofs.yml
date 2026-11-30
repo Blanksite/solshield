@@ -1,0 +1,94 @@
+name: Lean 4 Formal Proofs
+
+on:
+  push:
+    branches: [main, "feat/*"]
+    paths:
+      - "formal/**"
+      - "programs/solshield-policy/**"
+      - "src/lib/extension-verdict.ts"
+      - ".github/workflows/lean-proofs.yml"
+  pull_request:
+    paths:
+      - "formal/**"
+      - ".github/workflows/lean-proofs.yml"
+  workflow_dispatch:
+
+jobs:
+  verify-lean4:
+    name: Machine-Check Lean 4 Proofs (0 sorry, 0 custom axioms)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: formal
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan and Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/lean" --version
+          "$HOME/.elan/bin/lake" --version
+
+      - name: Build SolShield Lean 4 library
+        run: lake build
+
+      - name: Audit axioms across all 20 theorems
+        run: |
+          AXIOM_OUT=$(lake env lean SolShield/VerifyAxioms.lean 2>&1)
+          echo "$AXIOM_OUT"
+          if echo "$AXIOM_OUT" | grep -q "sorryAx"; then
+            echo "::error::sorryAx detected in theorem axioms!"
+            exit 1
+          fi
+          BAD_AXIOMS=$(echo "$AXIOM_OUT" | grep "depends on axioms:" | grep -Ev '\[((propext|Classical\.choice|Quot\.sound|Lean\.ofReduceBool|Lean\.trustCompiler)(,\s*)?)+\]' || true)
+          if [ -n "$BAD_AXIOMS" ]; then
+            echo "::error::Unexpected custom axiom detected: $BAD_AXIOMS"
+            exit 1
+          fi
+          THEOREM_LINES=$(echo "$AXIOM_OUT" | grep -cE "depends on axioms:|does not depend on any axioms" || true)
+          echo "Verified axiom audit lines: $THEOREM_LINES"
+          if [ "$THEOREM_LINES" -lt 20 ]; then
+            echo "::error::Expected at least 20 verified theorems, found $THEOREM_LINES"
+            exit 1
+          fi
+
+      - name: Verify zero sorry / admit / custom axiom keywords in proof sources
+        run: |
+          node -e '
+            const fs = require("fs");
+            const files = ["SolShield/PolicyVault.lean", "SolShield/Firewall.lean"];
+            function strip(src) {
+              let out = "", i = 0, depth = 0;
+              while (i < src.length) {
+                if (depth === 0 && src[i] === "\"") {
+                  i++;
+                  while (i < src.length && src[i] !== "\"") {
+                    if (src[i] === "\\") i++;
+                    i++;
+                  }
+                  i++;
+                  continue;
+                }
+                if (src[i] === "/" && src[i + 1] === "-") { depth++; i += 2; continue; }
+                if (depth > 0 && src[i] === "-" && src[i + 1] === "/") { depth--; i += 2; continue; }
+                if (depth === 0 && src[i] === "-" && src[i + 1] === "-") {
+                  while (i < src.length && src[i] !== "\n") i++;
+                  continue;
+                }
+                if (depth === 0) out += src[i];
+                i++;
+              }
+              return out;
+            }
+            for (const f of files) {
+              const clean = strip(fs.readFileSync(f, "utf8"));
+              if (/\bsorry\b/.test(clean) || /\badmit\b/.test(clean) || /^\s*(?:private\s+)?axiom\b/m.test(clean)) {
+                console.error("Forbidden sorry/admit/axiom found in", f);
+                process.exit(1);
+              }
+            }
+            console.log("Static proof hygiene passed: 0 sorry, 0 admit, 0 custom axioms.");
+          '

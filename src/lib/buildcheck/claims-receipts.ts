@@ -118,7 +118,7 @@ function inferCategory(claimText: string): ClaimCategory {
   if (/robinhood|listed|listing|partner|exchange/.test(lower)) {
     return "listing_partnership";
   }
-  if (/audit|certik|hacken|ottersec|zellic/.test(lower)) {
+  if (/audit|certik|hacken|ottersec|zellic|lean\s*4|formal\s+proof|formal\s+verif|theorem/.test(lower)) {
     return "security_audit";
   }
   return "longevity";
@@ -169,6 +169,40 @@ function collectLegacyReceipts(report: BuildCheckReport, pushItem: (item: ClaimR
         receipt: "Copy advertises open-source code, but no public GitHub repository could be verified.",
       });
     }
+  }
+
+  // 1b. Lean 4 Formal Verification Proof Audit
+  const leanClaimSrc = findMatchingSource(
+    sources,
+    /\b(lean\s*4|formally\s+verified|formal\s+verification|machine[- ]?checked\s+proofs?|zero[- ]?sorry|mathematically\s+proved)\b/i
+  );
+  const leanAudit = report.github?.leanAudit;
+  if (leanAudit?.detected) {
+    pushItem({
+      id: "claim-lean4-proofs",
+      category: "security_audit",
+      claim: "Lean 4 machine-checked formal proofs (zero sorry / zero custom axioms)",
+      source: leanClaimSrc || "BuildCheck Engine",
+      sourceUrl: report.github?.url,
+      status:
+        leanAudit.status === "ZERO_SORRY_PROVED"
+          ? "VERIFIED"
+          : leanAudit.status === "CUSTOM_AXIOM_BYPASS"
+            ? "CONTRADICTED"
+            : "MIXED",
+      receipt: leanAudit.summary,
+    });
+  } else if (leanClaimSrc) {
+    pushItem({
+      id: "claim-lean4-proofs",
+      category: "security_audit",
+      claim: "Lean 4 machine-checked formal proofs",
+      source: leanClaimSrc,
+      status: report.github?.exists ? "CONTRADICTED" : "UNVERIFIED",
+      receipt: report.github?.exists
+        ? `Copy advertises Lean 4 / formal verification, but no Lean 4 proof files or lakefile were found in ${report.github.fullName}.`
+        : "Copy advertises Lean 4 / formal verification, but no public repository could be verified.",
+    });
   }
 
   // 2. Live working product / API claim

@@ -1,6 +1,7 @@
 import type { DomainEvaluation } from "../domain-guard";
 import type { EvmContractSecurityReport } from "../evm-security";
 import type { TokenScanReport } from "../token-scanner";
+import type { LeanProofAuditReport } from "./lean-audit";
 
 export type BuildCheckTargetKind =
   | "token_ca"
@@ -128,6 +129,7 @@ export interface GitHubForensicReport {
   topLevelFiles: string[];
   hasTestsOrCi: boolean;
   hasPackageManifest: boolean;
+  leanAudit?: LeanProofAuditReport | null;
   signals: Array<{
     code: string;
     severity: "INFO" | "WARNING" | "CRITICAL";

@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://sol-shield.xyz"><img src="https://img.shields.io/badge/Live_App-sol--shield.xyz-14F195?style=for-the-badge&logo=vercel&logoColor=black" alt="Live App"></a>
   <a href="https://sol-shield.xyz/buildcheck"><img src="https://img.shields.io/badge/BuildCheck_V2-Live-2934FF?style=for-the-badge" alt="BuildCheck V2"></a>
+  <a href="https://sol-shield.xyz/proofs"><img src="https://img.shields.io/badge/Lean_4_Proofs-20_Theorems_(0_sorry)-10B981?style=for-the-badge" alt="Lean 4 Formal Proofs"></a>
   <a href="https://sol-shield.xyz/agent-firewall"><img src="https://img.shields.io/badge/MCP_Agent_Firewall-Live-10B981?style=for-the-badge" alt="MCP Firewall"></a>
 </p>
 
@@ -47,13 +48,14 @@ Everything in the core security suite operates live on **Solana Mainnet RPC** (p
 
 ## Key Features & Capabilities (Live on Mainnet)
 
-1. **BuildCheck V2 Forensic Auditor (`/buildcheck`, `/buildcheck/feed`, `/buildcheck/pulse`, `/buildcheck/deployers`):** Audits tokens, GitHub repos, websites, and X claims with headless Chromium inspection, safe 1-click interactive CTA probes, 6-level verdicts, 1-Clip Dump Impact math, streaming **Ask BuildCheck** Q&A, permanent Neon Postgres + Vercel Blob archives (`/buildcheck/c/<id>/<slug>`), and a 3-column Pulse Launch Radar.
-2. **Pre-Sign Bytecode Decompiler & Sandbox (`/` & `POST /api/audit`):** Decompiles raw wire-format Solana transactions (`Legacy` & `Versioned V0`) and Solana Action (`solana-action:`) payloads into human-readable ASTs before signing, flagging `SPL SetAuthority` owner hijacks, unlimited `ApproveChecked` delegates, and Token-2022 `TransferHook` / `PermanentDelegate` traps — with live Solana Mainnet RPC simulation and 1-click test drainer verification (no wallet required).
-3. **MCP AI Agent Firewall (`/agent-firewall` & `POST /api/mcp`):** Streamable HTTP MCP server guarding Claude, Cursor, and autonomous trading agents across Solana, Robinhood L2, and major EVM chains.
-4. **24/7 X & Telegram Forensic Bots (`@usesolshield`, `@SolShieldScan`, `@UseSolShieldBot`):** Instant forensic Evidence Cards and plain-English **BuildCheck Baby** (`@usesolshield baby` / `@SolShieldScan baby`) cards backed by the permanent archive.
-5. **1-Click SPL Delegate Revoker (`/wallet-detox`) & Dev Lineage (`/dev-lineage`):** Detects and revokes unlimited token allowances (`Instruction Tag 5`) and traces multi-hop deployer funding trees.
-6. **Official Solana Actions & Blinks Studio:** Compliant with Solana Actions specification (`/api/actions/audit-swap` + `/actions.json`) with interactive live Jupiter swap Blink auditing.
-7. **Optional Devnet Beta Lab — Anchor Policy PDA (`programs/solshield-policy`):** Experimental Rust/Anchor smart contract deployed on **Solana Devnet** (`ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4`) for prototyping per-wallet `SecurityPolicy` PDAs (spend caps, risk thresholds, emergency lock flag). Not deployed on mainnet and not required for mainnet firewall/auditor usage.
+1. **BuildCheck V2 Forensic Auditor & Lean 4 Proof Auditor (`/buildcheck`, `/buildcheck/feed`, `/buildcheck/pulse`, `/buildcheck/deployers`):** Audits tokens, GitHub repos, websites, and X claims with headless Chromium inspection, safe 1-click interactive CTA probes, 6-level verdicts, 1-Clip Dump Impact math, streaming **Ask BuildCheck** Q&A, permanent Neon Postgres + Vercel Blob archives (`/buildcheck/c/<id>/<slug>`), a 3-column Pulse Launch Radar, and an automated **Lean 4 Proof Auditor** that inspects `lakefile` / `.lean` files to catch `sorry`, `admit`, and custom `axiom` bypasses.
+2. **Lean 4 Formal Verification Suite (`/proofs` & `formal/`):** 20 machine-checked Lean 4 theorems (`0 sorry`, `0 custom axioms`, CI-verified via `.github/workflows/lean-proofs.yml`) proving Anchor Policy Vault spend-cap/circuit-breaker invariants (`formal/SolShield/PolicyVault.lean`) and Pre-Sign Transaction Firewall non-bypassability under instruction padding (`formal/SolShield/Firewall.lean`).
+3. **Pre-Sign Bytecode Decompiler & Sandbox (`/` & `POST /api/audit`):** Decompiles raw wire-format Solana transactions (`Legacy` & `Versioned V0`) and Solana Action (`solana-action:`) payloads into human-readable ASTs before signing, flagging `SPL SetAuthority` owner hijacks, unlimited `ApproveChecked` delegates, and Token-2022 `TransferHook` / `PermanentDelegate` traps — with live Solana Mainnet RPC simulation and 1-click test drainer verification (no wallet required).
+4. **MCP AI Agent Firewall (`/agent-firewall` & `POST /api/mcp`):** Streamable HTTP MCP server guarding Claude, Cursor, and autonomous trading agents across Solana, Robinhood L2, and major EVM chains.
+5. **24/7 X & Telegram Forensic Bots (`@usesolshield`, `@SolShieldScan`, `@UseSolShieldBot`):** Instant forensic Evidence Cards and plain-English **BuildCheck Baby** (`@usesolshield baby` / `@SolShieldScan baby`) cards backed by the permanent archive.
+6. **1-Click SPL Delegate Revoker (`/wallet-detox`) & Dev Lineage (`/dev-lineage`):** Detects and revokes unlimited token allowances (`Instruction Tag 5`) and traces multi-hop deployer funding trees.
+7. **Official Solana Actions & Blinks Studio:** Compliant with Solana Actions specification (`/api/actions/audit-swap` + `/actions.json`) with interactive live Jupiter swap Blink auditing.
+8. **Optional Devnet Beta Lab — Anchor Policy PDA (`programs/solshield-policy`):** Experimental Rust/Anchor smart contract deployed on **Solana Devnet** (`ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4`) for prototyping per-wallet `SecurityPolicy` PDAs (spend caps, risk thresholds, emergency lock flag). Its state machine invariants are formally proved in `formal/SolShield/PolicyVault.lean`; the contract itself is Devnet-only and not required for mainnet firewall/auditor usage.
 
 ---
 

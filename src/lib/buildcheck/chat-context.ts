@@ -129,6 +129,12 @@ export function buildReportChatContext(report: BuildCheckReport): string {
     lines.push(
       `GITHUB: ${g.fullName} (exists=${g.exists}, stars=${g.stars}, forks=${g.forks}, isFork=${g.isFork}, ageDays=${g.ageDays ?? "?"}, recentCommits=${g.recentCommitCount}, authors=${g.uniqueAuthorCount}, burstRatio=${g.burstCommitRatio}, manifest=${g.hasPackageManifest}, testsOrCi=${g.hasTestsOrCi})`
     );
+    if (g.leanAudit?.detected) {
+      const la = g.leanAudit;
+      lines.push(
+        `LEAN4_AUDIT: status=${la.status} · toolchain=${la.toolchain ?? "unknown"} · files=${la.inspectedFileCount}/${la.leanFileCount} · theorems=${la.theoremCount + la.lemmaCount} · sorry=${la.sorryCount + la.admitCount} · customAxioms=${la.customAxiomCount} · leanCI=${la.hasLeanCiWorkflow} · linkage=${la.solanaLinkage.join(", ") || "general"}`
+      );
+    }
   }
 
   if (report.domain) {

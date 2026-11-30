@@ -30,7 +30,19 @@ export function summarizeXReport(report: BuildCheckReport) {
   }
   const claim = primaryClaim(report);
   const risk = evidence.tokenRiskLabel === "Critical" || evidence.tokenRiskLabel === "Caution";
-  const explanation = claim && (!risk || claim.status === "CONTRADICTED") ? claimSummary(claim) : `${lead} ${usageSentence}`;
+  const lean = github?.leanAudit;
+  const leanNote =
+    lean?.detected && lean.status === "ZERO_SORRY_PROVED"
+      ? ` Lean 4: ${lean.theoremCount + lean.lemmaCount} theorems verified (0 sorry, 0 custom axioms).`
+      : lean?.detected && lean.status === "CUSTOM_AXIOM_BYPASS"
+        ? ` Lean 4 flag: ${lean.customAxiomCount} unproved custom axiom(s).`
+        : lean?.detected && lean.status === "INCOMPLETE_PROOFS"
+          ? ` Lean 4 flag: ${lean.sorryCount + lean.admitCount} sorry/admit placeholder(s).`
+          : "";
+  const explanation =
+    claim && (!risk || claim.status === "CONTRADICTED")
+      ? claimSummary(claim)
+      : `${lead} ${usageSentence}${leanNote}`;
   return {
     ticker, score: Math.round(report.authenticityScore), explanation,
   };

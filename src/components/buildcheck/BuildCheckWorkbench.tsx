@@ -1580,6 +1580,113 @@ export default function BuildCheckWorkbench({
                     </div>
                   </div>
                 )}
+
+                {report.github.leanAudit?.detected && (
+                  <div
+                    data-testid="lean4-audit-card"
+                    className={`p-3.5 rounded-lg border text-xs font-mono space-y-2.5 ${
+                      report.github.leanAudit.status === "ZERO_SORRY_PROVED"
+                        ? "bg-emerald-500/[0.06] border-emerald-500/35"
+                        : report.github.leanAudit.status === "CUSTOM_AXIOM_BYPASS"
+                          ? "bg-rose-500/[0.07] border-rose-500/35"
+                          : "bg-amber-500/[0.06] border-amber-500/35"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                        <span className="text-white font-semibold font-sans text-xs">
+                          Lean 4 Formal Verification Audit
+                        </span>
+                        {report.github.leanAudit.toolchain && (
+                          <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] text-slate-300">
+                            {report.github.leanAudit.toolchain}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
+                          report.github.leanAudit.status === "ZERO_SORRY_PROVED"
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+                            : report.github.leanAudit.status === "CUSTOM_AXIOM_BYPASS"
+                              ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+                              : "bg-amber-500/15 text-amber-300 border-amber-500/40"
+                        }`}
+                      >
+                        {report.github.leanAudit.status === "ZERO_SORRY_PROVED"
+                          ? "ZERO-SORRY PROVED"
+                          : report.github.leanAudit.status === "CUSTOM_AXIOM_BYPASS"
+                            ? "CUSTOM AXIOM BYPASS"
+                            : report.github.leanAudit.status === "INCOMPLETE_PROOFS"
+                              ? "INCOMPLETE (SORRY FOUND)"
+                              : "SCAFFOLD ONLY"}
+                      </span>
+                    </div>
+
+                    <p className="font-sans text-xs text-slate-200 leading-relaxed">
+                      {report.github.leanAudit.summary}
+                    </p>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                      <div className="p-2 rounded bg-[#080A0F]/90 border border-white/[0.06]">
+                        <div className="text-slate-400 text-[10px]">Theorems / Lemmas</div>
+                        <div className="text-white font-semibold tabular-nums">
+                          {report.github.leanAudit.theoremCount + report.github.leanAudit.lemmaCount}
+                        </div>
+                      </div>
+                      <div className="p-2 rounded bg-[#080A0F]/90 border border-white/[0.06]">
+                        <div className="text-slate-400 text-[10px]">sorry / admit</div>
+                        <div
+                          className={`font-semibold tabular-nums ${
+                            report.github.leanAudit.sorryCount + report.github.leanAudit.admitCount === 0
+                              ? "text-emerald-300"
+                              : "text-amber-300"
+                          }`}
+                        >
+                          {report.github.leanAudit.sorryCount + report.github.leanAudit.admitCount}
+                        </div>
+                      </div>
+                      <div className="p-2 rounded bg-[#080A0F]/90 border border-white/[0.06]">
+                        <div className="text-slate-400 text-[10px]">Custom Axioms</div>
+                        <div
+                          className={`font-semibold tabular-nums ${
+                            report.github.leanAudit.customAxiomCount === 0
+                              ? "text-emerald-300"
+                              : "text-rose-300"
+                          }`}
+                        >
+                          {report.github.leanAudit.customAxiomCount}
+                        </div>
+                      </div>
+                      <div className="p-2 rounded bg-[#080A0F]/90 border border-white/[0.06]">
+                        <div className="text-slate-400 text-[10px]">Lean CI Workflow</div>
+                        <div
+                          className={`font-semibold ${
+                            report.github.leanAudit.hasLeanCiWorkflow
+                              ? "text-emerald-300"
+                              : "text-slate-300"
+                          }`}
+                        >
+                          {report.github.leanAudit.hasLeanCiWorkflow ? "Detected" : "Not found"}
+                        </div>
+                      </div>
+                    </div>
+
+                    {report.github.leanAudit.solanaLinkage.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span className="text-[10px] text-slate-400 uppercase">Linkage:</span>
+                        {report.github.leanAudit.solanaLinkage.map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[10px] text-[#93C5FD]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 

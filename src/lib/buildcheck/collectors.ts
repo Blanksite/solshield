@@ -20,6 +20,7 @@ import {
   verifyRobinhoodChainDeployment,
   verifyRobinhoodStatus,
 } from "./robinhood-verifier";
+import { collectGitHubLeanAudit, type LeanProofAuditReport } from "./lean-audit";
 import type {
   ChainTokenIntelReport,
   DexPairSummary,
@@ -103,6 +104,7 @@ function finalizeGitHubForensicReport(params: {
   authors: Set<string>;
   files: string[];
   topLanguages: string[];
+  leanAudit?: LeanProofAuditReport | null;
   extraSignals?: GitHubForensicReport["signals"];
 }): GitHubForensicReport {
   const {
@@ -122,6 +124,7 @@ function finalizeGitHubForensicReport(params: {
     authors,
     files,
     topLanguages,
+    leanAudit = null,
     extraSignals = [],
   } = params;
 
@@ -149,7 +152,16 @@ function finalizeGitHubForensicReport(params: {
     )
   );
   const hasPackageManifest = lowerFiles.some((f) =>
-    ["package.json", "cargo.toml", "pyproject.toml", "go.mod", "anchor.toml"].includes(f)
+    [
+      "package.json",
+      "cargo.toml",
+      "pyproject.toml",
+      "go.mod",
+      "anchor.toml",
+      "lakefile.toml",
+      "lakefile.lean",
+      "lean-toolchain",
+    ].includes(f)
   );
 
   const signals: GitHubForensicReport["signals"] = [...extraSignals];
@@ -201,6 +213,33 @@ function finalizeGitHubForensicReport(params: {
       message: `GitHub owner account is only ${ownerAccountAgeDays} day(s) old.`,
     });
   }
+  if (leanAudit?.detected) {
+    if (leanAudit.status === "ZERO_SORRY_PROVED") {
+      signals.push({
+        code: "LEAN4_ZERO_SORRY_PROVED",
+        severity: "INFO",
+        message: leanAudit.summary,
+      });
+    } else if (leanAudit.status === "CUSTOM_AXIOM_BYPASS") {
+      signals.push({
+        code: "LEAN4_CUSTOM_AXIOM_DETECTED",
+        severity: "CRITICAL",
+        message: leanAudit.summary,
+      });
+    } else if (leanAudit.status === "INCOMPLETE_PROOFS") {
+      signals.push({
+        code: "LEAN4_SORRY_DETECTED",
+        severity: "WARNING",
+        message: leanAudit.summary,
+      });
+    } else if (leanAudit.status === "SCAFFOLD_ONLY") {
+      signals.push({
+        code: "LEAN4_SCAFFOLD_ONLY",
+        severity: "WARNING",
+        message: leanAudit.summary,
+      });
+    }
+  }
 
   return {
     queried: true,
@@ -224,6 +263,7 @@ function finalizeGitHubForensicReport(params: {
     topLevelFiles: files.slice(0, 14),
     hasTestsOrCi,
     hasPackageManifest,
+    leanAudit: leanAudit?.detected ? leanAudit : null,
     signals,
   };
 }
@@ -308,6 +348,16 @@ async function collectGitHubFromPublicWeb(
     }
   }
 
+  const filesArr = Array.from(filesSet);
+  const topLanguagesArr = Array.from(langSet).slice(0, 4);
+  const leanAudit = await collectGitHubLeanAudit({
+    ownerRepo,
+    defaultBranch: "main",
+    topLevelFiles: filesArr,
+    topLanguages: topLanguagesArr,
+    description,
+  }).catch(() => null);
+
   return finalizeGitHubForensicReport({
     ownerRepo,
     url: repoUrl,
@@ -323,8 +373,9 @@ async function collectGitHubFromPublicWeb(
     ownerAccountAgeDays: null,
     commitTimestamps,
     authors,
-    files: Array.from(filesSet),
-    topLanguages: Array.from(langSet).slice(0, 4),
+    files: filesArr,
+    topLanguages: topLanguagesArr,
+    leanAudit,
     extraSignals: [
       {
         code: "GITHUB_PUBLIC_WEB_FALLBACK",
@@ -362,6 +413,7 @@ export async function collectGitHubForensics(
       open_issues_count?: number;
       fork?: boolean;
       parent?: { full_name?: string };
+      default_branch?: string;
       created_at?: string;
       pushed_at?: string;
     }>(baseUrl, ghHeaders)
@@ -467,6 +519,14 @@ export async function collectGitHubForensics(
         .map(([lang]) => lang)
     : [];
 
+  const leanAudit = await collectGitHubLeanAudit({
+    ownerRepo: repo.full_name || ownerRepo,
+    defaultBranch: repo.default_branch || "main",
+    topLevelFiles: files,
+    topLanguages,
+    description: repo.description ?? null,
+  }).catch(() => null);
+
   return finalizeGitHubForensicReport({
     ownerRepo: repo.full_name || ownerRepo,
     url: repo.html_url || `https://github.com/${ownerRepo}`,
@@ -484,6 +544,7 @@ export async function collectGitHubForensics(
     authors,
     files,
     topLanguages,
+    leanAudit,
   });
 }
 
