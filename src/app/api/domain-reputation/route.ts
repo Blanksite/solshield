@@ -64,7 +64,7 @@ async function queryVeniceDomainReputation(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3200);
+  const timeout = setTimeout(() => controller.abort(), 2500);
 
   try {
     const res = await fetch(`${VENICE_API_BASE_URL}/chat/completions`, {

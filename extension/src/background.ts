@@ -89,7 +89,11 @@ async function fetchJsonWithTimeout(
   timeoutMs: number
 ): Promise<Record<string, unknown>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let didTimeout = false;
+  const timer = setTimeout(() => {
+    didTimeout = true;
+    controller.abort();
+  }, timeoutMs);
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -101,6 +105,11 @@ async function fetchJsonWithTimeout(
       throw new Error(`HTTP ${res.status}`);
     }
     return (await res.json()) as Record<string, unknown>;
+  } catch (err) {
+    if (didTimeout || (err instanceof Error && err.name === "AbortError")) {
+      throw new Error("request timed out");
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -196,7 +205,7 @@ async function runAudit(payload: InterceptRequestPayload) {
           blockedDomains: settings.blockedDomains,
           veniceApiKey: settings.veniceApiKey || undefined,
         },
-        3200
+        5000
       )
         .then((res) => {
           if (res.ok) {

@@ -132,7 +132,7 @@ function showSolShieldOverlay(
 
     const unverifiedBanner = verdict.timeoutUnverified
       ? `<div class="unverified-banner">
-          Belum terverifikasi server SolShield — keputusan memakai inspeksi lokal & Domain Guard saja.
+          Unverified by SolShield server — verdict uses local inspection and Domain Guard checks only.
         </div>`
       : "";
 
@@ -162,8 +162,8 @@ function showSolShieldOverlay(
 
     const allowInputHtml = verdict.requiresTypedConfirmation
       ? `<div class="allow-gate">
-          <label for="solsh-allow-input">Transaksi diblokir karena risiko CRITICAL/HIGH. Ketik <strong>ALLOW</strong> untuk membuka tombol lanjut:</label>
-          <input id="solsh-allow-input" type="text" autocomplete="off" spellcheck="false" placeholder="Ketik ALLOW" />
+          <label for="solsh-allow-input">Transaction blocked due to CRITICAL/HIGH risk. Type <strong>ALLOW</strong> to unlock the continue button:</label>
+          <input id="solsh-allow-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type ALLOW" />
         </div>`
       : "";
 

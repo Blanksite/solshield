@@ -393,8 +393,13 @@ export function buildExtensionVerdict(params: {
   if (incompleteSimulation) reasons.push("Live simulation did not cover every transaction in this request.");
 
   if (timeoutUnverified) {
+    const rawReason = remote?.timedOutOrError?.trim();
+    const normalizedReason =
+      !rawReason || /signal is aborted|abort(?:ed|error)/i.test(rawReason)
+        ? "request timed out"
+        : rawReason;
     reasons.push(
-      `Belum terverifikasi server SolShield (${remote?.timedOutOrError || "timeout/offline"}) — keputusan berdasarkan pemeriksaan lokal saja.`
+      `Unverified by SolShield server (${normalizedReason}) — verdict uses local checks only.`
     );
   }
 
