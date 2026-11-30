@@ -1,0 +1,16 @@
+name = "solshield-svm"
+version = "0.1.0"
+defaultTargets = ["SolShieldSVM", "build-sbpf"]
+
+[[require]]
+name = "lean-svm"
+git = "https://github.com/aeyakovenko/lean-svm.git"
+rev = "1f8b0572a391a258e5c419b3c0f0830b5006d39e"
+
+[[lean_lib]]
+name = "SolShieldSVM"
+
+[[lean_exe]]
+name = "build-sbpf"
+root = "BuildSBPF"
+supportInterpreter = true

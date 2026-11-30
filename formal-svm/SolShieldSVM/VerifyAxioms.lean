@@ -1,0 +1,8 @@
+import SolShieldSVM.PolicyGuard
+
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_emergency_lock_blocks_execution
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_unverified_hook_blocked
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_risk_exceeds_policy_rejected
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_spend_overflow_rejected
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_daily_cap_exceeded_rejected
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_unsigned_rejected

@@ -72,8 +72,9 @@ describe("Lean 4 Proof Auditor (BuildCheck V2)", () => {
     expect(report.customAxiomCount).toBe(1);
   });
 
-  it("verifies SolShield's own formal Lean 4 modules as ZERO_SORRY_PROVED with 20+ theorems", () => {
+  it("verifies SolShield's own formal & formal-svm Lean 4 modules as ZERO_SORRY_PROVED with 26+ theorems", () => {
     const formalDir = path.resolve(process.cwd(), "formal");
+    const formalSvmDir = path.resolve(process.cwd(), "formal-svm");
     const policySrc = fs.readFileSync(
       path.join(formalDir, "SolShield", "PolicyVault.lean"),
       "utf8"
@@ -82,16 +83,21 @@ describe("Lean 4 Proof Auditor (BuildCheck V2)", () => {
       path.join(formalDir, "SolShield", "Firewall.lean"),
       "utf8"
     );
+    const svmPolicySrc = fs.readFileSync(
+      path.join(formalSvmDir, "SolShieldSVM", "PolicyGuard.lean"),
+      "utf8"
+    );
     const toolchain = fs.readFileSync(path.join(formalDir, "lean-toolchain"), "utf8").trim();
 
     const audit = buildLeanProofAuditReport({
       toolchain,
       lakefilePath: "formal/lakefile.toml",
-      leanFileCount: 3,
+      leanFileCount: 5,
       hasLeanCiWorkflow: true,
       files: [
         { path: "formal/SolShield/PolicyVault.lean", content: policySrc },
         { path: "formal/SolShield/Firewall.lean", content: firewallSrc },
+        { path: "formal-svm/SolShieldSVM/PolicyGuard.lean", content: svmPolicySrc },
       ],
     });
 
@@ -100,9 +106,10 @@ describe("Lean 4 Proof Auditor (BuildCheck V2)", () => {
     expect(audit.sorryCount).toBe(0);
     expect(audit.admitCount).toBe(0);
     expect(audit.customAxiomCount).toBe(0);
-    expect(audit.theoremCount).toBeGreaterThanOrEqual(20);
+    expect(audit.theoremCount).toBeGreaterThanOrEqual(26);
     expect(audit.solanaLinkage).toContain("Solana Anchor / PDA");
     expect(audit.solanaLinkage).toContain("Pre-Sign Firewall");
+    expect(audit.solanaLinkage).toContain("lean-svm / sBPF");
   });
 
   it("probes repos with formal/ folder, Lean language, or Lean 4 description", () => {

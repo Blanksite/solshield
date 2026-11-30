@@ -25,3 +25,5 @@ worker/out/
 scratch/
 /solshield-mcp-promo.mp4
 formal/.lake/
+formal-svm/.lake/
+formal-svm/build/

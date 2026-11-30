@@ -5,12 +5,14 @@ on:
     branches: [main, "feat/*"]
     paths:
       - "formal/**"
+      - "formal-svm/**"
       - "programs/solshield-policy/**"
       - "src/lib/extension-verdict.ts"
       - ".github/workflows/lean-proofs.yml"
   pull_request:
     paths:
       - "formal/**"
+      - "formal-svm/**"
       - ".github/workflows/lean-proofs.yml"
   workflow_dispatch:
 
@@ -92,3 +94,67 @@ jobs:
             }
             console.log("Static proof hygiene passed: 0 sorry, 0 admit, 0 custom axioms.");
           '
+
+  compile-lean-svm-sbpf:
+    name: Compile SolShield Policy Guard to Solana sBPF .so (aeyakovenko/lean-svm)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: formal-svm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan and Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/lean" --version
+          "$HOME/.elan/bin/lake" --version
+
+      - name: Build SolShieldSVM and lean-svm compiler dependency
+        run: lake build
+
+      - name: Audit axioms across all 6 executable SVM theorems
+        run: |
+          export AXIOM_OUT
+          AXIOM_OUT=$(lake env lean SolShieldSVM/VerifyAxioms.lean 2>&1)
+          echo "$AXIOM_OUT"
+          node -e '
+            const out = process.env.AXIOM_OUT || "";
+            if (/\bsorryAx\b/.test(out)) {
+              console.error("sorryAx detected in SolShieldSVM axioms!");
+              process.exit(1);
+            }
+            const allowed = new Set(["propext", "Classical.choice", "Quot.sound", "Lean.ofReduceBool", "Lean.trustCompiler"]);
+            const blocks = [...out.matchAll(/\x27([^\x27]+)\x27\s+(?:depends on axioms:\s*\[([^\]]+)\]|does not depend on any axioms)/g)];
+            if (blocks.length < 6) {
+              console.error("Expected at least 6 verified SVM theorems, found", blocks.length);
+              process.exit(1);
+            }
+            for (const m of blocks) {
+              if (!m[2]) continue;
+              const axioms = m[2].split(",").map(s => s.trim()).filter(Boolean);
+              for (const ax of axioms) {
+                if (!allowed.has(ax)) {
+                  console.error("Unexpected custom axiom on", m[1], ":", ax);
+                  process.exit(1);
+                }
+              }
+            }
+            console.log("Verified SolShieldSVM axiom audit lines:", blocks.length, "(0 sorryAx, 0 custom axioms)");
+          '
+
+      - name: Compile Lean 4 PolicyGuard directly to Solana sBPF ELF64 .so binary
+        run: |
+          lake exe build-sbpf build/solshield_policy.so
+          ls -lh build/solshield_policy.so
+          file build/solshield_policy.so || true
+          readelf -h build/solshield_policy.so || true
+          sha256sum build/solshield_policy.so
+
+      - name: Upload compiled Solana sBPF .so artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: solshield-policy-sbpf-so
+          path: formal-svm/build/solshield_policy.so
