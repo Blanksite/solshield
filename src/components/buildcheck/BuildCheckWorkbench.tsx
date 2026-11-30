@@ -1201,38 +1201,41 @@ export default function BuildCheckWorkbench({
             )}
           </button>
 
-          {/* Robinhood Listing & Forensics Tab */}
-          <button
-            type="button"
-            data-testid="tab-robinhood"
-            onClick={() => setForensicTab("robinhood")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              forensicTab === "robinhood"
-                ? "bg-[#2934FF]/22 text-white border border-[#2934FF]/50"
-                : "text-slate-400 hover:text-white border border-transparent hover:bg-white/[0.04]"
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>
-              {report.chain?.evmSecurity
-                ? "EVM Contract & Robinhood"
-                : "Robinhood Listing"}
-            </span>
-            {((report.robinhood && report.robinhood.status === "IMPOSTOR_ALERT") ||
-              report.chain?.evmSecurity?.verdict === "CRITICAL") && (
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-            )}
-            {report.robinhood &&
-              report.robinhood.status === "OFFICIAL_LISTED" &&
-              report.chain?.evmSecurity?.verdict !== "CRITICAL" && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          {/* Robinhood Listing & Forensics Tab — only shown for EVM contracts or Robinhood-relevant verdicts */}
+          {(Boolean(report.chain?.evmSecurity) ||
+            (Boolean(report.robinhood) && report.robinhood?.status !== "NOT_LISTED")) && (
+            <button
+              type="button"
+              data-testid="tab-robinhood"
+              onClick={() => setForensicTab("robinhood")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                forensicTab === "robinhood"
+                  ? "bg-[#2934FF]/22 text-white border border-[#2934FF]/50"
+                  : "text-slate-400 hover:text-white border border-transparent hover:bg-white/[0.04]"
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>
+                {report.chain?.evmSecurity
+                  ? "EVM Contract & Robinhood"
+                  : "Robinhood Listing"}
+              </span>
+              {((report.robinhood && report.robinhood.status === "IMPOSTOR_ALERT") ||
+                report.chain?.evmSecurity?.verdict === "CRITICAL") && (
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
               )}
-            {report.robinhood &&
-              report.robinhood.status === "ROBINHOOD_CHAIN_NATIVE" &&
-              report.chain?.evmSecurity?.verdict !== "CRITICAL" && (
-                <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-              )}
-          </button>
+              {report.robinhood &&
+                report.robinhood.status === "OFFICIAL_LISTED" &&
+                report.chain?.evmSecurity?.verdict !== "CRITICAL" && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                )}
+              {report.robinhood &&
+                report.robinhood.status === "ROBINHOOD_CHAIN_NATIVE" &&
+                report.chain?.evmSecurity?.verdict !== "CRITICAL" && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+                )}
+            </button>
+          )}
 
           {report.chain?.deep?.holders && (
             <button
@@ -2751,8 +2754,8 @@ export default function BuildCheckWorkbench({
                     </div>
                   )}
 
-                  {/* Robinhood Forensics & Listing Status Strip */}
-                  {report.robinhood && (
+                  {/* Robinhood Forensics & Listing Status Strip — hidden for standard unlisted non-Robinhood assets */}
+                  {report.robinhood && report.robinhood.status !== "NOT_LISTED" && (
                     <div
                       data-testid="robinhood-overview-strip"
                       className={`px-5 py-3.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
