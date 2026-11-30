@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import EntryNotice from "@/components/EntryNotice";
 import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://sol-shield.xyz"),
-  title: "SolShield® — Non-Custodial Solana Transaction Firewall & Venice AI Guard",
+  title: "SolShield® — BuildCheck Forensics, Pre-Sign Tx Firewall & Venice AI Guard",
   description:
-    "Non-custodial Solana transaction firewall, Blinks inspector, and Anchor Policy PDA vault powered by zero-retention Venice AI to block wallet drainers before signing.",
+    "Open-source forensic BuildCheck V2 audits, non-custodial pre-sign Solana transaction firewall, Blinks inspector, Dev Lineage, and MCP agent guard powered by zero-retention Venice AI.",
   alternates: {
     canonical: "https://sol-shield.xyz",
   },
@@ -15,9 +16,9 @@ export const metadata: Metadata = {
     apple: "/logo.png?v=2",
   },
   openGraph: {
-    title: "SolShield® — Private Solana Transaction Firewall & Policy Vault",
+    title: "SolShield® — BuildCheck Forensics & Non-Custodial Tx Firewall",
     description:
-      "Pre-sign bytecode firewall, Solana Blinks inspector, DeFi Intent Copilot & Anchor Policy PDA vault powered by zero-retention Venice AI.",
+      "Forensic BuildCheck V2 audits, pre-sign bytecode firewall, Solana Blinks inspector, Dev Lineage & MCP agent guard powered by zero-retention Venice AI.",
     url: "https://sol-shield.xyz",
     siteName: "SolShield Protocol",
     images: [
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
         url: "/og-image.jpg?v=2",
         width: 1200,
         height: 630,
-        alt: "SolShield® — Built in Venice Solana Transaction Firewall",
+        alt: "SolShield® — Built in Venice Forensic BuildCheck & Transaction Firewall",
       },
     ],
     type: "website",
@@ -33,9 +34,9 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     creator: "@usesolshield",
-    title: "SolShield® — Private Solana Transaction Firewall & Policy Vault",
+    title: "SolShield® — BuildCheck Forensics & Non-Custodial Tx Firewall",
     description:
-      "Non-custodial Solana tx firewall, Blinks inspector & Anchor Policy PDA vault powered by zero-retention Venice AI.",
+      "Open-source BuildCheck V2 audits, pre-sign Solana tx firewall, Blinks inspector & MCP agent guard powered by zero-retention Venice AI.",
     images: ["/og-image.jpg?v=2"],
   },
 };
@@ -65,6 +66,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased selection:bg-[#2934FF] selection:text-white">
+        <EntryNotice />
         {children}
       </body>
     </html>

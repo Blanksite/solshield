@@ -5,12 +5,14 @@
 <h1 align="center">SolShield Protocol</h1>
 
 <p align="center">
-  <strong>Private Solana Transaction Firewall, Blinks Inspector &amp; Anchor Policy Vault</strong><br>
+  <strong>Forensic BuildCheck V2, Non-Custodial Pre-Sign Tx Firewall &amp; MCP Agent Guard</strong><br>
   <em>Powered by <a href="https://venice.ai">Venice AI</a> Zero-Data-Retention Private Inference</em>
 </p>
 
 <p align="center">
-  <a href="https://sol-shield.xyz"><img src="https://img.shields.io/badge/Live_Demo-sol--shield.xyz-14F195?style=for-the-badge&logo=vercel&logoColor=black" alt="Live Demo"></a>
+  <a href="https://sol-shield.xyz"><img src="https://img.shields.io/badge/Live_App-sol--shield.xyz-14F195?style=for-the-badge&logo=vercel&logoColor=black" alt="Live App"></a>
+  <a href="https://sol-shield.xyz/buildcheck"><img src="https://img.shields.io/badge/BuildCheck_V2-Live-2934FF?style=for-the-badge" alt="BuildCheck V2"></a>
+  <a href="https://sol-shield.xyz/agent-firewall"><img src="https://img.shields.io/badge/MCP_Agent_Firewall-Live-10B981?style=for-the-badge" alt="MCP Firewall"></a>
 </p>
 
 ## Official $SHIELD Token
@@ -35,33 +37,31 @@
 
 ## Overview
 
-**SolShield Protocol** is an open-source, non-custodial Solana transaction security firewall, **Solana Actions (Blinks)** inspector, and **Rust/Anchor On-Chain Policy Vault** powered by **[Venice AI](https://venice.ai)** private zero-retention inference.
+**SolShield Protocol** is an open-source, non-custodial **Forensic BuildCheck V2 auditor**, **Pre-Sign Solana Transaction Firewall**, **Solana Actions (Blinks) inspector**, **Dev Lineage investigator**, and **MCP AI Agent Firewall** powered by **[Venice AI](https://venice.ai)** private zero-retention inference.
 
-It protects Solana users from blind-signing wallet drainers (`SPL SetAuthority` owner hijacks, unlimited `ApproveChecked` delegate allowances, and malicious **Token-2022** `TransferHook` / `PermanentDelegate` extensions) while keeping wallet addresses, balances, and DeFi trading intent 100% private.
+Everything in the core security suite operates live on **Solana Mainnet RPC** (plus EVM/Robinhood L2 support), with permanent Neon Postgres + Vercel Blob report archiving, 24/7 X (`@usesolshield`, `@SolShieldScan` — including BuildCheck Baby ELI5 mode) & Telegram (`@UseSolShieldBot`) bots, and a Chrome MV3 Browser Guard extension.
+
+> **Network scope note:** The core BuildCheck V2 auditor, Pre-Sign Bytecode Decompiler (`/api/audit`), MCP Agent Firewall (`/api/mcp`), Token Mint Auditor, Wallet Detox, Dev Lineage, and Jupiter Blinks all run live on **Mainnet**. The optional Rust/Anchor `programs/solshield-policy` PDA lab (`ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4`) is an **experimental Devnet-only module** and is not required for mainnet scanning or transaction protection.
 
 ---
 
-## Key Features & Capabilities
+## Key Features & Capabilities (Live on Mainnet)
 
-1. **Pre-Sign Bytecode Decompiler & Sandbox:** Decompiles raw wire-format Solana transactions (`Legacy` & `Versioned V0`) and Solana Action (`solana-action:`) payloads into human-readable ASTs before signing.
-2. **Zero-Data-Retention Privacy (Venice AI):** Traditional AI security scanners leak public keys, financial net worth, and alpha into training sets. SolShield routes all transaction ASTs and natural-language DeFi intents through **Venice AI (`llama-3.3-70b`)** with `include_venice_system_prompt: false` for strict zero-retention confidential security reasoning.
-3. **Natural-Language DeFi Intent Copilot:** Users describe swaps in plain English (e.g. *"Swap 1.5 SOL to USDC on Jupiter with max 0.5% slippage"*). The AI compiles and validates the intent directly against on-chain policy limits.
-4. **Anchor On-Chain Policy Vault (`programs/solshield-policy`, Devnet Beta Module):** Optional Rust smart contract deployed on Solana Devnet (`ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4`) for risk-free testing of per-wallet `SecurityPolicy` PDAs (meanwhile the Pre-Sign Bytecode Decompiler, Token Mint Auditor, Live Tx/Address X-Ray, and Jupiter Blinks all operate live on **Solana Mainnet RPC**):
-   - Rolling 24-hour Lamport spend limits.
-   - Max allowable Venice AI risk score threshold.
-   - Instant 1-click on-chain **Emergency Circuit Breaker**.
-5. **1-Click SPL Delegate Revoker:** Directly detects and neutralizes unlimited token allowances (`u64::MAX`) with built-in revoke action generator (`Instruction Tag 5`).
-6. **Live Mainnet Transaction Signature (`txHash`) X-Ray:** Directly queries Solana Mainnet RPC for 84–90 char base58 signatures, decoding slot, fee, and program interactions.
-7. **Official Solana Actions & Blinks Studio:** Fully compliant with Solana Actions specification (`/api/actions/audit-swap` + `/actions.json`) with interactive Blink tester.
-8. **Browser Wallet Connect & Cryptographic Audit Proof:** Connects with Phantom and Solflare wallets, enabling 1-click export of structured JSON audit certificates (`solshield-audit-proof-*.json`).
+1. **BuildCheck V2 Forensic Auditor (`/buildcheck`, `/buildcheck/feed`, `/buildcheck/pulse`, `/buildcheck/deployers`):** Audits tokens, GitHub repos, websites, and X claims with headless Chromium inspection, safe 1-click interactive CTA probes, 6-level verdicts, 1-Clip Dump Impact math, streaming **Ask BuildCheck** Q&A, permanent Neon Postgres + Vercel Blob archives (`/buildcheck/c/<id>/<slug>`), and a 3-column Pulse Launch Radar.
+2. **Pre-Sign Bytecode Decompiler & Sandbox (`/` & `POST /api/audit`):** Decompiles raw wire-format Solana transactions (`Legacy` & `Versioned V0`) and Solana Action (`solana-action:`) payloads into human-readable ASTs before signing, flagging `SPL SetAuthority` owner hijacks, unlimited `ApproveChecked` delegates, and Token-2022 `TransferHook` / `PermanentDelegate` traps — with live Solana Mainnet RPC simulation and 1-click test drainer verification (no wallet required).
+3. **MCP AI Agent Firewall (`/agent-firewall` & `POST /api/mcp`):** Streamable HTTP MCP server guarding Claude, Cursor, and autonomous trading agents across Solana, Robinhood L2, and major EVM chains.
+4. **24/7 X & Telegram Forensic Bots (`@usesolshield`, `@SolShieldScan`, `@UseSolShieldBot`):** Instant forensic Evidence Cards and plain-English **BuildCheck Baby** (`@usesolshield baby` / `@SolShieldScan baby`) cards backed by the permanent archive.
+5. **1-Click SPL Delegate Revoker (`/wallet-detox`) & Dev Lineage (`/dev-lineage`):** Detects and revokes unlimited token allowances (`Instruction Tag 5`) and traces multi-hop deployer funding trees.
+6. **Official Solana Actions & Blinks Studio:** Compliant with Solana Actions specification (`/api/actions/audit-swap` + `/actions.json`) with interactive live Jupiter swap Blink auditing.
+7. **Optional Devnet Beta Lab — Anchor Policy PDA (`programs/solshield-policy`):** Experimental Rust/Anchor smart contract deployed on **Solana Devnet** (`ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4`) for prototyping per-wallet `SecurityPolicy` PDAs (spend caps, risk thresholds, emergency lock flag). Not deployed on mainnet and not required for mainnet firewall/auditor usage.
 
 ---
 
 ## Why SolShield + Venice AI?
 
 1. **Eliminate Blind-Signing on Solana & Blinks:** Decompiles raw wire-format Solana transactions (`Legacy` & `Versioned V0`) and Solana Action (`solana-action:`) payloads before signing.
-2. **Zero-Data-Retention Financial Privacy (Powered by Venice AI):** Analyzing wallet transactions with traditional centralized AI providers leaks your public keys, net worth, and trading alpha into training logs. SolShield routes all transaction ASTs and natural-language DeFi intents through **Venice AI (`https://api.venice.ai/api/v1/chat/completions`)** with `include_venice_system_prompt: false` for uncensored, zero-retention security reasoning.
-3. **On-Chain Guardrails via Anchor (`programs/solshield-policy`):** Includes a deterministic Solana program written in **Rust (Anchor v0.30.1)** that enforces per-wallet `SecurityPolicy` PDAs (`max_daily_spend_lamports` in a 24h rolling window, `max_allowed_risk_score`, `whitelisted_programs`, and an instant `emergency_locked` circuit breaker).
+2. **Venice AI audit explanations:** Optional inference complements deterministic transaction and token checks. The application handles public BuildCheck report storage separately.
+3. **Devnet Policy Vault via Anchor:** The program checks policy values on its own instruction and updates a per-wallet PDA. The mainnet scanner can assess transactions before the wallet asks for a signature.
 
 ---
 
@@ -71,8 +71,9 @@ It protects Solana users from blind-signing wallet drainers (`SPL SetAuthority` 
 flowchart LR
     Tx["Raw Solana Tx / Blink URL / Natural Intent"] --> Parser["Bytecode & Token-2022 Inspector"]
     Parser --> Venice["Venice AI Private Auditor (llama-3.3-70b)"]
-    Venice --> Policy["Anchor SecurityPolicy PDA Check"]
-    Policy --> Verdict["Allow Signing or Block Drainer"]
+    Venice --> Verdict["Pre-sign risk report"]
+    Parser --> Verdict
+    Policy["Devnet Policy Vault"] --> PDA["Wallet-owned policy account"]
 ```
 
 ### Repository Structure
@@ -120,7 +121,7 @@ solshield/
 ## User Safety, Wallet Permissions & Privacy Disclosure
 
 * **100% Non-Custodial:** SolShield never asks for, accesses, or stores private keys or seed phrases. All transaction analysis is read-only pre-sign simulation.
-* **Bring Your Own Key (BYOK) Client Privacy:** When you enter a Venice API Key in the UI header, it is stored exclusively in your browser's `sessionStorage` and used solely to authenticate requests to `https://api.venice.ai/api/v1/chat/completions`.
+* **Bring Your Own Key (BYOK):** The web app keeps your Venice AI key in the current tab's session storage when available. SolShield relays the key to Venice AI for requested inference. BuildCheck reports have a separate storage policy for sharing and reuse.
 * **Disclaimer:** SolShield is an independent open-source community project built on the Venice AI API and is not an official Venice AI product.
 
 ---
@@ -129,7 +130,7 @@ solshield/
 
 ```bash
 # 1. Install dependencies
-npm install
+npm ci
 
 # 2. Run the automated security & unit test suite
 npm test
@@ -148,6 +149,15 @@ VENICE_API_KEY=your_venice_api_key_here
 ```
 
 ---
+
+## Release configuration
+
+- Install from the lockfile using `npm ci`. The project disables dependency installation scripts so the legacy Solana token SDK uses the JavaScript bigint implementation. Package advisories remain tracked until the legacy dependency is replaced.
+- Use the bundled Browser Guard ID or set `SOLSHIELD_ALLOWED_EXTENSION_IDS` for an alternate build. Confirm the ID in Chrome when loading the extension.
+- On Vercel, API limits use its client IP header. On other hosts, set `SOLSHIELD_TRUSTED_CLIENT_IP_HEADER` only after the ingress strips the incoming header and replaces it with one validated client IP. Configure the project hostname using the platform environment or `SOLSHIELD_ALLOWED_HOSTS`.
+- On each CDP endpoint, configure `CDP_AUTH_TOKEN` and the matching client `BUILDCHECK_BROWSER_AUTH_TOKEN`. Use a TLS endpoint for remote connections and isolate Chromium network egress from private networks, cloud metadata and application control plane services.
+- Set `BUILDCHECK_DAILY_WORK_LIMIT` separately from `SOLSHIELD_DAILY_SERVER_SCANS`. Configure Redis for shared quotas and bot publication reservations across instances.
+- The extension review runs in a browser-owned SolShield window. Provider coverage depends on the wallet and on which calls its page-world wrapper can intercept. Confirm the final action in the wallet.
 
 ## License
 

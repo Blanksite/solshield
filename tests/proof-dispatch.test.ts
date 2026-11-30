@@ -13,6 +13,7 @@ import {
   formatBuildCheckStoryThread,
   formatBuildCheckStoryTweet,
   isXLengthRestrictionError,
+  prepareXReportReply,
 } from "../worker/x-client";
 
 function makeSampleTokenReport(): BuildCheckReport {
@@ -306,6 +307,22 @@ describe("SolShield Proof Dispatch Story Formatter & X Thread Fallback", () => {
     expect(tgHtml).toContain("<b>SOLSHIELD PROOF DISPATCH");
     expect(tgHtml).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(tgHtml).not.toContain("<script>");
+  });
+
+  it.each(["usesolshield","SolShieldScan"])("restores a full evidence breakdown and one report link for @%s", botHandle => {
+    const report = makeSampleTokenReport();
+    report.verifiedSignals = ["A finalized receipt matches the documented deposit.", "Project at https://unrelated.example/docs by @thirdparty."];
+    report.keyRedFlags = ["Mainnet withdrawals are unverified.", "A claim on unrelated.example is unverified."];
+    const {longText,shortText} = prepareXReportReply(report,{botHandle, appPublicUrl:"https://sol-shield.xyz", includeReplyUrl:false},"card-link");
+    expect(longText).toContain("Confirmed evidence\n• A finalized receipt");
+    expect(longText).toContain("Open questions & risks\n• Mainnet withdrawals are unverified.");
+    expect(longText).toContain("Evidence coverage:");
+    expect(longText).not.toContain("@thirdparty");
+    expect(longText).not.toContain("unrelated.example");
+    expect(longText!.length).toBeGreaterThan(280);
+    for (const text of [longText!,shortText]) {
+      expect(text.match(/https?:\/\/\S+/g)).toEqual(["https://sol-shield.xyz/buildcheck?report=bc_story_01"]);
+    }
   });
 
   it("accurately classifies X length restriction errors without confusing crypto-address errors", () => {

@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
           model: prepared.veniceModel,
           enableBrowser: prepared.enableBrowser,
           forceRefresh: prepared.forceRefresh,
+          requireReuse: prepared.cacheHit || prepared.inFlight,
           onEvent: (event) => {
             safeSend(event);
           },
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
     headers: {
       ...prepared.responseHeaders,
       "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
+      "Cache-Control": "no-store, no-transform",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
     },

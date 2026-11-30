@@ -13,7 +13,6 @@ async function handleWalletDetoxAudit(
     cluster?: string;
     chain?: string;
     veniceApiKey?: string;
-    rpcUrl?: string;
     additionalTokens?: string[];
     additionalSpenders?: string[];
   }
@@ -36,7 +35,7 @@ async function handleWalletDetoxAudit(
     profile: "web-tool",
     kind: "fresh",
     byokKey: options.veniceApiKey,
-    consumeDailyBudget: false,
+    consumeDailyBudget: Boolean(process.env.VENICE_API_KEY?.trim() && !options.veniceApiKey?.trim()),
   });
   if (!guard.ok) {
     return buildGuardErrorResponse(guard);
@@ -48,14 +47,12 @@ async function handleWalletDetoxAudit(
       ? await auditEvmWalletApprovals(address, {
           chain: options.chain || options.cluster,
           veniceApiKey: options.veniceApiKey,
-          rpcUrl: options.rpcUrl,
           additionalTokens: options.additionalTokens,
           additionalSpenders: options.additionalSpenders,
         })
       : await auditWalletApprovals(address, {
           cluster: options.cluster,
           veniceApiKey: options.veniceApiKey,
-          rpcUrl: options.rpcUrl,
         });
 
     return corsJson(
@@ -112,7 +109,6 @@ export async function POST(req: NextRequest) {
     chain?: unknown;
     veniceApiKey?: unknown;
     apiKey?: unknown;
-    rpcUrl?: unknown;
     additionalTokens?: unknown;
     additionalSpenders?: unknown;
   };
@@ -139,7 +135,6 @@ export async function POST(req: NextRequest) {
       : typeof body?.apiKey === "string"
         ? body.apiKey
         : undefined;
-  const rpcUrl = typeof body?.rpcUrl === "string" ? body.rpcUrl : undefined;
   const additionalTokens = Array.isArray(body?.additionalTokens)
     ? body.additionalTokens.filter((v): v is string => typeof v === "string")
     : undefined;
@@ -151,7 +146,6 @@ export async function POST(req: NextRequest) {
     cluster,
     chain,
     veniceApiKey,
-    rpcUrl,
     additionalTokens,
     additionalSpenders,
   });

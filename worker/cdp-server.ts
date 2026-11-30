@@ -3,6 +3,8 @@ import http from "node:http";
 import net from "node:net";
 import puppeteer, { type Browser } from "puppeteer-core";
 import { findLocalChromiumExecutable } from "../src/lib/buildcheck/browser-agent";
+import { startChromiumEgress } from "../src/lib/buildcheck/chromium-egress";
+import { chromiumEnvironment } from "../src/lib/buildcheck/chromium-options";
 import { loadLocalEnvFiles } from "./env-loader";
 
 loadLocalEnvFiles();
@@ -10,10 +12,6 @@ loadLocalEnvFiles();
 const CDP_HOST = process.env.CDP_HOST?.trim() || "127.0.0.1";
 const CDP_PORT = Number(process.env.CDP_PORT || "3001") || 3001;
 const CDP_AUTH_TOKEN = process.env.CDP_AUTH_TOKEN?.trim() || "";
-
-function isLoopbackHost(host: string): boolean {
-  return host === "127.0.0.1" || host === "localhost" || host === "::1";
-}
 
 function timingSafeMatch(provided: string, expected: string): boolean {
   const a = Buffer.from(provided, "utf8");
@@ -27,12 +25,7 @@ function extractRequestToken(req: http.IncomingMessage): string {
   if (authHeader.toLowerCase().startsWith("bearer ")) {
     return authHeader.slice(7).trim();
   }
-  try {
-    const parsed = new URL(req.url || "/", "http://localhost");
-    return parsed.searchParams.get("token")?.trim() || "";
-  } catch {
-    return "";
-  }
+  return "";
 }
 
 async function launchBackingBrowser(): Promise<Browser> {
@@ -41,25 +34,28 @@ async function launchBackingBrowser(): Promise<Browser> {
     throw new Error("No local Chromium executable found for CDP server.");
   }
 
+  const egress = await startChromiumEgress();
   const browser = await puppeteer.launch({
     executablePath: exec.path,
     headless: true,
+    env: chromiumEnvironment(),
+    timeout: 10_000,
     args: [
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
       "--disable-dev-shm-usage",
       "--disable-gpu",
       "--hide-scrollbars",
+      ...egress.args,
     ],
-  });
+  }).catch(error => { egress.close(); throw error; });
+  browser.once("disconnected", () => egress.close());
   console.log(`[CDP Server] Backing Chromium ready (${exec.label})`);
   return browser;
 }
 
 async function main(): Promise<void> {
-  if (!isLoopbackHost(CDP_HOST) && !CDP_AUTH_TOKEN) {
+  if (CDP_AUTH_TOKEN.length < 32) {
     console.error(
-      "[CDP Server] Refusing to bind non-loopback address without CDP_AUTH_TOKEN set!"
+      "[CDP Server] Set CDP_AUTH_TOKEN to a secret of at least 32 characters."
     );
     process.exit(1);
   }
@@ -100,13 +96,10 @@ async function main(): Promise<void> {
   });
 
   server.on("upgrade", async (req, clientSocket, head) => {
-    if (CDP_AUTH_TOKEN) {
-      const provided = extractRequestToken(req);
-      if (!provided || !timingSafeMatch(provided, CDP_AUTH_TOKEN)) {
-        clientSocket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
-        clientSocket.destroy();
-        return;
-      }
+    const provided = extractRequestToken(req);
+    if (req.headers.origin || !timingSafeMatch(provided, CDP_AUTH_TOKEN)) {
+      clientSocket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+      return;
     }
 
     try {
@@ -162,9 +155,7 @@ async function main(): Promise<void> {
 
   server.listen(CDP_PORT, CDP_HOST, () => {
     console.log(`[CDP Server] Listening at ws://${CDP_HOST}:${CDP_PORT}`);
-    console.log(
-      `[CDP Server] Auth: ${CDP_AUTH_TOKEN ? "Token protected (?token=***)" : "Local loopback unauthenticated"}`
-    );
+    console.log("[CDP Server] WebSocket bearer authentication required.");
   });
 }
 

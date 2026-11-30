@@ -1,4 +1,5 @@
 import type { BuildCheckReport } from "./types";
+import { normalizeSavedBuildVerdict } from "./evidence";
 import {
   mergeScannedTokenLists,
   readLocalScannedTokens,
@@ -149,7 +150,7 @@ export function readLocalBuildCheckReport(
   const match = readLocalEntriesRaw(nowMs).find(
     (entry) => normalizeReportId(entry.id) === cleanId
   );
-  return match?.report ?? null;
+  return match ? normalizeSavedBuildVerdict(match.report) : null;
 }
 
 /**

@@ -10,7 +10,6 @@ export interface SolShieldSettings {
   enabled: boolean;
   apiBaseUrl: string;
   network: "mainnet" | "devnet";
-  customRpcUrl: string;
   strictMode: boolean;
   veniceApiKey: string;
   trustedDomains: string[];
@@ -21,7 +20,6 @@ export const DEFAULT_SETTINGS: SolShieldSettings = {
   enabled: true,
   apiBaseUrl: "https://sol-shield.xyz",
   network: "mainnet",
-  customRpcUrl: "",
   strictMode: false,
   veniceApiKey: "",
   trustedDomains: [],
@@ -59,9 +57,14 @@ export interface InterceptRequestPayload {
   base64Transactions?: string[];
   evmRequest?: EvmRpcInspectionInput;
   signMessageBytesBase64?: string;
+  signMessageFormat?: "bytes" | "string";
   signMessagePreviewText?: string;
   signInInput?: SignInInspectionInput;
 }
+
+export type ReviewDetails = Pick<InterceptRequestPayload,
+  "walletName" | "walletMethod" | "signInInput" | "signMessageBytesBase64" | "signMessageFormat"
+>;
 
 export interface InterceptDecisionResponse {
   requestId: string;

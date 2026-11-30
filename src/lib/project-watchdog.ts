@@ -1,4 +1,4 @@
-import { fetchPublicHttpUrl } from "./buildcheck/url-safety";
+import { fetchPublicHttpUrl, readPublicBody } from "./buildcheck/url-safety";
 import { evaluateDomainSafety, normalizeHostname } from "./domain-guard";
 import {
   inspectEvmContractSecurity,
@@ -100,19 +100,21 @@ export interface ProbeProjectTarget {
   githubRepo?: string | null;
 }
 
-const GITHUB_REPO_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
+const GITHUB_REPO_RE = /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/;
 
 export function normalizeGithubRepoSlug(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const urlMatch = trimmed.match(
-    /github\.com\/([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)/i
+    /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#]+\/[^/?#]+)(?:[/?#]|$)/i
   );
   const candidate = (urlMatch ? urlMatch[1] : trimmed)
     .replace(/\.git$/i, "")
     .replace(/\/+$/, "");
-  return GITHUB_REPO_RE.test(candidate) ? candidate : null;
+  if (!GITHUB_REPO_RE.test(candidate)) return null;
+  const repo = candidate.split("/")[1];
+  return repo === "." || repo === ".." ? null : candidate;
 }
 
 export function normalizeWebsiteTarget(raw?: string | null): string | null {
@@ -266,7 +268,7 @@ export async function probeProjectWatchdogSnapshot(
 
     try {
       const [sol, liqUsd] = await Promise.all([
-        scanSolanaTokenMint(normAddr.address),
+        scanSolanaTokenMint(normAddr.address, { deterministicOnly: true }),
         fetchDexLiquidityUsd(normAddr.address, fetchImpl),
       ]);
       return {
@@ -329,10 +331,11 @@ export async function probeProjectWatchdogSnapshot(
             signal: ctrl.signal,
             headers: { "User-Agent": "SolShieldWatchdog/1.0" },
           },
-          fetchImpl
+          options?.fetchImpl
         );
         const domEval = evaluateDomainSafety(finalUrl);
-        const bodyText = await res.text().catch(() => "");
+        const bodyText = await readPublicBody(res, 64 * 1024, true)
+          .then(bytes => bytes.toString("utf8")).catch(() => "");
         const titleMatch = bodyText.match(/<title[^>]*>([^<]{1,120})<\/title>/i);
         return {
           queried: true,
@@ -381,9 +384,7 @@ export async function probeProjectWatchdogSnapshot(
         Accept: "application/vnd.github+json",
         "User-Agent": "SolShieldWatchdog/1.0",
       };
-      if (process.env.GITHUB_TOKEN?.trim()) {
-        headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN.trim()}`;
-      }
+      // Watchdog reports public repository metadata for user-selected targets.
       const res = await fetchImpl(`https://api.github.com/repos/${githubRepo}`, {
         signal: ctrl.signal,
         headers,

@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { parseCompareReportId, snapshotHeight } from "@/lib/buildcheck/holder-comparison";
+import { getBuildCheckReportPermalink } from "@/lib/buildcheck/report-store";
+import { loadTokenScanHistory } from "@/lib/buildcheck/token-history";
+import style from "../compare/holders.module.css";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Token scan history · SolShield BuildCheck" };
+
+const timestamp = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+});
+
+const statusLabel = {
+  VERIFIED: "Verified",
+  CONTRADICTED: "Contradicted",
+  MIXED: "Mixed",
+  UNVERIFIED: "Unverified",
+};
+
+export default async function TokenHistoryPage({ searchParams }: {
+  searchParams: Promise<{ report?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const id = typeof params.report === "string" ? parseCompareReportId(params.report) : null;
+  const report = id ? await getBuildCheckReportPermalink(id) : null;
+  const history = report ? await loadTokenScanHistory(report) : null;
+  const back = report && id ? "/buildcheck?report=" + encodeURIComponent(id) : "/buildcheck";
+
+  return (
+    <main className={style.page}>
+      <div className={style.wrap}>
+        <Link className={style.back} href={back}><ArrowLeft size={16} /> BuildCheck</Link>
+        <h1>Token scan history</h1>
+        {!history ? (
+          <p className={style.notice}>Open an available public token report to view its scan history.</p>
+        ) : (
+          <>
+            <section aria-label="Token identity" className="space-y-1">
+              <p className={style.eyebrow}>{history.identity.networkLabel}</p>
+              <h2>{history.name || history.symbol || "Token"}{history.name && history.symbol && history.name !== history.symbol ? " · $" + history.symbol : ""}</h2>
+              <code>{history.identity.address}</code>
+              <p className="pt-3 text-sm text-slate-300">
+                Up to ten available public reports from the last seven days. Each comparison uses the selected report.
+              </p>
+            </section>
+            {history.entries.length === 1 && (
+              <p className={style.notice}>Only the selected report is available for this token right now.</p>
+            )}
+            <ol className="mt-6 space-y-3" aria-label="Reports from newest to oldest">
+              {history.entries.map(entry => {
+                const selected = entry.id === history.active.id;
+                const snapshot = entry.holder?.snapshot;
+                const height = snapshotHeight(snapshot);
+                const top = snapshot?.walletTop5Pct;
+                const change = entry.change;
+                const view = "/buildcheck?report=" + encodeURIComponent(entry.id);
+                const compare = "/buildcheck/compare?from=" + encodeURIComponent(entry.id) + "&to=" + encodeURIComponent(history.active.id);
+                return (
+                  <li key={entry.id} className={"rounded-xl border bg-[#101725] p-4 sm:p-5 " + (selected ? "border-indigo-400/70" : "border-slate-700/70")}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <time dateTime={entry.time} className="font-semibold text-slate-100">{timestamp.format(new Date(entry.time))} UTC</time>
+                        {selected && <span className="text-xs font-medium text-indigo-200">Selected report</span>}
+                      </div>
+                      <Link href={view} className={style.back}>Open report <ArrowUpRight size={15} /></Link>
+                    </div>
+                    <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                      <div><dt className="text-xs text-slate-400">Build assessment</dt><dd className="mt-1">{entry.verdict}{entry.score !== null ? " · " + entry.score + "/100" : ""}</dd></div>
+                      <div><dt className="text-xs text-slate-400">Token risk</dt><dd className="mt-1">{entry.tokenRisk}</dd></div>
+                      <div><dt className="text-xs text-slate-400">Evidence</dt><dd className="mt-1">{entry.coverage}/4 · {entry.browser}</dd></div>
+                      <div>
+                        <dt className="text-xs text-slate-400">Filtered top five</dt>
+                        <dd className="mt-1 tabular-nums">{top == null || !Number.isFinite(top) ? "Unavailable" : top.toFixed(2) + "%"}</dd>
+                        {height != null && <dd className="mt-1 text-xs text-slate-400">{snapshot?.block != null ? "Block " : "Slot "}{height.toLocaleString("en-US")}</dd>}
+                      </div>
+                    </dl>
+                    {!selected && (
+                      <div className="mt-4 space-y-2 border-t border-slate-700/70 pt-3 text-sm">
+                        {change !== null && <p className="text-slate-200">Top-five share from earlier to later scan · {change > 0 ? "+" : ""}{change.toFixed(2)} pp</p>}
+                        {entry.comparisonNote && <p className="text-slate-300">{entry.comparisonNote}</p>}
+                        {entry.claimChanges.length > 0 && (
+                          <details className="text-slate-300">
+                            <summary className="cursor-pointer">Claims with a changed status ({entry.claimChanges.length})</summary>
+                            <ul className="space-y-2 pt-2">
+                              {entry.claimChanges.map(claim => (
+                                <li key={claim.id} className="break-words">
+                                  <span className="font-medium text-slate-100">{claim.claim}</span>
+                                  <span className="ml-2 text-xs">{statusLabel[claim.previousStatus]} → {statusLabel[claim.currentStatus]}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                          <Link className={style.back} href={compare}>Compare holder snapshots</Link>
+                          <Link className={style.back} href={"/buildcheck/history?report=" + encodeURIComponent(entry.id)}>Select for comparison</Link>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

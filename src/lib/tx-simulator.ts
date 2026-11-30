@@ -1,3 +1,4 @@
+import { readClaimEffects, type ClaimEffects } from "./airdrop-effects";
 import { Transaction, VersionedTransaction } from "@solana/web3.js";
 import { KNOWN_SOLANA_PROGRAMS } from "./solana-parser";
 import { scanSolanaTokenMint, TokenScanReport } from "./token-scanner";
@@ -59,6 +60,7 @@ export interface RpcTxSimulationReport {
   discoveredMints: string[];
   tokenAudits: TokenScanReport[];
   logsPreview: string[];
+  claimEffects?: ClaimEffects;
 }
 
 function decodeBase64Bytes(base64: string): Uint8Array {
@@ -80,10 +82,12 @@ function decodeBase64Bytes(base64: string): Uint8Array {
 export function extractCandidateSimulationAddresses(base64Payload: string): {
   feePayer: string | null;
   addresses: string[];
+  limited?: boolean;
 } {
   const bytes = decodeBase64Bytes(base64Payload);
   const seen = new Set<string>();
   let feePayer: string | null = null;
+  let hasLookupTables = false;
 
   try {
     const legacy = Transaction.from(bytes);
@@ -101,6 +105,7 @@ export function extractCandidateSimulationAddresses(base64Payload: string): {
   } catch {
     try {
       const v0 = VersionedTransaction.deserialize(bytes);
+      hasLookupTables = v0.message.addressTableLookups.length > 0;
       const keys = v0.message.staticAccountKeys;
       if (keys[0]) {
         feePayer = keys[0].toBase58();
@@ -119,6 +124,7 @@ export function extractCandidateSimulationAddresses(base64Payload: string): {
   return {
     feePayer,
     addresses: Array.from(seen).slice(0, 24),
+    ...(hasLookupTables || seen.size > 24 ? { limited: true } : {}),
   };
 }
 
@@ -308,6 +314,7 @@ export async function simulateSolanaTransactionRpc(
     rpcUrl?: string;
     veniceApiKey?: string;
     inspectTokens?: boolean;
+    claimWallet?: string;
     timeoutMs?: number;
   }
 ): Promise<RpcTxSimulationReport> {
@@ -323,7 +330,7 @@ export async function simulateSolanaTransactionRpc(
     ? [DEVNET_RPC_URL]
     : MAINNET_RPC_URLS;
 
-  const { feePayer, addresses } = extractCandidateSimulationAddresses(base64Payload);
+  const { feePayer, addresses, limited } = extractCandidateSimulationAddresses(base64Payload);
   const timeoutMs = options?.timeoutMs ?? 2800;
 
   let lastError = "RPC request failed";
@@ -332,18 +339,20 @@ export async function simulateSolanaTransactionRpc(
     try {
       const [preRes, simRes] = await Promise.all([
         addresses.length > 0
-          ? rpcJsonCall<{ value: (JsonParsedAccountSnapshot | null)[] }>(
+          ? rpcJsonCall<{ context?: { slot: number }; value: (JsonParsedAccountSnapshot | null)[] }>(
               rpcUrl,
               "getMultipleAccounts",
               [addresses, { encoding: "jsonParsed", commitment: "confirmed" }],
               timeoutMs
             )
-          : Promise.resolve({ value: [] as (JsonParsedAccountSnapshot | null)[] }),
+          : Promise.resolve({ context: undefined, value: [] as (JsonParsedAccountSnapshot | null)[] }),
         rpcJsonCall<{
+          context?: { slot: number };
           value: {
             err: unknown;
             logs: string[] | null;
             unitsConsumed?: number;
+            fee?: number;
             accounts?: (JsonParsedAccountSnapshot | null)[] | null;
           };
         }>(
@@ -421,6 +430,10 @@ export async function simulateSolanaTransactionRpc(
         discoveredMints: diff.discoveredMints,
         tokenAudits,
         logsPreview: (simVal.logs ?? []).slice(0, 12),
+        ...(options?.claimWallet && simVal.err === null ? {
+          claimEffects: readClaimEffects(options.claimWallet, feePayer, addresses,
+            preRes?.value ?? [], postAccounts, simVal.fee, Boolean(limited || !preRes.context || preRes.context.slot !== simRes.context?.slot)),
+        } : {}),
       };
     } catch (err) {
       lastError = err instanceof Error ? err.message : "RPC simulation failed";

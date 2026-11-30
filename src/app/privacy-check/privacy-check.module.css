@@ -1,0 +1,85 @@
+.page {
+  background: #080c16;
+  color: #eef1ff;
+  min-height: 100svh;
+  font-family: inherit;
+  padding: 0 clamp(16px, 4vw, 56px) 25px;
+  color-scheme: dark;
+}
+.shell { margin: 0 auto; max-width: 1152px; }
+.nav, .footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.nav { min-height: 68px; }
+.nav a { display: inline-flex; gap: 8px; align-items: center; color: #bdc9e8; font-size: .9rem; }
+.nav .brand { font-size: 1.05rem; color: white; font-weight: 700; }
+.brand img { border-radius: 8px; }
+.hero {
+  padding: clamp(28px, 5.5vw, 68px);
+  border: 1px solid #343d57;
+  border-radius: 22px;
+  background: linear-gradient(90deg, #101528 8%, rgba(16,21,40,.94) 40%, rgba(16,21,40,.22) 78%), url('/shield-guardian.webp') 94% 39% / auto 160% no-repeat, #101528;
+}
+.hero > div { max-width: 535px; }
+.hero .eyebrow { color: #b0c4ff; font: 600 .75rem/1.6 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .13em; }
+.hero h1 { color: #f5f6ff; font-size: clamp(2.7rem, 6vw, 5rem); font-weight: 650; letter-spacing: -.055em; line-height: 1.06; margin: 8px 0 12px; }
+.hero p { max-width: 455px; color: #d6dff8; line-height: 1.55; }
+.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: start; margin: 20px 0 26px; }
+.panel { border: 1px solid #303a51; background: #101522; border-radius: 17px; padding: clamp(20px, 3vw, 34px); min-width: 0; }
+.panel h2 { font-size: clamp(1.25rem, 2.2vw, 1.55rem); font-weight: 650; letter-spacing: -.035em; }
+.panel .muted, .empty, .small, .scope { color: #b5c0d7; font-size: .9rem; line-height: 1.55; margin-top: .45rem; }
+.examples { margin: 24px 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.panel label, .examples legend { display: block; margin-bottom: 8px; font-size: .91rem; font-weight: 600; }
+.examples button, .secondary { min-height: 40px; padding: 7px 12px; font-size: .85rem; font-weight: 600; color: #dce5ff; background: #182137; border: 1px solid #3a4766; border-radius: 9px; }
+.examples button[aria-pressed="true"] { background: #283450; border-color: #9cb1fc; }
+.panel textarea, .panel select { width: 100%; color: #ebeeff; background: #090e1b; border: 1px solid #48526d; border-radius: 9px; }
+.panel textarea { padding: 13px; min-height: 114px; resize: vertical; font: .85rem/1.55 ui-monospace, monospace; }
+.panel select { padding: 10px; }
+.action { background: #524ae0; color: white; border-radius: 10px; min-height: 45px; font-weight: 650; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 11px; }
+.panel button:disabled { opacity: .55; cursor: default; }
+.page :is(a, button, select, textarea):focus-visible { outline: 2px solid #adc2ff; outline-offset: 3px; }
+.page a:hover { text-decoration: underline; }
+.empty { padding: 26px 18px; margin-top: 19px; border: 1px dashed #43506b; border-radius: 12px; }
+.verdict { color: #dbe3ff; font-weight: 650; margin-top: 17px; }
+.results { margin: 18px 0 12px; }
+.results > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #293348; }
+.results dd { display: inline-flex; gap: 7px; align-items: center; font: 600 .84rem ui-monospace, monospace; }
+.public { color: #ffce88; }
+.encrypted { color: #70e4c7; }
+.unverified { color: #bdc7e0; }
+.explorer, .footer a { color: #adbeff; font-size: .86rem; }
+.explain { margin-top: 22px; }
+.small, .scope { font-size: .78rem; }
+.secondary { margin-top: 9px; }
+.answer { margin-top: 12px; padding: 12px 16px; background: #17203a; border-radius: 8px; font-size: .9rem; }
+.answer strong { display: block; color: #bbcbff; margin-bottom: 3px; }
+.scope { padding-top: 15px; margin-top: 16px; border-top: 1px solid #2b3449; }
+.error { margin-top: 6px; color: #ffadad; }
+.watchLink { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; color: #c3cfff; font-weight: 600; }
+.watchFeed { display: grid; gap: 16px; min-width: 0; }
+.watchFeed h2 { display: flex; align-items: center; gap: 9px; }
+.watchList { list-style: none; padding: 0; margin: 12px 0 0; }
+.watchEvent { padding: 12px 0; border-top: 1px solid #30394c; }
+.watchLine, .eventLinks { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; }
+.watchLine span { display: inline-flex; align-items: center; gap: 5px; font-size: .85rem; }
+.eventLinks { justify-content: flex-start; color: #b3c3ff; font-size: .84rem; }
+.eventLinks a, .eventLinks button { display: inline-flex; align-items: center; min-height: 42px; }
+.watchAddress { overflow-wrap: anywhere; font: .9rem/1.55 ui-monospace, monospace; margin: 12px 0; }
+.panel .watchLabel, .panel .watchToggle { margin-top: 16px; }
+.panel .watchToggle { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.watchToggle input { accent-color: #7c70ef; height: 18px; width: 18px; flex-shrink: 0; }
+.modes { display: inline-flex; gap: 4px; max-width: 100%; margin-top: 20px; padding: 4px; background: #101522; border: 1px solid #343d57; border-radius: 12px; }
+.modes button { min-height: 42px; padding: 8px 15px; border-radius: 8px; color: #bcc7df; font-size: .9rem; font-weight: 600; }
+.modes button[aria-pressed="true"] { color: white; background: #303b5b; }
+.modes + .grid { margin-top: 12px; }
+.signatureInput { display: block; width: 100%; min-height: 48px; border: 1px solid #48526d; border-radius: 9px; background: #090e1b; color: #ebeeff; padding: 10px 12px; font-size: 1rem; }
+.page input:focus-visible { outline: 2px solid #adc2ff; outline-offset: 3px; }
+.receiptProof { margin-top: 18px; border: 1px solid #37445d; background: #0d1422; padding: 14px 16px; border-radius: 12px; }
+.finalized { color: #80e6c9; font-size: .85rem; font-weight: 650; }
+.receiptProof dl { margin: 8px 0; }
+.receiptProof dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 4px 0; font-size: .89rem; }
+.receiptProof dt { color: #b5c0d7; }
+.receiptProof dd { font-variant-numeric: tabular-nums; }
+.footer { color: #a7b5ce; font-size: .83rem; }
+@media (max-width: 720px) {
+  .grid { grid-template-columns: 1fr; }
+  .hero { background-position: center, 75% center; background-size: auto, auto 118%; background-image: linear-gradient(90deg, rgba(16,21,40,.98), rgba(16,21,40,.8) 63%, rgba(16,21,40,.57)), url('/shield-guardian.webp'); }
+}

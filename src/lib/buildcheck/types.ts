@@ -10,6 +10,14 @@ export type BuildCheckTargetKind =
   | "github_repo"
   | "website";
 
+export type ContractOrigin = {
+  address: string;
+  location: "scan input" | "request post" | "project post" | "bio" | "pinned post" | "recent original post" | "captured page";
+  venue?: "Pump.fun" | "Raydium" | "Pons" | "token explorer";
+  handle?: string;
+  postId?: string;
+};
+
 export interface ParsedTargetInput {
   rawInput: string;
   kind: BuildCheckTargetKind;
@@ -29,6 +37,36 @@ export interface InspectedApiPayload {
   jsonExcerpt: string;
 }
 
+export interface BrowserResponseReceipt {
+  endpoint: string;
+  method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OTHER";
+  status: number;
+  json: boolean;
+  origin: "same-origin" | "subdomain" | "other";
+}
+
+export interface BrowserNavigationReceipt {
+  target: string;
+  destination?: string;
+  source: "input" | "linked-product" | "repository" | "linked-site";
+  transport: "chromium" | "http";
+  outcome: "opened" | "access-limited" | "failed";
+  status?: number;
+  durationMs: number;
+  responses: BrowserResponseReceipt[];
+}
+
+export interface BrowserInteractiveProbe {
+  label: string;
+  kind: "button" | "link";
+  beforeUrl: string;
+  afterUrl: string;
+  urlChanged: boolean;
+  newXhrCount: number;
+  domDeltaChars: number;
+  outcome: "navigated" | "ui-updated" | "no-effect" | "blocked";
+}
+
 export interface BrowserStopCapture {
   url: string;
   title: string;
@@ -38,6 +76,8 @@ export interface BrowserStopCapture {
   outboundGithub: string[];
   outboundX: string[];
   outboundSolanaAddresses: string[];
+  stakingProgramIds?: string[];
+  privacyExampleSignatures?: string[];
   outboundEvmAddresses?: string[];
   networkHosts: string[];
   xhrCount: number;
@@ -45,6 +85,9 @@ export interface BrowserStopCapture {
   hasPlaceholderCopy: boolean;
   consoleErrors?: string[];
   apiPayloads?: InspectedApiPayload[];
+  statusCode?: number;
+  networkReceipts?: BrowserResponseReceipt[];
+  interactiveProbes?: BrowserInteractiveProbe[];
 }
 
 export interface BrowserRunSummary {
@@ -60,6 +103,7 @@ export interface BrowserRunSummary {
   pageErrorsCount?: number;
   inspectedApiPayloads?: InspectedApiPayload[];
   notes: string[];
+  navigationLog?: BrowserNavigationReceipt[];
 }
 
 export interface GitHubForensicReport {
@@ -258,6 +302,62 @@ export interface TokenDeepForensics {
   market: TokenDeepMarketStats;
   holders: HoldersDeepAnalysis;
   devHistory: DevWalletHistory;
+  creatorFeeRoute?: PumpCreatorFeeRoute;
+  selling?: SolanaSellingSample;
+}
+
+export type SolanaSellingVenue = "Pump.fun" | "PumpSwap";
+
+export interface SolanaSellReceipt {
+  signature: string;
+  slot: number;
+  blockTime: number;
+  wallet: string;
+  amountRaw: string;
+  decimals: number;
+}
+
+export interface SolanaSellingSample {
+  status: "sampled" | "partial" | "unavailable" | "unsupported";
+  pool: string;
+  venue?: SolanaSellingVenue;
+  checkedAt: string;
+  inspected: number;
+  receipts: SolanaSellReceipt[];
+}
+
+export interface PumpCreatorFeeRoute {
+  slot: number;
+  curve: string;
+  graduated: boolean;
+  sharingConfig?: string;
+  status: "single" | "shared" | "paused" | "unverified";
+  recipients: { address: string; shareBps: number }[];
+  history?: PumpCreatorFeeHistory;
+}
+
+export type PumpFeeAsset = "SOL" | "WSOL" | "USDC";
+
+export interface PumpFeePayout {
+  signature: string;
+  slot: number;
+  blockTime: number | null;
+  instruction: string;
+  program: "Pump.fun" | "PumpSwap";
+  asset: PumpFeeAsset;
+  recipients: { address: string; destination: string; amountRaw: string }[];
+}
+
+export interface PumpCreatorFeeHistory {
+  scope: "token" | "creator";
+  searchedAddress: string;
+  sampled: number;
+  requested: number;
+  read: number;
+  unavailable: boolean;
+  limit: number;
+  oldestSlot: number | null;
+  payouts: PumpFeePayout[];
 }
 
 export type RobinhoodListingStatus =
@@ -327,9 +427,11 @@ export interface XPostIntelReport {
 export type ClaimStatus = "VERIFIED" | "MIXED" | "CONTRADICTED" | "UNVERIFIED";
 
 export interface ClaimVsProofRow {
+  id?: string;
   claim: string;
   status: ClaimStatus;
   evidence: string;
+  source?: { label: string; chain?: string; url?: string };
 }
 
 export type BuildCheckVerdict =
@@ -345,7 +447,47 @@ export interface BuildCheckComponentScores {
   claimAlignment: number;
 }
 
+export interface BuildCheckEvidenceSummary {
+  observed: number;
+  browserLabel: "Chromium" | "HTML only" | "Blocked" | "Unavailable";
+  missing: string[];
+  tokenRiskLabel: "Unverified" | "Low detected risk" | "Caution" | "Critical" | "N/A";
+}
+
+export interface BuildCheckInferenceUsage {
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface StakingUsage {
+  status: "observed" | "unverified" | "unavailable";
+  detail: string;
+  tradingObserved: boolean;
+  mint: string;
+  programId?: string;
+  programSource?: string;
+  inspected: number;
+  checkedAt?: string;
+  receipt?: {
+    signature: string;
+    slot: number;
+    action: "stake";
+    blockTime?: number;
+    amountRaw?: string;
+    decimals?: number;
+    sourceAccount?: string;
+    vaultAccount?: string;
+  };
+}
+
 export interface BuildCheckReport {
+  escrowUsage?: RobinhoodEscrowUsage;
+  contractOrigin?: ContractOrigin;
+  claimReceipt?: { signature: string; slot: number };
+  stakingUsage?: StakingUsage;
+  coverScreenshotPath?: string;
+  shareable?: boolean;
   id: string;
   createdAt: string;
   elapsedMs: number;
@@ -356,6 +498,8 @@ export interface BuildCheckReport {
     expiresAt: string;
     cacheKey: string;
   };
+  evidenceVersion?: 2 | 3;
+  evidenceCoverage?: BuildCheckEvidenceSummary;
   authenticityScore: number;
   verdict: BuildCheckVerdict;
   headline: string;
@@ -363,6 +507,7 @@ export interface BuildCheckReport {
   executiveSummary: string;
   inferenceMode: "venice-live-api" | "deterministic-fallback";
   modelsUsed: string[];
+  inferenceUsage?: BuildCheckInferenceUsage[];
   visionSummary: string | null;
   privacyAttestation: string;
   componentScores: BuildCheckComponentScores;
@@ -376,6 +521,34 @@ export interface BuildCheckReport {
   xPost: XPostIntelReport | null;
   social?: SocialMindshareReport | null;
   robinhood?: RobinhoodVerificationReport | null;
+}
+
+export interface EscrowReceipt {
+  hash: string;
+  block: number;
+  observedAt: string;
+  account: string;
+  amountRaw: string;
+}
+
+export interface RobinhoodEscrowUsage {
+  chainId: 4663;
+  projectConfig: string;
+  escrow?: string;
+  asset: string;
+  checkedAt: string;
+  fromBlock?: number;
+  finalizedBlock?: number;
+  logsSampled: number;
+  status: "observed" | "unverified" | "unavailable";
+  jobs: Array<{
+    jobId: string;
+    action: "release" | "refund";
+    settlement: EscrowReceipt;
+    funding?: EscrowReceipt;
+    assignmentHash?: string;
+    matched: boolean;
+  }>;
 }
 
 export type MindshareStance = "BULLISH" | "NEUTRAL" | "SKEPTICAL" | "SHILL_NOISE";

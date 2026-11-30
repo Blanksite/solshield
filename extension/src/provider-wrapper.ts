@@ -1,3 +1,4 @@
+import { Transaction, VersionedTransaction } from "@solana/web3.js";
 import type {
   EvmInterceptMethod,
   EvmRpcInspectionInput,
@@ -7,6 +8,12 @@ import type {
   ExtensionRequestKind,
   SignInInspectionInput,
 } from "../../src/lib/extension-verdict";
+
+const cloneWalletData = structuredClone.bind(globalThis);
+const legacyProviders = new WeakSet<object>();
+const standardWallets = new WeakSet<object>();
+const evmProviders = new WeakSet<object>();
+const wrappedMethodsByIdentity = new WeakSet<Function>();
 
 export const SOLSHIELD_WRAPPED_SYMBOL = Symbol.for("solshield.wrapped.v1");
 
@@ -26,10 +33,38 @@ export interface InterceptorHooks {
     base64Transactions?: string[];
     evmRequest?: EvmRpcInspectionInput;
     signMessageBytesBase64?: string;
+    signMessageFormat?: "bytes" | "string";
     signMessagePreviewText?: string;
     signInInput?: SignInInspectionInput;
   }) => Promise<{ allow: boolean; reason?: string }>;
   onStatusChange?: () => void;
+}
+
+async function approveBoundRequest(
+  hooks: InterceptorHooks,
+  readRequest: () => Parameters<InterceptorHooks["interceptRequest"]>[0],
+  readContext: () => string
+): Promise<void> {
+  const request = readRequest();
+  const original = JSON.stringify([request, readContext()]);
+  const decision = await hooks.interceptRequest(request);
+  if (!decision.allow) throw createUserRejectedError(decision.reason);
+  if (JSON.stringify([readRequest(), readContext()]) !== original) {
+    throw createUserRejectedError("Wallet request or account changed during review. Submit it again.");
+  }
+}
+
+function providerContext(provider: object): string {
+  const wallet = provider as Record<string, unknown>;
+  return JSON.stringify([wallet.chainId, wallet.selectedAddress, String(wallet.publicKey ?? "")]);
+}
+
+function serializeCompleteBatch(txs: unknown[]): string[] {
+  const serialized = txs.map(serializeTransactionLike);
+  if (serialized.length === 0 || serialized.some((tx) => tx === null)) {
+    throw createUserRejectedError("Every transaction must be available for review.");
+  }
+  return serialized as string[];
 }
 
 export function uint8ArrayToBase64(bytes: Uint8Array): string {
@@ -173,13 +208,41 @@ function extractTxAsBase64(candidate: unknown): string | null {
 }
 
 function extractSignInInput(raw: unknown): SignInInspectionInput | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw createUserRejectedError("Invalid sign-in input.");
   const rec = raw as Record<string, unknown>;
   const input: SignInInspectionInput = {};
-  if (typeof rec.domain === "string") input.domain = rec.domain;
-  if (typeof rec.statement === "string") input.statement = rec.statement;
-  if (typeof rec.uri === "string") input.uri = rec.uri;
-  return input.domain || input.statement || input.uri ? input : undefined;
+  const fields = ["domain", "address", "statement", "uri", "version", "chainId", "nonce", "issuedAt",
+    "expirationTime", "notBefore", "requestId"] as const;
+  for (const key of Object.keys(rec)) {
+    if (key !== "resources" && !fields.some(field => field === key)) throw createUserRejectedError("Unsupported sign-in field.");
+  }
+  for (const field of fields) {
+    const value = rec[field];
+    if (value === undefined) continue;
+    if (typeof value !== "string" || value.length > 8192) throw createUserRejectedError("Invalid sign-in field: " + field);
+    input[field] = value;
+  }
+  if (rec.resources !== undefined) {
+    if (!Array.isArray(rec.resources) || rec.resources.length > 64 ||
+        !rec.resources.every(value => typeof value === "string" && value.length <= 8192)) {
+      throw createUserRejectedError("Invalid sign-in resources.");
+    }
+    input.resources = [...rec.resources];
+  }
+  return input;
+}
+
+function messageInput(walletName: string, message: unknown) {
+  const stringForm = typeof message === "string";
+  const bytes = stringForm ? new TextEncoder().encode(message) : message;
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength > 65_536) {
+    throw createUserRejectedError("Wallet review supports text or byte messages up to 64 KiB.");
+  }
+  return {
+    walletName, walletMethod: "signMessage" as const, signMessageBytesBase64: uint8ArrayToBase64(bytes),
+    signMessagePreviewText: decodeUtf8Preview(bytes), signMessageFormat: stringForm ? "string" as const : "bytes" as const,
+  };
 }
 
 type LegacySignMethod =
@@ -190,24 +253,60 @@ type LegacySignMethod =
   | "signIn"
   | "connect";
 
+function detachTransaction(value: unknown): unknown {
+  if (value instanceof Uint8Array) return new Uint8Array(value);
+  const encoded = serializeTransactionLike(value);
+  if (!encoded || !value || typeof value !== "object") throw createUserRejectedError("Unsupported wallet transaction.");
+  try {
+    const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+    const versioned = VersionedTransaction.deserialize(bytes);
+    const decoded = versioned.version === "legacy" && !("version" in value) ? Transaction.from(bytes) : versioned;
+    if (decoded instanceof Transaction) {
+      const original = value as { lastValidBlockHeight?: number; minNonceContextSlot?: number };
+      if (typeof original.lastValidBlockHeight === "number") decoded.lastValidBlockHeight = original.lastValidBlockHeight;
+      if (typeof original.minNonceContextSlot === "number") decoded.minNonceContextSlot = original.minNonceContextSlot;
+    }
+    if (serializeTransactionLike(decoded) !== encoded) throw new Error("Transaction bytes changed.");
+    return decoded;
+  } catch {
+    throw createUserRejectedError("The transaction could not be captured exactly for wallet review.");
+  }
+}
+
+function makeDirectSolanaMethod(provider: object, original: Function, walletName: string, method: LegacySignMethod, hooks: InterceptorHooks) {
+  return async (...args: unknown[]) => {
+    const captured = args.map((value, i) => {
+      if (i === 0 && (method === "signTransaction" || method === "signAndSendTransaction")) return detachTransaction(value);
+      if (i === 0 && method === "signAllTransactions") {
+        if (!Array.isArray(value)) throw createUserRejectedError("Expected a transaction batch.");
+        return Array.from(value, detachTransaction);
+      }
+      const snapshot = cloneWalletData(value);
+      rejectSharedMemory(snapshot, new WeakSet());
+      return snapshot;
+    });
+    const initialContext = providerContext(provider);
+    await approveBoundRequest(hooks, () => buildLegacyInterceptInput(walletName, method, captured), () => providerContext(provider));
+    if (providerContext(provider) !== initialContext) throw createUserRejectedError("Wallet context changed during review.");
+    return Reflect.apply(original, provider, captured);
+  };
+}
+
 function buildLegacyInterceptInput(
   walletName: string,
   methodName: LegacySignMethod,
   args: unknown[]
 ): Parameters<InterceptorHooks["interceptRequest"]>[0] {
   if (methodName === "signTransaction" || methodName === "signAndSendTransaction") {
-    const serialized = serializeTransactionLike(args[0]);
     return {
       walletName,
       walletMethod: methodName,
-      base64Transactions: serialized ? [serialized] : [],
+      base64Transactions: serializeCompleteBatch([args[0]]),
     };
   }
   if (methodName === "signAllTransactions") {
     const txList = Array.isArray(args[0]) ? args[0] : [];
-    const serializedList = txList
-      .map((item) => serializeTransactionLike(item))
-      .filter((item): item is string => typeof item === "string");
+    const serializedList = serializeCompleteBatch(txList);
     return {
       walletName,
       walletMethod: "signAllTransactions",
@@ -215,19 +314,7 @@ function buildLegacyInterceptInput(
     };
   }
   if (methodName === "signMessage") {
-    const rawMsg = args[0];
-    const msgBytes =
-      rawMsg instanceof Uint8Array
-        ? rawMsg
-        : ArrayBuffer.isView(rawMsg)
-        ? new Uint8Array(rawMsg.buffer, rawMsg.byteOffset, rawMsg.byteLength)
-        : new Uint8Array(0);
-    return {
-      walletName,
-      walletMethod: "signMessage",
-      signMessageBytesBase64: uint8ArrayToBase64(msgBytes),
-      signMessagePreviewText: decodeUtf8Preview(msgBytes),
-    };
+    return messageInput(walletName, args[0]);
   }
   if (methodName === "signIn") {
     return {
@@ -250,10 +337,11 @@ function buildRpcRequestInterceptInput(
   if (rpcMethod === "signTransaction" || rpcMethod === "signAndSendTransaction") {
     const txRaw = params?.transaction ?? params?.message;
     const b64 = extractTxAsBase64(txRaw);
+    if (!b64) throw createUserRejectedError("The transaction must be available for review.");
     return {
       walletName,
       walletMethod: rpcMethod,
-      base64Transactions: b64 ? [b64] : [],
+      base64Transactions: [b64],
     };
   }
   if (rpcMethod === "signAllTransactions") {
@@ -262,31 +350,18 @@ function buildRpcRequestInterceptInput(
       : Array.isArray(params?.message)
       ? params.message
       : [];
-    const serialized = rawList
-      .map((item) => extractTxAsBase64(item))
-      .filter((item): item is string => typeof item === "string");
-    return {
-      walletName,
-      walletMethod: "signAllTransactions",
-      base64Transactions: serialized,
-    };
-  }
-  if (rpcMethod === "signMessage") {
-    const msgParam = params?.message;
-    if (msgParam instanceof Uint8Array) {
-      return {
-        walletName,
-        walletMethod: "signMessage",
-        signMessageBytesBase64: uint8ArrayToBase64(msgParam),
-        signMessagePreviewText: decodeUtf8Preview(msgParam),
-      };
+    const serialized = rawList.map(extractTxAsBase64);
+    if (serialized.length === 0 || serialized.some((item) => item === null)) {
+      throw createUserRejectedError("Every transaction must be available for review.");
     }
     return {
       walletName,
-      walletMethod: "signMessage",
-      signMessagePreviewText:
-        typeof msgParam === "string" ? msgParam.slice(0, 260) : undefined,
+      walletMethod: "signAllTransactions",
+      base64Transactions: serialized as string[],
     };
+  }
+  if (rpcMethod === "signMessage") {
+    return messageInput(walletName, params?.message);
   }
   if (rpcMethod === "signIn") {
     return {
@@ -309,7 +384,8 @@ export function createUserRejectedError(message?: string): Error & { code: numbe
   return err;
 }
 
-function tryMarkWrapped(target: object): boolean {
+function tryMarkWrapped(target: object, registry: WeakSet<object>): boolean {
+  registry.add(target);
   try {
     if (Object.isExtensible(target)) {
       Object.defineProperty(target, SOLSHIELD_WRAPPED_SYMBOL, {
@@ -349,10 +425,13 @@ function assignMethod(
         configurable: true,
         enumerable: desc ? desc.enumerable : true,
       });
+      if (typeof fn === "function") wrappedMethodsByIdentity.add(fn);
       return true;
     }
     obj[key] = fn;
-    return obj[key] === fn;
+    const replaced = obj[key] === fn;
+    if (replaced && typeof fn === "function") wrappedMethodsByIdentity.add(fn);
+    return replaced;
   } catch {
     return false;
   }
@@ -368,7 +447,7 @@ export function wrapLegacyProvider(
   }
 
   const target = provider as Record<string, unknown>;
-  if ((target as Record<symbol, unknown>)[SOLSHIELD_WRAPPED_SYMBOL]) {
+  if (legacyProviders.has(target)) {
     return { status: "ALREADY_WRAPPED", wrappedMethods: [], frozenMethods: [] };
   }
 
@@ -388,16 +467,7 @@ export function wrapLegacyProvider(
     const orig = target[methodName];
     if (typeof orig !== "function") continue;
 
-    const wrapped = async function (this: unknown, ...args: unknown[]) {
-      const invokeCtx = this && this !== globalThis ? this : target;
-      const verdictInput = buildLegacyInterceptInput(walletName, methodName, args);
-
-      const decision = await hooks.interceptRequest(verdictInput);
-      if (!decision.allow) {
-        throw createUserRejectedError(decision.reason);
-      }
-      return (orig as (...a: unknown[]) => Promise<unknown>).apply(invokeCtx, args);
-    };
+    const wrapped = makeDirectSolanaMethod(target, orig, walletName, methodName, hooks);
 
     if (assignMethod(target, methodName, wrapped)) {
       wrappedMethods.push(methodName);
@@ -409,32 +479,7 @@ export function wrapLegacyProvider(
   // Also wrap EIP-1193 style `.request({ method, params })` when exposed by Phantom/Solflare
   const origRequest = target.request;
   if (typeof origRequest === "function") {
-    const wrappedRequest = async function (
-      this: unknown,
-      payload?: { method?: string; params?: Record<string, unknown> }
-    ) {
-      const invokeCtx = this && this !== globalThis ? this : target;
-      const rpcMethod = payload?.method;
-      if (
-        rpcMethod === "connect" ||
-        rpcMethod === "signTransaction" ||
-        rpcMethod === "signAndSendTransaction" ||
-        rpcMethod === "signAllTransactions" ||
-        rpcMethod === "signMessage" ||
-        rpcMethod === "signIn"
-      ) {
-        const decision = await hooks.interceptRequest(
-          buildRpcRequestInterceptInput(walletName, rpcMethod, payload?.params)
-        );
-        if (!decision.allow) {
-          throw createUserRejectedError(decision.reason);
-        }
-      }
-      return (origRequest as (p?: unknown) => Promise<unknown>).call(
-        invokeCtx,
-        payload
-      );
-    };
+    const wrappedRequest = makeRpcRequest(target, origRequest, walletName, hooks, "solana");
     if (assignMethod(target, "request", wrappedRequest)) {
       wrappedMethods.push("request");
     } else {
@@ -447,7 +492,7 @@ export function wrapLegacyProvider(
   }
 
   if (wrappedMethods.length > 0) {
-    tryMarkWrapped(target);
+    tryMarkWrapped(target, legacyProviders);
   }
 
   return {
@@ -466,108 +511,160 @@ const INTERCEPTED_LEGACY_METHOD_SET = new Set<LegacySignMethod>([
   "connect",
 ]);
 
-/**
- * Creates a transparent ES6 Proxy around an Object.freeze()'d legacy wallet provider
- * so configurable window/phantom properties still enforce SolShield pre-sign checks.
- */
-export function createFrozenProviderProxy<T extends object>(
-  provider: T,
-  walletName: string,
-  hooks: InterceptorHooks
+type RpcEnvelope = { method: string; params?: unknown };
+
+function snapshotRpc(payload: unknown): RpcEnvelope {
+  // structuredClone evaluates own data exactly once and detaches ordinary byte
+  // views from their input. JSON-RPC has no shared-memory representation.
+  const snapshot = cloneWalletData(payload) as RpcEnvelope;
+  if (!snapshot || !Object.hasOwn(snapshot, "method") || typeof snapshot.method !== "string") {
+    throw createUserRejectedError("A wallet RPC request must contain one method.");
+  }
+  rejectSharedMemory(snapshot, new WeakSet());
+  return snapshot;
+}
+
+function rejectSharedMemory(value: unknown, seen: WeakSet<object>): void {
+  if (!value || typeof value !== "object" || seen.has(value)) return;
+  seen.add(value);
+  const buffer = ArrayBuffer.isView(value) ? value.buffer : value;
+  if (typeof SharedArrayBuffer !== "undefined" && buffer instanceof SharedArrayBuffer) {
+    throw createUserRejectedError("Shared memory cannot be included in a wallet review.");
+  }
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return;
+  if (value instanceof Set || value instanceof Map) {
+    throw createUserRejectedError("Wallet RPC parameters must be plain data.");
+  }
+  for (const child of Object.values(value)) rejectSharedMemory(child, seen);
+}
+
+async function reviewRpc(
+  provider: object, walletName: string, hooks: InterceptorHooks,
+  family: "solana" | "evm", request: RpcEnvelope
+) {
+  const method = request.method;
+  if (family === "solana" && INTERCEPTED_LEGACY_METHOD_SET.has(method as LegacySignMethod)) {
+    await approveBoundRequest(hooks,
+      () => buildRpcRequestInterceptInput(walletName, method as LegacySignMethod, request.params as Record<string, unknown>),
+      () => providerContext(provider));
+  }
+  if (family === "evm" && INTERCEPTED_EVM_METHOD_SET.has(method as EvmInterceptMethod)) {
+    await approveBoundRequest(hooks,
+      () => buildEvmRpcInterceptInput(walletName, method as EvmInterceptMethod, request.params, Reflect.get(provider, "chainId")),
+      () => providerContext(provider));
+  }
+}
+
+function makeRpcRequest(provider: object, original: Function, walletName: string, hooks: InterceptorHooks, family: "solana" | "evm") {
+  return async (payload: unknown) => {
+    const request = snapshotRpc(payload);
+    const initialContext = providerContext(provider);
+    await reviewRpc(provider, walletName, hooks, family, request);
+    if (providerContext(provider) !== initialContext) throw createUserRejectedError("Wallet context changed during review.");
+    return Reflect.apply(original, provider, [request]);
+  };
+}
+
+function makeSendAsync(provider: object, original: Function, walletName: string, hooks: InterceptorHooks) {
+  return (payload: unknown, callback: (err: unknown, result?: unknown) => void) => {
+    // Copy at entry, including the JSON-RPC id and any provider-specific fields.
+    let request: RpcEnvelope | RpcEnvelope[];
+    try {
+      const captured = cloneWalletData(payload);
+      request = Array.isArray(captured) ? captured.map(snapshotRpc) : snapshotRpc(captured);
+    } catch (error) {
+      callback(error);
+      return;
+    }
+    const items = Array.isArray(request) ? request : [request];
+    const initialContext = providerContext(provider);
+    void (async () => {
+      for (const item of items) await reviewRpc(provider, walletName, hooks, "evm", item);
+      if (providerContext(provider) !== initialContext) {
+        throw createUserRejectedError("Wallet context changed during review.");
+      }
+      Reflect.apply(original, provider, [request, callback]);
+    })().catch(error => callback(error));
+  };
+}
+
+function makeEvmSend(provider: object, original: Function, walletName: string, hooks: InterceptorHooks) {
+  const callbackTransport = makeSendAsync(provider, original, walletName, hooks);
+  return (input: unknown, options?: unknown) => {
+    if (typeof options === "function") {
+      return callbackTransport(input, options as (error: unknown, result?: unknown) => void);
+    }
+    const stringForm = typeof input === "string";
+    const request = snapshotRpc(stringForm ? { method: input, params: options } : input);
+    const args = stringForm ? [request.method, request.params] : [request];
+    if (!INTERCEPTED_EVM_METHOD_SET.has(request.method as EvmInterceptMethod)) {
+      return Reflect.apply(original, provider, args);
+    }
+    if (!stringForm) throw createUserRejectedError("Use the asynchronous wallet request API for signing.");
+    const initialContext = providerContext(provider);
+    return (async () => {
+      await reviewRpc(provider, walletName, hooks, "evm", request);
+      if (providerContext(provider) !== initialContext) throw createUserRejectedError("Wallet context changed during review.");
+      return Reflect.apply(original, provider, args);
+    })();
+  };
+}
+
+function createProviderFacade<T extends object>(
+  provider: T, registry: WeakSet<object>, wrapMethod: (key: PropertyKey, method: Function) => Function
 ): T {
-  const cachedWrappers = new Map<string | symbol, unknown>();
-  // Use a clean mutable shell as Proxy target so Object.freeze() invariants on
-  // `provider` do not reject intercepted method replacements on the `get` trap.
-  const proxyShell = {} as T;
-
-  return new Proxy(proxyShell, {
-    get(_target, prop) {
-      if (prop === SOLSHIELD_WRAPPED_SYMBOL) {
-        return true;
+  const methods = new Map<PropertyKey, Function>();
+  const facade: T = new Proxy(Object.create(null) as T, {
+    get(_shell, key) {
+      if (key === SOLSHIELD_WRAPPED_SYMBOL) return true;
+      // Object reflection must operate on the facade rather than the wallet.
+      if (typeof key === "string" && Object.prototype.hasOwnProperty.call(Object.prototype, key)) {
+        return Reflect.get(Object.prototype, key, facade);
       }
-
-      if (cachedWrappers.has(prop)) {
-        return cachedWrappers.get(prop);
-      }
-
-      const rawVal = Reflect.get(provider, prop, provider);
-
-      if (
-        typeof prop === "string" &&
-        INTERCEPTED_LEGACY_METHOD_SET.has(prop as LegacySignMethod) &&
-        typeof rawVal === "function"
-      ) {
-        const methodName = prop as LegacySignMethod;
-        const wrapped = async function (...args: unknown[]) {
-          const decision = await hooks.interceptRequest(
-            buildLegacyInterceptInput(walletName, methodName, args)
-          );
-          if (!decision.allow) {
-            throw createUserRejectedError(decision.reason);
-          }
-          return (rawVal as (...a: unknown[]) => Promise<unknown>).apply(
-            provider,
-            args
-          );
+      if (methods.has(key)) return methods.get(key);
+      const value = Reflect.get(provider, key, provider);
+      if (value === provider) return facade;
+      if (typeof value !== "function") return value;
+      const method = wrappedMethodsByIdentity.has(value) ? value.bind(provider) : wrapMethod(key, value);
+      // Some wallet event methods return their receiver to support chaining.
+      const forward = (...args: unknown[]) => {
+        const result = Reflect.apply(method, provider, args);
+        return result === provider ? facade : result;
+      };
+      methods.set(key, forward);
+      return forward;
+    },
+    getOwnPropertyDescriptor(_shell, key) {
+      const descriptor = Reflect.getOwnPropertyDescriptor(provider, key);
+      if (!descriptor) return undefined;
+      if (!("value" in descriptor)) {
+        return {
+          get: () => Reflect.get(facade, key), enumerable: descriptor.enumerable, configurable: true,
         };
-        cachedWrappers.set(prop, wrapped);
-        return wrapped;
       }
+      return {
+        value: Reflect.get(facade, key), enumerable: descriptor.enumerable,
+        configurable: true, writable: false,
+      };
+    },
+    ownKeys: () => Reflect.ownKeys(provider),
+    has: (_shell, key) => Reflect.has(provider, key),
+    set: (_shell, key, value) => Reflect.set(provider, key, value, provider),
+    preventExtensions: () => false,
+    defineProperty: () => false,
+    setPrototypeOf: () => false,
+  });
+  registry.add(facade);
+  return facade;
+}
 
-      if (prop === "request" && typeof rawVal === "function") {
-        const wrappedRequest = async function (payload?: {
-          method?: string;
-          params?: Record<string, unknown>;
-        }) {
-          const rpcMethod = payload?.method;
-          if (
-            rpcMethod &&
-            INTERCEPTED_LEGACY_METHOD_SET.has(rpcMethod as LegacySignMethod)
-          ) {
-            const decision = await hooks.interceptRequest(
-              buildRpcRequestInterceptInput(
-                walletName,
-                rpcMethod as LegacySignMethod,
-                payload?.params
-              )
-            );
-            if (!decision.allow) {
-              throw createUserRejectedError(decision.reason);
-            }
-          }
-          return (rawVal as (p?: unknown) => Promise<unknown>).call(
-            provider,
-            payload
-          );
-        };
-        cachedWrappers.set(prop, wrappedRequest);
-        return wrappedRequest;
-      }
-
-      if (typeof rawVal === "function") {
-        const bound = (rawVal as (...a: unknown[]) => unknown).bind(provider);
-        cachedWrappers.set(prop, bound);
-        return bound;
-      }
-
-      return rawVal;
-    },
-    set(_target, prop, value) {
-      return Reflect.set(provider, prop, value, provider);
-    },
-    has(_target, prop) {
-      return Reflect.has(provider, prop);
-    },
-    ownKeys() {
-      return Reflect.ownKeys(provider);
-    },
-    getOwnPropertyDescriptor(_target, prop) {
-      const desc = Reflect.getOwnPropertyDescriptor(provider, prop);
-      return desc ? { ...desc, configurable: true } : undefined;
-    },
-    getPrototypeOf() {
-      return Reflect.getPrototypeOf(provider);
-    },
+export function createFrozenProviderProxy<T extends object>(provider: T, walletName: string, hooks: InterceptorHooks): T {
+  return createProviderFacade(provider, legacyProviders, (key, method) => {
+    if (key === "request") return makeRpcRequest(provider, method, walletName, hooks, "solana");
+    if (INTERCEPTED_LEGACY_METHOD_SET.has(key as LegacySignMethod)) {
+      return makeDirectSolanaMethod(provider, method, walletName, key as LegacySignMethod, hooks);
+    }
+    return method.bind(provider);
   });
 }
 
@@ -616,7 +713,7 @@ export function wrapWalletStandardWallet(
     [SOLSHIELD_WRAPPED_SYMBOL]?: boolean;
   };
 
-  if (walletObj[SOLSHIELD_WRAPPED_SYMBOL]) {
+  if (standardWallets.has(walletObj)) {
     return { status: "ALREADY_WRAPPED", wrappedMethods: [], frozenMethods: [] };
   }
 
@@ -672,62 +769,65 @@ export function wrapWalletStandardWallet(
     const origFn = featureObj[item.fnKey];
     if (typeof origFn !== "function") continue;
 
-    const wrappedFn = async function (this: unknown, ...inputs: unknown[]) {
+    const wrappedFn = async function (this: unknown, ...originalInputs: unknown[]) {
+      if ((item.kind === "signMessage" || item.kind === "signIn") && originalInputs.length > 1) {
+        throw createUserRejectedError("Request one message or sign-in at a time so each input can be reviewed.");
+      }
+      // Wallet Standard requires the original wallet-supplied account reference.
+      // All caller-owned request data, including bytes and options, is copied.
+      const inputs = item.kind === "connect" ? originalInputs : originalInputs.map(input => {
+        if (input === undefined) return undefined;
+        if (!input || typeof input !== "object") throw createUserRejectedError("Invalid wallet input.");
+        const { account, ...fields } = input as Record<string, unknown>;
+        const snapshot = cloneWalletData(fields);
+        rejectSharedMemory(snapshot, new WeakSet());
+        return account === undefined ? snapshot : { ...snapshot, account };
+      });
       const invokeCtx = this && this !== globalThis ? this : featureObj;
-      let requestPayload: Parameters<InterceptorHooks["interceptRequest"]>[0];
+      function readRequest(): Parameters<InterceptorHooks["interceptRequest"]>[0] {
+        let requestPayload: Parameters<InterceptorHooks["interceptRequest"]>[0];
 
-      if (
-        item.kind === "signTransaction" ||
-        item.kind === "signAndSendTransaction" ||
-        item.kind === "signAllTransactions"
-      ) {
-        const serializedTxs = inputs
-          .map((inp) =>
-            inp && typeof inp === "object"
-              ? serializeTransactionLike((inp as { transaction?: unknown }).transaction)
-              : null
-          )
-          .filter((b): b is string => typeof b === "string");
+        if (
+          item.kind === "signTransaction" ||
+          item.kind === "signAndSendTransaction" ||
+          item.kind === "signAllTransactions"
+        ) {
+          const serializedTxs = serializeCompleteBatch(inputs.map(
+            (input) => (input as { transaction?: unknown } | undefined)?.transaction
+          ));
 
-        const methodToReport: ExtensionRequestKind =
-          item.kind === "signTransaction" && serializedTxs.length > 1
-            ? "signAllTransactions"
-            : item.kind;
+          const methodToReport: ExtensionRequestKind =
+            item.kind === "signTransaction" && serializedTxs.length > 1
+              ? "signAllTransactions"
+              : item.kind;
 
-        requestPayload = {
-          walletName,
-          walletMethod: methodToReport,
-          base64Transactions: serializedTxs,
-        };
-      } else if (item.kind === "signMessage") {
-        const firstMsg = (inputs[0] as { message?: unknown } | undefined)?.message;
-        const msgBytes =
-          firstMsg instanceof Uint8Array
-            ? firstMsg
-            : new Uint8Array(0);
-        requestPayload = {
-          walletName,
-          walletMethod: "signMessage",
-          signMessageBytesBase64: uint8ArrayToBase64(msgBytes),
-          signMessagePreviewText: decodeUtf8Preview(msgBytes),
-        };
-      } else if (item.kind === "signIn") {
-        requestPayload = {
-          walletName,
-          walletMethod: "signIn",
-          signInInput: extractSignInInput(inputs[0]),
-        };
-      } else {
-        requestPayload = {
-          walletName,
-          walletMethod: "connect",
-        };
+          requestPayload = {
+            walletName,
+            walletMethod: methodToReport,
+            base64Transactions: serializedTxs,
+          };
+        } else if (item.kind === "signMessage") {
+          requestPayload = messageInput(walletName, (inputs[0] as { message?: unknown } | undefined)?.message);
+        } else if (item.kind === "signIn") {
+          requestPayload = {
+            walletName,
+            walletMethod: "signIn",
+            signInInput: extractSignInInput(inputs[0]),
+          };
+        } else {
+          requestPayload = {
+            walletName,
+            walletMethod: "connect",
+          };
+        }
+
+        return requestPayload;
       }
 
-      const decision = await hooks.interceptRequest(requestPayload);
-      if (!decision.allow) {
-        throw createUserRejectedError(decision.reason);
-      }
+      await approveBoundRequest(hooks, readRequest, () => JSON.stringify(inputs.map((input) => {
+        const context = input as { account?: { address?: string }; chain?: string } | null;
+        return [context?.account?.address, context?.chain];
+      })));
 
       return (origFn as (...args: unknown[]) => Promise<unknown>).apply(
         invokeCtx,
@@ -743,7 +843,7 @@ export function wrapWalletStandardWallet(
   }
 
   if (wrappedMethods.length > 0 && frozenMethods.length === 0) {
-    tryMarkWrapped(walletObj);
+    tryMarkWrapped(walletObj, standardWallets);
   }
 
   if (frozenMethods.length > 0) {
@@ -885,7 +985,7 @@ export function wrapEthereumProvider(
   }
 
   const target = provider as Record<string, unknown>;
-  if ((target as Record<symbol, unknown>)[SOLSHIELD_WRAPPED_SYMBOL]) {
+  if (evmProviders.has(target)) {
     return { status: "ALREADY_WRAPPED", wrappedMethods: [], frozenMethods: [] };
   }
 
@@ -894,34 +994,7 @@ export function wrapEthereumProvider(
 
   const origRequest = target.request;
   if (typeof origRequest === "function") {
-    const wrappedRequest = async function (
-      this: unknown,
-      payload?: { method?: string; params?: unknown }
-    ) {
-      const invokeCtx = this && this !== globalThis ? this : target;
-      const rpcMethod = payload?.method;
-      if (
-        typeof rpcMethod === "string" &&
-        INTERCEPTED_EVM_METHOD_SET.has(rpcMethod as EvmInterceptMethod)
-      ) {
-        const decision = await hooks.interceptRequest(
-          buildEvmRpcInterceptInput(
-            walletName,
-            rpcMethod as EvmInterceptMethod,
-            payload?.params,
-            target.chainId
-          )
-        );
-        if (!decision.allow) {
-          throw createUserRejectedError(decision.reason);
-        }
-      }
-      return (origRequest as (p?: unknown) => Promise<unknown>).call(
-        invokeCtx,
-        payload
-      );
-    };
-
+    const wrappedRequest = makeRpcRequest(target, origRequest, walletName, hooks, "evm");
     if (assignMethod(target, "request", wrappedRequest)) {
       wrappedMethods.push("request");
     } else {
@@ -931,46 +1004,7 @@ export function wrapEthereumProvider(
 
   const origSendAsync = target.sendAsync;
   if (typeof origSendAsync === "function") {
-    const wrappedSendAsync = function (
-      this: unknown,
-      payload: { method?: string; params?: unknown },
-      cb: (err: unknown, res?: unknown) => void
-    ) {
-      const invokeCtx = this && this !== globalThis ? this : target;
-      const rpcMethod = payload?.method;
-      if (
-        typeof rpcMethod === "string" &&
-        INTERCEPTED_EVM_METHOD_SET.has(rpcMethod as EvmInterceptMethod)
-      ) {
-        void hooks
-          .interceptRequest(
-            buildEvmRpcInterceptInput(
-              walletName,
-              rpcMethod as EvmInterceptMethod,
-              payload?.params,
-              target.chainId
-            )
-          )
-          .then((decision) => {
-            if (!decision.allow) {
-              cb(createUserRejectedError(decision.reason));
-              return;
-            }
-            (origSendAsync as (p: unknown, c: unknown) => void).call(
-              invokeCtx,
-              payload,
-              cb
-            );
-          })
-          .catch((err) => cb(err));
-        return;
-      }
-      (origSendAsync as (p: unknown, c: unknown) => void).call(
-        invokeCtx,
-        payload,
-        cb
-      );
-    };
+    const wrappedSendAsync = makeSendAsync(target, origSendAsync, walletName, hooks);
     if (assignMethod(target, "sendAsync", wrappedSendAsync)) {
       wrappedMethods.push("sendAsync");
     } else {
@@ -978,11 +1012,17 @@ export function wrapEthereumProvider(
     }
   }
 
+  const origSend = target.send;
+  if (typeof origSend === "function") {
+    if (assignMethod(target, "send", makeEvmSend(target, origSend, walletName, hooks))) wrappedMethods.push("send");
+    else frozenMethods.push("send");
+  }
+
   if (frozenMethods.length > 0 && wrappedMethods.length === 0) {
     return { status: "LIMITED_FROZEN", wrappedMethods, frozenMethods };
   }
   if (wrappedMethods.length > 0) {
-    tryMarkWrapped(target);
+    tryMarkWrapped(target, evmProviders);
   }
   if (wrappedMethods.length === 0) {
     return { status: "NOT_PRESENT", wrappedMethods, frozenMethods };
@@ -1002,70 +1042,10 @@ export function createFrozenEthereumProxy<T extends object>(
   walletName: string,
   hooks: InterceptorHooks
 ): T {
-  const cachedWrappers = new Map<string | symbol, unknown>();
-  const proxyShell = {} as T;
-
-  return new Proxy(proxyShell, {
-    get(_target, prop) {
-      if (prop === SOLSHIELD_WRAPPED_SYMBOL) return true;
-      if (cachedWrappers.has(prop)) return cachedWrappers.get(prop);
-
-      const rawVal = Reflect.get(provider, prop, provider);
-
-      if (prop === "request" && typeof rawVal === "function") {
-        const wrappedRequest = async function (payload?: {
-          method?: string;
-          params?: unknown;
-        }) {
-          const rpcMethod = payload?.method;
-          if (
-            typeof rpcMethod === "string" &&
-            INTERCEPTED_EVM_METHOD_SET.has(rpcMethod as EvmInterceptMethod)
-          ) {
-            const chainHint = Reflect.get(provider, "chainId", provider);
-            const decision = await hooks.interceptRequest(
-              buildEvmRpcInterceptInput(
-                walletName,
-                rpcMethod as EvmInterceptMethod,
-                payload?.params,
-                chainHint
-              )
-            );
-            if (!decision.allow) {
-              throw createUserRejectedError(decision.reason);
-            }
-          }
-          return (rawVal as (p?: unknown) => Promise<unknown>).call(
-            provider,
-            payload
-          );
-        };
-        cachedWrappers.set(prop, wrappedRequest);
-        return wrappedRequest;
-      }
-
-      if (typeof rawVal === "function") {
-        const bound = (rawVal as (...a: unknown[]) => unknown).bind(provider);
-        cachedWrappers.set(prop, bound);
-        return bound;
-      }
-      return rawVal;
-    },
-    set(_target, prop, value) {
-      return Reflect.set(provider, prop, value, provider);
-    },
-    has(_target, prop) {
-      return Reflect.has(provider, prop);
-    },
-    ownKeys() {
-      return Reflect.ownKeys(provider);
-    },
-    getOwnPropertyDescriptor(_target, prop) {
-      const desc = Reflect.getOwnPropertyDescriptor(provider, prop);
-      return desc ? { ...desc, configurable: true } : undefined;
-    },
-    getPrototypeOf() {
-      return Reflect.getPrototypeOf(provider);
-    },
+  return createProviderFacade(provider, evmProviders, (key, method) => {
+    if (key === "request") return makeRpcRequest(provider, method, walletName, hooks, "evm");
+    if (key === "send") return makeEvmSend(provider, method, walletName, hooks);
+    if (key === "sendAsync") return makeSendAsync(provider, method, walletName, hooks);
+    return method.bind(provider);
   });
 }

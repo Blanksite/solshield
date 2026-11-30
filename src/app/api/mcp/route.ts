@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
+import { JsonBodyTooLargeError, readBoundedJsonObject } from "../../../lib/bounded-json";
 import {
   evaluateAgentPreTradeGuard,
   inspectPromptInjection,
 } from "../../../lib/agent-firewall";
-import { buildGuardErrorResponse, guardApiRoute } from "../../../lib/api-guard";
+import { buildGuardErrorResponse, guardApiRoute, type McpNetworkTool } from "../../../lib/api-guard";
 import { corsJson, corsOptionsResponse } from "../../../lib/cors";
 import { evaluateDomainSafety } from "../../../lib/domain-guard";
 import { auditEvmWalletApprovals } from "../../../lib/evm-detox";
@@ -389,20 +390,29 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   let payload: JsonRpcRequest;
   try {
-    payload = (await req.json()) as JsonRpcRequest;
-  } catch {
+    payload = (await readBoundedJsonObject(req, 64 * 1024)) as JsonRpcRequest;
+  } catch (error) {
+    const tooLarge = error instanceof JsonBodyTooLargeError;
     return corsJson(
-      jsonRpcErr(null, -32700, "Parse error: expected valid JSON-RPC 2.0 body."),
-      { status: 400, req, policy: "actions" }
+      jsonRpcErr(null, -32700, tooLarge ? "Request body exceeds 64 KiB." : "Expected a JSON-RPC object."),
+      { status: tooLarge ? 413 : 400, req, policy: "actions" }
     );
   }
 
   const method = typeof payload.method === "string" ? payload.method : "";
-  const isToolCall = method === "tools/call";
+  const toolName = typeof payload.params?.name === "string" ? payload.params.name : "";
+  const networkTools = new Map<string, McpNetworkTool>([
+    ["solshield_guard_trade", "guard-trade"],
+    ["solshield_check_token_security", "token-security"],
+    ["solshield_audit_wallet_approvals", "wallet-approvals"],
+    ["solshield_check_wallet_activity", "wallet-activity"],
+  ]);
+  const networkTool = method === "tools/call" ? networkTools.get(toolName) : undefined;
 
   const guard = await guardApiRoute(req, {
     profile: "mcp-agent",
-    kind: isToolCall ? "fresh" : "read",
+    kind: networkTool ? "fresh" : "read",
+    mcpNetworkTool: networkTool,
   });
   if (!guard.ok) return buildGuardErrorResponse(guard);
 
@@ -480,7 +490,7 @@ export async function POST(req: NextRequest) {
                   "bsc",
                 ],
                 recommendedRule:
-                  "Abort trade whenever solshield_guard_trade returns decision === 'BLOCK' or promptFirewall.verdict === 'INJECTION_BLOCKED'.",
+                  "Abort on BLOCK or INJECTION_BLOCKED. Pause for review on WARN or if a required check is unavailable.",
               },
               null,
               2
@@ -493,7 +503,6 @@ export async function POST(req: NextRequest) {
   }
 
   if (method === "tools/call") {
-    const toolName = String(payload.params?.name || "");
     const rawArgs =
       payload.params?.arguments && typeof payload.params.arguments === "object"
         ? (payload.params.arguments as Record<string, unknown>)

@@ -1,0 +1,14 @@
+.box { margin: 14px 0; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.control {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 8px 13px; border: 1px solid #586b95; border-radius: 9px;
+  background: #1b2540; color: #e1e8ff; font-size: .87rem; font-weight: 650;
+}
+.control:hover { background: #29385b; }
+.control:disabled { opacity: .65; }
+.note, .feedback { color: #b3c0da; font-size: .82rem; line-height: 1.55; }
+.feedback:not(:empty) { margin: 6px 0; }
+.link { width: min(100%, 42rem); min-height: 40px; padding: 6px 10px; border: 1px solid #526384; border-radius: 6px; background: #101725; color: #e2e8fc; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: no-preference) { .spin { animation: spin 1s linear infinite; } }

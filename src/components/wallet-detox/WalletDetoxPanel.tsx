@@ -120,14 +120,16 @@ function formatAmount(val: number | null | undefined): string {
 
 interface WalletDetoxPanelProps {
   initialAddress?: string;
+  initialEvmNetwork?: EvmChainKey;
 }
 
 export default function WalletDetoxPanel({
   initialAddress = "",
+  initialEvmNetwork,
 }: WalletDetoxPanelProps) {
   const [addressInput, setAddressInput] = useState<string>(initialAddress);
   const [networkTarget, setNetworkTarget] = useState<NetworkTargetOption>(
-    initialAddress.trim().startsWith("0x") ? "evm:robinhood" : "sol:mainnet"
+    initialAddress.trim().startsWith("0x") ? `evm:${initialEvmNetwork ?? "robinhood"}` : "sol:mainnet"
   );
   const [extraEvmToken, setExtraEvmToken] = useState<string>("");
   const [veniceApiKey, setVeniceApiKey] = useState<string>("");
@@ -439,11 +441,32 @@ export default function WalletDetoxPanel({
                   },
                 ],
               });
+              await evm.request({
+                method: "wallet_switchEthereumChain",
+                params: [{ chainId: artifact.chainIdHex }],
+              });
+            } else {
+              throw switchErr;
             }
           }
 
           let lastHash: string | null = null;
           for (const txSpec of artifact.transactions) {
+            const [activeChain, accounts] = await Promise.all([
+              evm.request({ method: "eth_chainId" }),
+              evm.request({ method: "eth_accounts" }),
+            ]);
+            if (typeof activeChain !== "string" ||
+                !/^0x[0-9a-f]+$/i.test(activeChain) ||
+                BigInt(activeChain) !== BigInt(txSpec.chainIdHex) ||
+                BigInt(activeChain) !== BigInt(report.chainId)) {
+              throw new Error("Switch to the audited network before revoking.");
+            }
+            if (!Array.isArray(accounts) ||
+                typeof accounts[0] !== "string" ||
+                accounts[0].toLowerCase() !== report.walletAddress.toLowerCase()) {
+              throw new Error("Select the audited wallet before revoking.");
+            }
             const hash = (await evm.request({
               method: "eth_sendTransaction",
               params: [

@@ -9,6 +9,7 @@ import {
   runGuardedCachedOperation,
   tryAcquireBrowserConcurrencySlot,
   tryConsumeDailyServerBudget,
+  tryConsumeDailyBuildCheckWorkBudget,
   tryConsumeDailyServerBudgetAsync,
 } from "../src/lib/api-guard";
 import { buildCorsHeaders, isExtensionOrigin } from "../src/lib/cors";
@@ -20,7 +21,8 @@ import {
   verifyGuardToken,
 } from "../src/lib/guard-token";
 import { parseBuildCheckInput } from "../src/lib/buildcheck/input-parser";
-import { buildBuildCheckCacheKeys } from "../src/lib/buildcheck/orchestrator";
+import { buildBuildCheckCacheKeys, BuildCheckReuseExpiredError, runBuildCheckInvestigation } from "../src/lib/buildcheck/orchestrator";
+import { JsonBodyTooLargeError, readBoundedJsonObject } from "../src/lib/bounded-json";
 import {
   clearScanCache,
   getCachedEntry,
@@ -41,6 +43,10 @@ describe("SolShield API Guard & Anti-Abuse Protections", () => {
     );
     delete process.env.SOLSHIELD_DISABLE_DISK_CACHE;
     delete process.env.SOLSHIELD_REQUIRE_API_KEY;
+    process.env.SOLSHIELD_ALLOWED_EXTENSION_IDS = "abcdefghijklmnopabcdefghijklmnop";
+    process.env.SOLSHIELD_TRUSTED_CLIENT_IP_HEADER = "x-forwarded-for";
+    process.env.RAILWAY_PUBLIC_DOMAIN = "solshield-web-production.up.railway.app";
+    delete process.env.VERCEL;
     delete process.env.SOLSHIELD_DAILY_SERVER_SCANS;
     delete process.env.BUILDCHECK_MAX_CONCURRENT_BROWSERS;
     resetApiGuardState();
@@ -51,6 +57,31 @@ describe("SolShield API Guard & Anti-Abuse Protections", () => {
     process.env = { ...prevEnv };
     resetApiGuardState();
     await clearScanCache();
+  });
+
+  it("meters BuildCheck work separately from BYOK inference", async () => {
+    delete process.env.KV_REST_API_URL;
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    process.env.BUILDCHECK_DAILY_WORK_LIMIT = "1";
+    expect(tryConsumeDailyServerBudget("byok")).toBe(true);
+    expect(await tryConsumeDailyBuildCheckWorkBudget()).toBe(true);
+    expect(await tryConsumeDailyBuildCheckWorkBudget()).toBe(false);
+  });
+
+  it("requires fresh admission when a shared BuildCheck scan is gone", async () => {
+    await expect(runBuildCheckInvestigation(TEST_MINT, {
+      enableBrowser: false,
+      requireReuse: true,
+    })).rejects.toBeInstanceOf(BuildCheckReuseExpiredError);
+  });
+
+  it("accepts JSON objects within the request byte limit", async () => {
+    const request = (body: string) => new Request("https://sol-shield.xyz/api/mcp", {
+      method: "POST", body,
+    });
+    await expect(readBoundedJsonObject(request('{"ok":true}'), 32)).resolves.toEqual({ ok: true });
+    await expect(readBoundedJsonObject(request('{"ok":true}'), 8)).rejects.toBeInstanceOf(JsonBodyTooLargeError);
+    await expect(readBoundedJsonObject(request("null"), 32)).rejects.toThrow("Expected a JSON object.");
   });
 
   it("signs, verifies, and expires HMAC web session cookies cleanly", async () => {
@@ -285,6 +316,9 @@ describe("SolShield Shared Scan Cache & Singleflight Deduplication", () => {
       os.tmpdir(),
       "solshield-vitest-cache-2"
     );
+    process.env.RAILWAY_PUBLIC_DOMAIN = "solshield-web-production.up.railway.app";
+    process.env.SOLSHIELD_TRUSTED_CLIENT_IP_HEADER = "x-forwarded-for";
+    delete process.env.VERCEL;
     delete process.env.SOLSHIELD_DISABLE_DISK_CACHE;
     resetApiGuardState();
     await clearScanCache();
@@ -309,6 +343,13 @@ describe("SolShield Shared Scan Cache & Singleflight Deduplication", () => {
     expect(dexKeys.primaryKey).toBe(`mint:${TEST_MINT}:b1`);
     expect(pumpKeys.primaryKey).toBe(`mint:${TEST_MINT}:b0`);
     expect(pumpKeys.fallbackKeys).toContain(`mint:${TEST_MINT}:b1`);
+  });
+
+  it("keeps distinct URL paths and ports in website cache keys", () => {
+    const keyFor = (input: string) => buildBuildCheckCacheKeys(parseBuildCheckInput(input), true).primaryKey;
+    expect(keyFor("https://example.com/Docs")).not.toBe(keyFor("https://example.com/docs"));
+    expect(keyFor("https://example.com/docs")).not.toBe(keyFor("https://example.com:8443/docs"));
+    expect(keyFor("https://EXAMPLE.com/docs")).toBe(keyFor("https://example.com/docs"));
   });
 
   it("reuses stored scan across callers without re-running compute and persists across memory clear", async () => {
@@ -402,6 +443,23 @@ describe("SolShield Shared Scan Cache & Singleflight Deduplication", () => {
     const diskHit = await getCachedEntry<{ saved: number }>("disk-test", "sample-key");
     expect(diskHit?.value.saved).toBe(42);
     expect(getScanCacheStats().diskHits).toBeGreaterThanOrEqual(1);
+  });
+
+  it("runs uncached scans independently without replacing a shared cached result", async () => {
+    const namespace = "cache-isolation-test";
+    const cacheKey = "shared-result";
+    const req = new Request("https://sol-shield.xyz/api/scan-token", {
+      headers: { "x-solshield-api-key": "test-super-secret-token-value-12345" },
+    });
+    await setCachedEntry(namespace, cacheKey, "shared", 60_000);
+    const options = { profile: "extension-hybrid" as const, namespace, cacheKey: null, ttlMs: 60_000 };
+    const results = await Promise.all([
+      runGuardedCachedOperation(req, options, async () => "first private result"),
+      runGuardedCachedOperation(req, options, async () => "second private result"),
+    ]);
+    expect(results[0]).toMatchObject({ ok: true, cached: false, value: "first private result" });
+    expect(results[1]).toMatchObject({ ok: true, cached: false, value: "second private result" });
+    expect(await getCachedEntry(namespace, cacheKey)).toMatchObject({ value: "shared" });
   });
 
   it("skips cache persistence when resolveTtlMs returns <= 0 so transient fallbacks never poison cache", async () => {

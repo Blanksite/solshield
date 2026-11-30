@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import AgentFirewallPanel from "@/components/agent-firewall/AgentFirewallPanel";
 
 export const metadata: Metadata = {
-  title: "SolShield MCP & AI Agent Firewall | Pre-Sign Security Bodyguard",
+  title: "SolShield MCP | Pre-Sign Security for AI Trading Agents",
   description:
-    "Connect autonomous AI trading agents to SolShield MCP to verify multi-chain contracts, block honeypots, and sanitize prompt-injected token metadata before signing.",
+    "Inspect contracts, dApp domains, and untrusted metadata before an AI trading agent signs. Try the live simulator and explore six read-only MCP tools.",
 };
 
 export default function AgentFirewallPage() {

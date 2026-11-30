@@ -77,9 +77,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { report?: unknown } = {};
+  let body: { report?: unknown; coverScreenshotBase64?: unknown } = {};
   try {
-    body = (await req.json()) as { report?: unknown };
+    body = (await req.json()) as { report?: unknown; coverScreenshotBase64?: unknown };
   } catch {
     return corsJson(
       { ok: false, error: "Invalid JSON body." },
@@ -94,13 +94,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const saved = await saveBuildCheckReportPermalink(body.report);
+  const coverBase64 =
+    typeof body.coverScreenshotBase64 === "string" &&
+    body.coverScreenshotBase64.length > 32 &&
+    body.coverScreenshotBase64.length <= 420_000
+      ? body.coverScreenshotBase64
+      : undefined;
+
+  const saved = await saveBuildCheckReportPermalink(body.report, coverBase64);
   return corsJson(
     {
       ok: true,
       id: saved.id,
       storedInRedis: saved.storedInRedis,
+      archived: saved.archived,
       path: `/buildcheck?report=${encodeURIComponent(saved.id)}`,
+      seoPath: saved.seoPath,
     },
     { status: 201, req, policy: "web", headers: guarded.rateHeaders }
   );

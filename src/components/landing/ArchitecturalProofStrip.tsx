@@ -1,8 +1,19 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
-import { Download, Shield } from "lucide-react";
+import {
+  ArrowUpRight,
+  Download,
+  FileArchive,
+  Globe2,
+  Layers,
+  LockKeyhole,
+  Puzzle,
+  Settings2,
+  ShieldCheck,
+  Terminal,
+} from "lucide-react";
+import styles from "./SecuritySuite.module.css";
 
 export interface ArchitecturalProofStripProps {
   lang: "en" | "id";
@@ -13,166 +24,97 @@ export default function ArchitecturalProofStrip({
   lang,
   darkMode,
 }: ArchitecturalProofStripProps) {
-  const mutedText = darkMode ? "text-[#8E98AD]" : "text-[#575653]";
+  const en = lang === "en";
 
   return (
     <section
       id="browser-guard"
-      aria-label="Protocol Proof Metrics and Browser Guard"
-      className={`w-full border-t transition-colors ${
-        darkMode
-          ? "bg-[#06080E] border-white/10 text-[#F4F6FA]"
-          : "bg-[#FAF9F6] border-black/10 text-[#141413]"
-      }`}
+      aria-labelledby="browser-guard-heading"
+      className={styles.proof + " " + (darkMode ? styles.dark : styles.light)}
     >
-      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 xl:px-12 py-12 sm:py-16 space-y-8">
-        {/* Sculptural 4-Column Metric Strip */}
-        <div
-          className={`grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x rounded-2xl border ${
-            darkMode
-              ? "bg-[#0A0D16] border-white/10 divide-white/10"
-              : "bg-white border-black/10 divide-black/10"
-          }`}
-        >
-          <div className="p-6">
-            <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.035em] leading-none">
-              8 Chains
-            </div>
-            <div className={`text-[12.5px] font-mono mt-2 ${mutedText}`}>
-              Solana + 7 EVM Networks
-            </div>
+      <div className="mx-auto max-w-[1440px] space-y-6 px-5 py-12 sm:px-8 sm:py-16 xl:px-12">
+        <div className={styles.proofGrid}>
+          <div className={styles.proofMetric}>
+            <Layers aria-hidden="true" size={20} />
+            <strong>{en ? "8 chains" : "8 chain"}</strong>
+            <span>{en ? "Solana and 7 EVM networks" : "Solana dan 7 jaringan EVM"}</span>
           </div>
-
-          <div className="p-6">
-            <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.035em] leading-none">
-              &lt;400ms
-            </div>
-            <div className={`text-[12.5px] font-mono mt-2 ${mutedText}`}>
-              Pre-Sign Guard Latency
-            </div>
+          <div className={styles.proofMetric}>
+            <Terminal aria-hidden="true" size={20} />
+            <strong>Read-only MCP</strong>
+            <span>{en ? "Pre-sign checks for AI agents" : "Pemeriksaan pra-sign untuk AI agent"}</span>
           </div>
-
-          <div className="p-6">
-            <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.035em] leading-none">
-              0 Bytes
-            </div>
-            <div className={`text-[12.5px] font-mono mt-2 ${mutedText}`}>
-              Venice AI Zero-Retention
-            </div>
+          <div className={styles.proofMetric}>
+            <LockKeyhole aria-hidden="true" size={20} />
+            <strong>Zero retention</strong>
+            <span>{en ? "Inference via Venice AI" : "Inference lewat Venice AI"}</span>
           </div>
-
-          <div className="p-6">
-            <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.035em] leading-none">
-              4 Channels
-            </div>
-            <div
-              className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-mono mt-2 ${mutedText}`}
-            >
-              <Link href="/buildcheck" className="hover:text-[#2934FF] transition-colors">
-                Web
-              </Link>
-              <span className="opacity-35">·</span>
-              <a
-                href="https://x.com/usesolshield"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-[#2934FF] transition-colors"
-              >
-                X Bot
-              </a>
-              <span className="opacity-35">·</span>
-              <a
-                href="https://t.me/UseSolShieldBot"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-[#2934FF] transition-colors"
-              >
-                Telegram
-              </a>
-              <span className="opacity-35">·</span>
-              <Link href="/agent-firewall" className="hover:text-[#2934FF] transition-colors">
-                MCP
-              </Link>
-            </div>
+          <div className={styles.proofMetric}>
+            <Globe2 aria-hidden="true" size={20} />
+            <strong>{en ? "4 channels" : "4 kanal"}</strong>
+            <nav aria-label={en ? "Use SolShield" : "Buka SolShield"} className={styles.channelLinks}>
+              <Link href="/buildcheck">Web</Link>
+              <a href="https://x.com/usesolshield" target="_blank" rel="noreferrer">X</a>
+              <a href="https://t.me/UseSolShieldBot" target="_blank" rel="noreferrer">Telegram</a>
+              <Link href="/agent-firewall">MCP</Link>
+            </nav>
           </div>
         </div>
 
-        {/* Machined-Glass Chrome MV3 Browser Guard Banner */}
-        <div
-          className={`relative rounded-2xl border p-6 sm:p-7 overflow-hidden flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 ${
-            darkMode
-              ? "bg-[#0B0E17] border-white/15"
-              : "bg-white border-black/15"
-          }`}
-        >
-          {darkMode && (
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#2934FF]/60 to-transparent" />
-          )}
-
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-[11.5px] font-mono uppercase tracking-[0.1em] text-[#2934FF] font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>
-                {lang === "en"
-                  ? "CHROME MV3 EXTENSION BETA · v0.3.0"
-                  : "EKSTENSI CHROME MV3 BETA · v0.3.0"}
-              </span>
+        <div className={styles.browserCard}>
+          <div className="min-w-0">
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <span className={styles.featureIcon}><ShieldCheck aria-hidden="true" size={24} /></span>
+              <span className={styles.eyebrow}>Chrome MV3 · Beta v0.3.2</span>
             </div>
-            <h3 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.03em] leading-tight">
-              {lang === "en"
-                ? "SolShield Browser Guard — Pre-Sign Firewall Before Phantom Pops Up."
-                : "SolShield Browser Guard — Firewall Pra-Sign Sebelum Popup Phantom."}
-            </h3>
-            <p className={`text-[14px] leading-relaxed ${mutedText}`}>
-              {lang === "en"
-                ? "Intercepts Legacy & Wallet Standard sign requests via isolated MessageChannel + Shadow DOM modal with zero transaction mutation."
-                : "Mencegat permintaan sign Legacy & Wallet Standard lewat MessageChannel terisolasi + Shadow DOM tanpa mengubah objek transaksi."}
+            <h2 id="browser-guard-heading" className={styles.browserTitle}>SolShield Browser Guard</h2>
+            <p className={styles.cardDescription}>
+              {en
+                ? "Review supported Solana and EVM requests, then confirm the details in your wallet."
+                : "Tinjau permintaan Solana dan EVM yang didukung, lalu periksa detailnya di wallet kamu."}
             </p>
-            <div className="pt-1 flex flex-wrap gap-2 text-[11.5px] font-mono">
-              {[
-                "1. Unzip package",
-                "2. chrome://extensions → Developer mode",
-                "3. Load unpacked dist/",
-              ].map((step) => (
-                <span
-                  key={step}
-                  className={`px-2.5 py-1 rounded-lg border ${
-                    darkMode
-                      ? "border-white/10 bg-white/[0.03] text-[#A8B0BC]"
-                      : "border-black/10 bg-black/[0.03] text-[#47474F]"
-                  }`}
-                >
-                  {step}
-                </span>
-              ))}
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <a
+                href="/downloads/solshield-browser-guard-v0.3.2.zip"
+                download
+                className={styles.primaryAction}
+              >
+                <Download aria-hidden="true" size={17} />
+                {en ? "Download extension (.zip)" : "Unduh ekstensi (.zip)"}
+              </a>
+              <Link href="/demos/browser-guard/index.html" className={styles.secondaryAction}>
+                {en ? "Try the signing demo" : "Coba demo tanda tangan"}
+                <ArrowUpRight aria-hidden="true" size={15} />
+              </Link>
+              <Link href="/privacy" className={styles.secondaryAction}>
+                {en ? "Privacy policy" : "Kebijakan privasi"}
+                <ArrowUpRight aria-hidden="true" size={15} />
+              </Link>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <a
-              href="/downloads/solshield-browser-guard-v0.3.0.zip"
-              download
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#2934FF] hover:bg-[#1E27E6] text-white text-[13px] font-semibold tracking-[-0.01em] transition-colors shadow-[0_8px_24px_rgba(41,52,255,0.3)] whitespace-nowrap"
-            >
-              <Download className="w-4 h-4 shrink-0" />
-              <span>
-                {lang === "en"
-                  ? "Download Chrome MV3 (.ZIP)"
-                  : "Unduh Ekstensi MV3 (.ZIP)"}
-              </span>
-            </a>
-
-            <Link
-              href="/privacy"
-              className={`inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border text-[13px] font-medium transition-colors whitespace-nowrap ${
-                darkMode
-                  ? "border-white/15 hover:border-[#2934FF] text-[#E4E7EE]"
-                  : "border-black/15 hover:border-[#2934FF] text-[#141413]"
-              }`}
-            >
-              <Shield className="w-4 h-4 text-[#2934FF] shrink-0" />
-              <span>{lang === "en" ? "Privacy Policy" : "Kebijakan Privasi"}</span>
-            </Link>
+          <div className={styles.installPanel}>
+            <h3 className={styles.previewTitle}>{en ? "Install on Chrome" : "Pasang di Chrome"}</h3>
+            <ol className={styles.installSteps}>
+              <li>
+                <FileArchive aria-hidden="true" size={18} />
+                <span>{en ? "Extract the downloaded ZIP" : "Ekstrak file ZIP yang diunduh"}</span>
+              </li>
+              <li>
+                <Settings2 aria-hidden="true" size={18} />
+                <span>
+                  <code>chrome://extensions</code>
+                  <small>{en ? "Enable Developer mode" : "Aktifkan Developer mode"}</small>
+                </span>
+              </li>
+              <li>
+                <Puzzle aria-hidden="true" size={18} />
+                <span>
+                  {en ? "Select Load unpacked" : "Pilih Load unpacked"}
+                  <small>{en ? "Choose the extracted dist/ folder" : "Pilih folder dist/ yang sudah diekstrak"}</small>
+                </span>
+              </li>
+            </ol>
           </div>
         </div>
       </div>

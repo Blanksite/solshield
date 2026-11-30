@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET as mcpGet, POST as mcpPost } from "../src/app/api/mcp/route";
 import {
@@ -15,6 +15,7 @@ import {
   deriveWatchdogStatus,
   detectProjectMutations,
   normalizeGithubRepoSlug,
+  probeProjectWatchdogSnapshot,
   type ProjectWatchSnapshot,
 } from "../src/lib/project-watchdog";
 import { resolveTelegramMessageAction } from "../worker/tg-client";
@@ -415,6 +416,23 @@ describe("Pillar #3: 1-Click Rug Autopsy Generator", () => {
 });
 
 describe("Pillar #1: Continuous Proof-of-Ship Watchdog & TG Commands", () => {
+  it("requests public GitHub metadata without forwarding the operator token", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ stargazers_count: 3 }));
+    vi.stubEnv("GITHUB_TOKEN", "test-operator-token");
+    try {
+      const snapshot = await probeProjectWatchdogSnapshot({ githubRepo: "example/demo" }, { fetchImpl });
+      expect(snapshot.github.stars).toBe(3);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchImpl.mock.calls[0];
+      expect(url).toBe("https://api.github.com/repos/example/demo");
+      expect(new Headers(init?.headers).has("authorization")).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(normalizeGithubRepoSlug("example/.")).toBeNull();
+    expect(normalizeGithubRepoSlug("example/..")).toBeNull();
+    expect(normalizeGithubRepoSlug("https://notgithub.com/example/demo")).toBeNull();
+  });
   it("detects post-launch proxy rotation, tax spike, LP drain, website outage, and GitHub privatization", () => {
     expect(normalizeGithubRepoSlug("https://github.com/tryarchivum/archivum.git")).toBe(
       "tryarchivum/archivum"

@@ -1,14 +1,24 @@
 "use client";
 
 import React from "react";
-import { Flame, Layers, ShieldAlert, ShieldCheck, Wallet } from "lucide-react";
-import type { BuildCheckReport } from "@/lib/buildcheck/types";
+import Link from "next/link";
+import { Flame, Layers, ShieldAlert, ShieldCheck, TrendingDown, Wallet } from "lucide-react";
+import type { BuildCheckReport } from "../../lib/buildcheck/types";
 import {
+  claimSummary,
+  primaryClaim,
+  resolveDisplayVerdict,
+  type DisplayVerdictTone,
+} from "../../lib/buildcheck/report-presentation";
+import {
+  computeCombinedBuildHolderScore,
   computeDualAxisSummary,
+  computeOneClipDumpImpact,
+  formatCompactUsd,
   type AxisTone,
-} from "@/lib/buildcheck/war-room-metrics";
+} from "../../lib/buildcheck/war-room-metrics";
 
-function toneStyles(tone: AxisTone): {
+function toneStyles(tone: AxisTone | DisplayVerdictTone): {
   pill: string;
   bar: string;
   text: string;
@@ -19,6 +29,12 @@ function toneStyles(tone: AxisTone): {
         pill: "bg-emerald-500/12 text-emerald-300 border-emerald-500/35",
         bar: "bg-emerald-400",
         text: "text-emerald-400",
+      };
+    case "sky":
+      return {
+        pill: "bg-sky-500/12 text-sky-300 border-sky-500/35",
+        bar: "bg-sky-400",
+        text: "text-sky-300",
       };
     case "amber":
       return {
@@ -44,16 +60,104 @@ function toneStyles(tone: AxisTone): {
 export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
   const { buildIntegrity, holderPosture, deployerRecord } =
     computeDualAxisSummary(report);
+  const displayVerdict = resolveDisplayVerdict(report);
+  const combinedScore = computeCombinedBuildHolderScore(report);
+  const oneClip = computeOneClipDumpImpact(report);
+  const keyFinding = primaryClaim(report);
+  const primaryReadText = keyFinding
+    ? claimSummary(keyFinding)
+    : report.contradictionCallout || report.headline;
 
+  const displayTone = toneStyles(displayVerdict.tone);
   const buildTone = toneStyles(buildIntegrity.tone);
   const holderTone = toneStyles(holderPosture.tone);
   const devTone = deployerRecord ? toneStyles(deployerRecord.tone) : null;
+  const dumpTone = oneClip
+    ? toneStyles(
+        oneClip.worstStatus === "flag"
+          ? "rose"
+          : oneClip.worstStatus === "watch"
+            ? "amber"
+            : "emerald"
+      )
+    : null;
 
   return (
     <div
       data-testid="dual-axis-profile"
       className="border-b border-white/[0.06] bg-[#0B0E14] divide-y divide-white/[0.06]"
     >
+      {/* 3-Second Readability Strip */}
+      <div
+        data-testid="three-second-summary"
+        className="px-5 py-3 bg-[#090C14] flex flex-col gap-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`px-2.5 py-0.5 rounded text-[11px] font-mono font-semibold uppercase tracking-wider border ${displayTone.pill}`}
+            >
+              {displayVerdict.label}
+            </span>
+            {combinedScore !== null && (
+              <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10 font-mono tabular-nums text-[11px] text-slate-200">
+                Combined{" "}
+                <strong className={displayTone.text}>{combinedScore}/100</strong>
+                <span className="text-slate-500"> (50/50)</span>
+              </span>
+            )}
+          </div>
+
+          {oneClip && dumpTone && (
+            <div
+              data-testid="one-clip-dump-impact"
+              title={oneClip.scenarios
+                .map(
+                  (s) =>
+                    `${s.label} (${s.holdPct}%, ${formatCompactUsd(s.sellUsd)}): -${s.dropPct}%`
+                )
+                .join(" · ")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-mono tabular-nums ${dumpTone.pill}`}
+            >
+              <TrendingDown className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                1-Clip Dump: <strong>-{oneClip.worstDropPct}%</strong>{" "}
+                <span className="opacity-80">
+                  ({oneClip.worstLabel} {oneClip.scenarios[0].holdPct}%)
+                </span>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <p className="text-xs text-slate-300 leading-relaxed">
+          {primaryReadText}
+        </p>
+
+        {oneClip && oneClip.scenarios.length > 1 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-400">
+            <span className="text-slate-500 uppercase tracking-wider">
+              AMM impact vs {formatCompactUsd(oneClip.liquidityUsd)} liq:
+            </span>
+            {oneClip.scenarios.slice(0, 3).map((s) => (
+              <span key={s.label} className="tabular-nums">
+                {s.label} ({s.holdPct}%):{" "}
+                <strong
+                  className={
+                    s.status === "flag"
+                      ? "text-rose-400"
+                      : s.status === "watch"
+                        ? "text-amber-300"
+                        : "text-emerald-400"
+                  }
+                >
+                  -{s.dropPct}%
+                </strong>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/[0.06]">
         {/* Axis 1: Product / Build Integrity */}
         <div className="px-5 py-3.5 space-y-2">
@@ -61,7 +165,7 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
             <div className="flex items-center gap-2 min-w-0">
               <Layers className="w-3.5 h-3.5 text-[#84A7FF] shrink-0" />
               <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">
-                Build Integrity
+                Build Evidence Profile
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -161,15 +265,23 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
               {deployerRecord.label}
             </span>
             {deployerRecord.devAddress && (
-              <a
-                href={`https://solscan.io/account/${deployerRecord.devAddress}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono text-[11px] text-[#84A7FF] hover:text-white transition-colors"
-              >
-                {deployerRecord.devAddress.slice(0, 5)}…
-                {deployerRecord.devAddress.slice(-4)}
-              </a>
+              <>
+                <a
+                  href={`https://solscan.io/account/${deployerRecord.devAddress}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-[11px] text-[#84A7FF] hover:text-white transition-colors"
+                >
+                  {deployerRecord.devAddress.slice(0, 5)}…
+                  {deployerRecord.devAddress.slice(-4)}
+                </a>
+                <Link
+                  href={`/dev-lineage?wallet=${encodeURIComponent(deployerRecord.devAddress)}`}
+                  className="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 font-mono text-[10px] text-slate-300 hover:text-white transition-colors"
+                >
+                  Trace Lineage ↗
+                </Link>
+              </>
             )}
           </div>
 

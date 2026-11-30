@@ -260,6 +260,7 @@ export function getScanCacheStats(): {
 export async function clearScanCache(namespace?: string): Promise<void> {
   const store = getCacheStore();
   if (!namespace) {
+    (globalThis as unknown as { __solshieldCloseArchive?: () => void }).__solshieldCloseArchive?.();
     store.memory.clear();
     store.stats = { hits: 0, misses: 0, coalesced: 0, diskHits: 0 };
   } else {

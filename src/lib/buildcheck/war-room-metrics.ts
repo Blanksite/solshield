@@ -5,6 +5,7 @@ import type {
   TokenDeepMarketStats,
 } from "./types";
 import type { ScannedTokenExtraMetadata } from "../scanned-token-types";
+import { assessmentLabel } from "./report-presentation";
 
 export type AxisTone = "emerald" | "amber" | "rose" | "slate";
 
@@ -128,15 +129,21 @@ export function computeDualAxisSummary(report: BuildCheckReport): DualAxisSummar
     { label: "Claims", score: claimAlignment, weight: 0.3 },
   ]);
 
-  const buildScore = buildAvg.score ?? clampScore(claimAlignment);
-  const buildTone: AxisTone =
-    buildScore >= 70 ? "emerald" : buildScore >= 42 ? "amber" : "rose";
-  const buildLabel =
-    buildScore >= 70
+  const buildScore = report.evidenceVersion
+    ? clampScore(report.authenticityScore)
+    : buildAvg.score ?? clampScore(claimAlignment);
+  const assessment = assessmentLabel(report);
+  const buildTone: AxisTone = assessment === "Insufficient evidence" ? "slate" : assessment === "Claim contradicted" ? "rose"
+    : buildScore >= 70 ? "emerald" : buildScore >= 42 ? "amber" : "rose";
+  const buildLabel = assessment?.toUpperCase() ?? (report.evidenceVersion
+    ? report.evidenceVersion === 3 && report.verdict === "UNPROVEN_HYPE"
+      ? "BUILD UNVERIFIED"
+      : report.verdict.replaceAll("_", " ")
+    : buildScore >= 70
       ? "VERIFIED BUILD"
       : buildScore >= 42
         ? "UNPROVEN CLAIMS"
-        : "VAPORWARE RISK";
+        : "VAPORWARE RISK");
 
   const effectiveHoldersScore =
     holdersProof !== undefined && holdersProof !== null
@@ -270,6 +277,11 @@ export function toScannedTokenExtraFromReport(
     buildCheckId: report.id || null,
     buildScore: report.authenticityScore,
     buildVerdict: report.verdict,
+    buildEvidence: report.evidenceCoverage && {
+      observed: report.evidenceCoverage.observed,
+      browserLabel: report.evidenceCoverage.browserLabel,
+      tokenRiskLabel: report.evidenceCoverage.tokenRiskLabel,
+    },
     priceUsd,
     marketCapUsd,
     liquidityUsd,
@@ -421,10 +433,12 @@ export function computeMarketPulse(input: MarketPulseInput): MarketTelemetryPuls
  * Classifies an audited ledger token into SolShield directory filter buckets.
  */
 export function classifyLedgerTier(
-  entry: Pick<AuditLedgerEntryLike, "buildScore" | "classification">
+  entry: Pick<AuditLedgerEntryLike, "buildScore" | "buildVerdict" | "classification">
 ): Exclude<AuditLedgerFilter, "all"> {
+  if (entry.classification === "CRITICAL" || entry.buildVerdict === "HIGH_FABRICATION_RISK") return "critical";
+  if (entry.classification === "CAUTION" || entry.buildVerdict === "UNPROVEN_HYPE") return "watchlist";
   if (typeof entry.buildScore === "number" && Number.isFinite(entry.buildScore)) {
-    if (entry.buildScore < 42 || entry.classification === "CRITICAL") {
+    if (entry.buildScore < 42) {
       return "critical";
     }
     if (entry.buildScore >= 70) {
@@ -433,9 +447,7 @@ export function classifyLedgerTier(
     return "watchlist";
   }
 
-  if (entry.classification === "CRITICAL") return "critical";
-  if (entry.classification === "CAUTION") return "watchlist";
-  return "verified";
+  return entry.buildVerdict === "VERIFIED_BUILD" ? "verified" : "watchlist";
 }
 
 /**
@@ -487,4 +499,136 @@ export function formatRelativeTime(
   if (diffDay < 30) return `${diffDay}d ago`;
   const diffMonth = Math.floor(diffDay / 30);
   return `${diffMonth}mo ago`;
+}
+
+export type OneClipDumpStatus = "clear" | "watch" | "flag";
+
+export interface OneClipDumpScenario {
+  label: string;
+  holdPct: number;
+  sellUsd: number;
+  dropPct: number;
+  status: OneClipDumpStatus;
+}
+
+export interface OneClipDumpSummary {
+  liquidityUsd: number;
+  marketCapUsd: number;
+  worstDropPct: number;
+  worstStatus: OneClipDumpStatus;
+  worstLabel: string;
+  scenarios: OneClipDumpScenario[];
+}
+
+/**
+ * Estimates single-transaction AMM price drop (%) if a holder group dumps
+ * `holdPct`% of supply into a constant-product pool with `liquidityUsd`.
+ */
+export function computeOneClipDropPct(
+  holdPct: number,
+  marketCapUsd: number,
+  liquidityUsd: number
+): number | null {
+  if (
+    !Number.isFinite(holdPct) ||
+    !Number.isFinite(marketCapUsd) ||
+    !Number.isFinite(liquidityUsd) ||
+    holdPct <= 0 ||
+    marketCapUsd <= 0 ||
+    liquidityUsd <= 0
+  ) {
+    return null;
+  }
+  const sellUsd = (holdPct / 100) * marketCapUsd;
+  const ratio = liquidityUsd / (liquidityUsd + sellUsd);
+  const raw = (1 - ratio * ratio) * 100;
+  return Math.min(99, Math.round(raw * 10) / 10);
+}
+
+function classifyDumpStatus(dropPct: number): OneClipDumpStatus {
+  if (dropPct >= 50) return "flag";
+  if (dropPct >= 20) return "watch";
+  return "clear";
+}
+
+/**
+ * Computes 1-clip dump impact scenarios across insiders, dev, largest cluster,
+ * and snipers (or filtered top-5 fallback) using observed market liquidity.
+ */
+export function computeOneClipDumpImpact(
+  report: BuildCheckReport
+): OneClipDumpSummary | null {
+  const market = extractMarketSnapshotFromReport(report);
+  if (
+    market.marketCapUsd === null ||
+    market.liquidityUsd === null ||
+    market.marketCapUsd <= 0 ||
+    market.liquidityUsd <= 0
+  ) {
+    return null;
+  }
+
+  const candidates: Array<{ label: string; holdPct: number }> = [];
+  const holders = report.chain?.deep?.holders;
+  if (holders) {
+    const { insidersPct, devPct, snipersPct } = holders.distribution;
+    if (insidersPct > 0) candidates.push({ label: "Insiders", holdPct: insidersPct });
+    if (devPct > 0) candidates.push({ label: "Dev wallet", holdPct: devPct });
+    const topCluster = (holders.clusters || [])
+      .slice()
+      .sort((a, b) => b.combinedPct - a.combinedPct)[0];
+    if (topCluster && topCluster.combinedPct > 0) {
+      candidates.push({ label: "Top cluster", holdPct: topCluster.combinedPct });
+    }
+    if (snipersPct > 0) candidates.push({ label: "Snipers", holdPct: snipersPct });
+  } else {
+    const snap = report.chain?.tokenReport?.holderSnapshot;
+    const top5 = snap?.walletTop5Pct ?? report.chain?.tokenReport?.top5Pct ?? null;
+    if (typeof top5 === "number" && Number.isFinite(top5) && top5 > 0) {
+      candidates.push({ label: "Top 5 wallets", holdPct: top5 });
+    }
+  }
+
+  const scenarios: OneClipDumpScenario[] = [];
+  for (const item of candidates) {
+    const dropPct = computeOneClipDropPct(
+      item.holdPct,
+      market.marketCapUsd,
+      market.liquidityUsd
+    );
+    if (dropPct === null) continue;
+    scenarios.push({
+      label: item.label,
+      holdPct: Math.round(item.holdPct * 10) / 10,
+      sellUsd: Math.round((item.holdPct / 100) * market.marketCapUsd),
+      dropPct,
+      status: classifyDumpStatus(dropPct),
+    });
+  }
+
+  if (scenarios.length === 0) return null;
+  scenarios.sort((a, b) => b.dropPct - a.dropPct);
+  const worst = scenarios[0];
+  return {
+    liquidityUsd: market.liquidityUsd,
+    marketCapUsd: market.marketCapUsd,
+    worstDropPct: worst.dropPct,
+    worstStatus: worst.status,
+    worstLabel: worst.label,
+    scenarios,
+  };
+}
+
+/**
+ * Returns an equally weighted 50/50 combined score when both Build Integrity and
+ * Holder Posture axes are available; otherwise null.
+ */
+export function computeCombinedBuildHolderScore(
+  report: BuildCheckReport
+): number | null {
+  const { buildIntegrity, holderPosture } = computeDualAxisSummary(report);
+  if (buildIntegrity.score === null || holderPosture.score === null) {
+    return null;
+  }
+  return clampScore((buildIntegrity.score + holderPosture.score) / 2);
 }

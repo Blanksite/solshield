@@ -30,13 +30,17 @@ const DEFAULT_STATE: BotPersistedState = {
 const MAX_TRACKED_TWEETS = 500;
 const MAX_TRACKED_AUTHORS = 1000;
 
-export function loadBotState(stateFilePath: string): BotPersistedState {
+export function loadBotState(stateFilePath: string, requireSavedCursor = false): BotPersistedState {
   try {
-    if (!fs.existsSync(stateFilePath)) {
-      return { ...DEFAULT_STATE, processedTweetIds: [], authorLastRunAt: {} };
-    }
     const raw = fs.readFileSync(stateFilePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<BotPersistedState>;
+    if (requireSavedCursor) {
+      const validId = (id: unknown) => typeof id === "string" && /^[1-9][0-9]{0,19}$/.test(id);
+      if (!validId(parsed.botUserId) || !validId(parsed.lastMentionId) ||
+        !Array.isArray(parsed.processedTweetIds) || !parsed.processedTweetIds.every(validId)) {
+        throw new Error("Invalid saved X cursor or mention history.");
+      }
+    }
     return {
       botUserId: typeof parsed.botUserId === "string" ? parsed.botUserId : null,
       lastMentionId:
@@ -61,6 +65,9 @@ export function loadBotState(stateFilePath: string): BotPersistedState {
       lastError: typeof parsed.lastError === "string" ? parsed.lastError : null,
     };
   } catch {
+    if (requireSavedCursor) {
+      throw new Error("Cannot resume X polling. Check the state volume and restore the saved account cursor.");
+    }
     return { ...DEFAULT_STATE, processedTweetIds: [], authorLastRunAt: {} };
   }
 }

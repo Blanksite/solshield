@@ -174,8 +174,8 @@ describe("SolShield SPL & Token-2022 Audit Engine", () => {
       mint: concentratedMint,
       programOwner: TOKEN_PROGRAM_ID.toBase58(),
       largestAccounts: [
-        { address: "Whale1111111111111111111111111111111111111", uiAmount: 600 },
-        { address: "Whale2222222222222222222222222222222222222", uiAmount: 250 },
+        { address: "token-account-a", owner: "wallet-a", uiAmount: 600 },
+        { address: "token-account-b", owner: "wallet-b", uiAmount: 250 },
       ],
     });
 

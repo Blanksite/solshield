@@ -1,7 +1,8 @@
 import fs from "node:fs";
+import { privacyExampleSignatures } from "./privacy-claim";
 import os from "node:os";
 import path from "node:path";
-import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import puppeteer, { type Browser, type BrowserContext, type Page } from "puppeteer-core";
 import {
   decodeHtmlEntities,
   extractEntitiesFromText,
@@ -9,14 +10,47 @@ import {
   isExcludedWebsiteHost,
 } from "./input-parser";
 import type {
+  BrowserInteractiveProbe,
+  BrowserNavigationReceipt,
+  BrowserResponseReceipt,
   BrowserRunSummary,
   BrowserStopCapture,
   InspectedApiPayload,
 } from "./types";
-import { assertSafePublicHttpUrl, fetchPublicHttpUrl, isBlockedHostname } from "./url-safety";
+import { assertSafePublicHttpUrl, fetchPublicHttpUrl, isBlockedHostname, readPublicBody } from "./url-safety";
+import { startChromiumEgress, verifyChromiumEgress } from "./chromium-egress";
+import { chromiumConnectionOptions, chromiumEnvironment } from "./chromium-options";
+import {
+  browserReceiptUrl,
+  browserResponseReceipt,
+  selectPublicProductLink,
+  selectSafeInteractiveCta,
+  type SafeInteractiveCtaCandidate,
+} from "./browser-receipts";
+import { isAccessLimitedBrowserStop } from "./evidence";
 
 const PLACEHOLDER_RE =
   /lorem ipsum|coming soon|replace_me|example\.com|todo:|sample dashboard|demo only/i;
+
+// Retain labelled first-party declarations separately from arbitrary addresses
+// found in page copy (mints, treasuries and pool accounts are not program IDs).
+function stakingProgramIds(text: string, links: Array<{ label: string; href: string }>): string[] {
+  const ids = new Set<string>();
+  for (const match of text.matchAll(/\bstaking program(?:\s+(?:address|id))?\s*[:=]\s*(\w+)\b/gi)) {
+    if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(match[1])) ids.add(match[1]);
+  }
+  for (const { label, href } of links) {
+    if (!/^(?:(?:view|explore)\s+)?(?:the\s+)?(?:staking\s+)?program(?:\s+(?:id|address))?(?:\s*[↗→])?$/i.test(label.trim())) continue;
+    try {
+      const url = new URL(href);
+      if (url.protocol !== "https:" || !["solscan.io", "explorer.solana.com"].includes(url.host) ||
+          url.searchParams.has("customUrl") || url.searchParams.getAll("cluster").some(c => !["mainnet-beta", "mainnet"].includes(c))) continue;
+      const id = url.pathname.match(/^\/(?:account|address)\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/)?.[1];
+      if (id) ids.add(id);
+    } catch { /* Only public explorer links identify a program. */ }
+  }
+  return [...ids].slice(0, 4);
+}
 
 /**
  * Searches known OS Chrome, Edge, and Playwright Chromium cache paths without
@@ -84,8 +118,9 @@ export function findLocalChromiumExecutable(): {
   return null;
 }
 
-async function openGuardedPage(browser: Browser): Promise<Page> {
-  const page = await browser.newPage();
+async function openGuardedPage(context: BrowserContext): Promise<Page> {
+  const page = await context.newPage();
+  await page.setBypassServiceWorker(true);
   await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
   await page.setUserAgent(
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
@@ -97,14 +132,16 @@ async function openGuardedPage(browser: Browser): Promise<Page> {
 async function captureStop(
   page: Page,
   targetUrl: string,
-  stepLabel: string
-): Promise<{ stop: BrowserStopCapture; websiteUrls: string[] }> {
+  stepLabel: string,
+  timeout = 14000,
+): Promise<ObservedStop> {
   const startMs = Date.now();
   await assertSafePublicHttpUrl(targetUrl);
 
   const networkHosts = new Set<string>();
   const consoleErrors: string[] = [];
   const apiPayloads: InspectedApiPayload[] = [];
+  const networkReceipts = new Map<string, BrowserResponseReceipt>();
   let xhrCount = 0;
 
   const targetHost = new URL(targetUrl).hostname.toLowerCase();
@@ -137,11 +174,22 @@ async function captureStop(
         resHost === targetHost ||
         resHost.endsWith(`.${targetHost}`) ||
         resUrl.includes("/api/");
+      if (networkReceipts.size < 8) {
+        const response = browserResponseReceipt({
+          url: resUrl, method: req.method(), status: res.status(), contentType: res.headers()["content-type"] ?? "",
+        }, targetUrl);
+        if (response && response.origin !== "other") {
+          networkReceipts.set(response.method + " " + response.endpoint + " " + response.status, response);
+        }
+      }
       if (!isProjectApi || apiPayloads.length >= 8) return;
       const ct = (res.headers()["content-type"] || "").toLowerCase();
       if (!ct.includes("application/json") && !ct.includes("+json")) return;
+      const bytes = Number(res.headers()["content-length"]);
+      if (!Number.isFinite(bytes) || bytes <= 0 || bytes > 80_000 || res.headers()["content-encoding"]) return;
       const rawText = await res.text();
       if (!rawText || rawText.length > 80_000) return;
+      JSON.parse(rawText);
       apiPayloads.push({
         url: resUrl,
         status: res.status(),
@@ -149,24 +197,6 @@ async function captureStop(
       });
     } catch {
       // Response body already disposed or preflight opaque
-    }
-  };
-
-  const dnsSafeHosts = new Map<string, Promise<boolean>>();
-  const checkPublicUrlCached = (rawReqUrl: string): Promise<boolean> => {
-    try {
-      const parsed = new URL(rawReqUrl);
-      const host = parsed.hostname.toLowerCase();
-      if (isBlockedHostname(host)) return Promise.resolve(false);
-      const cached = dnsSafeHosts.get(host);
-      if (cached) return cached;
-      const promise = assertSafePublicHttpUrl(rawReqUrl)
-        .then(() => true)
-        .catch(() => false);
-      dnsSafeHosts.set(host, promise);
-      return promise;
-    } catch {
-      return Promise.resolve(false);
     }
   };
 
@@ -178,7 +208,7 @@ async function captureStop(
     }
     try {
       const parsed = new URL(reqUrl);
-      if (isBlockedHostname(parsed.hostname)) {
+      if (!["https:", "http:"].includes(parsed.protocol) || isBlockedHostname(parsed.hostname)) {
         await req.abort("blockedbyclient").catch(() => {});
         return;
       }
@@ -186,19 +216,6 @@ async function captureStop(
       if (rType === "media") {
         await req.abort("blockedbyclient").catch(() => {});
         return;
-      }
-      // Enforce full DNS resolution safety for navigations and API fetches (blocks DNS rebinding/redirects)
-      if (
-        req.isNavigationRequest() ||
-        rType === "xhr" ||
-        rType === "fetch" ||
-        rType === "websocket"
-      ) {
-        const isSafe = await checkPublicUrlCached(reqUrl);
-        if (!isSafe) {
-          await req.abort("blockedbyclient").catch(() => {});
-          return;
-        }
       }
       if (rType === "xhr" || rType === "fetch" || rType === "websocket") {
         xhrCount += 1;
@@ -217,9 +234,9 @@ async function captureStop(
   page.on("pageerror", onPageError);
 
   try {
-    await page.goto(targetUrl, {
+    const navigation = await page.goto(targetUrl, {
       waitUntil: "domcontentloaded",
-      timeout: 14000,
+      timeout,
     });
     await new Promise((r) => setTimeout(r, 1350));
 
@@ -264,16 +281,139 @@ async function captureStop(
         .filter((label) => label.length >= 4 && !label.startsWith("@"));
       return {
         title,
+        productCandidates: Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"))
+          .slice(0, 160).filter(anchor => anchor.getClientRects().length && getComputedStyle(anchor).visibility === "visible")
+          .slice(0, 80).map(anchor => anchor.href),
+        programLinks: Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href*="explorer.solana.com/"],a[href*="solscan.io/"]'))
+          .slice(0, 40).map(a => ({ label: a.textContent || "", href: a.href })),
         textExcerpt: bodyText.slice(0, 3200),
         anchors: anchors.slice(0, 60),
         anchorLabels: anchorLabels.slice(0, 60),
       };
     });
 
-    const screenshotRaw = await page.screenshot({
+    let screenshotRaw = await page.screenshot({
       type: "jpeg",
       quality: 74,
     });
+    const navStatus = navigation?.url() === finalUrl ? navigation.status() : undefined;
+    const interactiveProbes: BrowserInteractiveProbe[] = [];
+
+    // Bounded interactive probe: on healthy primary project sites, click at most
+    // ONE allowlisted read-only CTA (never wallet/auth/payment/download buttons)
+    // to verify whether the app actually transitions or fires real API calls.
+    const canProbeSite =
+      /^(?:Site|Project Site|Linked Site) · /.test(stepLabel) &&
+      (navStatus == null || navStatus < 400) &&
+      !PLACEHOLDER_RE.test(domData.textExcerpt);
+
+    if (canProbeSite && finalUrl.startsWith("http")) {
+      try {
+        const rawCandidates = await page.evaluate((): SafeInteractiveCtaCandidate[] => {
+          const nodes = Array.from(
+            document.querySelectorAll<HTMLElement>("button, [role='button'], a[href]")
+          ).slice(0, 60);
+          const list: SafeInteractiveCtaCandidate[] = [];
+          nodes.forEach((el, idx) => {
+            if (!el.getClientRects().length) return;
+            const style = getComputedStyle(el);
+            if (style.visibility === "hidden" || style.display === "none") return;
+            if ((el as HTMLButtonElement).disabled) return;
+            const label = (el.textContent || "").replace(/\s+/g, " ").trim();
+            if (!label || label.length > 40) return;
+            const isLink = el.tagName.toLowerCase() === "a";
+            list.push({
+              index: idx,
+              label,
+              kind: isLink ? "link" : "button",
+              href: isLink ? (el as HTMLAnchorElement).href : null,
+            });
+          });
+          return list;
+        });
+
+        const selected = selectSafeInteractiveCta(finalUrl, rawCandidates);
+        if (selected) {
+          const beforeUrl = page.url();
+          const beforeOrigin = new URL(beforeUrl).origin;
+          const beforeXhr = xhrCount;
+          const beforeTextLen = domData.textExcerpt.length;
+
+          await Promise.race([
+            page.evaluate((targetIdx: number) => {
+              const nodes = Array.from(
+                document.querySelectorAll<HTMLElement>("button, [role='button'], a[href]")
+              ).slice(0, 60);
+              const el = nodes[targetIdx];
+              if (el) el.click();
+            }, selected.index),
+            new Promise((r) => setTimeout(r, 1500)),
+          ]);
+          await new Promise((r) => setTimeout(r, 1100));
+
+          const afterUrl = page.url();
+          let blocked = false;
+          if (afterUrl.startsWith("http")) {
+            try {
+              await assertSafePublicHttpUrl(afterUrl);
+              if (new URL(afterUrl).origin !== beforeOrigin) {
+                blocked = true;
+              }
+            } catch {
+              blocked = true;
+            }
+          }
+
+          if (blocked) {
+            interactiveProbes.push({
+              label: selected.label,
+              kind: selected.kind,
+              beforeUrl: browserReceiptUrl(beforeUrl) || beforeUrl,
+              afterUrl: browserReceiptUrl(beforeUrl) || beforeUrl,
+              urlChanged: false,
+              newXhrCount: 0,
+              domDeltaChars: 0,
+              outcome: "blocked",
+            });
+          } else {
+            const afterTextLen = await page
+              .evaluate(() => {
+                const mainEl = document.querySelector('main, article, [role="main"]') as HTMLElement | null;
+                return ((mainEl || document.body)?.innerText || "").replace(/\s+/g, " ").trim().length;
+              })
+              .catch(() => beforeTextLen);
+            const urlChanged = afterUrl !== beforeUrl;
+            const newXhrCount = Math.max(0, xhrCount - beforeXhr);
+            const domDeltaChars = afterTextLen - beforeTextLen;
+            const outcome: BrowserInteractiveProbe["outcome"] = urlChanged
+              ? "navigated"
+              : newXhrCount > 0 || Math.abs(domDeltaChars) >= 80
+                ? "ui-updated"
+                : "no-effect";
+
+            interactiveProbes.push({
+              label: selected.label,
+              kind: selected.kind,
+              beforeUrl: browserReceiptUrl(beforeUrl) || beforeUrl,
+              afterUrl: browserReceiptUrl(afterUrl) || afterUrl,
+              urlChanged,
+              newXhrCount,
+              domDeltaChars,
+              outcome,
+            });
+
+            if (outcome === "navigated" || outcome === "ui-updated") {
+              screenshotRaw = await page
+                .screenshot({ type: "jpeg", quality: 74 })
+                .catch(() => screenshotRaw);
+            }
+          }
+        }
+      } catch {
+        // Non-fatal: interactive probe is strictly best-effort
+      }
+    }
+
     const screenshotBase64 = Buffer.from(screenshotRaw).toString("base64");
     const entities = extractEntitiesFromText(
       `${domData.textExcerpt}\n${domData.anchorLabels.join(" ")}\n${domData.anchors.join(" ")}`
@@ -286,6 +426,8 @@ async function captureStop(
         stepLabel,
         screenshotBase64,
         textExcerpt: domData.textExcerpt,
+        stakingProgramIds: stakingProgramIds(domData.textExcerpt, domData.programLinks),
+        privacyExampleSignatures: privacyExampleSignatures(domData.programLinks),
         outboundGithub: entities.githubRepos,
         outboundX: entities.xUrls,
         outboundSolanaAddresses: entities.solanaAddresses,
@@ -296,8 +438,12 @@ async function captureStop(
         hasPlaceholderCopy: PLACEHOLDER_RE.test(domData.textExcerpt),
         consoleErrors,
         apiPayloads,
+        statusCode: navStatus,
+        networkReceipts: [...networkReceipts.values()],
+        ...(interactiveProbes.length > 0 ? { interactiveProbes } : {}),
       },
       websiteUrls: entities.websiteUrls,
+      productCandidates: domData.productCandidates,
     };
   } finally {
     page.off("request", onRequest);
@@ -345,6 +491,8 @@ export function extractHtmlStopSignals(
   outboundGithub: string[];
   outboundX: string[];
   outboundSolanaAddresses: string[];
+  stakingProgramIds: string[];
+  privacyExampleSignatures: string[];
   websiteUrls: string[];
 } {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
@@ -400,11 +548,18 @@ export function extractHtmlStopSignals(
     ...Array.from(generalLinks).slice(0, 36),
   ];
   const entities = extractEntitiesFromText(`${orderedLinks.join(" ")}\n${textExcerpt}`);
+  const visibleHtml = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+  const programLinks = Array.from(visibleHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi), match => ({
+    label: extractVisibleTextFromHtml(match[2]).trim(),
+    href: decodeHtmlEntities(match[1].match(/\shref\s*=\s*["']([^"']+)["']/i)?.[1] || ""),
+  }));
 
   return {
     title,
     textExcerpt,
     hasPlaceholderCopy: PLACEHOLDER_RE.test(textExcerpt),
+    stakingProgramIds: stakingProgramIds(textExcerpt, programLinks),
+    privacyExampleSignatures: privacyExampleSignatures(programLinks),
     outboundGithub: entities.githubRepos,
     outboundX: entities.xUrls,
     outboundSolanaAddresses: entities.solanaAddresses,
@@ -412,31 +567,12 @@ export function extractHtmlStopSignals(
   };
 }
 
-async function readResponseTextCapped(res: Response, maxChars = 600_000): Promise<string> {
-  if (!res.body) {
-    return (await res.text()).slice(0, maxChars);
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let result = "";
-  try {
-    while (result.length < maxChars) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      result += decoder.decode(value, { stream: true });
-    }
-    result += decoder.decode();
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-  return result.slice(0, maxChars);
-}
-
 async function captureHttpStop(
   targetUrl: string,
   stepLabel: string,
+  httpTransport?: typeof fetch,
   timeoutMs = 6800
-): Promise<{ stop: BrowserStopCapture; websiteUrls: string[] }> {
+): Promise<ObservedStop> {
   const startMs = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -449,10 +585,10 @@ async function captureHttpStop(
       },
       signal: controller.signal,
       cache: "no-store",
-    });
+    }, httpTransport);
     if (!res.ok) {
       await res.body?.cancel().catch(() => {});
-      throw new Error(`HTTP ${res.status}`);
+      throw new NavigationStatusError(res.status);
     }
 
     const contentType = (res.headers.get("content-type") || "").toLowerCase();
@@ -466,7 +602,7 @@ async function captureHttpStop(
       throw new Error(`Unsupported HTTP content-type: ${contentType}`);
     }
 
-    const html = await readResponseTextCapped(res, 600_000);
+    const html = (await readPublicBody(res, 600_000, true)).toString("utf8");
     const extracted = extractHtmlStopSignals(html, currentUrl);
     const host = new URL(currentUrl).hostname.toLowerCase();
 
@@ -477,6 +613,8 @@ async function captureHttpStop(
         stepLabel,
         screenshotBase64: "",
         textExcerpt: extracted.textExcerpt,
+        stakingProgramIds: extracted.stakingProgramIds,
+        privacyExampleSignatures: extracted.privacyExampleSignatures,
         outboundGithub: extracted.outboundGithub,
         outboundX: extracted.outboundX,
         outboundSolanaAddresses: extracted.outboundSolanaAddresses,
@@ -486,6 +624,7 @@ async function captureHttpStop(
         hasPlaceholderCopy: extracted.hasPlaceholderCopy,
         consoleErrors: [],
         apiPayloads: [],
+        statusCode: res.status,
       },
       websiteUrls: extracted.websiteUrls,
     };
@@ -494,21 +633,54 @@ async function captureHttpStop(
   }
 }
 
-async function executeStopPlan(
+interface ObservedStop {
+  stop: BrowserStopCapture;
+  websiteUrls: string[];
+  productCandidates?: string[];
+}
+
+class NavigationStatusError extends Error {
+  constructor(readonly status: number) { super("HTTP " + status); }
+}
+
+const accessLimited = (status: number | undefined) => status === 401 || status === 403 || status === 429;
+
+export async function executeStopPlan(
   options: BrowserObserveOptions,
   notes: string[],
-  fetchStop: (
-    url: string,
-    stepLabel: string
-  ) => Promise<{ stop: BrowserStopCapture; websiteUrls: string[] }>
+  transport: BrowserNavigationReceipt["transport"],
+  fetchStop: (url: string, stepLabel: string, timeout?: number) => Promise<ObservedStop>,
 ): Promise<Omit<BrowserRunSummary, "mode" | "executableLabel">> {
   const maxStops = options.maxStops ?? 2;
   const stops: BrowserStopCapture[] = [];
+  const navigationLog: BrowserNavigationReceipt[] = [];
   const githubSet = new Set<string>();
   const xSet = new Set<string>();
   const solSet = new Set<string>();
   const evmSet = new Set<string>();
   const webSet = new Set<string>();
+  const observe = async (url: string, label: string, source: BrowserNavigationReceipt["source"], timeout?: number) => {
+    const start = Date.now();
+    const target = browserReceiptUrl(url);
+    if (target) options.onNavigation?.({ target, source, transport });
+    try {
+      const result = await fetchStop(url, label, timeout);
+      const { stop } = result;
+      const status = stop.statusCode;
+      if (target) navigationLog.push({
+        target, destination: browserReceiptUrl(stop.url), source, transport, status,
+        outcome: accessLimited(status) || isAccessLimitedBrowserStop(stop) ? "access-limited"
+          : status != null && status >= 400 ? "failed" : "opened",
+        durationMs: Date.now() - start, responses: stop.networkReceipts ?? [],
+      });
+      return result;
+    } catch (err) {
+      const status = err instanceof NavigationStatusError ? err.status : undefined;
+      if (target) navigationLog.push({ target, source, transport, status,
+        outcome: accessLimited(status) ? "access-limited" : "failed", durationMs: Date.now() - start, responses: [] });
+      throw err;
+    }
+  };
 
   const recordStop = (stop: BrowserStopCapture) => {
     stops.push(stop);
@@ -521,11 +693,17 @@ async function executeStopPlan(
     }
   };
 
+  let product: string | undefined;
   for (let i = 0; i < Math.min(options.initialUrls.length, maxStops); i += 1) {
     const target = options.initialUrls[i];
     try {
-      const { stop, websiteUrls } = await fetchStop(target.url, target.label);
+      const { stop, websiteUrls, productCandidates } = await observe(target.url, target.label, "input");
       recordStop(stop);
+      if (!product && productCandidates?.length && !isAccessLimitedBrowserStop(stop) &&
+        (stop.statusCode ?? 200) < 400 && /^(?:Site|Project Site|Linked Site) · /.test(target.label) &&
+        new URL(target.url).origin === new URL(stop.url).origin) {
+        product = selectPublicProductLink(stop.url, productCandidates);
+      }
       stop.outboundGithub.forEach((g) => githubSet.add(g));
       stop.outboundX.forEach((x) => xSet.add(x));
       stop.outboundSolanaAddresses.forEach((s) => solSet.add(s));
@@ -549,7 +727,7 @@ async function executeStopPlan(
     if (nextGh) {
       const ghUrl = `https://github.com/${nextGh}`;
       try {
-        const { stop, websiteUrls } = await fetchStop(ghUrl, `GitHub · ${nextGh}`);
+        const { stop, websiteUrls } = await observe(ghUrl, `GitHub · ${nextGh}`, "repository");
         recordStop(stop);
         websiteUrls.forEach((w) => webSet.add(w));
       } catch (err) {
@@ -574,7 +752,7 @@ async function executeStopPlan(
     if (nextSite) {
       try {
         const hostLabel = new URL(nextSite).hostname;
-        const { stop } = await fetchStop(nextSite, `Linked Site · ${hostLabel}`);
+        const { stop } = await observe(nextSite, `Linked Site · ${hostLabel}`, "linked-site");
         recordStop(stop);
       } catch (err) {
         notes.push(
@@ -583,6 +761,15 @@ async function executeStopPlan(
           }`
         );
       }
+    }
+  }
+
+  if (transport === "chromium" && options.followPublicProductLink && product && !stops.some(stop => stop.url === product)) {
+    try {
+      const { stop } = await observe(product, "Linked product page", "linked-product", 6500);
+      recordStop(stop);
+    } catch {
+      notes.push("The linked product page could not be opened within the browser pass.");
     }
   }
 
@@ -606,6 +793,7 @@ async function executeStopPlan(
       .flatMap((s) => s.apiPayloads || [])
       .slice(0, 12),
     notes,
+    navigationLog,
   };
 }
 
@@ -614,6 +802,8 @@ export interface BrowserObserveOptions {
   maxStops?: number;
   onFrame?: (stop: BrowserStopCapture) => void;
   onNote?: (note: string) => void;
+  onNavigation?: (receipt: Pick<BrowserNavigationReceipt, "target" | "source" | "transport">) => void;
+  followPublicProductLink?: boolean;
 }
 
 /**
@@ -621,13 +811,14 @@ export interface BrowserObserveOptions {
  * or a remote CDP endpoint is unavailable (e.g. serverless deployments).
  */
 export async function runHttpFallbackObservation(
-  options: BrowserObserveOptions
+  options: BrowserObserveOptions,
+  httpTransport?: typeof fetch
 ): Promise<BrowserRunSummary> {
   const notes = [
-    "No local Chromium executable or BUILDCHECK_BROWSER_WS_ENDPOINT configured; running SSRF-guarded HTTP HTML & entity fallback.",
+    "Chromium unavailable for this scan. Inspecting public HTML using the HTTP collector.",
   ];
-  const summary = await executeStopPlan(options, notes, (url, label) =>
-    captureHttpStop(url, label)
+  const summary = await executeStopPlan(options, notes, "http", (url, label) =>
+    captureHttpStop(url, label, httpTransport)
   );
   return {
     mode: "http-fallback",
@@ -655,20 +846,29 @@ export async function runLiveBrowserObservation(
 
   let browser: Browser | null = null;
   let ownsBrowser = false;
+  let egress: Awaited<ReturnType<typeof startChromiumEgress>> | undefined;
+  let context: BrowserContext | undefined;
+  const deadline = AbortSignal.timeout(35_000);
+  const closeContext = () => { void context?.close().catch(() => undefined); };
 
   try {
     if (remoteWs) {
-      browser = await puppeteer.connect({ browserWSEndpoint: remoteWs });
+      browser = await puppeteer.connect(chromiumConnectionOptions(remoteWs));
+      await verifyChromiumEgress(browser);
     } else if (localExec) {
+      egress = await startChromiumEgress();
       browser = await puppeteer.launch({
         executablePath: localExec.path,
         headless: true,
+        env: chromiumEnvironment(),
+        signal: deadline,
+        timeout: 10_000,
+        protocolTimeout: 12_000,
         args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
           "--disable-dev-shm-usage",
           "--disable-gpu",
           "--hide-scrollbars",
+          ...egress.args,
         ],
       });
       ownsBrowser = true;
@@ -678,11 +878,16 @@ export async function runLiveBrowserObservation(
       throw new Error("Browser initialization returned null");
     }
 
-    const page = await openGuardedPage(browser);
+    deadline.throwIfAborted();
+    context = await browser.createBrowserContext();
+    deadline.addEventListener("abort", closeContext, { once: true });
+    deadline.throwIfAborted();
+    const page = await openGuardedPage(context);
     try {
-      const summary = await executeStopPlan(options, notes, (url, label) =>
-        captureStop(page, url, label)
-      );
+      const summary = await executeStopPlan(options, notes, "chromium", (url, label, timeout) => {
+        deadline.throwIfAborted();
+        return captureStop(page, url, label, timeout);
+      });
       return {
         mode: remoteWs ? "remote-cdp" : "local-chromium",
         executableLabel: remoteWs ? "Remote CDP Browser" : localExec?.label || "Chromium",
@@ -691,7 +896,11 @@ export async function runLiveBrowserObservation(
     } finally {
       await page.close().catch(() => {});
     }
+  } catch {
+    options.onNote?.("Chromium could not start a sandboxed scan. Switching to public HTTP inspection.");
   } finally {
+    deadline.removeEventListener("abort", closeContext);
+    await context?.close().catch(() => undefined);
     if (browser) {
       if (ownsBrowser) {
         await browser.close().catch(() => {});
@@ -699,5 +908,7 @@ export async function runLiveBrowserObservation(
         await browser.disconnect().catch(() => {});
       }
     }
+    egress?.close();
   }
+  return runHttpFallbackObservation({ ...options, maxStops: 1 });
 }

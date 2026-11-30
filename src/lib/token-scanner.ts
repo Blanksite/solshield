@@ -1,3 +1,6 @@
+import { getRugCheckReport, indexedHolderAmount, indexedPoolAccounts, type RugCheckReport } from "./buildcheck/rugcheck-report";
+import { rankHolderAccounts, type HolderAccount, type HolderSnapshot } from "./holder-concentration";
+import { readHolderVaults } from "./holder-vaults";
 import { Connection, PublicKey } from "@solana/web3.js";
 import {
   ExtensionType,
@@ -12,6 +15,7 @@ import {
   getTransferFeeConfig,
   getTransferHook,
   unpackMint,
+  unpackAccount,
 } from "@solana/spl-token";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
 
@@ -186,6 +190,7 @@ export interface TokenScanReport {
   transferHookProgramId: string | null;
   defaultAccountState: string | null;
   topHolders: TopHolderEntry[];
+  holderSnapshot?: HolderSnapshot;
   top5Pct: number;
   top10Pct: number;
   riskScore: number;
@@ -266,7 +271,8 @@ export function parseMetaplexMetadataNameSymbol(
 export function analyzeMintState(params: {
   mint: Mint;
   programOwner: string;
-  largestAccounts?: { address: string; uiAmount: number }[];
+  largestAccounts?: { address: string; uiAmount: number; owner?: string }[];
+  holderData?: ReturnType<typeof rankHolderAccounts>;
   slot?: number;
   metadata?: { name?: string | null; symbol?: string | null };
   latencyMs?: number;
@@ -474,48 +480,29 @@ export function analyzeMintState(params: {
     }
   }
 
-  const rawHolders = params.largestAccounts || [];
-  const topHolders: TopHolderEntry[] = rawHolders.slice(0, 10).map((h) => {
-    const pct = supplyUi > 0 ? (h.uiAmount / supplyUi) * 100 : 0;
-    return {
-      address: h.address,
-      uiAmount: h.uiAmount,
-      pctOfSupply: Number(pct.toFixed(2)),
-    };
-  });
-
-  const top5Pct = Number(
-    topHolders
-      .slice(0, 5)
-      .reduce((acc, item) => acc + item.pctOfSupply, 0)
-      .toFixed(2)
+  const { snapshot, topHolders } = params.holderData ?? rankHolderAccounts(
+    (params.largestAccounts ?? []).map(row => ({
+      ...row, pctOfSupply: supplyUi > 0 ? row.uiAmount / supplyUi * 100 : 0,
+    })), "rpc", params.slot ?? null,
   );
-  const top10Pct = Number(
-    topHolders
-      .slice(0, 10)
-      .reduce((acc, item) => acc + item.pctOfSupply, 0)
-      .toFixed(2)
-  );
-
-  // Exclude single LP / bonding curve nuance transparently in notes, only add risk above thresholds
-  if (top5Pct >= 80 && topHolders.length >= 2) {
+  // Legacy numeric fields retain raw data when owner lookup is unavailable.
+  // Consumers use the snapshot to distinguish raw balances from wallet risk.
+  const top5Pct = snapshot.walletTop5Pct ?? snapshot.rawTop5Pct;
+  const top10Pct = snapshot.walletTop10Pct ?? snapshot.rawTop10Pct;
+  if (snapshot.walletTop5Pct !== null && top5Pct >= 80) {
     flags.push({
       code: "HIGH_TOP5_CONCENTRATION",
       severity: verifiedAsset ? "LOW" : "HIGH",
       title: `High Top-5 Concentration (${top5Pct}%)`,
-      description: verifiedAsset
-        ? `Large balances are primarily institutional custody cold wallets or DEX vaults for canonical ${verifiedAsset.symbol}.`
-        : "Top 5 token accounts hold >= 80% of supply (verify whether the #1 account is a Raydium/Orca LP or liquidity vault before interacting).",
+      description: "The largest sampled wallets hold at least 80% of total mint supply after excluding identified vaults and burn accounts.",
     });
     if (!verifiedAsset) riskScore += 18;
-  } else if (top5Pct >= 55 && topHolders.length >= 2) {
+  } else if (snapshot.walletTop5Pct !== null && top5Pct >= 55) {
     flags.push({
       code: "MODERATE_TOP5_CONCENTRATION",
       severity: verifiedAsset ? "LOW" : "MEDIUM",
       title: `Elevated Top-5 Concentration (${top5Pct}%)`,
-      description: verifiedAsset
-        ? `Reflects exchange custody and liquidity vaults for canonical ${verifiedAsset.symbol}.`
-        : "Top 5 accounts hold more than 55% of supply — inspect holder #1 to confirm it belongs to an LP/bonding pool.",
+      description: "The largest sampled wallets hold at least 55% of total mint supply after excluding identified vaults and burn accounts.",
     });
     if (!verifiedAsset) riskScore += 8;
   }
@@ -570,6 +557,7 @@ export function analyzeMintState(params: {
     transferHookProgramId,
     defaultAccountState,
     topHolders,
+    holderSnapshot: snapshot,
     top5Pct,
     top10Pct,
     riskScore: cappedScore,
@@ -591,7 +579,7 @@ export function analyzeMintState(params: {
  */
 export async function scanSolanaTokenMint(
   mintAddress: string,
-  options?: { veniceApiKey?: string; rpcUrl?: string }
+  options?: { veniceApiKey?: string; rpcUrl?: string; indexedReport?: Promise<RugCheckReport | null>; deterministicOnly?: boolean }
 ): Promise<TokenScanReport> {
   const startedAt = Date.now();
   const trimmed = mintAddress.trim();
@@ -682,33 +670,84 @@ export async function scanSolanaTokenMint(
     }
   }
 
-  let largestAccounts: { address: string; uiAmount: number }[] = [];
-  try {
-    const largestRes = await Promise.race([
+  const [largest, indexed] = await Promise.all([
+    Promise.race([
       connection.getTokenLargestAccounts(mintPubkey),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2200)),
-    ]);
-    if (largestRes && "value" in largestRes) {
-      largestAccounts = (largestRes.value || []).map((entry) => ({
+      new Promise<null>(resolve => setTimeout(() => resolve(null), 2200)),
+    ]).catch(() => null),
+    options?.indexedReport ?? getRugCheckReport(trimmed),
+  ]);
+  const poolAccounts = indexedPoolAccounts(indexed, trimmed);
+  let rows: HolderAccount[] = [];
+  let source: HolderSnapshot["source"] = "rpc";
+  let holderSlot: number | null = largest?.context.slot ?? null;
+  let supplyAtObservation: HolderSnapshot["supplyAtObservation"];
+  if (largest?.value.length) {
+    const keys = largest.value.map(entry => entry.address);
+    // Read balances, owners and the supply denominator from one bank.
+    const bank = await Promise.race([
+      connection.getMultipleAccountsInfoAndContext([mintPubkey, ...keys], {
+        commitment: "confirmed", minContextSlot: largest.context.slot,
+      }),
+      new Promise<null>(resolve => setTimeout(() => resolve(null), 3000)),
+    ]).catch(() => null);
+    // An account can close or change program between the two requests. Keep
+    // the full raw ranking if decoding this observation is incomplete.
+    if (bank?.value[0]) {
+      try {
+        const bankMint = unpackMint(mintPubkey, bank.value[0], programId);
+        rows = keys.map((key, i) => {
+          const account = unpackAccount(key, bank.value[i + 1], programId);
+          if (!account.mint.equals(mintPubkey)) throw new Error("Holder mint changed");
+          return {
+            address: key.toBase58(), owner: account.owner.toBase58(),
+            uiAmount: Number(account.amount) / 10 ** bankMint.decimals,
+            pctOfSupply: bankMint.supply > 0n ? Number(account.amount) / Number(bankMint.supply) * 100 : 0,
+          };
+        });
+        holderSlot = bank.context.slot;
+        supplyAtObservation = { raw: bankMint.supply.toString(), decimals: bankMint.decimals };
+      } catch {
+        rows = [];
+      }
+    }
+    if (!rows.length) {
+      rows = largest.value.map(entry => ({
         address: entry.address.toBase58(),
-        uiAmount:
-          entry.uiAmount !== null && entry.uiAmount !== undefined
-            ? entry.uiAmount
-            : Number(entry.amount) / Math.pow(10, unpackedMint.decimals),
+        uiAmount: Number(entry.amount) / 10 ** unpackedMint.decimals,
+        pctOfSupply: unpackedMint.supply > 0n ? Number(entry.amount) / Number(unpackedMint.supply) * 100 : 0,
       }));
     }
-  } catch {
-    // Public RPC occasionally rate-limits getTokenLargestAccounts
   }
+  if ((!rows.length || rows.some(row => !row.owner)) && indexed?.topHolders?.length) {
+    const holders = indexed.topHolders;
+    const uniqueAccounts = new Set(holders.map(h => h.address)).size === holders.length;
+    const plausibleTotal = holders.reduce((sum, h) => sum + (h.pct ?? 0), 0) <= 100.01;
+    if (uniqueAccounts && plausibleTotal && holders.every(h => h.address && h.owner && Number.isFinite(h.pct) && h.pct! >= 0 && h.pct! <= 100)) {
+      rows = holders.map(h => ({
+        address: h.address!, owner: h.owner!, pctOfSupply: h.pct!,
+        uiAmount: indexedHolderAmount(h, unpackedMint.decimals),
+      }));
+      source = "indexer";
+      holderSlot = null; // The indexer does not provide an observation slot.
+    }
+  }
+  const markets = (indexed?.markets ?? []).flatMap(m => m.pubkey ? [m.pubkey] : []);
+  const vaults = await readHolderVaults(connection, mintPubkey, programId, rows, holderSlot, markets);
+  for (const pool of vaults.pools) poolAccounts.add(pool);
+  const holderData = rankHolderAccounts(rows, source, holderSlot, poolAccounts, vaults.staking, vaults.labels);
+  if (supplyAtObservation) holderData.snapshot.supplyAtObservation = supplyAtObservation;
 
   const report = analyzeMintState({
     mint: unpackedMint,
     programOwner: ownerStr,
-    largestAccounts,
+    holderData,
     slot,
     metadata,
     latencyMs: Date.now() - startedAt,
   });
+
+  if (options?.deterministicOnly) return report;
 
   const apiKey =
     options?.veniceApiKey?.trim() || process.env.VENICE_API_KEY?.trim() || "";
@@ -749,7 +788,8 @@ export async function scanSolanaTokenMint(
                 transferFeeBps: report.transferFeeBps,
                 permanentDelegate: report.permanentDelegate,
                 transferHookProgramId: report.transferHookProgramId,
-                top5Pct: report.top5Pct,
+                top5SampledWalletsPct: report.holderSnapshot?.walletTop5Pct,
+                knownPoolVaultsPct: report.holderSnapshot?.poolPct,
                 riskScore: report.riskScore,
                 classification: report.classification,
               }),

@@ -6,6 +6,7 @@ import {
 import { deriveSecurityPolicyPda } from "./anchor-idl";
 import {
   analyzeBase64Transaction,
+  ESTIMATED_SIGNATURE_FEE_LAMPORTS,
   DeterministicSimulationReport,
 } from "./solana-parser";
 import {
@@ -364,7 +365,9 @@ export async function buildAuditedJupiterBlinkSwap(params: {
   const report = analyzeBase64Transaction(swapData.swapTransaction);
   report.sourceType = params.sourceType ?? "BLINK_URL";
   if (inputToken.mint === SOL_MINT) {
-    report.estimatedSpendLamports = amountBaseUnits;
+    report.estimatedSpendLamports = Math.max(
+      report.estimatedSpendLamports, amountBaseUnits + ESTIMATED_SIGNATURE_FEE_LAMPORTS,
+    );
   }
   if (report.balanceDeltas.length === 0) {
     report.balanceDeltas = [

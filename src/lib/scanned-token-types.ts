@@ -1,4 +1,7 @@
 import type { TokenScanReport } from "./token-scanner";
+import type { BuildCheckEvidenceSummary } from "./buildcheck/types";
+
+export type ScannedTokenBuildEvidence = Omit<BuildCheckEvidenceSummary, "missing">;
 
 export type ScannedTokenSource = "token-xray" | "buildcheck" | "tx-firewall";
 
@@ -22,6 +25,7 @@ export interface ScannedTokenExtraMetadata {
   buildCheckId?: string | null;
   buildScore?: number | null;
   buildVerdict?: ScannedTokenBuildVerdict | null;
+  buildEvidence?: ScannedTokenBuildEvidence;
   marketCapUsd?: number | null;
   priceUsd?: number | null;
   liquidityUsd?: number | null;
@@ -43,6 +47,7 @@ export interface ScannedTokenSummary {
   buildCheckId?: string | null;
   buildScore?: number | null;
   buildVerdict?: ScannedTokenBuildVerdict | null;
+  buildEvidence?: ScannedTokenBuildEvidence;
   marketCapUsd?: number | null;
   priceUsd?: number | null;
   liquidityUsd?: number | null;
@@ -250,6 +255,9 @@ function mergeScannedTokenEntries(
         ? older.buildScore
         : null;
   const buildVerdict = newer.buildVerdict ?? older.buildVerdict ?? null;
+  const buildEvidence = newer.buildCheckId === buildCheckId && newer.buildEvidence
+    ? newer.buildEvidence
+    : older.buildCheckId === buildCheckId ? older.buildEvidence : undefined;
 
   const prevHistory =
     prev.scoreHistory && prev.scoreHistory.length > 0
@@ -266,6 +274,7 @@ function mergeScannedTokenEntries(
     ...(buildCheckId ? { buildCheckId } : {}),
     ...(buildScore !== null ? { buildScore } : {}),
     ...(buildVerdict ? { buildVerdict } : {}),
+    buildEvidence,
     ...(priceUsd !== null ? { priceUsd } : {}),
     ...(marketCapUsd !== null ? { marketCapUsd } : {}),
     ...(liquidityUsd !== null ? { liquidityUsd } : {}),
@@ -310,6 +319,7 @@ export function tokenReportToSummary(
     ...(extra?.buildCheckId ? { buildCheckId: extra.buildCheckId } : {}),
     ...(buildScore !== undefined ? { buildScore } : {}),
     ...(extra?.buildVerdict ? { buildVerdict: extra.buildVerdict } : {}),
+    ...(extra?.buildEvidence && extra.buildCheckId ? { buildEvidence: extra.buildEvidence } : {}),
     ...(priceUsd !== null ? { priceUsd, firstPriceUsd: priceUsd } : {}),
     ...(marketCapUsd !== null
       ? { marketCapUsd, firstMarketCapUsd: marketCapUsd }

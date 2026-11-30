@@ -1,5 +1,5 @@
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { assertSafePublicHttpUrl, isBlockedHostname, readPublicBody, requestPublicHttp } from "./buildcheck/url-safety";
+export { isPrivateOrReservedIp } from "./buildcheck/url-safety";
 import { PublicKey } from "@solana/web3.js";
 import {
   analyzeBase64Transaction,
@@ -41,55 +41,6 @@ export class BlinkInspectionError extends Error {
     this.name = "BlinkInspectionError";
     this.status = status;
   }
-}
-
-/**
- * Checks whether an IPv4 or IPv6 address belongs to loopback, private,
- * carrier-grade NAT, multicast, or link-local ranges (SSRF guard).
- */
-export function isPrivateOrReservedIp(ip: string): boolean {
-  const normalized = ip.trim().toLowerCase().replace(/^\[|\]$/g, "");
-  const version = isIP(normalized);
-  if (version === 0) return true;
-
-  if (version === 4) {
-    const parts = normalized.split(".").map((n) => Number(n));
-    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-      return true;
-    }
-    const [a, b] = parts;
-    if (a === 0) return true; // 0.0.0.0/8
-    if (a === 10) return true; // 10.0.0.0/8
-    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-    if (a === 127) return true; // 127.0.0.0/8 loopback
-    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / cloud metadata
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-    if (a === 192 && b === 168) return true; // 192.168.0.0/16
-    if (a >= 224) return true; // multicast & reserved
-    return false;
-  }
-
-  // IPv6 guards
-  if (normalized === "::" || normalized === "::1") return true;
-  if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true; // ULA fc00::/7
-  if (
-    normalized.startsWith("fe8") ||
-    normalized.startsWith("fe9") ||
-    normalized.startsWith("fea") ||
-    normalized.startsWith("feb")
-  ) {
-    return true; // link-local fe80::/10
-  }
-  if (normalized.startsWith("ff")) return true; // multicast
-  if (normalized.startsWith("::ffff:")) {
-    const mappedV4 = normalized.slice("::ffff:".length);
-    if (isIP(mappedV4) === 4) {
-      return isPrivateOrReservedIp(mappedV4);
-    }
-    // Check hex form ::ffff:7f00:0001 etc.
-    return true;
-  }
-  return false;
 }
 
 /**
@@ -141,67 +92,29 @@ export function parseSafeBlinkActionUrl(rawUrl: string): URL {
   }
 
   const host = parsed.hostname.toLowerCase();
-  if (
-    !host ||
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal")
-  ) {
-    throw new BlinkInspectionError(
-      "Local or internal hostnames are blocked by SolShield SSRF policy.",
-      400
-    );
-  }
-
-  if (isIP(host) !== 0 && isPrivateOrReservedIp(host)) {
-    throw new BlinkInspectionError(
-      "Private or reserved IP targets are blocked by SolShield SSRF policy.",
-      400
-    );
+  if (isBlockedHostname(host)) {
+    throw new BlinkInspectionError("Local, private or reserved hosts are blocked by SolShield SSRF policy.", 400);
   }
 
   return parsed;
 }
 
-async function assertHostnameResolvesPublic(hostname: string): Promise<void> {
-  if (isIP(hostname) !== 0) {
-    if (isPrivateOrReservedIp(hostname)) {
-      throw new BlinkInspectionError(
-        "Resolved IP address falls in a private/reserved range.",
-        400
-      );
-    }
-    return;
-  }
-
-  const records = await lookup(hostname, { all: true, verbatim: false });
-  if (!records || records.length === 0) {
-    throw new BlinkInspectionError(`DNS lookup returned no records for ${hostname}.`, 502);
-  }
-  for (const record of records) {
-    if (isPrivateOrReservedIp(record.address)) {
-      throw new BlinkInspectionError(
-        `DNS resolution for ${hostname} resolved to blocked non-public IP ${record.address}.`,
-        400
-      );
-    }
+async function checkActionDestination(url: URL): Promise<void> {
+  try {
+    await assertSafePublicHttpUrl(url.href);
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith("Blocked")) throw new BlinkInspectionError(err.message, 400);
+    throw err;
   }
 }
 
 async function readBoundedJson(res: Response): Promise<Record<string, unknown>> {
-  const text = await res.text();
-  if (Buffer.byteLength(text, "utf8") > MAX_ACTION_JSON_BYTES) {
-    throw new BlinkInspectionError(
-      "Solana Action response exceeded 512KB payload limit.",
-      502
-    );
-  }
-  return JSON.parse(text) as Record<string, unknown>;
+  const bytes = await readPublicBody(res, MAX_ACTION_JSON_BYTES);
+  return JSON.parse(bytes.toString("utf8")) as Record<string, unknown>;
 }
 
 async function fetchActionJson(
-  fetchImpl: typeof fetch,
+  fetchImpl: typeof fetch | undefined,
   url: string,
   init: RequestInit,
   timeoutMs = 8500
@@ -209,12 +122,16 @@ async function fetchActionJson(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(url, {
+    const res = await (fetchImpl ?? requestPublicHttp)(url, {
       ...init,
       redirect: "error",
       signal: controller.signal,
       cache: "no-store",
     });
+    if (res.status >= 300 && res.status < 400) {
+      await res.body?.cancel().catch(() => {});
+      throw new Error("Action redirects are not supported.");
+    }
     const json = await readBoundedJson(res).catch(() => null);
     return { status: res.status, json };
   } catch (err: unknown) {
@@ -273,13 +190,13 @@ export async function inspectLiveBlinkUrl(params: {
   skipDnsCheck?: boolean;
   postTimeoutMs?: number;
 }): Promise<AuditedBlinkReportBundle> {
-  const fetchImpl = params.fetchImpl ?? fetch;
+  const fetchImpl = params.fetchImpl;
   const skipDnsCheck = params.skipDnsCheck ?? Boolean(params.fetchImpl);
 
   const actionUrl = parseSafeBlinkActionUrl(params.blinkUrl);
   if (!skipDnsCheck) {
     try {
-      await assertHostnameResolvesPublic(actionUrl.hostname);
+      await checkActionDestination(actionUrl);
     } catch (err: unknown) {
       if (err instanceof BlinkInspectionError && err.status === 400) {
         throw err;
@@ -388,7 +305,7 @@ export async function inspectLiveBlinkUrl(params: {
       const resolvedUrl = new URL(materializedHref, actionUrl.origin);
       const checkedPostUrl = parseSafeBlinkActionUrl(resolvedUrl.toString());
       if (!skipDnsCheck) {
-        await assertHostnameResolvesPublic(checkedPostUrl.hostname);
+        await checkActionDestination(checkedPostUrl);
       }
       postUrl = checkedPostUrl.toString();
     }

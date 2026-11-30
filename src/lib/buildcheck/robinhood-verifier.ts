@@ -1,4 +1,19 @@
 import type { RobinhoodListingStatus, RobinhoodVerificationReport } from "./types";
+import { EVM_CHAINS } from "../evm-security";
+
+async function robinhoodRead(body: string, signal: AbortSignal) {
+  for (const url of EVM_CHAINS.robinhood.rpcUrls) {
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(1800)]) });
+      if (res.ok) {
+        const value = await res.json();
+        if (typeof value.result === "string") return value.result as string;
+      }
+    } catch { /* Try the next configured mainnet reader. */ }
+  }
+  return null;
+}
 
 export interface RobinhoodOfficialAsset {
   symbol: string;
@@ -199,24 +214,17 @@ export async function verifyRobinhoodChainDeployment(
   const timer = setTimeout(() => controller.abort(), fetchTimeoutMs);
 
   try {
-    const res = await fetch(ROBINHOOD_CHAIN_CONFIG.rpcUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const code = await robinhoodRead(JSON.stringify({
         jsonrpc: "2.0",
         method: "eth_getCode",
         params: [address.trim(), "latest"],
         id: 1,
-      }),
-      signal: controller.signal,
-    });
+      }), controller.signal);
 
-    if (!res.ok) {
+    if (code === null) {
       return { isDeployed: false, bytecodeLength: 0, rpcOk: false };
     }
 
-    const json = (await res.json()) as { result?: string };
-    const code = json.result || "0x";
     const isDeployed = code.length > 2 && code !== "0x";
     const bytecodeLength = isDeployed ? Math.floor((code.length - 2) / 2) : 0;
 
@@ -277,20 +285,12 @@ export async function fetchRobinhoodChainErc20Metadata(
 
   const rpcCall = async (data: string) => {
     try {
-      const res = await fetch(ROBINHOOD_CHAIN_CONFIG.rpcUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      return await robinhoodRead(JSON.stringify({
           jsonrpc: "2.0",
           method: "eth_call",
           params: [{ to: cleanAddr, data }, "latest"],
           id: 1,
-        }),
-        signal: controller.signal,
-      });
-      if (!res.ok) return null;
-      const json = (await res.json()) as { result?: string };
-      return json.result || null;
+        }), controller.signal);
     } catch {
       return null;
     }

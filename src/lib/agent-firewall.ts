@@ -3,8 +3,7 @@ import {
   inspectEvmContractSecurity,
   isValidEvmAddress,
   normalizeEvmAddress,
-  resolveEvmChainKey,
-  type EvmChainKey,
+  findEvmChainKey,
   type EvmContractSecurityReport,
 } from "./evm-security";
 import { scanSolanaTokenMint, type TokenScanReport } from "./token-scanner";
@@ -355,10 +354,11 @@ export async function evaluateAgentPreTradeGuard(
 
   if (isValidEvmAddress(target)) {
     chainFamily = "evm";
-    const evmChain: EvmChainKey = resolveEvmChainKey(input.chain || "base");
-    networkName = evmChain;
-
-    if (!input.skipLiveRpc) {
+    const evmChain = input.chain ? findEvmChainKey(input.chain) : undefined;
+    if (!evmChain) {
+      warnings.push("Specify a supported EVM network to verify the contract.");
+    } else if (!input.skipLiveRpc) {
+      networkName = evmChain;
       try {
         evmReport = await inspectEvmContractSecurity(
           normalizeEvmAddress(target),
@@ -380,7 +380,10 @@ export async function evaluateAgentPreTradeGuard(
               ? true
               : null;
 
-        if (!evmReport.isDeployed) {
+        if (evmReport.flags.some((flag) => flag.code === "EVM_RPC_UNAVAILABLE")) {
+          contractSummary.isDeployed = null;
+          warnings.push("EVM bytecode could not be verified on the selected network.");
+        } else if (!evmReport.isDeployed) {
           blockingReasons.push(
             `No smart contract bytecode deployed at ${target} on ${evmReport.networkName}.`
           );
@@ -402,9 +405,14 @@ export async function evaluateAgentPreTradeGuard(
             `Excessive sell tax (${evmReport.sellTaxPct.toFixed(1)}%) exceeds agent threshold (${maxSellTax}%).`
           );
         } else if (evmReport.honeypotStatus === "SELLABLE") {
-          passedChecks.push(
-            `Simulated exit trade SELLABLE (buy ${evmReport.buyTaxPct ?? 0}% / sell ${evmReport.sellTaxPct ?? 0}%)`
-          );
+          passedChecks.push("Sell simulation returned SELLABLE.");
+        }
+
+        if ((action === "buy" || action === "sell") && (
+          evmReport.honeypotStatus !== "SELLABLE" ||
+          evmReport.sellTaxPct === null
+        )) {
+          warnings.push("Sellability or sell tax could not be verified.");
         }
 
         if (evmReport.isProxy && !input.allowUpgradeableProxy) {
@@ -432,7 +440,10 @@ export async function evaluateAgentPreTradeGuard(
   } else if (SOLANA_BASE58_RE.test(target)) {
     chainFamily = "solana";
     networkName = "Solana Mainnet";
-    if (!input.skipLiveRpc) {
+    const chainHint = input.chain?.trim().toLowerCase();
+    if (chainHint && !["solana", "mainnet-beta", "mainnet"].includes(chainHint)) {
+      warnings.push("The supplied network does not match Solana Mainnet.");
+    } else if (!input.skipLiveRpc) {
       try {
         solReport = await scanSolanaTokenMint(target);
         contractRisk = solReport.riskScore;
@@ -440,7 +451,9 @@ export async function evaluateAgentPreTradeGuard(
         contractSummary.mintAuthorityActive = solReport.mintAuthority !== null;
         contractSummary.freezeAuthorityActive = solReport.freezeAuthority !== null;
         contractSummary.verdict = solReport.classification;
-        contractSummary.canSell = solReport.freezeAuthority === null;
+        if (action === "buy" || action === "sell") {
+          warnings.push("Mint inspection does not verify that a specific swap can execute.");
+        }
 
         if (solReport.freezeAuthority !== null) {
           blockingReasons.push(
@@ -486,6 +499,13 @@ export async function evaluateAgentPreTradeGuard(
   } else if (urlCandidate) {
     chainFamily = "url";
     networkName = normalizeHostname(urlCandidate) || "Web Origin";
+  }
+
+  if ((chainFamily === "evm" || chainFamily === "solana") && input.skipLiveRpc) {
+    warnings.push("Live contract checks were skipped.");
+  }
+  if (chainFamily === "unknown" || (chainFamily === "url" && action !== "interact")) {
+    warnings.push("A supported token contract or mint is required for on-chain order checks.");
   }
 
   const combinedRisk = Math.max(

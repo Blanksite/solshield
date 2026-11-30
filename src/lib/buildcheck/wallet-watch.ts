@@ -187,6 +187,7 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
   logs: RawEvmTransferLog[];
   totalSupplyRaw?: bigint;
   pairAddress?: string | null;
+  reserveAddresses?: string[];
   creatorAddress?: string | null;
   ownerAddress?: string | null;
   goPlusHolders?: EvmGoPlusHolderInput[];
@@ -318,7 +319,7 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
 
   // Infer the dominant AMM pair/pool address if DEX aggregator did not supply it
   let detectedPairLower = explicitPairLower;
-  if (!detectedPairLower) {
+  if (!detectedPairLower && params.chainKey !== "robinhood") {
     let bestScore = 0;
     let bestCandidate: string | null = null;
     for (const s of statsMap.values()) {
@@ -342,6 +343,8 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
     }
     detectedPairLower = bestCandidate;
   }
+  const reserves = new Set((params.reserveAddresses ?? []).map(address => address.toLowerCase()));
+  if (detectedPairLower) reserves.add(detectedPairLower);
 
   // Second pass with known pool address to split pool buys vs pool sells precisely
   for (const log of sortedLogs) {
@@ -351,12 +354,12 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
     if (!from || !to) continue;
     const value = parseHexBigInt(log.data);
     if (value <= BigInt(0)) continue;
-    if (detectedPairLower) {
-      if (from === detectedPairLower && !EVM_BURN_ADDRESSES.has(to)) {
+    if (reserves.size) {
+      if (reserves.has(from) && !reserves.has(to) && !EVM_BURN_ADDRESSES.has(to)) {
         const st = statsMap.get(to);
         if (st) st.inFromPool += value;
       }
-      if (to === detectedPairLower && !EVM_BURN_ADDRESSES.has(from)) {
+      if (reserves.has(to) && !reserves.has(from) && !EVM_BURN_ADDRESSES.has(from)) {
         const st = statsMap.get(from);
         if (st) st.outToPool += value;
       }
@@ -400,7 +403,7 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
     if (
       EVM_BURN_ADDRESSES.has(s.address) ||
       KNOWN_EVM_INFRA_ADDRESSES.has(s.address) ||
-      s.address === detectedPairLower ||
+      reserves.has(s.address) ||
       s.address === tokenLower ||
       s.address === creatorLower ||
       s.isContractHint
@@ -458,7 +461,7 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
       EVM_BURN_ADDRESSES.has(s.address) ||
       KNOWN_EVM_INFRA_ADDRESSES.has(s.address) ||
       s.address === tokenLower ||
-      s.address === detectedPairLower ||
+      reserves.has(s.address) ||
       s.isLocked
     ) {
       continue;
@@ -610,7 +613,7 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
         !EVM_BURN_ADDRESSES.has(s.address) &&
         !KNOWN_EVM_INFRA_ADDRESSES.has(s.address) &&
         s.address !== tokenLower &&
-        s.address !== detectedPairLower
+        !reserves.has(s.address)
     )
     .map((s) => ({
       stats: s,
@@ -633,8 +636,8 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
   );
 
   const nodes: HolderClusterNode[] = [];
-  if (detectedPairLower) {
-    const lpStats = statsMap.get(detectedPairLower);
+  for (const reserve of reserves) {
+    const lpStats = statsMap.get(reserve);
     if (lpStats) {
       nodes.push({
         address: lpStats.address,
@@ -869,6 +872,7 @@ export async function collectEvmWalletsToWatch(params: {
   tokenAddress: string;
   totalSupplyRaw?: bigint;
   pairAddress?: string | null;
+  reserveAddresses?: string[];
   creatorAddress?: string | null;
   ownerAddress?: string | null;
   goPlusHolders?: EvmGoPlusHolderInput[];

@@ -2,6 +2,13 @@
 const nextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ["puppeteer-core"],
+  async redirects() {
+    return ["0.3.0", "0.3.1"].map(version => ({
+      source: `/downloads/solshield-browser-guard-v${version}.zip`,
+      destination: "/downloads/solshield-browser-guard-v0.3.2.zip",
+      permanent: false,
+    }));
+  },
   async headers() {
     return [
       {

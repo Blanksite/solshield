@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { buildGuardErrorResponse, guardApiRoute } from "../../../lib/api-guard";
+import { buildGuardErrorResponse, checkDistributedFreshRateLimit, guardApiRoute } from "../../../lib/api-guard";
 import { corsJson, corsOptionsResponse } from "../../../lib/cors";
 import {
   deriveWatchdogStatus,
@@ -10,7 +10,10 @@ import {
   probeProjectWatchdogSnapshot,
   type WatchedProjectRecord,
 } from "../../../lib/project-watchdog";
-import { runUpstashCommand } from "../../../lib/upstash-rest";
+import { JsonBodyTooLargeError, readBoundedJsonObject } from "../../../lib/bounded-json";
+import { clientNetworkPrefix } from "../../../lib/client-network";
+import { MAX_PROJECTS_PER_SYNC, readMonitoredProjects, saveMonitoredProjects, WatchdogStorageUnavailable } from "../../../lib/watchdog-storage";
+import { isWatchdogSyncKey, WATCH_SYNC_KEY_HEADER } from "../../../lib/watch-sync-key";
 import {
   isValidWatchedChain,
   type WatchWalletChain,
@@ -20,55 +23,11 @@ import { normalizeWatchedAddress } from "../../../lib/wallet-watch-tracker";
 export const maxDuration = 30;
 export const dynamic = "force-dynamic";
 
-const SYNC_KEY_RE = /^[a-f0-9]{16,48}$/i;
-const WATCHDOG_TTL_SEC = 30 * 24 * 60 * 60;
-const MAX_PROJECTS_PER_SYNC = 15;
-
-// In-memory fallback when Upstash is unconfigured (local dev)
-const gStore = globalThis as unknown as {
-  __solshieldWatchdogMemory?: Map<string, WatchedProjectRecord[]>;
-};
-function getMemStore(): Map<string, WatchedProjectRecord[]> {
-  if (!gStore.__solshieldWatchdogMemory) {
-    gStore.__solshieldWatchdogMemory = new Map();
-  }
-  return gStore.__solshieldWatchdogMemory;
-}
-
-function redisWatchdogKey(syncKey: string): string {
-  return `solshield:watchdog:${syncKey.toLowerCase()}`;
-}
-
-async function readMonitoredProjects(
-  syncKey: string
-): Promise<WatchedProjectRecord[]> {
-  if (!SYNC_KEY_RE.test(syncKey)) return [];
-  const raw = await runUpstashCommand(["GET", redisWatchdogKey(syncKey)]);
-  if (typeof raw === "string" && raw.trim()) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed as WatchedProjectRecord[];
-    } catch {
-      // Fall through to memory
-    }
-  }
-  return getMemStore().get(syncKey.toLowerCase()) || [];
-}
-
-async function saveMonitoredProjects(
-  syncKey: string,
-  projects: WatchedProjectRecord[]
-): Promise<void> {
-  if (!SYNC_KEY_RE.test(syncKey)) return;
-  const trimmed = projects.slice(0, MAX_PROJECTS_PER_SYNC);
-  getMemStore().set(syncKey.toLowerCase(), trimmed);
-  await runUpstashCommand([
-    "SET",
-    redisWatchdogKey(syncKey),
-    JSON.stringify(trimmed),
-    "EX",
-    WATCHDOG_TTL_SEC,
-  ]);
+function storageError(req: NextRequest, error: unknown) {
+  if (!(error instanceof WatchdogStorageUnavailable)) throw error;
+  return corsJson({ ok: false, error: "Watchdog storage is temporarily unavailable." }, {
+    status: 503, req, policy: "web", headers: { "Cache-Control": "private, no-store" },
+  });
 }
 
 export async function OPTIONS(req: NextRequest) {
@@ -82,22 +41,27 @@ export async function GET(req: NextRequest) {
   });
   if (!guarded.ok) return buildGuardErrorResponse(guarded);
 
-  const syncKey = req.nextUrl.searchParams.get("syncKey")?.trim() || "";
-  if (!SYNC_KEY_RE.test(syncKey)) {
+  const syncKey = req.headers.get(WATCH_SYNC_KEY_HEADER)?.trim() || "";
+  const headers = { ...guarded.rateHeaders, "Cache-Control": "private, no-store" };
+  if (!isWatchdogSyncKey(syncKey)) {
     return corsJson(
-      { ok: true, projects: [] },
-      { req, policy: "web", headers: guarded.rateHeaders }
+      { ok: false, error: "A valid Watchdog sync key is required." },
+      { status: 400, req, policy: "web", headers }
     );
   }
 
-  const projects = await readMonitoredProjects(syncKey);
-  return corsJson(
-    { ok: true, projects },
-    { req, policy: "web", headers: guarded.rateHeaders }
-  );
+  try {
+    const projects = await readMonitoredProjects(syncKey);
+    return corsJson({ ok: true, projects }, { req, policy: "web", headers });
+  } catch (error) { return storageError(req, error); }
 }
 
 export async function POST(req: NextRequest) {
+  try { return await updateWatchdog(req); }
+  catch (error) { return storageError(req, error); }
+}
+
+async function updateWatchdog(req: NextRequest) {
   const guarded = await guardApiRoute(req, {
     profile: "web-tool",
     kind: "fresh",
@@ -106,18 +70,18 @@ export async function POST(req: NextRequest) {
 
   let body: Record<string, unknown>;
   try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
+    body = await readBoundedJsonObject(req, 16 * 1024);
+  } catch (error) {
     return corsJson(
       { ok: false, error: "Invalid JSON payload." },
-      { status: 400, req, policy: "web", headers: guarded.rateHeaders }
+      { status: error instanceof JsonBodyTooLargeError ? 413 : 400, req, policy: "web", headers: guarded.rateHeaders }
     );
   }
 
   const syncKey = String(body.syncKey || "").trim();
   const action = String(body.action || "add");
 
-  if (!SYNC_KEY_RE.test(syncKey)) {
+  if (!isWatchdogSyncKey(syncKey)) {
     return corsJson(
       { ok: false, error: "Missing or invalid Watchdog syncKey." },
       { status: 400, req, policy: "web", headers: guarded.rateHeaders }
@@ -166,7 +130,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // action === "add"
+  if (action !== "add") {
+    return corsJson(
+      { ok: false, error: "Unsupported Watchdog action." },
+      { status: 400, req, policy: "web", headers: guarded.rateHeaders }
+    );
+  }
   const rawAddr =
     typeof body.contractAddress === "string" ? body.contractAddress.trim() : "";
   const rawChain =
@@ -215,6 +184,33 @@ export async function POST(req: NextRequest) {
     typeof body.reportId === "string" && body.reportId.trim()
       ? body.reportId.trim().slice(0, 48)
       : null;
+
+  const duplicate = existing.find((project) => project.id === id);
+  if (duplicate) {
+    return corsJson({ ok: true, project: duplicate, projects: existing }, {
+      req, policy: "web", headers: { ...guarded.rateHeaders, "Cache-Control": "private, no-store" },
+    });
+  }
+  if (existing.length >= MAX_PROJECTS_PER_SYNC) {
+    return corsJson({ ok: false, error: "Watchdog list is full." }, {
+      status: 409, req, policy: "web", headers: guarded.rateHeaders,
+    });
+  }
+
+  if (!existing.length) {
+    const network = clientNetworkPrefix(guarded.clientIp);
+    if (network === "unknown" && guarded.authMode !== "api-key") {
+      return corsJson({ ok: false, error: "New watchlists are temporarily unavailable." }, {
+        status: 503, req, policy: "web", headers: guarded.rateHeaders,
+      });
+    }
+    const allocation = await checkDistributedFreshRateLimit("watchdog-create", network, guarded.authMode);
+    if (!allocation.allowed) {
+      return corsJson({ ok: false, error: "New watchlist limit reached. Try again later." }, {
+        status: 429, req, policy: "web", headers: allocation.headers,
+      });
+    }
+  }
 
   const baselineSnap = await probeProjectWatchdogSnapshot({
     contractAddress,

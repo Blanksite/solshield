@@ -207,6 +207,12 @@ export default function SolShieldNavbar({
       heading: lang === "en" ? "Wallet Protection" : "Proteksi Wallet",
       items: [
         {
+          label: lang === "en" ? "Security Agents" : "Agent Keamanan",
+          desc: lang === "en" ? "Review a claim, investigate a receipt or monitor Rings" : "Periksa klaim, telusuri transaksi, atau pantau Rings",
+          icon: ScanSearch,
+          href: "/agents",
+        },
+        {
           label: lang === "en" ? "Tx Firewall" : "Firewall Tx",
           desc:
             lang === "en"
@@ -219,6 +225,12 @@ export default function SolShieldNavbar({
           },
         },
         {
+          label: "Recipient Check",
+          desc: lang === "en" ? "Compare a recipient with a trusted address" : "Bandingkan alamat tujuan dengan alamat tepercaya",
+          icon: ShieldCheck,
+          href: "/recipient-check",
+        },
+        {
           label: "Wallet Detox",
           desc:
             lang === "en"
@@ -226,6 +238,12 @@ export default function SolShieldNavbar({
               : "Cabut approval SPL & EVM/Permit2 berisiko",
           icon: Wallet,
           href: "/wallet-detox",
+        },
+        {
+          label: "Wallet Incident Check",
+          desc: lang === "en" ? "Trace a Solana or EVM transaction" : "Lacak transaksi Solana atau EVM",
+          icon: ShieldAlert,
+          href: "/wallet-incident",
         },
         {
           label: "Wallets to Watch",

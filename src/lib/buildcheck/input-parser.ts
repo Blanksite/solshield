@@ -1,4 +1,5 @@
 import { normalizeHostname } from "../domain-guard";
+import { launchPageMint } from "./launch-links";
 import type { ParsedTargetInput } from "./types";
 
 const BASE58_MINT_REGEX = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -121,9 +122,7 @@ export function parseXUrl(rawUrl: string): {
   }
 }
 
-/**
- * Classifies universal BuildCheck input (Solana Mint CA, X URL, GitHub URL, or domain/URL).
- */
+/** Classifies token, project, and social inputs for BuildCheck. */
 export function parseBuildCheckInput(raw: string): ParsedTargetInput {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -165,9 +164,13 @@ export function parseBuildCheckInput(raw: string): ParsedTargetInput {
   try {
     const candidateUrl = new URL(normalizedHttp);
     const candHost = candidateUrl.hostname.toLowerCase();
+    const mint = launchPageMint(candidateUrl);
+    if (mint) {
+      return { ...parseBuildCheckInput(mint), rawInput: trimmed };
+    }
 
     // DexScreener URLs: https://dexscreener.com/<chain>/<address>
-    if (candHost.includes("dexscreener.com")) {
+    if (candHost === "dexscreener.com" || candHost === "www.dexscreener.com") {
       const parts = candidateUrl.pathname.split("/").filter(Boolean);
       if (parts.length >= 2) {
         const chainPart = parts[0].toLowerCase();
@@ -200,7 +203,7 @@ export function parseBuildCheckInput(raw: string): ParsedTargetInput {
       }
     }
 
-    if (candHost.includes("robinhoodchain.blockscout.com")) {
+    if (candHost === "robinhoodchain.blockscout.com") {
       const parts = candidateUrl.pathname.split("/").filter(Boolean);
       const addr = parts.find((p) => EVM_ADDRESS_REGEX.test(p));
       if (addr) {

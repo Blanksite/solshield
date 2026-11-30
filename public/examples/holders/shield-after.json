@@ -1,0 +1,78 @@
+{
+  "observedAt": "2026-11-24T09:08:30.245Z",
+  "mint": "CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx",
+  "genesisHash": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+  "holderSnapshot": {
+    "source": "rpc",
+    "slot": 473288611,
+    "sampledAccounts": 20,
+    "rawTop5Pct": 44.11,
+    "rawTop10Pct": 54.73,
+    "walletTop5Pct": 14.82,
+    "walletTop10Pct": 24.74,
+    "poolPct": 31.79,
+    "stakingPct": 0,
+    "burnPct": 0,
+    "excluded": [
+      {
+        "address": "9RVduJQv4BxeWUJeBrrQdadUoHe4VgjbuhmJLQWjyyhD",
+        "owner": "WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh",
+        "kind": "pool",
+        "protocol": "Raydium",
+        "pctOfSupply": 31.79
+      }
+    ]
+  },
+  "topSampledOwners": [
+    {
+      "address": "2qW5LsgAGnCnyfVvzhwBQBfLsQ6hz3o2uaB29U3CSHBy",
+      "uiAmount": 34315516.628409,
+      "pctOfSupply": 3.5
+    },
+    {
+      "address": "8ccTtPUmimCarWZP4cRnBpYc98fxbpyKQDbD9iVcfMkf",
+      "uiAmount": 31002873.369128,
+      "pctOfSupply": 3.17
+    },
+    {
+      "address": "3btG5PJT6Abv4YtKBj9BHGhqrecvNo4jJLA8WQ3Nvy5N",
+      "uiAmount": 29204874.899155,
+      "pctOfSupply": 2.98
+    },
+    {
+      "address": "CY1gn916tTJGFwPBPRqd193LKx7m5A1jJuF2SQp9JMe9",
+      "uiAmount": 26192500.4946,
+      "pctOfSupply": 2.67
+    },
+    {
+      "address": "eRFvZSDGxr4PwjEWeKrQtx8UsywjNhsf5pFXNkZtRBH",
+      "uiAmount": 24429015.368701,
+      "pctOfSupply": 2.49
+    },
+    {
+      "address": "CYWgS7AkAWdCtU4pjJBMrKi7kAeQp5pZzczdzcA7Zjag",
+      "uiAmount": 20700101.958218,
+      "pctOfSupply": 2.11
+    },
+    {
+      "address": "33PLr9V97xDkZqUvz2TcU39dUgJssp9CYv9cZM5vWzS7",
+      "uiAmount": 20216444.822636,
+      "pctOfSupply": 2.06
+    },
+    {
+      "address": "2feGYZfDcZYGUXVfBXkBtiitS48ZgHmJw3yAeYxENLW6",
+      "uiAmount": 20117401.172447,
+      "pctOfSupply": 2.05
+    },
+    {
+      "address": "C9Tj7W14EQpzscncyBoFe9ADhW5YQ5C2Y2W6wT9jVmx4",
+      "uiAmount": 18480673.521133,
+      "pctOfSupply": 1.89
+    },
+    {
+      "address": "G7exCzQRD8SQFx9jFLNpVTpcqw1hth4K7DiixFs6ZJyT",
+      "uiAmount": 17624908.981979,
+      "pctOfSupply": 1.8
+    }
+  ]
+}

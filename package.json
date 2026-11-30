@@ -2,7 +2,7 @@
   "name": "solshield-protocol",
   "version": "1.0.0",
   "private": false,
-  "description": "Non-custodial Solana transaction firewall, Blinks inspector, and Anchor policy vault powered by Venice AI.",
+  "description": "Open-source BuildCheck forensic auditor, non-custodial pre-sign Solana transaction firewall, Blinks inspector, and MCP agent guard powered by zero-retention Venice AI.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
@@ -17,11 +17,17 @@
     "bot:start": "tsx worker/solshield-bot.ts",
     "bot:tg:check": "tsx worker/solshield-tg-bot.ts --check",
     "bot:tg:start": "tsx worker/solshield-tg-bot.ts",
-    "cdp:start": "tsx worker/cdp-server.ts"
+    "cdp:start": "tsx worker/cdp-server.ts",
+    "privacy:watch": "node --env-file-if-exists=.env --import tsx worker/privacy-watch.ts"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@noble/hashes": "1.8.0",
     "@solana/spl-token": "^0.4.9",
+    "@solana/transaction-messages": "8.3.0",
+    "@solana/transactions": "8.3.0",
     "@solana/web3.js": "^1.98.0",
+    "@vercel/blob": "^2.9.0",
     "bs58": "^6.0.0",
     "lightweight-charts": "^5.3.0",
     "lucide-react": "^0.475.0",
@@ -30,7 +36,13 @@
     "puppeteer-core": "^25.17.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "sharp": "0.35.5",
     "tsx": "^4.23.15"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.31"
+    }
   },
   "devDependencies": {
     "@types/node": "^22.13.4",

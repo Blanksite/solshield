@@ -5,9 +5,11 @@ import {
   checkDistributedFreshRateLimit,
   checkRouteRateLimit,
   tryAcquireBrowserConcurrencySlot,
+  tryConsumeDailyBuildCheckWorkBudget,
   tryConsumeDailyServerBudgetAsync,
 } from "../api-guard";
 import { buildCorsHeaders } from "../cors";
+import { JsonBodyTooLargeError, readBoundedJsonObject } from "../bounded-json";
 import { peekBuildCheckReuseState } from "./orchestrator";
 
 const MAX_BUILDCHECK_INPUT_LENGTH = 600;
@@ -47,13 +49,14 @@ export async function prepareBuildCheckRequest(
   };
 
   try {
-    body = (await req.json()) as typeof body;
-  } catch {
+    body = await readBoundedJsonObject(req, 8 * 1024);
+  } catch (error) {
+    const tooLarge = error instanceof JsonBodyTooLargeError;
     return {
       ok: false,
       response: NextResponse.json(
-        { ok: false, error: "Invalid JSON request body." },
-        { status: 400, headers: buildCorsHeaders(req, "web") }
+        { ok: false, error: tooLarge ? "Request body exceeds 8 KiB." : "Invalid JSON request body." },
+        { status: tooLarge ? 413 : 400, headers: buildCorsHeaders(req, "web") }
       ),
     };
   }
@@ -123,9 +126,10 @@ export async function prepareBuildCheckRequest(
     body.forceRefresh === true &&
     (auth.authMode === "api-key" || auth.authMode === "byok");
 
+  const veniceModel = typeof body.veniceModel === "string" ? body.veniceModel.trim() : undefined;
   let reuseState;
   try {
-    reuseState = await peekBuildCheckReuseState(rawInput, enableBrowser);
+    reuseState = await peekBuildCheckReuseState(rawInput, enableBrowser, { apiKey: byokKey, model: veniceModel });
   } catch (err) {
     return {
       ok: false,
@@ -147,8 +151,7 @@ export async function prepareBuildCheckRequest(
       ok: true,
       input: rawInput,
       veniceApiKey: byokKey,
-      veniceModel:
-        typeof body.veniceModel === "string" ? body.veniceModel.trim() : undefined,
+      veniceModel,
       enableBrowser,
       forceRefresh: false,
       cacheHit: isCacheReuse,
@@ -179,15 +182,25 @@ export async function prepareBuildCheckRequest(
     };
   }
 
-  if (!(await tryConsumeDailyServerBudgetAsync(auth.authMode))) {
+  if (!(await tryConsumeDailyBuildCheckWorkBudget())) {
     return {
       ok: false,
       response: NextResponse.json(
         {
           ok: false,
           error:
-            "Daily shared SolShield server scan capacity reached. Supply your own Venice API key (BYOK) in Settings or retry after 00:00 UTC.",
+            "Daily BuildCheck capacity reached. Retry after 00:00 UTC or open an existing report.",
         },
+        { status: 429, headers: { ...corsHeaders, ...freshRate.headers } }
+      ),
+    };
+  }
+
+  if (!(await tryConsumeDailyServerBudgetAsync(auth.authMode))) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { ok: false, error: "The shared inference budget is exhausted. Supply a Venice AI key or retry after 00:00 UTC." },
         { status: 429, headers: { ...corsHeaders, ...freshRate.headers } }
       ),
     };
@@ -223,8 +236,7 @@ export async function prepareBuildCheckRequest(
     ok: true,
     input: rawInput,
     veniceApiKey: byokKey,
-    veniceModel:
-      typeof body.veniceModel === "string" ? body.veniceModel.trim() : undefined,
+    veniceModel,
     enableBrowser,
     forceRefresh,
     cacheHit: false,

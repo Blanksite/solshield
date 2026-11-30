@@ -96,7 +96,6 @@ export async function POST(req: NextRequest) {
       walletAddress,
       simulateRpc,
       network,
-      rpcUrl,
       inspectTokens,
       forceRefresh,
     } = body;
@@ -186,6 +185,8 @@ export async function POST(req: NextRequest) {
     }
 
     const shouldSimulateRpc = Boolean(simulateRpc);
+    const usesCallerKey = typeof veniceApiKey === "string" && Boolean(veniceApiKey.trim());
+    const usesSharedCache = !usesCallerKey;
 
     const cacheKey = createCacheKeyHash(
       JSON.stringify({
@@ -218,8 +219,8 @@ export async function POST(req: NextRequest) {
       {
         profile: "extension-hybrid",
         byokKey: typeof veniceApiKey === "string" ? veniceApiKey : undefined,
-        namespace: "tx-audit",
-        cacheKey,
+        namespace: "tx-audit-v2",
+        cacheKey: usesSharedCache ? cacheKey : null,
         ttlMs: baseTtlMs,
         resolveTtlMs: (value) => {
           if (
@@ -279,7 +280,6 @@ export async function POST(req: NextRequest) {
           shouldSimulateRpc && txToSimulate
             ? simulateSolanaTransactionRpc(txToSimulate, {
                 network: network === "devnet" ? "devnet" : "mainnet",
-                rpcUrl: typeof rpcUrl === "string" ? rpcUrl : undefined,
                 veniceApiKey:
                   typeof veniceApiKey === "string" ? veniceApiKey : undefined,
                 inspectTokens:
@@ -303,10 +303,12 @@ export async function POST(req: NextRequest) {
       return buildGuardErrorResponse(guarded);
     }
 
-    const tokenAudits = guarded.value.rpcSimulation?.tokenAudits ?? [];
-    if (tokenAudits.length > 0) {
+    if (usesSharedCache) {
+      const tokenAudits = guarded.value.rpcSimulation?.tokenAudits ?? [];
       await Promise.all(
-        tokenAudits.map((audit) => recordScannedToken(audit, "tx-firewall"))
+        tokenAudits
+          .filter((audit) => !hasVeniceKey || audit.inferenceMode === "venice-live-api")
+          .map((audit) => recordScannedToken(audit, "tx-firewall"))
       );
     }
 

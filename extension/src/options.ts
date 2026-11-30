@@ -28,8 +28,6 @@ async function loadOptions() {
   (document.getElementById("api-base-url") as HTMLInputElement).value =
     s.apiBaseUrl;
   (document.getElementById("network") as HTMLSelectElement).value = s.network;
-  (document.getElementById("custom-rpc") as HTMLInputElement).value =
-    s.customRpcUrl;
   (document.getElementById("venice-key") as HTMLInputElement).value =
     s.veniceApiKey;
   (document.getElementById("strict-mode") as HTMLInputElement).checked =
@@ -62,9 +60,6 @@ document.addEventListener("DOMContentLoaded", () => {
         "devnet"
           ? "devnet"
           : "mainnet",
-      customRpcUrl: (
-        document.getElementById("custom-rpc") as HTMLInputElement
-      ).value.trim(),
       veniceApiKey: (
         document.getElementById("venice-key") as HTMLInputElement
       ).value.trim(),

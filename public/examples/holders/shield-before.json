@@ -1,0 +1,76 @@
+{
+  "host": "https://sol-shield.xyz",
+  "observedAt": "2026-11-23T06:03:03.805117+00:00",
+  "mint": "CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx",
+  "holderSnapshot": {
+    "source": "rpc",
+    "slot": 472834761,
+    "sampledAccounts": 20,
+    "rawTop5Pct": 45.28,
+    "rawTop10Pct": 55.53,
+    "walletTop5Pct": 14.8,
+    "walletTop10Pct": 24.36,
+    "poolPct": 32.97,
+    "burnPct": 0,
+    "excluded": [
+      {
+        "address": "9RVduJQv4BxeWUJeBrrQdadUoHe4VgjbuhmJLQWjyyhD",
+        "owner": "WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh",
+        "kind": "pool",
+        "pctOfSupply": 32.97
+      }
+    ]
+  },
+  "topSampledOwners": [
+    {
+      "address": "2qW5LsgAGnCnyfVvzhwBQBfLsQ6hz3o2uaB29U3CSHBy",
+      "uiAmount": 34315516.628409,
+      "pctOfSupply": 3.5
+    },
+    {
+      "address": "8ccTtPUmimCarWZP4cRnBpYc98fxbpyKQDbD9iVcfMkf",
+      "uiAmount": 31002873.369128,
+      "pctOfSupply": 3.16
+    },
+    {
+      "address": "3btG5PJT6Abv4YtKBj9BHGhqrecvNo4jJLA8WQ3Nvy5N",
+      "uiAmount": 29204874.899155,
+      "pctOfSupply": 2.98
+    },
+    {
+      "address": "CY1gn916tTJGFwPBPRqd193LKx7m5A1jJuF2SQp9JMe9",
+      "uiAmount": 26192500.4946,
+      "pctOfSupply": 2.67
+    },
+    {
+      "address": "eRFvZSDGxr4PwjEWeKrQtx8UsywjNhsf5pFXNkZtRBH",
+      "uiAmount": 24429015.368701,
+      "pctOfSupply": 2.49
+    },
+    {
+      "address": "33PLr9V97xDkZqUvz2TcU39dUgJssp9CYv9cZM5vWzS7",
+      "uiAmount": 20216444.822636,
+      "pctOfSupply": 2.06
+    },
+    {
+      "address": "2feGYZfDcZYGUXVfBXkBtiitS48ZgHmJw3yAeYxENLW6",
+      "uiAmount": 20117401.172447,
+      "pctOfSupply": 2.05
+    },
+    {
+      "address": "6s9VWq7FUEjSg5A5D2a2QGtKva7zJFs2fR5YFozho5s7",
+      "uiAmount": 18196836.219098,
+      "pctOfSupply": 1.86
+    },
+    {
+      "address": "G7exCzQRD8SQFx9jFLNpVTpcqw1hth4K7DiixFs6ZJyT",
+      "uiAmount": 17624908.981979,
+      "pctOfSupply": 1.8
+    },
+    {
+      "address": "6jWzU8j4D2aCWauedj2Q1DeJsu4hdnaSrGsSs3tocmMX",
+      "uiAmount": 17602334.702147,
+      "pctOfSupply": 1.79
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
 import { runUpstashCommand } from "@/lib/upstash-rest";
+import { WATCH_SYNC_KEY_HEADER } from "@/lib/watch-sync-key";
 import {
   fetchWatchedWalletActivity,
   isValidWatchedChain,
@@ -103,7 +104,7 @@ export async function GET(req: NextRequest) {
     return buildGuardErrorResponse(guard);
   }
 
-  const syncKey = req.nextUrl.searchParams.get("syncKey")?.trim() || "";
+  const syncKey = req.headers.get(WATCH_SYNC_KEY_HEADER)?.trim() || "";
   if (syncKey) {
     if (!WATCHLIST_SYNC_KEY_RE.test(syncKey)) {
       return corsJson(
@@ -119,7 +120,7 @@ export async function GET(req: NextRequest) {
       const parsed = raw ? sanitizeTrackedWalletArray(JSON.parse(raw)) : [];
       return corsJson(
         { ok: true, wallets: parsed, persistedInRedis: true },
-        { req, policy: "web", headers: guard.rateHeaders }
+        { req, policy: "web", headers: { ...guard.rateHeaders, "Cache-Control": "private, no-store" } }
       );
     } catch {
       return corsJson(

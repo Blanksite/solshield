@@ -28,14 +28,19 @@ async function handleScanTokenRequest(
   }
 
   try {
+    const ttlMs = 10 * 60_000;
+    const usesCallerKey = Boolean(veniceApiKey?.trim());
+    const hasServerKey = Boolean(process.env.VENICE_API_KEY?.trim());
     const guarded = await runGuardedCachedOperation(
       req,
       {
         profile: "extension-hybrid",
         byokKey: veniceApiKey,
-        namespace: "scan-token",
-        cacheKey: mintAddress,
-        ttlMs: 10 * 60_000,
+        namespace: "scan-token-v2",
+        cacheKey: usesCallerKey ? null : mintAddress,
+        ttlMs,
+        resolveTtlMs: (report) =>
+          hasServerKey && report.inferenceMode === "deterministic-fallback" ? 0 : ttlMs,
         forceRefresh,
       },
       () => scanSolanaTokenMint(mintAddress, { veniceApiKey })
@@ -45,7 +50,9 @@ async function handleScanTokenRequest(
       return buildGuardErrorResponse(guarded);
     }
 
-    await recordScannedToken(guarded.value, "token-xray");
+    if (!usesCallerKey && (!hasServerKey || guarded.value.inferenceMode === "venice-live-api")) {
+      await recordScannedToken(guarded.value, "token-xray");
+    }
 
     return corsJson(
       {

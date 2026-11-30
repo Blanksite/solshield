@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import WalletDetoxPanel from "@/components/wallet-detox/WalletDetoxPanel";
+import { findEvmChainKey, isValidEvmAddress } from "@/lib/evm-security";
 
 export const dynamic = "force-dynamic";
 
@@ -26,5 +27,8 @@ export default async function WalletDetoxPage({
         ? rawAddress[0].trim()
         : "";
 
-  return <WalletDetoxPanel initialAddress={initialAddress} />;
+  const network = resolved?.network;
+  const initialEvmNetwork = typeof network === "string" && isValidEvmAddress(initialAddress)
+    ? findEvmChainKey(network) : undefined;
+  return <WalletDetoxPanel initialAddress={initialAddress} initialEvmNetwork={initialEvmNetwork} />;
 }
