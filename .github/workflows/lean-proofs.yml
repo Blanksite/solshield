@@ -153,6 +153,18 @@ jobs:
           readelf -h build/solshield_policy.so || true
           sha256sum build/solshield_policy.so
 
+      - name: Setup Rust stable toolchain for LiteSVM tests
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies for LiteSVM
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: formal-svm/litesvm-tests
+
+      - name: Run 12 LiteSVM sBPF v3 Execution & CU Benchmark Tests
+        working-directory: formal-svm/litesvm-tests
+        run: cargo run --release
+
       - name: Upload compiled Solana sBPF .so artifact
         uses: actions/upload-artifact@v4
         with:

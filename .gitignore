@@ -27,3 +27,4 @@ scratch/
 formal/.lake/
 formal-svm/.lake/
 formal-svm/build/
+formal-svm/litesvm-tests/target/
