@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { POST as mcpPost } from "../../app/api/mcp/route";
 
-describe("SolShield MCP v1.1.0 (10 tools + stdio bridge)", () => {
-  it("lists all 10 security & forensics tools via /api/mcp", async () => {
+describe("SolShield MCP v1.2.0 (11 tools + stdio bridge)", () => {
+  it("lists all 11 security & forensics tools via /api/mcp", async () => {
     const req = new NextRequest("http://localhost:3000/api/mcp", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -15,11 +15,12 @@ describe("SolShield MCP v1.1.0 (10 tools + stdio bridge)", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     const names = (json.result?.tools ?? []).map((t: { name: string }) => t.name);
-    expect(names).toHaveLength(10);
+    expect(names).toHaveLength(11);
     expect(names).toContain("solshield_trace_tx");
     expect(names).toContain("solshield_check_eip7702");
     expect(names).toContain("solshield_verify_lean4_repo");
     expect(names).toContain("solshield_check_shield_tier");
+    expect(names).toContain("solshield_simulate_lean");
   });
 
   it("completes initialize and ping handshake over stdio in mcp-server/bin/solshield-mcp.mjs", async () => {

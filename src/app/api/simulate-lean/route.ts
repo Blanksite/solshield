@@ -8,38 +8,23 @@ import {
 import { JsonBodyTooLargeError, readBoundedJsonObject } from "@/lib/bounded-json";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
 import {
+  executeLeansolShadowSimulation,
   LEANSOL_PINNED_SHA256,
   LEANSOL_PINNED_VERSION,
+  LEANSOL_PROXY_HOP_HEADER,
   resolveLeansolBinaryPath,
-  shadowSimulateWithLeansol,
-  type LeansolShadowSimReport,
+  resolveRemoteLeansolWorkerOrigin,
+  resolveVerifiedPolicyGuardSoPath,
 } from "@/lib/leansol-simulator";
-import type { LeansolSandboxAccount } from "@/lib/leansol-presets";
+import {
+  findLeansolPresetById,
+  SOLSHIELD_POLICY_SBPF_SHA256,
+  type LeansolSandboxAccount,
+} from "@/lib/leansol-presets";
 
 export const runtime = "nodejs";
 export const maxDuration = 25;
 export const dynamic = "force-dynamic";
-
-const DEFAULT_RAILWAY_LEANSOL_ORIGIN =
-  "https://solshield-web-production.up.railway.app";
-const PROXY_HOP_HEADER = "x-solshield-leansol-proxy";
-
-function resolveRemoteLeansolBaseUrl(req: NextRequest): string | null {
-  if (req.headers.get(PROXY_HOP_HEADER) === "1") return null;
-  const configured = process.env.LEANSOL_REMOTE_URL?.trim();
-  const base =
-    configured ||
-    (process.env.VERCEL === "1" ? DEFAULT_RAILWAY_LEANSOL_ORIGIN : "");
-  if (!base) return null;
-  try {
-    const parsed = new URL(base);
-    if (parsed.protocol !== "https:") return null;
-    if (parsed.hostname === req.nextUrl.hostname) return null;
-    return parsed.origin;
-  } catch {
-    return null;
-  }
-}
 
 export async function OPTIONS(req: NextRequest) {
   return corsOptionsResponse(req);
@@ -66,6 +51,8 @@ export async function GET(req: NextRequest) {
       {
         available: true,
         executionOrigin: "local-linux-x86_64",
+        policyGuardReady: Boolean(resolveVerifiedPolicyGuardSoPath()),
+        policyGuardSha256: SOLSHIELD_POLICY_SBPF_SHA256,
         engine: "MidTermDev/lean-Solana-client (leansol tx)",
         pinnedVersion: LEANSOL_PINNED_VERSION,
         pinnedSha256: LEANSOL_PINNED_SHA256,
@@ -76,24 +63,32 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const remoteBase = resolveRemoteLeansolBaseUrl(req);
+  const remoteOrigin = resolveRemoteLeansolWorkerOrigin(
+    req.nextUrl.hostname,
+    req.headers.get(LEANSOL_PROXY_HOP_HEADER) === "1"
+  );
   const apiSecret = process.env.SOLSHIELD_API_SECRET?.trim();
-  if (remoteBase && apiSecret) {
+  if (remoteOrigin && apiSecret) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3000);
-      const upstream = await fetch(`${remoteBase}/api/simulate-lean`, {
-        headers: { [PROXY_HOP_HEADER]: "1" },
+      const upstream = await fetch(`${remoteOrigin}/api/simulate-lean`, {
+        headers: { [LEANSOL_PROXY_HOP_HEADER]: "1" },
         cache: "no-store",
         signal: controller.signal,
       }).finally(() => clearTimeout(timer));
       if (upstream.ok) {
-        const data = (await upstream.json()) as { available?: boolean };
+        const data = (await upstream.json()) as {
+          available?: boolean;
+          policyGuardReady?: boolean;
+        };
         if (data.available) {
           return corsJson(
             {
               available: true,
               executionOrigin: "railway-linux-x86_64",
+              policyGuardReady: Boolean(data.policyGuardReady),
+              policyGuardSha256: SOLSHIELD_POLICY_SBPF_SHA256,
               engine: "MidTermDev/lean-Solana-client (leansol tx)",
               pinnedVersion: LEANSOL_PINNED_VERSION,
               pinnedSha256: LEANSOL_PINNED_SHA256,
@@ -113,6 +108,8 @@ export async function GET(req: NextRequest) {
     {
       available: false,
       executionOrigin: "unavailable",
+      policyGuardReady: false,
+      policyGuardSha256: SOLSHIELD_POLICY_SBPF_SHA256,
       engine: "MidTermDev/lean-Solana-client (leansol tx)",
       pinnedVersion: LEANSOL_PINNED_VERSION,
       pinnedSha256: LEANSOL_PINNED_SHA256,
@@ -147,101 +144,51 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Optional 1-click preset shorthand (used by bots / API clients / MCP)
+  const presetId = typeof body.preset === "string" ? body.preset.trim() : "";
+  const matchedPreset = presetId ? findLeansolPresetById(presetId) : null;
+
   const txBase64 =
-    typeof body.txBase64 === "string"
+    matchedPreset?.txBase64 ??
+    (typeof body.txBase64 === "string"
       ? body.txBase64
       : typeof body.transaction === "string"
         ? body.transaction
         : typeof body.signature === "string"
           ? body.signature
-          : "";
+          : "");
   const cluster = body.cluster === "devnet" ? "devnet" : "mainnet-beta";
-  const compareWithRpc = body.compareWithRpc !== false;
-  const sandboxAccounts = Array.isArray(body.sandboxAccounts)
-    ? (body.sandboxAccounts as LeansolSandboxAccount[])
-    : undefined;
+  const compareWithRpc = matchedPreset
+    ? false
+    : body.compareWithRpc !== false;
+  const sandboxAccounts =
+    matchedPreset?.sandboxAccounts ??
+    (Array.isArray(body.sandboxAccounts)
+      ? (body.sandboxAccounts as LeansolSandboxAccount[])
+      : undefined);
+  const usePolicyGuardProgram =
+    matchedPreset?.usePolicyGuardProgram ??
+    body.usePolicyGuardProgram === true;
 
   if (!txBase64.trim()) {
     return corsJson(
       {
         error:
-          "Provide a Base64-encoded Solana transaction or a Base58 transaction signature.",
+          "Provide a Base64-encoded Solana transaction, a Base58 transaction signature, or a valid `preset` ID.",
       },
       { status: 400, req, policy: guard.corsPolicy, headers: guard.rateHeaders }
     );
   }
 
-  // Seamless Vercel -> Railway Linux x86-64 worker forwarding when local binary is absent
-  const localBin = resolveLeansolBinaryPath();
-  if (!localBin) {
-    const remoteBase = resolveRemoteLeansolBaseUrl(req);
-    const apiSecret = process.env.SOLSHIELD_API_SECRET?.trim();
-    if (remoteBase && apiSecret) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14_000);
-      try {
-        const upstream = await fetch(`${remoteBase}/api/simulate-lean`, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${apiSecret}`,
-            [PROXY_HOP_HEADER]: "1",
-          },
-          body: JSON.stringify({
-            txBase64: txBase64.trim(),
-            cluster,
-            compareWithRpc,
-            ...(sandboxAccounts ? { sandboxAccounts } : {}),
-          }),
-          cache: "no-store",
-          signal: controller.signal,
-        }).finally(() => clearTimeout(timer));
-
-        const upstreamData = (await upstream.json().catch(() => null)) as
-          | (LeansolShadowSimReport & { error?: string })
-          | null;
-
-        if (upstream.ok && upstreamData) {
-          return corsJson(
-            {
-              ...upstreamData,
-              executionOrigin: "railway-linux-x86_64",
-            },
-            {
-              status: 200,
-              req,
-              policy: guard.corsPolicy,
-              headers: {
-                ...guard.rateHeaders,
-                "Cache-Control": "private, no-store",
-              },
-            }
-          );
-        }
-
-        if (upstreamData?.error) {
-          return corsJson(
-            { error: upstreamData.error },
-            {
-              status: upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502,
-              req,
-              policy: guard.corsPolicy,
-              headers: guard.rateHeaders,
-            }
-          );
-        }
-      } catch {
-        // Fall through to graceful local unavailable report
-      }
-    }
-  }
-
   try {
-    const report = await shadowSimulateWithLeansol({
+    const report = await executeLeansolShadowSimulation({
       txBase64,
       cluster,
       compareWithRpc,
       sandboxAccounts,
+      usePolicyGuardProgram,
+      currentHostname: req.nextUrl.hostname,
+      alreadyProxied: req.headers.get(LEANSOL_PROXY_HOP_HEADER) === "1",
     });
     return corsJson(report, {
       status: 200,

@@ -181,9 +181,10 @@ jobs:
         working-directory: .
         run: |
           OUT=/tmp/solshield_policy_verified.so sh verify/build.sh
-          sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
+          sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so formal-svm/artifacts/solshield_policy.so
           cmp -s formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
-          echo "Reproducible lean-verify build matched byte-for-byte!"
+          cmp -s formal-svm/build/solshield_policy.so formal-svm/artifacts/solshield_policy.so
+          echo "Reproducible lean-verify build & committed 2,008 B artifact matched byte-for-byte!"
 
       - name: Upload compiled Solana sBPF .so artifact
         uses: actions/upload-artifact@v4

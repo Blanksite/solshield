@@ -17,6 +17,8 @@ import {
   normalizeEvmAddress,
   resolveEvmChainKey,
 } from "../../../lib/evm-security";
+import { findLeansolPresetById } from "../../../lib/leansol-presets";
+import { executeLeansolShadowSimulation } from "../../../lib/leansol-simulator";
 import { verifyShieldHolderTier } from "../../../lib/shield-tier";
 import { scanSolanaTokenMint } from "../../../lib/token-scanner";
 import { runUniversalTxAutopsy } from "../../../lib/tx-autopsy";
@@ -32,7 +34,7 @@ export const dynamic = "force-dynamic";
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 const SERVER_INFO = {
   name: "solshield-mcp",
-  version: "1.1.0",
+  version: "1.2.0",
   title: "SolShield MCP — AI Trading Agent Security Bodyguard & Forensics",
 };
 
@@ -245,6 +247,45 @@ const MCP_TOOLS = [
         wallet: {
           type: "string",
           description: "Optional Solana Base58 public wallet address to check $SHIELD tier.",
+        },
+      },
+    },
+  },
+  {
+    name: "solshield_simulate_lean",
+    description:
+      "Anti-RPC-spoofing Solana Shadow VM simulator powered by MidTermDev/lean-Solana-client (leansol tx v0.19.0) and SolShield's live 2,008-byte Lean 4 sBPF Policy Guard (.so). Replays a raw Base64 wire transaction, a Base58 tx signature, or a built-in test preset inside a formally bounds-checked Lean 4 VM to detect SystemProgram::Assign owner hijacks, full account closures, and RPC simulateTransaction discrepancies before signing.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        txBase64: {
+          type: "string",
+          description:
+            "Base64-encoded Solana transaction or Base58 transaction signature to replay in leansol tx.",
+        },
+        preset: {
+          type: "string",
+          enum: [
+            "clean-transfer",
+            "drain-close",
+            "owner-hijack",
+            "policy-allow-2sol",
+            "policy-block-risk",
+            "policy-block-cap",
+            "policy-block-lock",
+          ],
+          description:
+            "Optional 1-click sandbox or live 2,008 B Policy Guard (.so) preset ID.",
+        },
+        cluster: {
+          type: "string",
+          enum: ["mainnet-beta", "devnet"],
+          description: "Solana cluster for account pre-state snapshots (default: mainnet-beta).",
+        },
+        compareWithRpc: {
+          type: "boolean",
+          description:
+            "Cross-check leansol VM outcome against public RPC simulateTransaction (default: true).",
         },
       },
     },
@@ -509,6 +550,41 @@ async function executeMcpTool(
       };
     }
 
+    if (name === "solshield_simulate_lean") {
+      const presetId = typeof args.preset === "string" ? args.preset.trim() : "";
+      const matched = presetId ? findLeansolPresetById(presetId) : null;
+      const rawTx =
+        matched?.txBase64 ??
+        (typeof args.txBase64 === "string"
+          ? args.txBase64
+          : typeof args.signature === "string"
+            ? args.signature
+            : "");
+      if (!rawTx.trim()) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Provide a Base64 Solana transaction (`txBase64`), Base58 tx signature, or a valid `preset` ID (e.g. `owner-hijack`, `policy-allow-2sol`, `policy-block-risk`).",
+            },
+          ],
+        };
+      }
+      const cluster = args.cluster === "devnet" ? "devnet" : "mainnet-beta";
+      const report = await executeLeansolShadowSimulation({
+        txBase64: rawTx,
+        cluster,
+        compareWithRpc: matched ? false : args.compareWithRpc !== false,
+        sandboxAccounts: matched?.sandboxAccounts,
+        usePolicyGuardProgram: Boolean(matched?.usePolicyGuardProgram),
+      });
+      return {
+        structuredContent: report,
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+      };
+    }
+
     return {
       isError: true,
       content: [{ type: "text", text: `Unknown MCP tool: ${name}` }],
@@ -579,6 +655,7 @@ export async function POST(req: NextRequest) {
     ["solshield_check_eip7702", "eip7702"],
     ["solshield_verify_lean4_repo", "lean4-repo"],
     ["solshield_check_shield_tier", "shield-tier"],
+    ["solshield_simulate_lean", "simulate-lean"],
   ]);
   const networkTool = method === "tools/call" ? networkTools.get(toolName) : undefined;
 

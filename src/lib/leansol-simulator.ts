@@ -1,5 +1,6 @@
 /**
  * Anti-RPC-Spoofing Shadow Transaction Simulator (`MidTermDev/lean-Solana-client` `leansol tx`)
+ * + Live 2,008 B Lean 4 sBPF Policy Guard (`solshield_policy.so`) Runner.
  *
  * Independently replays a Solana Base64 transaction (or resolved tx signature) locally
  * inside the formally bounds-checked Lean 4 Solana VM (`leansol-x86_64-linux` v0.19.0)
@@ -11,20 +12,32 @@
  * - Uses `execFile` (zero shell interpolation / zero command injection).
  * - Strictly bounds transaction payload (<= 2,048 B), account count (<= 24),
  *   account data hex size (<= 65,536 B), and execution timeout (6,000 ms).
- * - Degrades gracefully on platforms where `leansol` is not installed (e.g. Windows / Vercel).
+ * - Only mounts our SHA-256 verified `solshield_policy.so` when `usePolicyGuardProgram` is set
+ *   (never accepts arbitrary user-supplied `.so` paths).
+ * - Degrades gracefully on platforms where `leansol` is not installed (or forwards securely
+ *   from Vercel to the Railway Linux x86-64 container via `SOLSHIELD_API_SECRET`).
  */
 
 import { execFile } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import { promisify } from "node:util";
 import { PublicKey, VersionedTransaction } from "@solana/web3.js";
-import type { LeansolSandboxAccount } from "./leansol-presets";
+import {
+  SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
+  SOLSHIELD_POLICY_SBPF_SHA256,
+  type LeansolSandboxAccount,
+} from "./leansol-presets";
 
 const execFileAsync = promisify(execFile);
 
 export const LEANSOL_PINNED_VERSION = "v0.19.0";
 export const LEANSOL_PINNED_SHA256 =
   "e7555412c5e9b8c78414be79181c7f0e8fa2eae8c0ed3bab5125e8b43631d157";
+export const LEANSOL_PROXY_HOP_HEADER = "x-solshield-leansol-proxy";
+const DEFAULT_RAILWAY_LEANSOL_ORIGIN =
+  "https://solshield-web-production.up.railway.app";
 
 const SYSTEM_PROGRAM_ID = "11111111111111111111111111111111";
 const BASE58_PUBKEY_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -55,13 +68,25 @@ export interface ParsedLeansolTxResult {
   accountDiffs: LeansolAccountDiff[];
 }
 
+export interface PolicyGuardEnforcementInfo {
+  programId: string;
+  binarySha256: string;
+  binaryBytes: number;
+  outcome: "ALLOWED" | "BLOCKED_BY_PROVED_INVARIANT";
+  errorCode: number | null;
+  errorName: string | null;
+  provedTheorem: string | null;
+}
+
 export interface RpcParityComparison {
   status:
     | "VERIFIED_PARITY"
     | "RPC_DISCREPANCY_WARNING"
     | "RPC_UNAVAILABLE"
     | "SANDBOX_VERIFIED"
-    | "SANDBOX_SECURITY_ALERT";
+    | "SANDBOX_SECURITY_ALERT"
+    | "POLICY_GUARD_ALLOWED"
+    | "POLICY_GUARD_BLOCKED";
   warnings: string[];
   rpcSuccess: boolean | null;
   leansolSuccess: boolean;
@@ -75,15 +100,80 @@ export interface LeansolShadowSimReport {
   pinnedVersion: string;
   pinnedSha256: string;
   executionOrigin?: "local-linux-x86_64" | "railway-linux-x86_64" | "unavailable";
-  mode: "rpc-snapshot" | "sandbox";
+  mode: "rpc-snapshot" | "sandbox" | "policy-guard-sbpf";
   cluster: "mainnet-beta" | "devnet";
   resolvedFromSignature?: string | null;
   accountsLoaded: number;
   execution: ParsedLeansolTxResult | null;
   parity: RpcParityComparison | null;
+  policyGuard?: PolicyGuardEnforcementInfo | null;
   rawOutputPreview?: string;
   reason?: string;
   latencyMs: number;
+}
+
+const POLICY_GUARD_ERRORS: Record<
+  number,
+  { name: string; theorem: string }
+> = {
+  1: {
+    name: "ERR_INVALID_RISK_THRESHOLD",
+    theorem: "initialize_establishes_valid_and_cap_safe",
+  },
+  2: {
+    name: "ERR_INVALID_DAILY_CAP",
+    theorem: "initialize_establishes_valid_and_cap_safe",
+  },
+  3: {
+    name: "ERR_EMERGENCY_LOCKED",
+    theorem: "policy_svm_emergency_lock_blocks_execution",
+  },
+  4: {
+    name: "ERR_UNVERIFIED_HOOK_BLOCKED",
+    theorem: "policy_svm_unverified_hook_blocked",
+  },
+  5: {
+    name: "ERR_RISK_EXCEEDS_POLICY",
+    theorem: "policy_svm_risk_exceeds_policy_rejected",
+  },
+  6: {
+    name: "ERR_DAILY_SPEND_EXCEEDED",
+    theorem: "policy_svm_daily_cap_exceeded_rejected",
+  },
+};
+
+export function decodePolicyGuardEnforcement(
+  execution: ParsedLeansolTxResult
+): PolicyGuardEnforcementInfo {
+  if (execution.ok) {
+    return {
+      programId: SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
+      binarySha256: SOLSHIELD_POLICY_SBPF_SHA256,
+      binaryBytes: 2008,
+      outcome: "ALLOWED",
+      errorCode: null,
+      errorName: null,
+      provedTheorem: "daily_spend_cap_and_valid_preserved",
+    };
+  }
+  const customMatch = execution.result.match(/Custom\((\d+)\)/);
+  const code = customMatch ? Number(customMatch[1]) : null;
+  const meta = code !== null ? POLICY_GUARD_ERRORS[code] : undefined;
+  return {
+    programId: SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
+    binarySha256: SOLSHIELD_POLICY_SBPF_SHA256,
+    binaryBytes: 2008,
+    outcome: "BLOCKED_BY_PROVED_INVARIANT",
+    errorCode: code,
+    errorName: meta?.name ?? execution.result,
+    provedTheorem:
+      meta?.theorem ??
+      (execution.result.includes("ArithmeticOverflow")
+        ? "policy_svm_spend_overflow_rejected"
+        : execution.result.includes("MissingRequiredSignature")
+          ? "policy_svm_unsigned_rejected"
+          : null),
+  };
 }
 
 export function isSolanaTxSignature(input: string): boolean {
@@ -159,6 +249,36 @@ export function resolveLeansolBinaryPath(): string | null {
   return null;
 }
 
+let cachedVerifiedPolicySoPath: string | null | undefined = undefined;
+
+/**
+ * Resolves and cryptographically verifies (SHA-256) SolShield's committed
+ * 2,008-byte Lean 4 -> sBPF v3 Policy Guard ELF binary (`solshield_policy.so`).
+ */
+export function resolveVerifiedPolicyGuardSoPath(): string | null {
+  if (cachedVerifiedPolicySoPath !== undefined) {
+    return cachedVerifiedPolicySoPath;
+  }
+  const candidates = [
+    path.resolve(process.cwd(), "formal-svm", "artifacts", "solshield_policy.so"),
+    path.resolve("/app", "formal-svm", "artifacts", "solshield_policy.so"),
+  ];
+  for (const p of candidates) {
+    try {
+      const bytes = fs.readFileSync(p);
+      const digest = crypto.createHash("sha256").update(bytes).digest("hex");
+      if (digest === SOLSHIELD_POLICY_SBPF_SHA256 && bytes.length === 2008) {
+        cachedVerifiedPolicySoPath = p;
+        return p;
+      }
+    } catch {
+      // try next
+    }
+  }
+  cachedVerifiedPolicySoPath = null;
+  return null;
+}
+
 /**
  * Deterministically parses stdout emitted by `leansol tx` (`client/RunTx.lean`).
  */
@@ -227,9 +347,32 @@ export function compareRpcVsLeansolSimulation(params: {
     err: unknown;
   } | null;
   sandboxMode?: boolean;
+  policyGuardMode?: boolean;
 }): RpcParityComparison {
-  const { leansol, rpcResult, sandboxMode = false } = params;
+  const {
+    leansol,
+    rpcResult,
+    sandboxMode = false,
+    policyGuardMode = false,
+  } = params;
   const warnings: string[] = [];
+
+  if (policyGuardMode) {
+    const info = decodePolicyGuardEnforcement(leansol);
+    if (!leansol.ok) {
+      warnings.push(
+        `POLICY GUARD ENFORCED: 2,008 B Lean 4 sBPF binary rejected tx with ${info.errorName ?? leansol.result}${info.provedTheorem ? ` (proved by ${info.provedTheorem})` : ""}.`
+      );
+    }
+    return {
+      status: leansol.ok ? "POLICY_GUARD_ALLOWED" : "POLICY_GUARD_BLOCKED",
+      warnings,
+      rpcSuccess: null,
+      leansolSuccess: leansol.ok,
+      rpcUnitsConsumed: null,
+      leansolUnitsConsumed: leansol.computeUnits,
+    };
+  }
 
   for (const diff of leansol.accountDiffs) {
     if (diff.newOwner) {
@@ -331,6 +474,7 @@ export async function shadowSimulateWithLeansol(params: {
   cluster?: "mainnet-beta" | "devnet";
   compareWithRpc?: boolean;
   sandboxAccounts?: LeansolSandboxAccount[];
+  usePolicyGuardProgram?: boolean;
   leansolBin?: string | null;
   fetchImpl?: typeof fetch;
 }): Promise<LeansolShadowSimReport> {
@@ -338,7 +482,13 @@ export async function shadowSimulateWithLeansol(params: {
   const cluster = params.cluster === "devnet" ? "devnet" : "mainnet-beta";
   const fetchImpl = params.fetchImpl ?? fetch;
   const sandboxAccounts = validateSandboxAccounts(params.sandboxAccounts);
-  const sandboxMode = sandboxAccounts.length > 0;
+  const usePolicyGuard = Boolean(params.usePolicyGuardProgram);
+  const sandboxMode = sandboxAccounts.length > 0 || usePolicyGuard;
+  const mode: LeansolShadowSimReport["mode"] = usePolicyGuard
+    ? "policy-guard-sbpf"
+    : sandboxMode
+      ? "sandbox"
+      : "rpc-snapshot";
   const bin =
     params.leansolBin !== undefined
       ? params.leansolBin
@@ -393,12 +543,13 @@ export async function shadowSimulateWithLeansol(params: {
       pinnedVersion: LEANSOL_PINNED_VERSION,
       pinnedSha256: LEANSOL_PINNED_SHA256,
       executionOrigin: "unavailable",
-      mode: sandboxMode ? "sandbox" : "rpc-snapshot",
+      mode,
       cluster,
       resolvedFromSignature,
       accountsLoaded: 0,
       execution: null,
       parity: null,
+      policyGuard: null,
       reason:
         "leansol-x86_64-linux binary is not installed in this runtime (enabled automatically on Linux x86_64 Docker / Railway deployments).",
       latencyMs: Math.max(1, Date.now() - startedAt),
@@ -406,6 +557,16 @@ export async function shadowSimulateWithLeansol(params: {
   }
 
   const args: string[] = ["tx", base64, "--no-verify", "--full"];
+  if (usePolicyGuard) {
+    const policySo = resolveVerifiedPolicyGuardSoPath();
+    if (!policySo) {
+      throw new Error(
+        "SHA-256 verified SolShield Policy Guard sBPF binary (solshield_policy.so) is not present in this runtime."
+      );
+    }
+    args.push("--program", `${SOLSHIELD_POLICY_SBPF_PROGRAM_ID}=${policySo}`);
+  }
+
   let accountsLoaded = 0;
   let rpcSummary: { ok: boolean; unitsConsumed: number | null; err: unknown } | null = null;
 
@@ -488,12 +649,13 @@ export async function shadowSimulateWithLeansol(params: {
         pinnedVersion: LEANSOL_PINNED_VERSION,
         pinnedSha256: LEANSOL_PINNED_SHA256,
         executionOrigin: "local-linux-x86_64",
-        mode: sandboxMode ? "sandbox" : "rpc-snapshot",
+        mode,
         cluster,
         resolvedFromSignature,
         accountsLoaded,
         execution: null,
         parity: null,
+        policyGuard: null,
         reason: e.message || "leansol tx execution failed or timed out.",
         latencyMs: Math.max(1, Date.now() - startedAt),
       };
@@ -501,10 +663,14 @@ export async function shadowSimulateWithLeansol(params: {
   }
 
   const execution = parseLeansolTxOutput(stdout);
+  const policyGuard = usePolicyGuard
+    ? decodePolicyGuardEnforcement(execution)
+    : null;
   const parity = compareRpcVsLeansolSimulation({
     leansol: execution,
     rpcResult: rpcSummary,
     sandboxMode,
+    policyGuardMode: usePolicyGuard,
   });
 
   return {
@@ -513,13 +679,117 @@ export async function shadowSimulateWithLeansol(params: {
     pinnedVersion: LEANSOL_PINNED_VERSION,
     pinnedSha256: LEANSOL_PINNED_SHA256,
     executionOrigin: "local-linux-x86_64",
-    mode: sandboxMode ? "sandbox" : "rpc-snapshot",
+    mode,
     cluster,
     resolvedFromSignature,
     accountsLoaded,
     execution,
     parity,
+    policyGuard,
     rawOutputPreview: stdout.slice(0, 2000),
     latencyMs: Math.max(1, Date.now() - startedAt),
   };
+}
+
+export function resolveRemoteLeansolWorkerOrigin(
+  currentHostname?: string | null,
+  alreadyProxied = false
+): string | null {
+  if (alreadyProxied) return null;
+  const configured = process.env.LEANSOL_REMOTE_URL?.trim();
+  const base =
+    configured ||
+    (process.env.VERCEL === "1" || process.env.RAILWAY_ENVIRONMENT
+      ? DEFAULT_RAILWAY_LEANSOL_ORIGIN
+      : "");
+  if (!base) return null;
+  try {
+    const parsed = new URL(base);
+    if (parsed.protocol !== "https:") return null;
+    if (currentHostname && parsed.hostname === currentHostname) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Unified executor used by `/api/simulate-lean`, `/api/mcp`, `/api/audit`, and bots:
+ * runs local `leansol` when present, or securely forwards to the Railway Linux worker
+ * via `SOLSHIELD_API_SECRET` when running on serverless Vercel.
+ */
+export async function executeLeansolShadowSimulation(params: {
+  txBase64: string;
+  cluster?: "mainnet-beta" | "devnet";
+  compareWithRpc?: boolean;
+  sandboxAccounts?: LeansolSandboxAccount[];
+  usePolicyGuardProgram?: boolean;
+  currentHostname?: string | null;
+  alreadyProxied?: boolean;
+  timeoutMs?: number;
+}): Promise<LeansolShadowSimReport> {
+  const localBin = resolveLeansolBinaryPath();
+  if (!localBin) {
+    const remoteOrigin = resolveRemoteLeansolWorkerOrigin(
+      params.currentHostname,
+      params.alreadyProxied
+    );
+    const apiSecret = process.env.SOLSHIELD_API_SECRET?.trim();
+    if (remoteOrigin && apiSecret) {
+      const controller = new AbortController();
+      const timer = setTimeout(
+        () => controller.abort(),
+        Math.min(15_000, Math.max(2000, params.timeoutMs ?? 12_000))
+      );
+      try {
+        const upstream = await fetch(`${remoteOrigin}/api/simulate-lean`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${apiSecret}`,
+            [LEANSOL_PROXY_HOP_HEADER]: "1",
+          },
+          body: JSON.stringify({
+            txBase64: params.txBase64.trim(),
+            cluster: params.cluster === "devnet" ? "devnet" : "mainnet-beta",
+            compareWithRpc: params.compareWithRpc !== false,
+            ...(params.usePolicyGuardProgram
+              ? { usePolicyGuardProgram: true }
+              : {}),
+            ...(params.sandboxAccounts && params.sandboxAccounts.length > 0
+              ? { sandboxAccounts: params.sandboxAccounts }
+              : {}),
+          }),
+          cache: "no-store",
+          signal: controller.signal,
+        }).finally(() => clearTimeout(timer));
+
+        const upstreamData = (await upstream.json().catch(() => null)) as
+          | (LeansolShadowSimReport & { error?: string })
+          | null;
+
+        if (upstream.ok && upstreamData) {
+          return {
+            ...upstreamData,
+            executionOrigin: "railway-linux-x86_64",
+          };
+        }
+        if (upstreamData?.error) {
+          throw new Error(upstreamData.error);
+        }
+      } catch (err) {
+        if (err instanceof Error && !/abort/i.test(err.name)) {
+          throw err;
+        }
+      }
+    }
+  }
+
+  return shadowSimulateWithLeansol({
+    txBase64: params.txBase64,
+    cluster: params.cluster,
+    compareWithRpc: params.compareWithRpc,
+    sandboxAccounts: params.sandboxAccounts,
+    usePolicyGuardProgram: params.usePolicyGuardProgram,
+  });
 }

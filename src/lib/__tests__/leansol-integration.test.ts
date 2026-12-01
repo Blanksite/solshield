@@ -3,13 +3,20 @@ import path from "node:path";
 import { VersionedTransaction } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import { buildLeanProofAuditReport } from "../buildcheck/lean-audit";
-import { getLeansolDemoPresets } from "../leansol-presets";
+import {
+  findLeansolPresetById,
+  getLeansolDemoPresets,
+  getPolicyGuardDemoPresets,
+} from "../leansol-presets";
 import {
   compareRpcVsLeansolSimulation,
+  decodePolicyGuardEnforcement,
   isSolanaTxSignature,
   parseLeansolTxOutput,
+  resolveVerifiedPolicyGuardSoPath,
   validateSandboxAccounts,
 } from "../leansol-simulator";
+import { resolveTelegramMessageAction } from "../../../worker/tg-client";
 
 describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Verify Kit", () => {
   it("parses exact leansol tx stdout (CUs, fees, logs, lamport deltas, hex data & owner mutations)", () => {
@@ -144,5 +151,46 @@ describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Veri
     });
     expect(sandboxAlert.status).toBe("SANDBOX_SECURITY_ALERT");
     expect(sandboxAlert.warnings[0]).toContain("CRITICAL:");
+  });
+
+  it("verifies committed 2,008 B solshield_policy.so SHA-256, 4 Policy Guard presets, theorem decoder & TG /sim parser", () => {
+    const soPath = resolveVerifiedPolicyGuardSoPath();
+    expect(soPath).toBeTruthy();
+
+    const policyPresets = getPolicyGuardDemoPresets();
+    expect(policyPresets).toHaveLength(4);
+    for (const p of policyPresets) {
+      expect(p.usePolicyGuardProgram).toBe(true);
+      const raw = Buffer.from(p.txBase64, "base64");
+      const tx = VersionedTransaction.deserialize(raw);
+      expect(tx.message.staticAccountKeys.length).toBeGreaterThanOrEqual(3);
+      const validated = validateSandboxAccounts(p.sandboxAccounts);
+      expect(validated).toHaveLength(2);
+      expect(validated[1].dataHex).toHaveLength(128); // exact 64B Policy state
+    }
+    expect(findLeansolPresetById("policy-block-risk")?.id).toBe("policy-block-risk");
+
+    const parsedRiskErr = parseLeansolTxOutput(
+      "result       InstructionError(0, Custom(5))\nfee          5,000 lamports\nunits        82 of 200,000\n"
+    );
+    const decoded = decodePolicyGuardEnforcement(parsedRiskErr);
+    expect(decoded.outcome).toBe("BLOCKED_BY_PROVED_INVARIANT");
+    expect(decoded.errorCode).toBe(5);
+    expect(decoded.errorName).toBe("ERR_RISK_EXCEEDS_POLICY");
+    expect(decoded.provedTheorem).toBe("policy_svm_risk_exceeds_policy_rejected");
+
+    const tgSim = resolveTelegramMessageAction(
+      {
+        message_id: 1,
+        chat: { id: 1, type: "private" },
+        text: "/sim policy-block-risk",
+      },
+      "SolShieldBot"
+    );
+    expect(tgSim).toEqual({
+      kind: "sim_lean",
+      input: "policy-block-risk",
+      cluster: "mainnet-beta",
+    });
   });
 });
