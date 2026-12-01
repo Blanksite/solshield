@@ -74,14 +74,14 @@ const SETUP = {
     docs: "https://code.claude.com/docs/en/mcp",
   },
   stdio: {
-    label: "Local Stdio Bridge",
-    hint: "Zero-dependency local stdio bridge from the repo for Antigravity, Codex, or OpenClaw (no npm registry download required).",
+    label: "Stdio (@usesolshield/mcp)",
+    hint: "Zero-dependency MCP stdio bridge for Antigravity, Codex, Claude Desktop, or OpenClaw.",
     code: JSON.stringify(
       {
         mcpServers: {
           solshield: {
-            command: "node",
-            args: ["./mcp-server/bin/solshield-mcp.mjs"],
+            command: "npx",
+            args: ["-y", "@usesolshield/mcp"],
             env: {
               SOLSHIELD_MCP_URL: MCP_ENDPOINT,
               SOLSHIELD_HOLDER_WALLET: "OPTIONAL_SOLANA_WALLET",

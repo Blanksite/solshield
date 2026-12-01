@@ -62,7 +62,7 @@ describe("SolShield MCP v1.2.0 (11 tools + stdio bridge)", () => {
     expect(lines.length).toBeGreaterThanOrEqual(2);
     const initResp = JSON.parse(lines[0]);
     const pingResp = JSON.parse(lines[1]);
-    expect(initResp.result?.serverInfo?.name).toBe("@solshield/mcp");
+    expect(initResp.result?.serverInfo?.name).toBe("@usesolshield/mcp");
     expect(pingResp.id).toBe(2);
     expect(pingResp.result).toEqual({});
   });

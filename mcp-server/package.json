@@ -1,5 +1,5 @@
 {
-  "name": "@solshield/mcp",
+  "name": "@usesolshield/mcp",
   "version": "1.2.0",
   "description": "Zero-dependency MCP stdio server for SolShield — pre-sign Solana/EVM trade guard, Lean 4 leansol shadow simulator, EIP-7702 inspector, Relay cross-chain tx autopsy, Lean 4 proof verifier, and $SHIELD tier checker.",
   "license": "MIT",
