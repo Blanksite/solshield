@@ -155,7 +155,7 @@ export async function discoverIncident(
     const ranked = new Map<string, HistoryItem>();
     const outcomes = await Promise.allSettled(result.addresses.map(address => {
       const known = hints.get(address);
-      return sources.history(address, known && known !== "solana" ? known : network, cutoff);
+      return sources.history(address, known && known !== "solana" && known !== "tron" ? known : network, cutoff);
     }));
     for (const outcome of outcomes) {
       if (outcome.status === "rejected") { addNote("A wallet history provider was unavailable. You can add a transaction hash directly."); continue; }

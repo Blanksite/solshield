@@ -198,18 +198,19 @@ const MCP_TOOLS = [
   {
     name: "solshield_trace_tx",
     description:
-      "Runs a universal on-chain drain/incident autopsy on an EVM transaction hash (0x + 64 hex) or Solana transaction signature. Distinguishes old ERC-20 approvals from EIP-7702 root-key executions (Uniswap Calibur, FOMO Simple7702Account, unknown sweepers), traces Relay Protocol cross-chain fills, checks whether bridged funds are still sitting untouched, and produces a CEX compliance dossier.",
+      "Runs a universal on-chain drain/incident autopsy on an EVM transaction hash (0x + 64 hex), Solana Base58 signature, or TRON 64-char hex transaction ID. Distinguishes old ERC-20/TRC-20 approvals from EIP-7702 root-key executions (Uniswap Calibur, FOMO Simple7702Account, unknown sweepers) and TRON AccountPermissionUpdate multisig hijacks, traces Relay Protocol cross-chain fills, checks whether bridged funds are still untouched, and produces a CEX compliance dossier.",
     inputSchema: {
       type: "object",
       properties: {
         tx: {
           type: "string",
-          description: "EVM 0x transaction hash or Solana Base58 transaction signature.",
+          description:
+            "EVM 0x transaction hash, Solana Base58 transaction signature, or TRON 64-char hex tx ID.",
         },
         chain: {
           type: "string",
           description:
-            "Optional chain hint: bsc, ethereum, base, arbitrum, robinhood, optimism, polygon, or solana (auto-detected if omitted).",
+            "Optional chain hint: bsc, ethereum, base, arbitrum, robinhood, optimism, polygon, solana, or tron (auto-detected if omitted).",
         },
         requestId: {
           type: "string",

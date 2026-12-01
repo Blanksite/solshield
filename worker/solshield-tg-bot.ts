@@ -774,6 +774,7 @@ async function runDaemonLoop(): Promise<void> {
           const initialSnap = await fetchWatchedWalletActivity({
             address: norm.address,
             chain: norm.chain,
+            checkEip7702: chatTier.tier.eip7702DriftAlerts,
           }).catch(() => null);
           const up = upsertTgWatchedWallet(
             state,
@@ -787,6 +788,12 @@ async function runDaemonLoop(): Promise<void> {
               lastSeenTxHash: initialSnap?.latestTxHash || null,
               lastSummary: initialSnap?.latestSummary || null,
               lastNativeBalance: initialSnap?.nativeBalance || null,
+              ...(initialSnap?.eip7702?.checked
+                ? {
+                    eip7702BaselineCaptured: true,
+                    lastEip7702Delegate: initialSnap.eip7702.delegateAddress,
+                  }
+                : {}),
             },
             maxWallets
           );
@@ -801,6 +808,14 @@ async function runDaemonLoop(): Promise<void> {
             continue;
           }
           const explorer = getWatchedWalletExplorerUrl(norm.address, norm.chain);
+          const eipLine =
+            norm.chain !== "solana"
+              ? initialSnap?.eip7702?.checked
+                ? initialSnap.eip7702.isDelegated
+                  ? `⚠️ EIP-7702 Baseline: <b>DELEGATED</b> → <code>${escapeTgHtml(initialSnap.eip7702.delegateAddress ?? "")}</code> (${escapeTgHtml(initialSnap.eip7702.knownDelegateName ?? "UNVERIFIED CONTRACT")})`
+                  : "🛡 EIP-7702 Drift Guard: <b>Active (Clean EOA baseline)</b>"
+                : `ℹ️ EIP-7702 Drift Alerts: <i>Unlock at SCOUT (100K+ $SHIELD) via /linkwallet</i>`
+              : null;
           await sendTgTextMessage(config, {
             chatId: msg.chat.id,
             replyToMessageId: msg.message_id,
@@ -812,6 +827,7 @@ async function runDaemonLoop(): Promise<void> {
               action.label ? `Label: <b>${escapeTgHtml(action.label)}</b>` : null,
               initialSnap?.nativeBalance ? `Balance: <b>${escapeTgHtml(initialSnap.nativeBalance)}</b>` : null,
               initialSnap?.latestSummary ? `Latest: <i>${escapeTgHtml(initialSnap.latestSummary)}</i>` : null,
+              eipLine,
               "Alerts will post here when new on-chain moves occur.",
             ]
               .filter(Boolean)
@@ -1080,7 +1096,7 @@ async function runDaemonLoop(): Promise<void> {
               chatId: msg.chat.id,
               replyToMessageId: msg.message_id,
               parseMode: "HTML",
-              text: "Usage: <code>/trace &lt;0x_tx_hash_or_solana_sig&gt;</code> (or reply to a message containing a tx hash).",
+              text: "Usage: <code>/trace &lt;0x_evm_tx | solana_sig | tron_64hex_tx&gt;</code> (or reply to a message containing a tx hash / Tronscan / Etherscan / Solscan link).",
             }).catch(() => {});
             continue;
           }
@@ -1095,7 +1111,7 @@ async function runDaemonLoop(): Promise<void> {
             disableWebPagePreview: true,
             text: autopsy
               ? formatTxAutopsyTelegramHtml(autopsy, appPublicUrl)
-              : `⚠️ Could not locate transaction <code>${escapeTgHtml(action.txHash)}</code> on supported EVM chains or finalized Solana mainnet.`,
+              : `⚠️ Could not locate transaction <code>${escapeTgHtml(action.txHash)}</code> on supported EVM chains, finalized Solana mainnet, or TRON mainnet.`,
           }).catch(() => {});
           continue;
         }
@@ -1226,6 +1242,10 @@ async function runDaemonLoop(): Promise<void> {
         let checkedInRound = 0;
         for (const [chatIdKey, walletList] of chatEntries) {
           if (stopping || checkedInRound >= 16) break;
+          const pollChatTier = await resolveCachedShieldTier(
+            getTgChatHolderWallet(state, chatIdKey)
+          );
+          const enableEip7702Drift = pollChatTier.tier.eip7702DriftAlerts;
           for (const w of walletList) {
             if (stopping || checkedInRound >= 16) break;
             checkedInRound += 1;
@@ -1233,12 +1253,45 @@ async function runDaemonLoop(): Promise<void> {
               address: w.address,
               chain: w.chain,
               tokenAddress: w.tokenAddress,
+              checkEip7702: enableEip7702Drift && w.chain !== "solana",
             }).catch(() => null);
             if (!snap) continue;
             const prevTx = w.lastSeenTxHash;
             w.lastCheckedAt = snap.checkedAt;
             w.lastNativeBalance = snap.nativeBalance || w.lastNativeBalance;
             w.lastSummary = snap.latestSummary || w.lastSummary;
+
+            if (snap.eip7702?.checked) {
+              const prevDelegate = w.lastEip7702Delegate ?? null;
+              const nextDelegate = snap.eip7702.delegateAddress ?? null;
+              if (w.eip7702BaselineCaptured && prevDelegate !== nextDelegate) {
+                w.lastEip7702Delegate = nextDelegate;
+                const prevLabel = prevDelegate ? `<code>${escapeTgHtml(prevDelegate)}</code>` : "Clean EOA";
+                const nextLabel = nextDelegate
+                  ? `<code>${escapeTgHtml(nextDelegate)}</code> (${escapeTgHtml(snap.eip7702.knownDelegateName ?? "⚠️ UNVERIFIED CONTRACT")})`
+                  : "Clean EOA (Undelegated)";
+                await sendTgTextMessage(config, {
+                  chatId: chatIdKey,
+                  parseMode: "HTML",
+                  disableWebPagePreview: true,
+                  text: [
+                    `🚨 <b>EIP-7702 DELEGATION DRIFT DETECTED</b> (${escapeTgHtml(getChainDisplayName(w.chain))})`,
+                    `Wallet: <a href="${escapeTgHtml(snap.explorerUrl)}"><code>${escapeTgHtml(w.address)}</code></a>${w.label ? ` · <b>${escapeTgHtml(w.label)}</b>` : ""}`,
+                    `Change: ${prevLabel} → ${nextLabel}`,
+                    `Risk: <b>${escapeTgHtml(snap.eip7702.riskLevel)}</b>`,
+                    nextDelegate && !snap.eip7702.knownDelegateName
+                      ? "⚠️ <b>DO NOT send gas or tokens</b> — an unknown EIP-7702 sweeper may drain deposits automatically."
+                      : null,
+                    `Inspect 10 chains: <code>/eip7702 ${escapeTgHtml(w.address)}</code> · Web: ${escapeTgHtml(appPublicUrl)}/wallet-incident`,
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                }).catch(() => {});
+              } else {
+                w.eip7702BaselineCaptured = true;
+                w.lastEip7702Delegate = nextDelegate;
+              }
+            }
             if (snap.latestTxHash && prevTx && snap.latestTxHash !== prevTx) {
               w.lastSeenTxHash = snap.latestTxHash;
               const latestEv = snap.events[0];

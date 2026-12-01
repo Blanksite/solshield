@@ -15,6 +15,7 @@ import {
   CircleCheck,
   Code2,
   Copy,
+  Cpu,
   Fingerprint,
   Github,
   Globe,
@@ -44,27 +45,47 @@ const SOURCE_URL = "https://github.com/Blanksite/solshield/blob/main/src/app/api
 
 const SETUP = {
   cursor: {
-    label: "Cursor",
-    hint: "Add the SolShield entry to your project's .cursor/mcp.json.",
-    code: JSON.stringify({ mcpServers: { solshield: { url: MCP_ENDPOINT } } }, null, 2),
+    label: "Cursor (HTTP)",
+    hint: "Zero-install Streamable HTTP — add to .cursor/mcp.json. Optionally pass x-solshield-holder-wallet for up to 20× $SHIELD rate limits.",
+    code: JSON.stringify(
+      {
+        mcpServers: {
+          solshield: {
+            url: MCP_ENDPOINT,
+            headers: {
+              "x-solshield-holder-wallet": "OPTIONAL_SOLANA_WALLET_FOR_UP_TO_20X_QUOTA",
+            },
+          },
+        },
+      },
+      null,
+      2
+    ),
     docs: "https://cursor.com/docs/mcp",
   },
   claude: {
-    label: "Claude Code",
-    hint: "Run this in your project, then check the connection with /mcp.",
-    code: "claude mcp add --transport http solshield " + MCP_ENDPOINT,
+    label: "Claude Code (HTTP)",
+    hint: "Zero-install Streamable HTTP — run in your project, then verify with /mcp (optional holder wallet header unlocks 3×–20× quota).",
+    code: [
+      "claude mcp add --transport http solshield " + MCP_ENDPOINT,
+      "# Optional: unlock 3x/9x/20x $SHIELD holder rate limit (read-only):",
+      "# claude mcp add --transport http solshield " + MCP_ENDPOINT + ' --header "x-solshield-holder-wallet: <SOLANA_WALLET>"',
+    ].join("\n"),
     docs: "https://code.claude.com/docs/en/mcp",
   },
   stdio: {
-    label: "Stdio (@solshield/mcp)",
-    hint: "Zero-dependency local stdio bridge for Antigravity, Cursor, Codex, or OpenClaw.",
+    label: "Local Stdio Bridge",
+    hint: "Zero-dependency local stdio bridge from the repo for Antigravity, Codex, or OpenClaw (no npm registry download required).",
     code: JSON.stringify(
       {
         mcpServers: {
           solshield: {
             command: "node",
             args: ["./mcp-server/bin/solshield-mcp.mjs"],
-            env: { SOLSHIELD_MCP_URL: MCP_ENDPOINT },
+            env: {
+              SOLSHIELD_MCP_URL: MCP_ENDPOINT,
+              SOLSHIELD_HOLDER_WALLET: "OPTIONAL_SOLANA_WALLET",
+            },
           },
         },
       },
@@ -75,11 +96,12 @@ const SETUP = {
   },
   curl: {
     label: "cURL",
-    hint: "List the tools and their input schemas directly from the server.",
+    hint: "List all 11 tools and check your live X-SolShield-Tier rate multiplier directly over HTTP.",
     code: [
       "curl -sS " + MCP_ENDPOINT + " \\",
       '  -H "Accept: application/json, text/event-stream" \\',
       '  -H "Content-Type: application/json" \\',
+      '  -H "x-solshield-holder-wallet: <OPTIONAL_SOLANA_WALLET>" \\',
       "  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}'",
     ].join("\n"),
     docs: null,
@@ -170,8 +192,8 @@ const MCP_TOOLS_SUMMARY = [
   },
   {
     name: "solshield_trace_tx",
-    title: "Tx autopsy & Relay trace",
-    description: "Distinguish old ERC-20 approvals from EIP-7702 root-key executions and trace Relay cross-chain destinations.",
+    title: "EVM, Solana & TRON autopsy",
+    description: "Distinguish old ERC-20 approvals from EIP-7702 root-key executions, trace Relay cross-chain fills, and inspect TRON TRC-20 & multisig hijack drains.",
     icon: ShieldAlert,
   },
   {
@@ -191,6 +213,12 @@ const MCP_TOOLS_SUMMARY = [
     title: "$SHIELD tier check",
     description: "Read-only Solana RPC balance check for $SHIELD holder tiers, Watchdog slots, and live burn telemetry.",
     icon: Fingerprint,
+  },
+  {
+    name: "solshield_simulate_lean",
+    title: "Lean 4 Shadow VM",
+    description: "Replay a Solana tx or 2,008 B Policy Guard preset inside MidTermDev/lean-Solana-client (leansol v0.19.0) to catch RPC spoofing & owner hijacks.",
+    icon: Cpu,
   },
 ] as const;
 
@@ -448,9 +476,15 @@ function ConnectMcp() {
             <p>SolShield checks public chain data, dApp URLs, and text. Your application controls signing and execution.</p>
           </div>
           <div>
-            <span className={styles.eyebrow}>Streamable HTTP endpoint</span>
+            <span className={styles.eyebrow}>Streamable HTTP endpoint (Zero Install)</span>
             <code>{MCP_ENDPOINT}</code>
-            <a className={styles.inlineLink} href="/api/mcp" target="_blank" rel="noreferrer">Inspect endpoint metadata <ArrowUpRight size={15} aria-hidden="true" /></a>
+            <p style={{ fontSize: 12, opacity: 0.78, margin: "6px 0 8px" }}>
+              Pass read-only <code>x-solshield-holder-wallet</code> to unlock 3×–20× rate limits for $SHIELD holders.
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
+              <a className={styles.inlineLink} href="/api/mcp" target="_blank" rel="noreferrer">Inspect endpoint metadata <ArrowUpRight size={15} aria-hidden="true" /></a>
+              <Link className={styles.inlineLink} href="/shield">Verify $SHIELD tier <ArrowUpRight size={15} aria-hidden="true" /></Link>
+            </div>
           </div>
         </div>
       </div>

@@ -116,6 +116,13 @@ function sanitizeTrackedWalletArray(
         typeof candidate.lastNonce === "number" && Number.isFinite(candidate.lastNonce)
           ? candidate.lastNonce
           : null,
+      lastEip7702Delegate:
+        typeof candidate.lastEip7702Delegate === "string" &&
+        /^0x[a-f0-9]{40}$/i.test(candidate.lastEip7702Delegate)
+          ? candidate.lastEip7702Delegate.toLowerCase()
+          : null,
+      eip7702Checked: candidate.eip7702Checked === true,
+      eip7702DriftDetected: candidate.eip7702DriftDetected === true,
     });
     if (deduped.size >= maxItems) break;
   }
@@ -179,10 +186,12 @@ export async function GET(req: NextRequest) {
     address: norm.address,
     chain: norm.chain,
     tokenAddress: rawToken,
+    checkEip7702: guard.shieldTier.tier.eip7702DriftAlerts,
   });
+  const tierInfo = buildWalletTierInfo(guard.shieldTier, 1);
 
   return corsJson(
-    { ok: true, snapshot },
+    { ok: true, snapshot, tierInfo },
     {
       req,
       policy: "web",
@@ -317,8 +326,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const checkEip7702 = guard.shieldTier.tier.eip7702DriftAlerts;
   const snapshots = await Promise.all(
-    validatedInputs.map((item) => fetchWatchedWalletActivity(item))
+    validatedInputs.map((item) =>
+      fetchWatchedWalletActivity({ ...item, checkEip7702 })
+    )
   );
   const tierInfo = buildWalletTierInfo(guard.shieldTier, validatedInputs.length);
 

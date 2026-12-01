@@ -836,7 +836,7 @@ export function formatTelegramHelpText(botUsername?: string): string {
     "",
     "<b>Commands:</b>",
     "• <code>/scan &lt;target&gt;</code> — audit a token, repo, website, or X link",
-    "• <code>/trace &lt;tx_hash&gt;</code> — EIP-7702 + Relay cross-chain drain autopsy (EVM &amp; Solana)",
+    "• <code>/trace &lt;tx_hash&gt;</code> — EIP-7702 + Relay + TRON multisig/TRC-20 drain autopsy (EVM, Solana &amp; TRON)",
     "• <code>/eip7702 &lt;0x_wallet&gt;</code> — scan EIP-7702 SetCode delegations across 10 EVM chains",
     "• <code>/sim &lt;sol_sig|base64|preset&gt;</code> — replay Solana tx inside Lean 4 VM (<code>leansol v0.19.0</code>) against RPC spoofing &amp; owner hijacks (try <code>/sim demo</code> or <code>/sim policy-block-risk</code>)",
     `• Reply to any message with <code>/scan</code>, <code>/trace</code>, or <code>${escapeTgHtml(handle)}</code> to audit the target inside it`,
@@ -995,7 +995,7 @@ export async function setTgCommands(
       body: JSON.stringify({
         commands: [
           { command: "scan", description: "Audit a token CA, GitHub repo, website, or X link" },
-          { command: "trace", description: "Trace EVM/Solana drain tx (EIP-7702 + Relay autopsy)" },
+          { command: "trace", description: "Trace EVM/Solana/TRON drain tx (EIP-7702, Relay & TRON multisig)" },
           { command: "eip7702", description: "Scan 10 EVM chains for active EIP-7702 delegations" },
           { command: "sim", description: "Replay Solana tx in Lean 4 VM (leansol v0.19.0)" },
           { command: "watch", description: "Watch a Solana/EVM wallet for live on-chain moves" },

@@ -40,7 +40,12 @@ function snapshotReceipt(receipt: IncidentReport, selection?: string[]): Inciden
   if (transferSelectionOnly || transfers.length !== receipt.transfers.length) notes.push("This snapshot shows the selected transfer evidence from this receipt.");
   return {
     network, networkLabel, nativeSymbol, signature, status, slot, time, feePayer, fee, signers,
-    explorerBase: network === "solana" ? "https://explorer.solana.com" : EVM_CHAINS[network].explorerUrl,
+    explorerBase:
+      network === "solana"
+        ? "https://explorer.solana.com"
+        : network === "tron"
+          ? "https://tronscan.org"
+          : EVM_CHAINS[network].explorerUrl,
     wallet: receipt.walletObserved ? receipt.wallet : null, walletObserved: receipt.walletObserved,
     transfers, approvals: transferSelectionOnly ? [] : scope.approvals, balances: transferSelectionOnly ? [] : scope.balances, notes,
   };
