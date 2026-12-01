@@ -35,6 +35,69 @@ export interface LeanProofAuditReport {
   summary: string;
 }
 
+export interface VerifyLeanRepoPayload {
+  ok: true;
+  cached: boolean;
+  checkedAt: string;
+  repo: {
+    fullName: string;
+    url: string;
+    description: string | null;
+    stars: number;
+    recentCommitCount: number;
+    topLanguages: string[];
+    hasTestsOrCi: boolean;
+  };
+  leanAudit: LeanProofAuditReport;
+}
+
+/**
+ * Normalizes a GitHub `owner/repo` slug or public `https://github.com/owner/repo` URL
+ * for the Lean 4 Repo Verifier endpoint. Rejects non-GitHub hosts, credentials, ports,
+ * and path traversal segments.
+ */
+export function normalizeGithubOwnerRepoInput(raw: string): string | null {
+  const trimmed = raw.trim().replace(/[),.!?;:]+$/, "");
+  if (!trimmed) return null;
+
+  const slugMatch =
+    /^([a-z0-9](?:[a-z0-9-]{0,38}))\/([a-z0-9._-]{1,100})(?:\.git)?\/?$/i.exec(trimmed);
+  if (slugMatch) {
+    const repo = slugMatch[2].replace(/\.git$/i, "");
+    if (!repo || repo === "." || repo === "..") return null;
+    return `${slugMatch[1]}/${repo}`;
+  }
+
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port
+    ) {
+      return null;
+    }
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (host !== "github.com") return null;
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts.length < 2) return null;
+    const owner = parts[0];
+    const repo = parts[1].replace(/\.git$/i, "");
+    if (
+      !/^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(owner) ||
+      !/^[a-z0-9._-]{1,100}$/i.test(repo) ||
+      repo === "." ||
+      repo === ".."
+    ) {
+      return null;
+    }
+    return `${owner}/${repo}`;
+  } catch {
+    return null;
+  }
+}
+
 const SOLANA_LINKAGE_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
   { label: "solanalib", pattern: /\bsolanalib\b/i },
   { label: "lean-svm / sBPF", pattern: /\b(lean[-_]?svm|sbpf|ebpf|bpf_loader)\b/i },

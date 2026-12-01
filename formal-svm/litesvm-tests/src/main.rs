@@ -1,17 +1,19 @@
 use {
-    litesvm::LiteSVM,
+    lean_svm_jit::{JitMode, LiteSVM as JitLiteSVM},
+    litesvm::LiteSVM as RefLiteSVM,
     solana_account::Account,
     solana_address::Address,
     solana_instruction::{account_meta::AccountMeta, Instruction},
     solana_keypair::Keypair,
-    solana_message::Message,
+    solana_message::{Message, VersionedMessage},
     solana_signer::Signer,
-    solana_transaction::Transaction,
-    std::path::PathBuf,
+    solana_transaction::{versioned::VersionedTransaction, Transaction},
+    std::{path::PathBuf, time::Instant},
 };
 
 const POLICY_ACCOUNT_SIZE: usize = 64;
 const ONE_SOL: u64 = 1_000_000_000;
+const BENCH_TXS: u64 = 1_000;
 
 /// Enforces strict shipping sBPF v3 ELF64 header invariants (SIMD-0178 + SIMD-0189 +
 /// SIMD-0377 + SIMD-0500): EM_BPF (247), e_entry == 0x100000000, e_flags == 3 (sBPF v3),
@@ -70,20 +72,6 @@ fn load_policy_so() -> Vec<u8> {
         .unwrap_or_else(|e| panic!("failed to read {}: {e}", path.display()));
     assert_sbpf_v3_elf("solshield_policy.so", &bytes);
     bytes
-}
-
-fn send_ix(
-    svm: &mut LiteSVM,
-    payer: &Keypair,
-    extra_signers: &[&Keypair],
-    ix: Instruction,
-) -> litesvm::types::TransactionResult {
-    let blockhash = svm.latest_blockhash();
-    let msg = Message::new(&[ix], Some(&payer.pubkey()));
-    let mut signers: Vec<&Keypair> = vec![payer];
-    signers.extend_from_slice(extra_signers);
-    let tx = Transaction::new(&signers, msg, blockhash);
-    svm.send_transaction(tx)
 }
 
 fn ix_init(
@@ -148,18 +136,44 @@ fn ix_verify_exec(
     }
 }
 
-fn read_policy_state(svm: &LiteSVM, policy: &Address) -> (Vec<u8>, u64, u64, u64, u8, u8, u8, u8) {
-    let acc = svm.get_account(policy).expect("policy account missing");
-    assert_eq!(acc.data.len(), POLICY_ACCOUNT_SIZE);
-    let d = &acc.data;
-    let owner = d[0..32].to_vec();
-    let max_daily = u64::from_le_bytes(d[32..40].try_into().unwrap());
-    let spent_today = u64::from_le_bytes(d[40..48].try_into().unwrap());
-    let audited_count = u64::from_le_bytes(d[48..56].try_into().unwrap());
-    let max_risk = d[56];
-    let block_hooks = d[57];
-    let locked = d[58];
-    let initialized = d[59];
+fn send_ref(
+    svm: &mut RefLiteSVM,
+    payer: &Keypair,
+    extra_signers: &[&Keypair],
+    ix: Instruction,
+) -> litesvm::types::TransactionResult {
+    let blockhash = svm.latest_blockhash();
+    let msg = Message::new(&[ix], Some(&payer.pubkey()));
+    let mut signers: Vec<&Keypair> = vec![payer];
+    signers.extend_from_slice(extra_signers);
+    let tx = Transaction::new(&signers, msg, blockhash);
+    svm.send_transaction(tx)
+}
+
+fn send_jit(
+    svm: &mut JitLiteSVM,
+    payer: &Keypair,
+    extra_signers: &[&Keypair],
+    ix: Instruction,
+) -> lean_svm_jit::TransactionResult {
+    let blockhash = svm.latest_blockhash();
+    let msg = Message::new_with_blockhash(&[ix], Some(&payer.pubkey()), &blockhash);
+    let mut signers: Vec<&Keypair> = vec![payer];
+    signers.extend_from_slice(extra_signers);
+    let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(msg), &signers).unwrap();
+    svm.send_transaction(tx)
+}
+
+fn read_policy_state(data: &[u8]) -> (Vec<u8>, u64, u64, u64, u8, u8, u8, u8) {
+    assert_eq!(data.len(), POLICY_ACCOUNT_SIZE);
+    let owner = data[0..32].to_vec();
+    let max_daily = u64::from_le_bytes(data[32..40].try_into().unwrap());
+    let spent_today = u64::from_le_bytes(data[40..48].try_into().unwrap());
+    let audited_count = u64::from_le_bytes(data[48..56].try_into().unwrap());
+    let max_risk = data[56];
+    let block_hooks = data[57];
+    let locked = data[58];
+    let initialized = data[59];
     (
         owner,
         max_daily,
@@ -172,23 +186,17 @@ fn read_policy_state(svm: &LiteSVM, policy: &Address) -> (Vec<u8>, u64, u64, u64
     )
 }
 
-fn assert_err_contains(res: litesvm::types::TransactionResult, expected: &str, label: &str) {
-    let failed = res.expect_err(&format!("{label}: expected transaction failure ({expected})"));
-    let dbg = format!("{:?}", failed.err);
-    assert!(
-        dbg.contains(expected),
-        "{label}: expected error containing '{expected}', got '{dbg}'"
-    );
+struct SuiteCus {
+    init_cu: u64,
+    exec1_cu: u64,
+    exec2_cu: u64,
+    lock_cu: u64,
+    unlock_cu: u64,
+    final_state: Vec<u8>,
 }
 
-fn main() {
-    let so = load_policy_so();
-    println!(
-        "[PASS] 01. Strict sBPF v3 ELF64 Header    | .so = {} B (SIMD-0178/0189/0377/0500)",
-        so.len()
-    );
-
-    let mut svm = LiteSVM::new();
+fn run_ref_suite(so: &[u8]) -> SuiteCus {
+    let mut svm = RefLiteSVM::new();
     let payer = Keypair::new();
     let owner = Keypair::new();
     let attacker = Keypair::new();
@@ -197,7 +205,7 @@ fn main() {
     let bad_init_policy = Address::new_unique();
     let foreign_owner_policy = Address::new_unique();
 
-    svm.add_program(program_id, &so).unwrap();
+    svm.add_program(program_id, so).unwrap();
     svm.airdrop(&payer.pubkey(), 10 * ONE_SOL).unwrap();
     for addr in [policy_addr, bad_init_policy] {
         svm.set_account(
@@ -222,159 +230,118 @@ fn main() {
     )
     .unwrap();
 
-    // 02. Reject invalid init params (maxRisk = 101 -> Custom(1), maxDaily = 0 -> Custom(2))
-    let r_bad_risk = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_init(program_id, owner.pubkey(), bad_init_policy, 5 * ONE_SOL, 101, 1),
+    let assert_ref_err = |res: litesvm::types::TransactionResult, expected: &str, label: &str| {
+        let failed = res.expect_err(&format!("{label}: expected failure ({expected})"));
+        let dbg = format!("{:?}", failed.err);
+        assert!(
+            dbg.contains(expected),
+            "{label}: expected '{expected}', got '{dbg}'"
+        );
+    };
+
+    // 02. Reject invalid init params
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), bad_init_policy, 5 * ONE_SOL, 101, 1)),
+        "Custom(1)",
+        "init risk > 100",
     );
-    assert_err_contains(r_bad_risk, "Custom(1)", "init risk > 100");
-    let r_bad_daily = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_init(program_id, owner.pubkey(), bad_init_policy, 0, 40, 1),
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), bad_init_policy, 0, 40, 1)),
+        "Custom(2)",
+        "init max_daily == 0",
     );
-    assert_err_contains(r_bad_daily, "Custom(2)", "init max_daily == 0");
     println!("[PASS] 02. Invalid Init Bounds Rejected   | Custom(1) risk>100 & Custom(2) cap=0");
 
-    // 03. InitializePolicy happy path (5 SOL daily cap, max risk 40, block unknown hooks = 1)
-    let init_meta = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_init(program_id, owner.pubkey(), policy_addr, 5 * ONE_SOL, 40, 1),
-    )
-    .expect("InitializePolicy failed");
+    // 03. InitializePolicy
+    let init_meta = send_ref(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), policy_addr, 5 * ONE_SOL, 40, 1))
+        .expect("InitializePolicy failed");
     let (stored_owner, max_daily, spent, count, max_risk, block_hooks, locked, init_flag) =
-        read_policy_state(&svm, &policy_addr);
+        read_policy_state(&svm.get_account(&policy_addr).unwrap().data);
     assert_eq!(stored_owner.as_slice(), owner.pubkey().as_ref());
-    assert_eq!(max_daily, 5 * ONE_SOL);
-    assert_eq!(spent, 0);
-    assert_eq!(count, 0);
-    assert_eq!(max_risk, 40);
-    assert_eq!(block_hooks, 1);
-    assert_eq!(locked, 0);
-    assert_eq!(init_flag, 1);
+    assert_eq!((max_daily, spent, count, max_risk, block_hooks, locked, init_flag), (5 * ONE_SOL, 0, 0, 40, 1, 0, 1));
     println!(
         "[PASS] 03. InitializePolicy (op=0)        | CUs = {:>4} | 64B state initialized",
         init_meta.compute_units_consumed
     );
 
     // 04. Reject double initialization
-    let r_reinit = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_init(program_id, owner.pubkey(), policy_addr, 9 * ONE_SOL, 10, 0),
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), policy_addr, 9 * ONE_SOL, 10, 0)),
+        "AccountAlreadyInitialized",
+        "re-initialize",
     );
-    assert_err_contains(r_reinit, "AccountAlreadyInitialized", "re-initialize");
     println!("[PASS] 04. Double Init Rejected           | AccountAlreadyInitialized");
 
-    // 05. VerifyAndRecordExecution #1: 2 SOL, risk 25, hook 0 -> succeeds
-    let exec1_meta = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_verify_exec(program_id, owner.pubkey(), policy_addr, 2 * ONE_SOL, 25, 0),
-    )
-    .expect("VerifyAndRecordExecution #1 failed");
-    let (_, _, spent1, count1, _, _, _, _) = read_policy_state(&svm, &policy_addr);
-    assert_eq!(spent1, 2 * ONE_SOL);
-    assert_eq!(count1, 1);
+    // 05. VerifyAndRecordExecution #1
+    let exec1_meta = send_ref(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 2 * ONE_SOL, 25, 0))
+        .expect("VerifyAndRecordExecution #1 failed");
+    let (_, _, spent1, count1, _, _, _, _) = read_policy_state(&svm.get_account(&policy_addr).unwrap().data);
+    assert_eq!((spent1, count1), (2 * ONE_SOL, 1));
     println!(
         "[PASS] 05. VerifyAndRecordExec #1 (2 SOL) | CUs = {:>4} | spent=2.0 SOL, count=1",
         exec1_meta.compute_units_consumed
     );
 
-    // 06. VerifyAndRecordExecution #2: +3 SOL (hits exact 5 SOL cap) -> succeeds
-    let exec2_meta = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_verify_exec(program_id, owner.pubkey(), policy_addr, 3 * ONE_SOL, 40, 0),
-    )
-    .expect("VerifyAndRecordExecution #2 failed");
-    let (_, _, spent2, count2, _, _, _, _) = read_policy_state(&svm, &policy_addr);
-    assert_eq!(spent2, 5 * ONE_SOL);
-    assert_eq!(count2, 2);
+    // 06. VerifyAndRecordExecution #2
+    let exec2_meta = send_ref(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 3 * ONE_SOL, 40, 0))
+        .expect("VerifyAndRecordExecution #2 failed");
+    let (_, _, spent2, count2, _, _, _, _) = read_policy_state(&svm.get_account(&policy_addr).unwrap().data);
+    assert_eq!((spent2, count2), (5 * ONE_SOL, 2));
     println!(
         "[PASS] 06. VerifyAndRecordExec #2 (3 SOL) | CUs = {:>4} | spent=5.0 SOL (exact cap), count=2",
         exec2_meta.compute_units_consumed
     );
 
-    // 07. Daily spend cap exceeded (+1 lamport over 5 SOL) -> Custom(6)
-    let r_over_cap = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_verify_exec(program_id, owner.pubkey(), policy_addr, 1, 10, 0),
+    // 07. Daily spend cap exceeded (+1L)
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 1, 10, 0)),
+        "Custom(6)",
+        "daily cap exceeded",
     );
-    assert_err_contains(r_over_cap, "Custom(6)", "daily cap exceeded");
-    let (_, _, spent_after_cap, count_after_cap, _, _, _, _) = read_policy_state(&svm, &policy_addr);
-    assert_eq!(spent_after_cap, 5 * ONE_SOL);
-    assert_eq!(count_after_cap, 2);
+    let (_, _, spent_cap, count_cap, _, _, _, _) = read_policy_state(&svm.get_account(&policy_addr).unwrap().data);
+    assert_eq!((spent_cap, count_cap), (5 * ONE_SOL, 2));
     println!("[PASS] 07. Daily Spend Cap Enforced (+1L) | Custom(6) · state unchanged");
 
-    // 08. Checked u64 wraparound overflow -> ArithmeticOverflow
-    let r_ovf = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_verify_exec(program_id, owner.pubkey(), policy_addr, u64::MAX, 10, 0),
+    // 08. Checked u64 wraparound overflow
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, u64::MAX, 10, 0)),
+        "ArithmeticOverflow",
+        "u64 wraparound overflow",
     );
-    assert_err_contains(r_ovf, "ArithmeticOverflow", "u64 wraparound overflow");
     println!("[PASS] 08. u64 Overflow Rejected          | ArithmeticOverflow · zero wraparound");
 
-    // 09. Venice AI risk score ceiling (41 > 40) -> Custom(5)
-    let r_risk = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 41, 0),
+    // 09. Venice AI risk score ceiling
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 41, 0)),
+        "Custom(5)",
+        "venice risk > max_risk",
     );
-    assert_err_contains(r_risk, "Custom(5)", "venice risk > max_risk");
     println!("[PASS] 09. Venice Risk Ceiling Enforced   | Custom(5) (risk=41 > max=40)");
 
-    // 10. Token-2022 unverified transfer hook (has_hook = 1) -> Custom(4)
-    let r_hook = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 10, 1),
+    // 10. Token-2022 unverified transfer hook
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 10, 1)),
+        "Custom(4)",
+        "unverified transfer hook",
     );
-    assert_err_contains(r_hook, "Custom(4)", "unverified transfer hook");
     println!("[PASS] 10. Transfer Hook Guard Enforced   | Custom(4) (unverified hook blocked)");
 
-    // 11. Emergency circuit breaker lock & unlock (op = 1)
-    let lock_meta = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_set_lock(program_id, owner.pubkey(), policy_addr, 1),
-    )
-    .expect("SetEmergencyLock(1) failed");
-    let r_locked = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 0, 0),
+    // 11. Emergency circuit breaker lock & unlock
+    let lock_meta = send_ref(&mut svm, &payer, &[&owner], ix_set_lock(program_id, owner.pubkey(), policy_addr, 1))
+        .expect("SetEmergencyLock(1) failed");
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 0, 0)),
+        "Custom(3)",
+        "execution while locked",
     );
-    assert_err_contains(r_locked, "Custom(3)", "execution while locked");
-    let unlock_meta = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_set_lock(program_id, owner.pubkey(), policy_addr, 0),
-    )
-    .expect("SetEmergencyLock(0) failed");
+    let unlock_meta = send_ref(&mut svm, &payer, &[&owner], ix_set_lock(program_id, owner.pubkey(), policy_addr, 0))
+        .expect("SetEmergencyLock(0) failed");
     println!(
         "[PASS] 11. Emergency Lock / Unlock (op=1) | CUs = {:>4} / {:>4} | Custom(3) blocks while locked",
         lock_meta.compute_units_consumed, unlock_meta.compute_units_consumed
     );
 
-    // 12. Signer, owner, and program ownership hardening
+    // 12. Auth & ownership hardening
     let unsigned_ix = Instruction {
         program_id,
         accounts: vec![
@@ -383,30 +350,239 @@ fn main() {
         ],
         data: vec![1u8, 1u8],
     };
-    let r_unsigned = send_ix(&mut svm, &payer, &[], unsigned_ix);
-    assert_err_contains(r_unsigned, "MissingRequiredSignature", "unsigned owner");
-
-    let r_attacker = send_ix(
-        &mut svm,
-        &payer,
-        &[&attacker],
-        ix_set_lock(program_id, attacker.pubkey(), policy_addr, 1),
+    assert_ref_err(send_ref(&mut svm, &payer, &[], unsigned_ix), "MissingRequiredSignature", "unsigned owner");
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&attacker], ix_set_lock(program_id, attacker.pubkey(), policy_addr, 1)),
+        "IllegalOwner",
+        "attacker signer != owner",
     );
-    assert_err_contains(r_attacker, "IllegalOwner", "attacker signer != owner");
-
-    let r_foreign = send_ix(
-        &mut svm,
-        &payer,
-        &[&owner],
-        ix_init(program_id, owner.pubkey(), foreign_owner_policy, ONE_SOL, 30, 1),
+    assert_ref_err(
+        send_ref(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), foreign_owner_policy, ONE_SOL, 30, 1)),
+        "IllegalOwner",
+        "foreign account owner",
     );
-    assert_err_contains(r_foreign, "IllegalOwner", "foreign account owner");
     println!("[PASS] 12. Auth & Ownership Hardening     | MissingRequiredSignature & IllegalOwner");
 
-    println!("\n=== LITESVM SUMMARY (solshield_policy.so) ===");
-    println!("Binary Size             : {} bytes (sBPF v3 ELF64)", so.len());
-    println!("InitializePolicy CUs    : {} CUs", init_meta.compute_units_consumed);
-    println!("VerifyAndRecordExec CUs : {} CUs", exec1_meta.compute_units_consumed);
-    println!("SetEmergencyLock CUs    : {} CUs", lock_meta.compute_units_consumed);
-    println!("All 12 LiteSVM end-to-end tests PASSED.");
+    let final_state = svm.get_account(&policy_addr).unwrap().data[32..].to_vec();
+    SuiteCus {
+        init_cu: init_meta.compute_units_consumed,
+        exec1_cu: exec1_meta.compute_units_consumed,
+        exec2_cu: exec2_meta.compute_units_consumed,
+        lock_cu: lock_meta.compute_units_consumed,
+        unlock_cu: unlock_meta.compute_units_consumed,
+        final_state,
+    }
+}
+
+fn run_jit_suite(so: &[u8], mode: JitMode, expected: &SuiteCus) {
+    let mut svm = JitLiteSVM::new().with_jit_mode(mode);
+    let payer = Keypair::new();
+    let owner = Keypair::new();
+    let attacker = Keypair::new();
+    let program_id = Address::new_unique();
+    let policy_addr = Address::new_unique();
+    let bad_init_policy = Address::new_unique();
+    let foreign_owner_policy = Address::new_unique();
+
+    svm.add_program(program_id, so).expect("lean-svm-jit add_program failed");
+    svm.airdrop(&payer.pubkey(), 10 * ONE_SOL).unwrap();
+    for addr in [policy_addr, bad_init_policy] {
+        svm.set_account(
+            addr,
+            Account {
+                lamports: 10_000_000,
+                data: vec![0u8; POLICY_ACCOUNT_SIZE],
+                owner: program_id,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    }
+    svm.set_account(
+        foreign_owner_policy,
+        Account {
+            lamports: 10_000_000,
+            data: vec![0u8; POLICY_ACCOUNT_SIZE],
+            owner: Address::new_unique(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    // 02. Invalid init bounds rejected
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), bad_init_policy, 5 * ONE_SOL, 101, 1)).is_err());
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), bad_init_policy, 0, 40, 1)).is_err());
+
+    // 03. InitializePolicy (exact CU parity)
+    let init_meta = send_jit(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), policy_addr, 5 * ONE_SOL, 40, 1))
+        .expect("JIT InitializePolicy failed");
+    assert_eq!(init_meta.compute_units_consumed, expected.init_cu, "Init CU mismatch ({mode:?})");
+
+    // 04. Double init rejected
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), policy_addr, 9 * ONE_SOL, 10, 0)).is_err());
+
+    // 05 & 06. VerifyAndRecordExec #1 & #2 (exact CU parity)
+    let exec1_meta = send_jit(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 2 * ONE_SOL, 25, 0))
+        .expect("JIT VerifyAndRecordExec #1 failed");
+    assert_eq!(exec1_meta.compute_units_consumed, expected.exec1_cu, "Exec1 CU mismatch ({mode:?})");
+
+    let exec2_meta = send_jit(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 3 * ONE_SOL, 40, 0))
+        .expect("JIT VerifyAndRecordExec #2 failed");
+    assert_eq!(exec2_meta.compute_units_consumed, expected.exec2_cu, "Exec2 CU mismatch ({mode:?})");
+
+    // 07-10. Policy rejections leave state untouched
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 1, 10, 0)).is_err());
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, u64::MAX, 10, 0)).is_err());
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 41, 0)).is_err());
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 10, 1)).is_err());
+
+    // 11. Lock / reject / unlock (exact CU parity)
+    let lock_meta = send_jit(&mut svm, &payer, &[&owner], ix_set_lock(program_id, owner.pubkey(), policy_addr, 1))
+        .expect("JIT SetEmergencyLock(1) failed");
+    assert_eq!(lock_meta.compute_units_consumed, expected.lock_cu, "Lock CU mismatch ({mode:?})");
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 0, 0, 0)).is_err());
+    let unlock_meta = send_jit(&mut svm, &payer, &[&owner], ix_set_lock(program_id, owner.pubkey(), policy_addr, 0))
+        .expect("JIT SetEmergencyLock(0) failed");
+    assert_eq!(unlock_meta.compute_units_consumed, expected.unlock_cu, "Unlock CU mismatch ({mode:?})");
+
+    // 12. Auth & ownership hardening
+    let unsigned_ix = Instruction {
+        program_id,
+        accounts: vec![
+            AccountMeta::new_readonly(owner.pubkey(), false),
+            AccountMeta::new(policy_addr, false),
+        ],
+        data: vec![1u8, 1u8],
+    };
+    assert!(send_jit(&mut svm, &payer, &[], unsigned_ix).is_err());
+    assert!(send_jit(&mut svm, &payer, &[&attacker], ix_set_lock(program_id, attacker.pubkey(), policy_addr, 1)).is_err());
+    assert!(send_jit(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), foreign_owner_policy, ONE_SOL, 30, 1)).is_err());
+
+    // Bit-exact post-state parity on bytes [32..64) + owner match
+    let post = svm.get_account(&policy_addr).unwrap().data;
+    assert_eq!(&post[0..32], owner.pubkey().as_ref());
+    assert_eq!(&post[32..], expected.final_state.as_slice(), "Post-state bytes diverged ({mode:?})");
+    println!(
+        "[DIFF PASS] lean-svm-jit ({:<8?}) | 12/12 PASS | CUs = {}/{}/{} | 0 CU delta · bit-exact 64B state",
+        mode, init_meta.compute_units_consumed, lock_meta.compute_units_consumed, exec1_meta.compute_units_consumed
+    );
+}
+
+fn bench_ref(so: &[u8]) -> (f64, u64) {
+    let mut svm = RefLiteSVM::new();
+    let payer = Keypair::new();
+    let owner = Keypair::new();
+    let program_id = Address::new_unique();
+    let policy_addr = Address::new_unique();
+    svm.add_program(program_id, so).unwrap();
+    svm.airdrop(&payer.pubkey(), 100 * ONE_SOL).unwrap();
+    svm.set_account(
+        policy_addr,
+        Account {
+            lamports: 10_000_000,
+            data: vec![0u8; POLICY_ACCOUNT_SIZE],
+            owner: program_id,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    send_ref(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), policy_addr, 10_000 * ONE_SOL, 40, 1)).unwrap();
+
+    // Warmup
+    send_ref(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 1, 10, 0)).unwrap();
+
+    // Pre-build unique txs so we time pure VM send_transaction execution (not Ed25519 signing)
+    let bh = svm.latest_blockhash();
+    let txs: Vec<Transaction> = (2..(2 + BENCH_TXS))
+        .map(|i| {
+            let ix = ix_verify_exec(program_id, owner.pubkey(), policy_addr, i, 10, 0);
+            let msg = Message::new(&[ix], Some(&payer.pubkey()));
+            Transaction::new(&[&payer, &owner], msg, bh)
+        })
+        .collect();
+
+    let start = Instant::now();
+    let mut total_cu = 0u64;
+    for tx in txs {
+        let meta = svm.send_transaction(tx).unwrap();
+        total_cu += meta.compute_units_consumed;
+    }
+    let elapsed_us = start.elapsed().as_secs_f64() * 1_000_000.0;
+    (elapsed_us / BENCH_TXS as f64, total_cu / BENCH_TXS)
+}
+
+fn bench_jit(so: &[u8], mode: JitMode) -> (f64, u64) {
+    let mut svm = JitLiteSVM::new().with_jit_mode(mode);
+    let payer = Keypair::new();
+    let owner = Keypair::new();
+    let program_id = Address::new_unique();
+    let policy_addr = Address::new_unique();
+    svm.add_program(program_id, so).unwrap();
+    svm.airdrop(&payer.pubkey(), 100 * ONE_SOL).unwrap();
+    svm.set_account(
+        policy_addr,
+        Account {
+            lamports: 10_000_000,
+            data: vec![0u8; POLICY_ACCOUNT_SIZE],
+            owner: program_id,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    send_jit(&mut svm, &payer, &[&owner], ix_init(program_id, owner.pubkey(), policy_addr, 10_000 * ONE_SOL, 40, 1)).unwrap();
+
+    // Warmup
+    send_jit(&mut svm, &payer, &[&owner], ix_verify_exec(program_id, owner.pubkey(), policy_addr, 1, 10, 0)).unwrap();
+
+    // Pre-build unique txs so we time pure VM send_transaction execution
+    let bh = svm.latest_blockhash();
+    let txs: Vec<VersionedTransaction> = (2..(2 + BENCH_TXS))
+        .map(|i| {
+            let ix = ix_verify_exec(program_id, owner.pubkey(), policy_addr, i, 10, 0);
+            let msg = Message::new_with_blockhash(&[ix], Some(&payer.pubkey()), &bh);
+            VersionedTransaction::try_new(VersionedMessage::Legacy(msg), &[&payer, &owner]).unwrap()
+        })
+        .collect();
+
+    let start = Instant::now();
+    let mut total_cu = 0u64;
+    for tx in txs {
+        let meta = svm.send_transaction(tx).unwrap();
+        total_cu += meta.compute_units_consumed;
+    }
+    let elapsed_us = start.elapsed().as_secs_f64() * 1_000_000.0;
+    (elapsed_us / BENCH_TXS as f64, total_cu / BENCH_TXS)
+}
+
+fn main() {
+    let so = load_policy_so();
+    println!(
+        "[PASS] 01. Strict sBPF v3 ELF64 Header    | .so = {} B (SIMD-0178/0189/0377/0500)",
+        so.len()
+    );
+
+    // 1. Reference LiteSVM 0.18.2 (12/12 tests)
+    let ref_cus = run_ref_suite(&so);
+
+    // 2. Differential parity against aeyakovenko/lean-svm-jit (Eager + OnTheFly lazy trace JIT)
+    run_jit_suite(&so, JitMode::Eager, &ref_cus);
+    run_jit_suite(&so, JitMode::OnTheFly, &ref_cus);
+
+    // 3. 1,000-tx warm execution benchmark (LiteSVM 0.18.2 vs lean-svm-jit Eager & OnTheFly)
+    let (ref_us, ref_avg_cu) = bench_ref(&so);
+    let (eager_us, eager_avg_cu) = bench_jit(&so, JitMode::Eager);
+    let (otf_us, otf_avg_cu) = bench_jit(&so, JitMode::OnTheFly);
+    assert_eq!(eager_avg_cu, ref_avg_cu, "Benchmark Eager CU diverged");
+    assert_eq!(otf_avg_cu, ref_avg_cu, "Benchmark OnTheFly CU diverged");
+
+    println!("\n=== LITESVM vs LEAN-SVM-JIT SUMMARY (solshield_policy.so) ===");
+    println!("Binary Size                 : {} bytes (sBPF v3 ELF64)", so.len());
+    println!("InitializePolicy CUs        : {} CUs (0 delta across all 3 VMs)", ref_cus.init_cu);
+    println!("SetEmergencyLock CUs        : {} CUs (0 delta across all 3 VMs)", ref_cus.lock_cu);
+    println!("VerifyAndRecordExec CUs     : {} CUs (0 delta across all 3 VMs)", ref_cus.exec1_cu);
+    println!("Differential Parity         : 36/36 PASS (12 x LiteSVM + 12 x Eager JIT + 12 x OnTheFly JIT)");
+    println!("--- Warm Throughput ({} VerifyAndRecordExec txs) ---", BENCH_TXS);
+    println!("litesvm 0.18.2 (Agave sBPF) : {:>7.2} us/tx ({:>8.0} tx/s) | {} CUs/tx", ref_us, 1_000_000.0 / ref_us, ref_avg_cu);
+    println!("lean-svm-jit (Eager x86-64) : {:>7.2} us/tx ({:>8.0} tx/s) | {} CUs/tx ({:.2}x vs litesvm)", eager_us, 1_000_000.0 / eager_us, eager_avg_cu, ref_us / eager_us);
+    println!("lean-svm-jit (OnTheFly JIT) : {:>7.2} us/tx ({:>8.0} tx/s) | {} CUs/tx ({:.2}x vs litesvm)", otf_us, 1_000_000.0 / otf_us, otf_avg_cu, ref_us / otf_us);
 }

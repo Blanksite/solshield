@@ -23,6 +23,12 @@ const releaseZipPath = path.join(
   "downloads",
   `solshield-browser-guard-v${version}.zip`
 );
+const cwsDistDir = path.join(extensionDir, "dist-cws");
+const cwsZipPath = path.join(
+  extensionDir,
+  "store-assets",
+  `solshield-browser-guard-cws-v${version}.zip`
+);
 
 const requireFromRoot = createRequire(path.join(repoRoot, "package.json"));
 const esbuild = requireFromRoot("esbuild");
@@ -200,8 +206,35 @@ async function runBuild() {
 
   createZipArchive(distDir, releaseZipPath);
 
+  // Build strict Chrome Web Store submission bundle:
+  // - Removes developer "key" (rejected by Chrome Web Store uploader)
+  // - Removes localhost / 127.0.0.1 host permissions
+  // - Restricts externally_connectable to HTTPS origins only
+  ensureCleanDir(cwsDistDir);
+  for (const file of collectFiles(distDir)) {
+    const dest = path.join(cwsDistDir, file.rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    if (file.rel === "manifest.json") {
+      const manifest = JSON.parse(fs.readFileSync(file.full, "utf8"));
+      delete manifest.key;
+      if (Array.isArray(manifest.host_permissions)) {
+        manifest.host_permissions = manifest.host_permissions.filter(
+          (p) => !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(p)
+        );
+      }
+      if (manifest.externally_connectable?.matches) {
+        manifest.externally_connectable.matches = ["https://*/*"];
+      }
+      fs.writeFileSync(dest, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+    } else {
+      fs.copyFileSync(file.full, dest);
+    }
+  }
+  createZipArchive(cwsDistDir, cwsZipPath);
+  fs.rmSync(cwsDistDir, { recursive: true, force: true });
+
   console.log(
-    `[SolShield Extension] Built ${extensionEntries.length} MV3 bundles into ${distDir}, test dApp into ${testDappDistDir}, and release ZIP at ${releaseZipPath}`
+    `[SolShield Extension] Built ${extensionEntries.length} MV3 bundles into ${distDir}, sideload ZIP at ${releaseZipPath}, and Chrome Web Store ZIP at ${cwsZipPath}`
   );
 }
 

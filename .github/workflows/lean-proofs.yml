@@ -161,7 +161,7 @@ jobs:
         with:
           workspaces: formal-svm/litesvm-tests
 
-      - name: Run 12 LiteSVM sBPF v3 Execution & CU Benchmark Tests
+      - name: Run 3-Way LiteSVM vs lean-svm-jit (Eager + OnTheFly) Differential & CU Benchmarks
         working-directory: formal-svm/litesvm-tests
         run: cargo run --release
 
