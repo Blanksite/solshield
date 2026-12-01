@@ -8,6 +8,10 @@
  */
 
 import {
+  parseEip7702Code,
+  type ParsedEip7702Code,
+} from "./eip7702-inspector";
+import {
   decodeAbiAddressSlot,
   decodeAbiString,
   decodeAbiUint256,
@@ -95,6 +99,7 @@ export interface EvmDetoxReport {
   riskScore: number;
   classification: EvmDetoxSeverity;
   verdictLabel: string;
+  eip7702Delegation?: ParsedEip7702Code;
   findings: EvmDetoxAllowanceAudit[];
   scannedTokens: Array<{
     tokenAddress: string;
@@ -160,6 +165,7 @@ export interface AuditEvmDetoxOptions {
     nativeBalanceWei: bigint;
     allowances: EvmParsedAllowanceInput[];
     scannedTokens?: EvmDetoxReport["scannedTokens"];
+    accountCode?: string;
   }>;
 }
 
@@ -489,6 +495,7 @@ async function fetchLiveEvmSnapshot(
   nativeBalanceWei: bigint;
   allowances: EvmParsedAllowanceInput[];
   scannedTokens: EvmDetoxReport["scannedTokens"];
+  accountCode: string;
 }> {
   const chain = EVM_CHAINS[chainKey];
   const rpcUrls = options.rpcUrl?.trim() ? [options.rpcUrl.trim(), ...chain.rpcUrls] : chain.rpcUrls;
@@ -496,9 +503,10 @@ async function fetchLiveEvmSnapshot(
   const rpcOpts = { timeoutMs: 4200, fetchImpl: fetcher };
   const ownerTopic = `0x${padAddress32(owner)}`;
 
-  const [blockHex, balHex, gtPoolsJson] = await Promise.all([
+  const [blockHex, balHex, accountCodeHex, gtPoolsJson] = await Promise.all([
     evmRpcCall<string>(rpcUrls, "eth_blockNumber", [], rpcOpts),
     evmRpcCall<string>(rpcUrls, "eth_getBalance", [owner, "latest"], rpcOpts),
+    evmRpcCall<string>(rpcUrls, "eth_getCode", [owner, "latest"], rpcOpts),
     (async () => {
       try {
         const res = await fetcher(
@@ -820,6 +828,7 @@ async function fetchLiveEvmSnapshot(
     nativeBalanceWei,
     allowances,
     scannedTokens,
+    accountCode: accountCodeHex || "0x",
   };
 }
 
@@ -868,8 +877,22 @@ export async function auditEvmWalletApprovals(
   ]);
   const uniqueSpenders = new Set(findings.map((f) => f.spenderAddress));
 
-  const { healthScore, riskScore, classification, verdictLabel } =
-    computeEvmHealthScore(findings);
+  const eip7702Delegation = parseEip7702Code(snapshot.accountCode);
+  const baseScore = computeEvmHealthScore(findings);
+  const unknown7702 =
+    eip7702Delegation.isDelegated && !eip7702Delegation.knownDelegate;
+  const healthScore = unknown7702
+    ? Math.min(baseScore.healthScore, 18)
+    : baseScore.healthScore;
+  const riskScore = unknown7702
+    ? Math.max(baseScore.riskScore, 82)
+    : baseScore.riskScore;
+  const classification: EvmDetoxSeverity = unknown7702
+    ? "CRITICAL"
+    : baseScore.classification;
+  const verdictLabel = unknown7702
+    ? "UNKNOWN EIP-7702 DELEGATION DETECTED"
+    : baseScore.verdictLabel;
 
   const briefing = await synthesizeEvmDetoxWithVenice(
     {
@@ -914,10 +937,25 @@ export async function auditEvmWalletApprovals(
     riskScore,
     classification,
     verdictLabel,
+    eip7702Delegation,
     findings,
     scannedTokens: snapshot.scannedTokens || [],
-    veniceSummary: briefing.summary,
-    veniceActionPlan: briefing.actionPlan,
+    veniceSummary: unknown7702
+      ? `${eip7702Delegation.summary} ${briefing.summary}`
+      : eip7702Delegation.isDelegated
+        ? `${eip7702Delegation.summary} ${briefing.summary}`
+        : briefing.summary,
+    veniceActionPlan: unknown7702
+      ? [
+          `CRITICAL: EOA is delegated via EIP-7702 to unverified contract ${eip7702Delegation.delegateAddress}. Undelegate to 0x0000...0000 or abandon this seed if you did not sign it.`,
+          ...briefing.actionPlan,
+        ]
+      : eip7702Delegation.isDelegated
+        ? [
+            `Active EIP-7702 delegation: ${eip7702Delegation.knownDelegate?.name ?? eip7702Delegation.delegateAddress}. Verify you recognize this smart-account provider.`,
+            ...briefing.actionPlan,
+          ]
+        : briefing.actionPlan,
     inferenceMode: briefing.inferenceMode,
     modelUsed: briefing.modelUsed,
     privacyAttestation: `Zero Data Retention — read-only ${chain.name} RPC inspection; wallet addresses and allowances are never persisted.`,

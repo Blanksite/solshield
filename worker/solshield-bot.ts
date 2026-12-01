@@ -20,6 +20,7 @@ import {
   type BotPersistedState,
 } from "./bot-state";
 import { buildXReplyOutput, renderStandardCard, resolveXRequest } from "./x-mention-output";
+import { extractTxAutopsyRequestFromMention } from "./tx-autopsy-parser";
 import { prepareBabyReply, renderBabyCard } from "./x-baby-card";
 import { loadLocalEnvFiles } from "./env-loader";
 
@@ -294,7 +295,7 @@ async function runDaemonLoop(config: XBotAuthConfig, signal: AbortSignal, additi
       }
 
       const hasRequests = additionalMain
-        ? mentions.some(mention => planBabyRequest(mention, config.botHandle, verifiedUserId) || requestedScanPlan(mention, config.botHandle, verifiedUserId))
+        ? mentions.some(mention => extractTxAutopsyRequestFromMention(mention) || planBabyRequest(mention, config.botHandle, verifiedUserId) || requestedScanPlan(mention, config.botHandle, verifiedUserId))
         : mentions.length > 0;
       const preAuditRepliedIds =
         hasRequests && !isDryRun

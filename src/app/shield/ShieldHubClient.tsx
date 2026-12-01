@@ -1,0 +1,361 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  Flame,
+  LoaderCircle,
+  Lock,
+  Search,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import {
+  SHIELD_TIERS,
+  type ShieldHolderVerification,
+  type ShieldSupplyTelemetry,
+} from "@/lib/shield-tier";
+import { DEFAULT_TOKEN_CA } from "@/lib/token-config";
+
+function fmtNum(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+  return val.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+export default function ShieldHubClient({
+  initialSupply,
+}: {
+  initialSupply: ShieldSupplyTelemetry;
+}) {
+  const [wallet, setWallet] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<ShieldHolderVerification | null>(null);
+  const [supply, setSupply] = useState<ShieldSupplyTelemetry>(initialSupply);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("solshield:holder_wallet");
+      if (saved) {
+        setWallet(saved);
+        void checkWallet(saved);
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+  }, []);
+
+  async function checkWallet(addr: string) {
+    const trimmed = addr.trim();
+    if (!trimmed) {
+      setError("Paste a Solana public wallet address to check your $SHIELD tier.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/shield-tier", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wallet: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setResult(data as ShieldHolderVerification);
+      if (data.supply) setSupply(data.supply);
+      try {
+        window.localStorage.setItem("solshield:holder_wallet", trimmed);
+      } catch {
+        // ignore
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Verification failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void checkWallet(wallet);
+  }
+
+  return (
+    <main className="min-h-screen bg-[#07090d] text-slate-100 px-4 py-8 sm:px-6">
+      <div className="max-w-5xl mx-auto space-y-8">
+        <header className="flex items-center justify-between gap-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2.5 text-sm font-bold tracking-tight text-white"
+          >
+            <img src="/logo.png" width={30} height={30} alt="SolShield" />
+            <span>SolShield®</span>
+          </Link>
+          <div className="flex items-center gap-3 text-xs">
+            <Link
+              href="/wallet-incident"
+              className="text-slate-300 hover:text-emerald-300 transition"
+            >
+              Tx Autopsy
+            </Link>
+            <Link
+              href="/agent-firewall"
+              className="text-slate-300 hover:text-emerald-300 transition"
+            >
+              MCP &amp; Firewall
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-slate-400 hover:text-white transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Home
+            </Link>
+          </div>
+        </header>
+
+        <section className="rounded-2xl border border-emerald-500/25 bg-[#0c1118] p-6 sm:p-8 space-y-5">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300 uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" /> Non-Custodial Holder Utility
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              $SHIELD Utility &amp; Tier Verifier
+            </h1>
+            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+              Core safety tools on SolShield stay free forever. Holding{" "}
+              <code className="text-emerald-300">$SHIELD</code> in your own wallet
+              (zero staking lockups, read-only RPC check) unlocks expanded Watchdog
+              wallet slots, EIP-7702 drift alerts, Forensic Dossier exports, and
+              higher <code className="text-emerald-300">@solshield/mcp</code> API
+              quotas.
+            </p>
+          </div>
+
+          {/* Live On-Chain Telemetry Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+            <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
+              <div className="text-[11px] font-mono text-slate-400 uppercase">
+                Circulating Supply
+              </div>
+              <div className="text-lg font-mono font-bold text-white mt-1">
+                {fmtNum(supply.currentSupply)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
+              <div className="text-[11px] font-mono text-slate-400 uppercase flex items-center gap-1">
+                <Flame className="w-3.5 h-3.5 text-orange-400" /> Permanently Burned
+              </div>
+              <div className="text-lg font-mono font-bold text-orange-300 mt-1">
+                {supply.burnedAmount !== null
+                  ? `${fmtNum(supply.burnedAmount)} (${supply.burnedPct}%)`
+                  : "—"}
+              </div>
+            </div>
+            <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
+              <div className="text-[11px] font-mono text-slate-400 uppercase">
+                Mint &amp; Freeze Authority
+              </div>
+              <div className="text-sm font-mono font-semibold text-emerald-300 mt-1.5 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" />
+                {supply.mintAuthorityRevoked && supply.freezeAuthorityRevoked
+                  ? "REVOKED (Immutable)"
+                  : "Checking RPC..."}
+              </div>
+            </div>
+            <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
+              <div className="text-[11px] font-mono text-slate-400 uppercase">
+                Official Solana Mint
+              </div>
+              <a
+                href={`https://solscan.io/token/${DEFAULT_TOKEN_CA}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-mono text-emerald-300 hover:underline mt-1.5 inline-flex items-center gap-1"
+              >
+                {DEFAULT_TOKEN_CA.slice(0, 8)}...{DEFAULT_TOKEN_CA.slice(-6)}
+                <ArrowUpRight className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+
+          {/* Read-Only Wallet Verification Form */}
+          <form onSubmit={onSubmit} className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <input
+              type="text"
+              value={wallet}
+              onChange={(e) => setWallet(e.target.value)}
+              placeholder="Paste your Solana wallet address (read-only — no signing required)..."
+              className="flex-1 rounded-xl border border-white/15 bg-black/45 px-4 py-3 text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-5 py-3 transition disabled:opacity-60"
+            >
+              {loading ? (
+                <LoaderCircle className="w-4 h-4 animate-spin" />
+              ) : (
+                <Search className="w-4 h-4" />
+              )}
+              {loading ? "Verifying On-Chain..." : "Verify $SHIELD Tier"}
+            </button>
+          </form>
+
+          {error && (
+            <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+              {error}
+            </div>
+          )}
+
+          {result && (
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-mono text-emerald-300 uppercase">
+                    Verified Live On-Chain Balance
+                  </div>
+                  <div className="text-2xl font-mono font-bold text-white mt-0.5">
+                    {fmtNum(result.balanceUi)} $SHIELD
+                  </div>
+                </div>
+                <div className="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-right">
+                  <div className="text-[10px] font-mono uppercase text-emerald-200">
+                    Active Tier
+                  </div>
+                  <div className="text-base font-bold text-emerald-300">
+                    {result.tier.label} ({result.tier.id})
+                  </div>
+                </div>
+              </div>
+
+              {result.nextTier && (
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs text-slate-300 font-mono">
+                    <span>
+                      Progress to {result.nextTier.label} (
+                      {fmtNum(result.nextTier.minTokens)} $SHIELD)
+                    </span>
+                    <span>{result.progressToNextTierPct}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-400 transition-all"
+                      style={{ width: `${result.progressToNextTierPct}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Need {fmtNum(result.tokensToNextTier)} more $SHIELD to unlock{" "}
+                    {result.nextTier.maxWatchedWallets} watchdog slots &amp;{" "}
+                    {result.nextTier.apiRpm} req/min MCP quota.
+                  </p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div className="rounded-lg bg-black/35 border border-white/10 p-3">
+                  <div className="text-slate-400">Watched Wallets Quota</div>
+                  <div className="text-base font-mono font-bold text-white mt-0.5">
+                    {result.tier.maxWatchedWallets} wallets
+                  </div>
+                </div>
+                <div className="rounded-lg bg-black/35 border border-white/10 p-3">
+                  <div className="text-slate-400">Proof-of-Ship Watchdog</div>
+                  <div className="text-base font-mono font-bold text-white mt-0.5">
+                    {result.tier.maxWatchedProjects} projects
+                  </div>
+                </div>
+                <div className="rounded-lg bg-black/35 border border-white/10 p-3">
+                  <div className="text-slate-400">MCP / API Quota</div>
+                  <div className="text-base font-mono font-bold text-white mt-0.5">
+                    {result.tier.apiRpm} req/min
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                <Link
+                  href="/wallets"
+                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
+                >
+                  Open Wallet Tracker ↗
+                </Link>
+                <Link
+                  href="/watchdog"
+                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
+                >
+                  Open Proof-of-Ship Watchdog ↗
+                </Link>
+                <Link
+                  href="/wallet-incident"
+                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
+                >
+                  EIP-7702 &amp; Relay Autopsy ↗
+                </Link>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Tier Matrix */}
+        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {SHIELD_TIERS.map((t) => {
+            const active = result?.tier.id === t.id;
+            return (
+              <div
+                key={t.id}
+                className={`rounded-2xl border p-5 flex flex-col justify-between space-y-4 ${
+                  active
+                    ? "border-emerald-400 bg-emerald-500/10"
+                    : "border-white/10 bg-[#0c1017]"
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300">
+                      {t.id}
+                    </span>
+                    {active && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-bold">
+                        ACTIVE
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-white">{t.label}</h2>
+                    <div className="text-sm font-mono text-slate-300 mt-0.5">
+                      {t.minTokens === 0
+                        ? "0 $SHIELD (Free)"
+                        : `${fmtNum(t.minTokens)}+ $SHIELD`}
+                    </div>
+                  </div>
+                  <ul className="space-y-2 text-xs text-slate-300">
+                    {t.perks.map((perk) => (
+                      <li key={perk} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                        <span>{perk}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="pt-3 border-t border-white/10 text-[11px] font-mono text-slate-400">
+                  {t.maxWatchedWallets} wallets · {t.apiRpm} req/min
+                </div>
+              </div>
+            );
+          })}
+        </section>
+
+        <footer className="text-xs text-slate-500 flex items-center gap-2 pt-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <span>
+            Zero custody &amp; zero lockup — tiers are verified strictly via
+            read-only Solana mainnet RPC balance queries.
+          </span>
+        </footer>
+      </div>
+    </main>
+  );
+}

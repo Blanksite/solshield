@@ -1,0 +1,33 @@
+{
+  "name": "@solshield/mcp",
+  "version": "1.1.0",
+  "description": "Zero-dependency MCP stdio server for SolShield — pre-sign Solana/EVM trade guard, EIP-7702 inspector, Relay cross-chain tx autopsy, Lean 4 proof verifier, and $SHIELD tier checker.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "solshield-mcp": "./bin/solshield-mcp.mjs"
+  },
+  "files": [
+    "bin/solshield-mcp.mjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "solana",
+    "evm",
+    "eip-7702",
+    "security",
+    "ai-agent",
+    "solshield"
+  ],
+  "homepage": "https://sol-shield.xyz/agent-firewall",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Blanksite/solshield.git",
+    "directory": "mcp-server"
+  }
+}

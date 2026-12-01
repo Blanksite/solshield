@@ -1,6 +1,7 @@
 import { bridgeJson, readBridgeReceipt, zeroAddress, type BridgeReceipt, type BridgeReceiptReader } from "./incident-bridge-evidence";
 import { cctpMintOrigin, hasCctpBurn, matchCctp } from "./incident-cctp-trace";
 import { matchNearIntents } from "./incident-near-trace";
+import { hasRelayDeposit, matchRelayBridge } from "./incident-relay-trace";
 import { traceNetworks, type TraceAnchor, type TraceNetwork, type TracePath, type TraceStep } from "./incident-trace-types";
 import type { IncidentTransfer } from "./wallet-incident";
 
@@ -57,6 +58,10 @@ export function createBridgeTrace(history: TraceHistory, read: BridgeReceiptRead
     if (hasCctpBurn(receipt)) {
       const routes = await matchCctp(receipt, movement, cached, json).catch(() => []);
       if (routes.length || movement.to === zeroAddress) return routes;
+    }
+    if (hasRelayDeposit(receipt)) {
+      const relayRoutes = await matchRelayBridge(receipt).catch(() => []);
+      if (relayRoutes.length) return relayRoutes;
     }
     if (movement.from === zeroAddress || movement.to === zeroAddress) return [];
     return matchNearIntents(receipt, movement.from, movement, cached, json);

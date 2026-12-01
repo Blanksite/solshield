@@ -834,6 +834,38 @@ export default function WalletDetoxPanel({
           {/* EVM Report Output */}
           {evmReport && (
             <div className="space-y-6">
+              {evmReport.eip7702Delegation && (
+                <div
+                  className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+                    evmReport.eip7702Delegation.isDelegated &&
+                    !evmReport.eip7702Delegation.knownDelegate
+                      ? "border-red-500/40 bg-red-500/10 text-red-100"
+                      : evmReport.eip7702Delegation.isDelegated
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-100"
+                        : "border-emerald-500/25 bg-emerald-500/5 text-emerald-100"
+                  }`}
+                >
+                  <div className="space-y-1 text-xs">
+                    <p className="font-mono uppercase tracking-wider font-semibold">
+                      EIP-7702 SetCode Delegation ({evmReport.networkName})
+                    </p>
+                    <p className="opacity-90">{evmReport.eip7702Delegation.summary}</p>
+                    {evmReport.eip7702Delegation.isDelegated && (
+                      <p className="opacity-75">
+                        To undelegate: sign a Type-4 EIP-7702 authorization setting code target to{" "}
+                        <code>0x0000000000000000000000000000000000000000</code>. If an unauthorized tx used your root key, rotate to a brand-new seed.
+                      </p>
+                    )}
+                  </div>
+                  <Link
+                    href="/wallet-incident"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-black/30 text-xs font-semibold hover:bg-black/50"
+                  >
+                    <span>10-Chain 7702 Check</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              )}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div className="lg:col-span-5 rounded-2xl border border-white/[0.08] bg-[#0D1017] p-6 space-y-4">
                   <div className="flex items-start justify-between gap-3">

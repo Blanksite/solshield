@@ -55,6 +55,24 @@ const SETUP = {
     code: "claude mcp add --transport http solshield " + MCP_ENDPOINT,
     docs: "https://code.claude.com/docs/en/mcp",
   },
+  stdio: {
+    label: "Stdio (@solshield/mcp)",
+    hint: "Zero-dependency local stdio bridge for Antigravity, Cursor, Codex, or OpenClaw.",
+    code: JSON.stringify(
+      {
+        mcpServers: {
+          solshield: {
+            command: "node",
+            args: ["./mcp-server/bin/solshield-mcp.mjs"],
+            env: { SOLSHIELD_MCP_URL: MCP_ENDPOINT },
+          },
+        },
+      },
+      null,
+      2
+    ),
+    docs: "https://github.com/Blanksite/solshield/tree/main/mcp-server",
+  },
   curl: {
     label: "cURL",
     hint: "List the tools and their input schemas directly from the server.",
@@ -149,6 +167,30 @@ const MCP_TOOLS_SUMMARY = [
     title: "Domain checks",
     description: "Check a dApp URL or hostname for phishing and lookalike-domain signals.",
     icon: Globe,
+  },
+  {
+    name: "solshield_trace_tx",
+    title: "Tx autopsy & Relay trace",
+    description: "Distinguish old ERC-20 approvals from EIP-7702 root-key executions and trace Relay cross-chain destinations.",
+    icon: ShieldAlert,
+  },
+  {
+    name: "solshield_check_eip7702",
+    title: "10-chain EIP-7702 scan",
+    description: "Inspect active 0xef0100 SetCode delegations across ETH, BSC, Base, Arbitrum, Robinhood L2, HyperEVM, Elysium & Monad.",
+    icon: LockKeyhole,
+  },
+  {
+    name: "solshield_verify_lean4_repo",
+    title: "Lean 4 proof audit",
+    description: "Verify public Solana Lean 4 repositories for sorry placeholders, custom axioms, and theorem counts.",
+    icon: Code2,
+  },
+  {
+    name: "solshield_check_shield_tier",
+    title: "$SHIELD tier check",
+    description: "Read-only Solana RPC balance check for $SHIELD holder tiers, Watchdog slots, and live burn telemetry.",
+    icon: Fingerprint,
   },
 ] as const;
 
