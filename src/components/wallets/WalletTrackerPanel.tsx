@@ -99,6 +99,7 @@ interface WalletTierInfo {
   walletLinked: boolean;
   maxWatchedWallets: number;
   maxActivityBatch: number;
+  eip7702DriftAlerts?: boolean;
   used: number;
   upgradeUrl: string;
 }
@@ -191,6 +192,15 @@ export default function WalletTrackerPanel() {
           if (w.lastTxHash && snap.latestTxHash && w.lastTxHash !== snap.latestTxHash) {
             nextNewMoves[w.id] = true;
           }
+          const eipChecked = Boolean(snap.eip7702?.checked);
+          const nextDelegate = eipChecked ? (snap.eip7702?.delegateAddress ?? null) : (w.lastEip7702Delegate ?? null);
+          const driftDetected =
+            eipChecked &&
+            w.eip7702Checked === true &&
+            (w.lastEip7702Delegate ?? null) !== nextDelegate;
+          if (driftDetected) {
+            nextNewMoves[w.id] = true;
+          }
           return {
             ...w,
             lastCheckedAt: snap.checkedAt,
@@ -198,6 +208,13 @@ export default function WalletTrackerPanel() {
             lastTxSummary: snap.latestSummary || w.lastTxSummary || null,
             lastNativeBalance: snap.nativeBalance || w.lastNativeBalance || null,
             lastNonce: snap.nonce ?? w.lastNonce ?? null,
+            ...(eipChecked
+              ? {
+                  eip7702Checked: true,
+                  lastEip7702Delegate: nextDelegate,
+                  eip7702DriftDetected: driftDetected || w.eip7702DriftDetected === true,
+                }
+              : {}),
           };
         });
         saveLocalWatchedWallets(updatedList);
@@ -712,6 +729,36 @@ export default function WalletTrackerPanel() {
                                   NEW ACTIVITY
                                 </span>
                               )}
+                              {w.chain !== "solana" &&
+                                (w.eip7702DriftDetected ? (
+                                  <Link
+                                    href={`/wallet-incident`}
+                                    className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/50 font-mono text-[10px] font-semibold text-rose-200 hover:bg-rose-500/30 transition-colors"
+                                    title="EIP-7702 delegation bytecode changed since baseline"
+                                  >
+                                    🚨 EIP-7702 DRIFT
+                                  </Link>
+                                ) : snap?.eip7702?.isDelegated || w.lastEip7702Delegate ? (
+                                  <Link
+                                    href="/wallet-incident"
+                                    className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/45 font-mono text-[10px] text-amber-200 hover:bg-amber-500/25 transition-colors"
+                                    title={snap?.eip7702?.summary || "Active EIP-7702 SetCode delegation"}
+                                  >
+                                    7702: {snap?.eip7702?.knownDelegateName ?? `${(snap?.eip7702?.delegateAddress ?? w.lastEip7702Delegate ?? "").slice(0, 8)}…`}
+                                  </Link>
+                                ) : w.eip7702Checked || snap?.eip7702?.checked ? (
+                                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 font-mono text-[10px] text-emerald-300">
+                                    7702 Guard: Clean EOA
+                                  </span>
+                                ) : !tierInfo?.eip7702DriftAlerts ? (
+                                  <Link
+                                    href="/shield"
+                                    className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10 font-mono text-[10px] text-slate-400 hover:text-emerald-300 hover:border-emerald-500/35 transition-colors"
+                                    title="Unlock automatic EIP-7702 delegation drift monitoring with SCOUT+ ($SHIELD)"
+                                  >
+                                    7702 Drift Monitor · SCOUT+
+                                  </Link>
+                                ) : null)}
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">

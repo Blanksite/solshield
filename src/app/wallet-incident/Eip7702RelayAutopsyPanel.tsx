@@ -46,7 +46,7 @@ export default function Eip7702RelayAutopsyPanel({
     if (!trimmed) {
       setError(
         activeMode === "tx"
-          ? "Paste an EVM tx hash (0x...) or Solana signature."
+          ? "Paste an EVM tx hash (0x...), Solana signature, or TRON 64-hex tx ID."
           : "Paste an EVM wallet address (0x...) to inspect EIP-7702 delegations."
       );
       return;
@@ -132,13 +132,13 @@ export default function Eip7702RelayAutopsyPanel({
               color: "#34d399",
             }}
           >
-            NEW · EIP-7702 + Relay Protocol Forensic Engine
+            NEW · EVM EIP-7702 + Relay + Solana + TRON Forensic Engine
           </span>
           <h2 style={{ fontSize: 20, fontWeight: 700, margin: "4px 0 0" }}>
             Instant Drain Autopsy &amp; 10-Chain EIP-7702 Inspector
           </h2>
           <p style={{ fontSize: 13, opacity: 0.8, margin: "4px 0 0" }}>
-            Distinguishes old ERC-20 approvals from EIP-7702 root-key executions (Uniswap Calibur, FOMO Simple7702Account, unknown sweepers), traces Relay cross-chain bridges, checks live destination balances, and exports a CEX compliance dossier.
+            Distinguishes old ERC-20/TRC-20 approvals from EIP-7702 root-key executions &amp; TRON AccountPermissionUpdate multisig hijacks, traces Relay cross-chain bridges, checks live destination balances, and exports a CEX compliance dossier.
           </p>
         </div>
 
@@ -204,7 +204,7 @@ export default function Eip7702RelayAutopsyPanel({
           onChange={(e) => setInput(e.target.value)}
           placeholder={
             mode === "tx"
-              ? "Paste EVM tx hash (0x...) or Solana signature..."
+              ? "Paste EVM tx hash (0x...), Solana sig, or TRON 64-hex tx ID..."
               : "Paste EVM wallet address (0x...)..."
           }
           style={{
@@ -242,6 +242,7 @@ export default function Eip7702RelayAutopsyPanel({
               <option value="optimism">Optimism</option>
               <option value="polygon">Polygon</option>
               <option value="solana">Solana</option>
+              <option value="tron">TRON Mainnet</option>
             </select>
             <input
               type="text"
@@ -325,7 +326,8 @@ export default function Eip7702RelayAutopsyPanel({
           >
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {autopsy.rootCause.includes("UNKNOWN_DELEGATE") ? (
+                {autopsy.rootCause.includes("UNKNOWN_DELEGATE") ||
+                autopsy.rootCause === "TRON_MULTISIG_PERMISSION_HIJACK" ? (
                   <ShieldAlert size={18} color="#f87171" />
                 ) : (
                   <AlertTriangle size={18} color="#fbbf24" />
@@ -483,6 +485,60 @@ export default function Eip7702RelayAutopsyPanel({
                 </ul>
               </div>
             )}
+
+          {autopsy.tronPermissionAudit?.checked && (
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: autopsy.tronPermissionAudit.isHijacked
+                  ? "rgba(239,68,68,0.12)"
+                  : "rgba(16,185,129,0.10)",
+                border: autopsy.tronPermissionAudit.isHijacked
+                  ? "1px solid rgba(239,68,68,0.45)"
+                  : "1px solid rgba(16,185,129,0.32)",
+                marginBottom: 12,
+                fontSize: 12,
+              }}
+            >
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                {autopsy.tronPermissionAudit.isHijacked
+                  ? "🚨 TRON Multisig / Account Permission Takeover Detected"
+                  : "✅ TRON Account Owner Permission Intact"}
+              </div>
+              <div>{autopsy.tronPermissionAudit.summary}</div>
+              {autopsy.tronPermissionAudit.foreignSigners.length > 0 && (
+                <div style={{ marginTop: 6, fontFamily: "monospace", fontSize: 11 }}>
+                  Foreign signer(s):{" "}
+                  {autopsy.tronPermissionAudit.foreignSigners.join(", ")}
+                </div>
+              )}
+            </div>
+          )}
+
+          {autopsy.keyTransfers.length > 0 && (
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "rgba(255,255,255,0.03)",
+                border: "1px solid rgba(255,255,255,0.10)",
+                marginBottom: 12,
+                fontSize: 12,
+              }}
+            >
+              <div style={{ fontWeight: 700, marginBottom: 6 }}>
+                Observed Transfers ({autopsy.keyTransfers.length})
+              </div>
+              <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+                {autopsy.keyTransfers.slice(0, 8).map((t, idx) => (
+                  <li key={`${t.from}-${t.to}-${idx}`} style={{ fontFamily: "monospace", fontSize: 11 }}>
+                    <strong>{t.amount}</strong> ({t.asset}): {t.from} → {t.to} [{t.authorityType}]
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div style={{ fontSize: 12 }}>
             <strong>Recommended Emergency Actions:</strong>

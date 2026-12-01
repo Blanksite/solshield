@@ -59,6 +59,15 @@ export const WATCH_CHAIN_META: Record<WatchWalletChain, WatchChainMeta> = {
   },
 };
 
+export interface WatchedWalletEip7702State {
+  checked: boolean;
+  isDelegated: boolean;
+  delegateAddress: string | null;
+  knownDelegateName: string | null;
+  riskLevel: "NONE" | "INFO" | "CAUTION" | "CRITICAL";
+  summary: string;
+}
+
 export interface TrackedWalletItem {
   id: string;
   address: string;
@@ -73,6 +82,9 @@ export interface TrackedWalletItem {
   lastTxSummary?: string | null;
   lastNativeBalance?: string | null;
   lastNonce?: number | null;
+  lastEip7702Delegate?: string | null;
+  eip7702Checked?: boolean;
+  eip7702DriftDetected?: boolean;
 }
 
 export interface WatchedWalletActivityEvent {
@@ -96,6 +108,7 @@ export interface WatchedWalletActivitySnapshot {
   latestTimestamp: string | null;
   explorerUrl: string;
   events: WatchedWalletActivityEvent[];
+  eip7702?: WatchedWalletEip7702State | null;
   checkedAt: string;
   error?: string | null;
 }

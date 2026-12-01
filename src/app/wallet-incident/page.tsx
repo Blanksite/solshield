@@ -38,9 +38,9 @@ export default async function WalletIncidentPage({
         </header>
         <div className={s.hero}>
           <div>
-            <span className={s.network}><span />Solana + EVM · EIP-7702 &amp; Relay</span>
+            <span className={s.network}><span />Solana + EVM + TRON · EIP-7702 &amp; Relay</span>
             <h1>Wallet Incident<br className={s.lineBreak} /> Check</h1>
-            <p>Start with an X post, wallet address or transaction. Detect EIP-7702 root-key executions vs old approvals, trace Relay/CCTP/NEAR bridges, and export a compliance dossier.</p>
+            <p>Start with an X post, wallet address or transaction. Detect EIP-7702 root-key executions vs old approvals, TRON TRC-20 &amp; multisig hijacks, trace Relay/CCTP/NEAR bridges, and export a compliance dossier.</p>
           </div>
         </div>
         <Eip7702RelayAutopsyPanel initialTx={initialTx} initialNetwork={initialNetwork} />

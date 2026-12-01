@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { classifyDevTx } from "./buildcheck/token-forensics";
+import { parseEip7702Code } from "./eip7702-inspector";
 import { EVM_CHAINS } from "./evm-security";
 import {
   getChainDisplayName,
@@ -7,6 +8,7 @@ import {
   isValidWatchedChain,
   type WatchedWalletActivityEvent,
   type WatchedWalletActivitySnapshot,
+  type WatchedWalletEip7702State,
   type WatchWalletChain,
 } from "./wallet-watch-client";
 
@@ -53,12 +55,13 @@ async function rpcJsonCall<T>(
   rpcUrl: string,
   method: string,
   params: unknown[],
-  timeoutMs = 4200
+  timeoutMs = 4200,
+  fetchImpl: typeof fetch = fetch
 ): Promise<{ result?: T; error?: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(rpcUrl, {
+    const res = await fetchImpl(rpcUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
@@ -100,6 +103,8 @@ export async function fetchWatchedWalletActivity(params: {
   address: string;
   chain: WatchWalletChain;
   tokenAddress?: string | null;
+  checkEip7702?: boolean;
+  fetchImpl?: typeof fetch;
 }): Promise<WatchedWalletActivitySnapshot> {
   const checkedAt = new Date().toISOString();
   const normalized = normalizeWatchedAddress(params.address, params.chain);
@@ -206,20 +211,39 @@ export async function fetchWatchedWalletActivity(params: {
   let balHex: string | undefined;
   let nonceHex: string | undefined;
   let blockHex: string | undefined;
+  let codeHex: string | undefined;
+  const fetchFn = params.fetchImpl ?? fetch;
 
   for (const rpcUrl of chainCfg.rpcUrls) {
-    const [bRes, nRes, blkRes] = await Promise.all([
-      rpcJsonCall<string>(rpcUrl, "eth_getBalance", [normalized.address, "latest"], 3600),
-      rpcJsonCall<string>(rpcUrl, "eth_getTransactionCount", [normalized.address, "latest"], 3600),
-      rpcJsonCall<string>(rpcUrl, "eth_blockNumber", [], 3600),
+    const [bRes, nRes, blkRes, codeRes] = await Promise.all([
+      rpcJsonCall<string>(rpcUrl, "eth_getBalance", [normalized.address, "latest"], 3600, fetchFn),
+      rpcJsonCall<string>(rpcUrl, "eth_getTransactionCount", [normalized.address, "latest"], 3600, fetchFn),
+      rpcJsonCall<string>(rpcUrl, "eth_blockNumber", [], 3600, fetchFn),
+      params.checkEip7702
+        ? rpcJsonCall<string>(rpcUrl, "eth_getCode", [normalized.address, "latest"], 3600, fetchFn)
+        : Promise.resolve<{ result?: string; error?: string }>({}),
     ]);
-    if (bRes.result || nRes.result) {
+    if (bRes.result || nRes.result || codeRes.result) {
       activeRpc = rpcUrl;
       balHex = bRes.result;
       nonceHex = nRes.result;
       blockHex = blkRes.result;
+      codeHex = codeRes.result;
       break;
     }
+  }
+
+  let eip7702: WatchedWalletEip7702State | null = null;
+  if (params.checkEip7702 && typeof codeHex === "string") {
+    const parsed = parseEip7702Code(codeHex);
+    eip7702 = {
+      checked: true,
+      isDelegated: parsed.isDelegated,
+      delegateAddress: parsed.delegateAddress,
+      knownDelegateName: parsed.knownDelegate?.name ?? null,
+      riskLevel: parsed.riskLevel,
+      summary: parsed.summary,
+    };
   }
 
   const nativeBalance = formatHexWeiToEth(balHex, chainCfg.nativeSymbol);
@@ -350,6 +374,7 @@ export async function fetchWatchedWalletActivity(params: {
     latestTimestamp: null,
     explorerUrl: getWatchedWalletExplorerUrl(normalized.address, normalized.chain),
     events,
+    eip7702,
     checkedAt,
   };
 }

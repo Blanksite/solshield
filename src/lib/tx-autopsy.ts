@@ -45,6 +45,14 @@ import {
   loadIncidentTransaction,
   validBase58,
 } from "./solana-incident";
+import {
+  analyzeTronTransaction,
+  fetchTronAccountPermissions,
+  fetchTronTxBundle,
+  isTronTxHash,
+  TRONSCAN_BASE,
+  type TronPermissionAudit,
+} from "./tron-incident";
 import { incidentAmount, type IncidentReport } from "./wallet-incident";
 
 export type AutopsyRootCause =
@@ -53,13 +61,15 @@ export type AutopsyRootCause =
   | "EIP7702_SESSION_KEY_EXECUTION"
   | "OLD_APPROVAL_TRANSFER_FROM"
   | "SPL_DELEGATE_TRANSFER"
+  | "TRON_MULTISIG_PERMISSION_HIJACK"
+  | "TRON_TRC20_APPROVAL_DRAIN"
   | "DIRECT_OWNER_TRANSFER"
   | "CONTRACT_INTERACTION"
   | "FAILED_OR_PENDING";
 
 export interface UniversalTxAutopsyReport {
   txHash: string;
-  chainFamily: "evm" | "solana";
+  chainFamily: "evm" | "solana" | "tron";
   network: string;
   networkLabel: string;
   explorerTxUrl: string;
@@ -74,6 +84,7 @@ export interface UniversalTxAutopsyReport {
   relayerOrSender: string | null;
   eip7702Tx: ParsedEip7702Transaction | null;
   eip7702WalletScan: Eip7702MultiChainReport | null;
+  tronPermissionAudit?: TronPermissionAudit | null;
   relayTrace: RelayCrossChainTrace | null;
   incident: IncidentReport;
   keyTransfers: Array<{
@@ -362,6 +373,20 @@ export function formatForensicDossierMarkdown(
     }
   }
 
+  if (report.tronPermissionAudit?.checked) {
+    lines.push(
+      ``,
+      `## 3. TRON Account Permission & Multisig Audit`,
+      `- **Wallet:** \`${report.tronPermissionAudit.walletAddress}\``,
+      `- **Multisig Hijacked?:** ${report.tronPermissionAudit.isHijacked ? "YES — CRITICAL TAKEOVER" : "NO — Solo owner intact"}`,
+      `- **Owner Threshold:** ${report.tronPermissionAudit.ownerThreshold}`,
+      report.tronPermissionAudit.foreignSigners.length > 0
+        ? `- **Foreign Signers:** ${report.tronPermissionAudit.foreignSigners.map((a) => `\`${a}\``).join(", ")}`
+        : "",
+      `- **Summary:** ${report.tronPermissionAudit.summary}`
+    );
+  }
+
   if (report.relayTrace?.detected) {
     lines.push(
       ``,
@@ -485,6 +510,13 @@ export function formatTxAutopsyTelegramHtml(
       )
       .join(" | ");
     parts.push(``, `<b>EIP-7702 Active Delegations:</b> ${esc(chains)}`);
+  }
+
+  if (report.tronPermissionAudit?.checked) {
+    parts.push(
+      ``,
+      `<b>TRON Permission Audit:</b> ${report.tronPermissionAudit.isHijacked ? "🚨 MULTISIG HIJACKED" : "✅ Owner Intact"} — ${esc(report.tronPermissionAudit.summary)}`
+    );
   }
 
   if (report.relayTrace?.detected) {
@@ -702,6 +734,79 @@ export async function runUniversalTxAutopsy(
       incident,
       keyTransfers,
       emergencyActions,
+      latencyMs: Math.max(1, Date.now() - startedAt),
+    };
+
+    return {
+      ...base,
+      forensicDossierMarkdown: formatForensicDossierMarkdown(base),
+    };
+  }
+
+  // 3. TRON Mainnet 64-char hex Transaction ID (or 0x-prefixed when chain="tron")
+  const tronCandidate = rawHash.trim();
+  const explicitTron = options.chain?.trim().toLowerCase() === "tron";
+  const normalizedTronHash = explicitTron
+    ? tronCandidate.replace(/^0x/i, "").toLowerCase()
+    : tronCandidate.toLowerCase();
+  if (isTronTxHash(normalizedTronHash) && (explicitTron || !tronCandidate.startsWith("0x"))) {
+    const bundle = await fetchTronTxBundle(normalizedTronHash, { fetchImpl });
+    if (!bundle) return null;
+
+    const prelim = analyzeTronTransaction({
+      txHash: normalizedTronHash,
+      tx: bundle.tx,
+      info: bundle.info,
+      walletHint: options.wallet,
+    });
+
+    const permissionAudit = prelim.affectedWallet
+      ? await fetchTronAccountPermissions(prelim.affectedWallet, {
+          fetchImpl,
+          timeoutMs: 4000,
+        }).catch(() => null)
+      : null;
+
+    const tronAutopsy = analyzeTronTransaction({
+      txHash: normalizedTronHash,
+      tx: bundle.tx,
+      info: bundle.info,
+      permissionAudit,
+      walletHint: options.wallet,
+    });
+
+    const keyTransfers = tronAutopsy.incident.transfers.map((t) => ({
+      asset: t.unit ?? (t.asset === "native" ? "TRX" : "TRC-20"),
+      amount: incidentAmount(t, "TRX"),
+      from: t.source,
+      to: t.destination,
+      authorityType: t.authorityType,
+    }));
+
+    const base: Omit<UniversalTxAutopsyReport, "forensicDossierMarkdown"> = {
+      txHash: normalizedTronHash,
+      chainFamily: "tron",
+      network: "tron",
+      networkLabel: "TRON Mainnet",
+      explorerTxUrl: `${TRONSCAN_BASE}/#/transaction/${normalizedTronHash}`,
+      status: tronAutopsy.incident.status,
+      blockOrSlot: tronAutopsy.incident.slot,
+      timestampIso: tronAutopsy.incident.time
+        ? new Date(tronAutopsy.incident.time * 1000).toISOString()
+        : null,
+      rootCause: tronAutopsy.rootCause,
+      rootCauseHeadline: tronAutopsy.headline,
+      rootCauseExplanation: tronAutopsy.explanation,
+      isOldApproval: tronAutopsy.isOldApproval,
+      affectedWallet: tronAutopsy.affectedWallet,
+      relayerOrSender: tronAutopsy.outerSender,
+      eip7702Tx: null,
+      eip7702WalletScan: null,
+      tronPermissionAudit: tronAutopsy.permissionAudit,
+      relayTrace: null,
+      incident: tronAutopsy.incident,
+      keyTransfers,
+      emergencyActions: tronAutopsy.emergencyActions,
       latencyMs: Math.max(1, Date.now() - startedAt),
     };
 

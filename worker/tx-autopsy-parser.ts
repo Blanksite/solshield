@@ -1,5 +1,6 @@
 import { isEvmTxHash } from "../src/lib/evm-incident";
 import { validBase58 } from "../src/lib/solana-incident";
+import { isTronTxHash } from "../src/lib/tron-incident";
 
 export interface ExtractedTxTarget {
   txHash: string;
@@ -20,13 +21,18 @@ const EXPLORER_TX_PATTERNS: Array<{ re: RegExp; chain: string }> = [
   { re: /https?:\/\/(?:www\.)?relay\.link\/transaction\/(0x[0-9a-f]{64})/i, chain: "" },
   { re: /https?:\/\/(?:www\.)?solscan\.io\/tx\/([1-9A-HJ-NP-Za-km-z]{80,92})/i, chain: "solana" },
   { re: /https?:\/\/explorer\.solana\.com\/tx\/([1-9A-HJ-NP-Za-km-z]{80,92})/i, chain: "solana" },
+  {
+    re: /https?:\/\/(?:www\.)?tronscan\.(?:org|io)\/#\/transaction\/([0-9a-f]{64})/i,
+    chain: "tron",
+  },
 ];
 
 const RAW_EVM_TX_RE = /\b(0x[0-9a-f]{64})\b/i;
+const RAW_TRON_TX_RE = /(?:^|[^0-9a-fx])([0-9a-f]{64})(?:$|[^0-9a-f])/i;
 const RAW_SOL_SIG_RE = /\b([1-9A-HJ-NP-Za-km-z]{86,90})\b/;
 
 const TX_AUTOPSY_VERB_RE =
-  /\b(trace|autopsy|cek|check|scan|audit|drain|drained|hack|hacked|stolen|explain|verify|investigate|7702)\b/i;
+  /\b(trace|autopsy|cek|check|scan|audit|drain|drained|hack|hacked|stolen|explain|verify|investigate|7702|tron|trx|trc20|multisig)\b/i;
 
 export function extractTxTargetFromStrings(
   strings: string[]
@@ -39,6 +45,8 @@ export function extractTxTargetFromStrings(
     if (m?.[1]) {
       if (chain === "solana") {
         if (validBase58(m[1], 64)) return { txHash: m[1], chain: "solana" };
+      } else if (chain === "tron") {
+        if (isTronTxHash(m[1])) return { txHash: m[1].toLowerCase(), chain: "tron" };
       } else if (isEvmTxHash(m[1])) {
         return { txHash: m[1].toLowerCase(), chain: chain || undefined };
       }
@@ -66,6 +74,11 @@ export function extractTxTargetFromStrings(
     return { txHash: evmMatch[1].toLowerCase(), chain: chainHint };
   }
 
+  const tronMatch = combined.match(RAW_TRON_TX_RE);
+  if (tronMatch?.[1] && isTronTxHash(tronMatch[1])) {
+    return { txHash: tronMatch[1].toLowerCase(), chain: "tron" };
+  }
+
   const solMatch = combined.match(RAW_SOL_SIG_RE);
   if (solMatch?.[1] && validBase58(solMatch[1], 64)) {
     return { txHash: solMatch[1], chain: "solana" };
@@ -90,6 +103,7 @@ export function extractTxAutopsyRequestFromMention(mention: {
     if (
       TX_AUTOPSY_VERB_RE.test(replyText) ||
       RAW_EVM_TX_RE.test(replyText) ||
+      RAW_TRON_TX_RE.test(replyText) ||
       EXPLORER_TX_PATTERNS.some(({ re }) => re.test(replyText)) ||
       (mention.expandedUrls ?? []).some((u) =>
         EXPLORER_TX_PATTERNS.some(({ re }) => re.test(u))

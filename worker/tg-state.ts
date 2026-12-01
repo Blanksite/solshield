@@ -13,6 +13,8 @@ export interface TgWatchedWalletEntry {
   lastSeenTxHash?: string | null;
   lastSummary?: string | null;
   lastNativeBalance?: string | null;
+  lastEip7702Delegate?: string | null;
+  eip7702BaselineCaptured?: boolean;
 }
 
 export interface TgBotPersistedState {

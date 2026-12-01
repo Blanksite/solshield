@@ -4,7 +4,7 @@ import type { EvmChainKey } from "./evm-security";
 export const evidenceLimit =
   "On-chain data can show signatures and instructions. It cannot establish who controlled a key, what site was opened, or whether the wallet holder intended the action.";
 
-export type IncidentNetwork = "solana" | EvmChainKey;
+export type IncidentNetwork = "solana" | "tron" | EvmChainKey;
 export type TransferAuthority = "owner" | "delegate" | "other" | "transfer-from" | "unknown";
 
 export interface IncidentTransfer {

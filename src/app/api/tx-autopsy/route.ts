@@ -1,10 +1,11 @@
 import { NextRequest } from "next/server";
-import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
-import { JsonBodyTooLargeError, readBoundedJsonObject } from "@/lib/bounded-json";
-import { corsJson, corsOptionsResponse } from "@/lib/cors";
-import { isEvmTxHash } from "@/lib/evm-incident";
-import { validBase58 } from "@/lib/solana-incident";
-import { runUniversalTxAutopsy } from "@/lib/tx-autopsy";
+import { buildGuardErrorResponse, guardApiRoute } from "../../../lib/api-guard";
+import { JsonBodyTooLargeError, readBoundedJsonObject } from "../../../lib/bounded-json";
+import { corsJson, corsOptionsResponse } from "../../../lib/cors";
+import { isEvmTxHash } from "../../../lib/evm-incident";
+import { validBase58 } from "../../../lib/solana-incident";
+import { isTronTxHash } from "../../../lib/tron-incident";
+import { runUniversalTxAutopsy } from "../../../lib/tx-autopsy";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,11 +28,15 @@ async function handle(
   if (!guard.ok) return buildGuardErrorResponse(guard);
 
   const tx = params.tx.trim();
-  if (!isEvmTxHash(tx) && !validBase58(tx, 64)) {
+  const isTron =
+    isTronTxHash(tx) ||
+    (params.chain?.trim().toLowerCase() === "tron" &&
+      isTronTxHash(tx.replace(/^0x/i, "")));
+  if (!isEvmTxHash(tx) && !validBase58(tx, 64) && !isTron) {
     return corsJson(
       {
         error:
-          "Enter a valid EVM transaction hash (0x + 64 hex) or Solana transaction signature.",
+          "Enter a valid EVM tx hash (0x + 64 hex), Solana signature, or TRON 64-char hex tx hash.",
       },
       { status: 400, req, policy: guard.corsPolicy, headers: guard.rateHeaders }
     );
@@ -47,7 +52,7 @@ async function handle(
       return corsJson(
         {
           error:
-            "Transaction was not found on supported EVM chains or finalized Solana mainnet history.",
+            "Transaction was not found on supported EVM chains, finalized Solana mainnet, or TRON mainnet.",
         },
         { status: 404, req, policy: guard.corsPolicy, headers: guard.rateHeaders }
       );
