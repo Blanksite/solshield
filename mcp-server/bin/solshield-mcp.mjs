@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @solshield/mcp — Zero-dependency Model Context Protocol (MCP) stdio bridge
+ * @usesolshield/mcp — Zero-dependency Model Context Protocol (MCP) stdio bridge
  *
  * Connects local MCP hosts (Claude Code, Cursor, Codex, Antigravity, OpenClaw)
  * to SolShield's live non-custodial security MCP endpoint (`https://sol-shield.xyz/api/mcp`)
@@ -22,7 +22,7 @@ const HOLDER_WALLET = process.env.SOLSHIELD_HOLDER_WALLET?.trim() || "";
 const PROTOCOL_VERSION = "2025-03-26";
 
 const LOCAL_SERVER_INFO = {
-  name: "@solshield/mcp",
+  name: "@usesolshield/mcp",
   version: "1.2.0",
 };
 

@@ -1,4 +1,4 @@
-# `@solshield/mcp` (v1.2.0)
+# `@usesolshield/mcp` (v1.2.0)
 
 Zero-dependency **Model Context Protocol (MCP)** server exposing SolShield's **11 non-custodial Web3 security tools** directly to AI coding and trading agents (**Claude Code, Cursor, Codex, Antigravity, OpenClaw**).
 
@@ -80,11 +80,11 @@ Core safety checks are free for everyone (`FREE`: 1×). Pass a read-only Solana 
 
 Verify your tier at [https://sol-shield.xyz/shield](https://sol-shield.xyz/shield).
 
-## Maintainer: Publishing `@solshield/mcp` to npmjs.org
+## Maintainer: Publishing `@usesolshield/mcp` to npmjs.org
 
 ```bash
 cd mcp-server
 npm login
 npm publish --access public
 ```
-Once published, stdio clients can also run `npx -y @solshield/mcp`.
+Once published, stdio clients can also run `npx -y @usesolshield/mcp`.

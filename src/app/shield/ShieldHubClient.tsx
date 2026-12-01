@@ -161,7 +161,7 @@ export default function ShieldHubClient({
               <code className="text-emerald-300">$SHIELD</code> in your own wallet
               (zero staking lockups, read-only RPC check) unlocks expanded Watchdog
               &amp; wallet slots (up to 50), custom Lean 4 Mainnet replays, higher{" "}
-              <code className="text-emerald-300">@solshield/mcp</code> API rate limits
+              <code className="text-emerald-300">@usesolshield/mcp</code> API rate limits
               (up to 20×), and priority Telegram alerts via{" "}
               <code className="text-emerald-300">/linkwallet</code>.
             </p>

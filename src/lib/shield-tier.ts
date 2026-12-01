@@ -62,7 +62,7 @@ export const SHIELD_TIERS: readonly ShieldTierSpec[] = [
       "Everything in Public Shield (zero custody — read-only balance check)",
       "Up to 8 watched wallets + EIP-7702 delegation drift monitoring",
       "8 Proof-of-Ship Watchdog slots with contract/GitHub mutation alerts",
-      "3× API & @solshield/mcp rate quota (60 req/min)",
+      "3× API & @usesolshield/mcp rate quota (60 req/min)",
     ],
   },
   {
@@ -79,7 +79,7 @@ export const SHIELD_TIERS: readonly ShieldTierSpec[] = [
       "Up to 20 watched wallets across Solana + 7 EVM chains",
       "Priority Telegram Watchdog & EIP-7702 alert queue",
       "Batch CEX Compliance Forensic Dossier exports (.md + .json)",
-      "9× API & @solshield/mcp rate quota (180 req/min)",
+      "9× API & @usesolshield/mcp rate quota (180 req/min)",
     ],
   },
   {
@@ -94,7 +94,7 @@ export const SHIELD_TIERS: readonly ShieldTierSpec[] = [
     priorityTgAlerts: true,
     perks: [
       "Up to 50 watched wallets & 50 Watchdog projects for teams/DAOs",
-      "Highest @solshield/mcp & Lean 4 CI verifier quota (600 req/min)",
+      "Highest @usesolshield/mcp & Lean 4 CI verifier quota (600 req/min)",
       "Dedicated project verification badge & priority forensic support",
       "Zero staking lockup — keep 100% custody of your $SHIELD",
     ],
