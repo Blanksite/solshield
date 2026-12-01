@@ -125,6 +125,12 @@ export default function AutopsyWorkbench() {
                 Watchdog
               </Link>
               <Link
+                href="/proofs#shadow-simulator"
+                className="px-2.5 py-1 rounded-md text-xs text-emerald-300 hover:bg-emerald-500/10 border border-emerald-500/25"
+              >
+                Lean VM Sim
+              </Link>
+              <Link
                 href="/agent-firewall"
                 className="px-2.5 py-1 rounded-md text-xs text-sky-300 hover:bg-sky-500/10 border border-sky-500/25"
               >

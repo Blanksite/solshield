@@ -1,10 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import { VersionedTransaction } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import { buildLeanProofAuditReport } from "../buildcheck/lean-audit";
+import { getLeansolDemoPresets } from "../leansol-presets";
 import {
   compareRpcVsLeansolSimulation,
+  isSolanaTxSignature,
   parseLeansolTxOutput,
+  validateSandboxAccounts,
 } from "../leansol-simulator";
 
 describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Verify Kit", () => {
@@ -98,5 +102,47 @@ describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Veri
     expect(cargoToml).toContain('name = "solshield_policy"');
     expect(cargoToml).toContain('path = "build.sh"');
     expect(buildSh).toContain("lake exe build-sbpf");
+  });
+
+  it("generates 3 valid deserializable Solana wire presets and strictly validates sandbox accounts", () => {
+    const presets = getLeansolDemoPresets();
+    expect(presets).toHaveLength(3);
+    for (const preset of presets) {
+      const raw = Buffer.from(preset.txBase64, "base64");
+      const tx = VersionedTransaction.deserialize(raw);
+      expect(tx.message.staticAccountKeys.length).toBeGreaterThanOrEqual(2);
+      const validated = validateSandboxAccounts(preset.sandboxAccounts);
+      expect(validated.length).toBe(preset.sandboxAccounts.length);
+    }
+
+    expect(() =>
+      validateSandboxAccounts([
+        { address: "INVALID_0OIl", owner: "system", lamports: 1000 },
+      ])
+    ).toThrow(/Invalid sandbox account/);
+
+    expect(
+      isSolanaTxSignature(
+        "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijk"
+      )
+    ).toBe(true);
+    expect(isSolanaTxSignature(presets[0].txBase64)).toBe(false);
+
+    const parsedHijack = parseLeansolTxOutput(
+      [
+        "result       success",
+        "fee          5,000 lamports",
+        "units        150 of 200,000",
+        "account      vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg   1,000,000,000 →   999,995,000 lamports   (changed)",
+        "             owner Bad1wner111111111111111111111111111111111",
+      ].join("\n")
+    );
+    const sandboxAlert = compareRpcVsLeansolSimulation({
+      leansol: parsedHijack,
+      rpcResult: null,
+      sandboxMode: true,
+    });
+    expect(sandboxAlert.status).toBe("SANDBOX_SECURITY_ALERT");
+    expect(sandboxAlert.warnings[0]).toContain("CRITICAL:");
   });
 });
