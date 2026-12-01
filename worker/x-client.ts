@@ -945,21 +945,59 @@ function parseSingleAddress(address: string): string | null {
   return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address) && bs58.decode(address).length === 32 ? address : null;
 }
 
+function parseSingleGithubRepoUrl(raw: string): string | null {
+  const cleaned = raw.trim().replace(/[),.!?;:]+$/, "");
+  if (!cleaned) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(cleaned) ? cleaned : "https://" + cleaned);
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash) {
+      return null;
+    }
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (host !== "github.com") return null;
+    const match = /^\/([a-z0-9](?:[a-z0-9-]{0,38}))\/([a-z0-9._-]{1,100})(?:\.git)?\/?$/i.exec(url.pathname);
+    if (!match) return null;
+    const owner = match[1];
+    const repo = match[2].replace(/\.git$/i, "");
+    if (!repo || repo === "." || repo === "..") return null;
+    return `https://github.com/${owner}/${repo}`;
+  } catch {
+    return null;
+  }
+}
+
+function resolveSingleGithubTarget(rawArg: string, expandedUrls: string[]): string | null {
+  const direct = parseSingleGithubRepoUrl(rawArg);
+  if (direct) return direct;
+  if (/^https?:\/\/t\.co\/[a-z0-9]+$/i.test(rawArg) && expandedUrls.length === 1) {
+    return parseSingleGithubRepoUrl(expandedUrls[0]);
+  }
+  return null;
+}
+
+const DIRECT_SCAN_VERBS = "(?:scan|audit|check|verify|cek)";
+
 // X can prepend the recipient's handle to an address-only reply. Bind this
 // shortcut to the actual parent account, independently of the visible text.
 export function mainAccountScanTarget(mention: XMentionItem, botUserId: string): string | null {
   if (mention.authorId === botUserId || mention.referencedTweets.some(ref => ref.type === "retweeted")) return null;
   const text = mention.text.trim();
-  const command = /^(?:@[a-z0-9_]{1,15}[\s,:]+)*@usesolshield[\s,:]+scan\s+(?:ca[\s:]+)?(\S+)$/i.exec(text);
-  let address = command?.[1];
-  if (!address) {
-    const [parent] = mention.referencedTweets;
-    if (!mention.authorId || mention.inReplyToUserId !== botUserId ||
-        mention.referencedTweets.length !== 1 || parent?.type !== "replied_to" ||
-        (parent.authorId && parent.authorId !== botUserId) || mention.expandedUrls.length) return null;
-    address = text.replace(/^@usesolshield\s+/i, "");
+  const command = new RegExp(
+    `^(?:@[a-z0-9_]{1,15}[\\s,:]+)*@usesolshield[\\s,:]+${DIRECT_SCAN_VERBS}\\s+(?:(?:ca|repo|github)[\\s:]+)?(\\S+)$`,
+    "i"
+  ).exec(text);
+  let targetArg = command?.[1];
+  if (targetArg) {
+    const addr = parseSingleAddress(targetArg);
+    if (addr) return addr;
+    return resolveSingleGithubTarget(targetArg, mention.expandedUrls);
   }
-  return parseSingleAddress(address);
+  const [parent] = mention.referencedTweets;
+  if (!mention.authorId || mention.inReplyToUserId !== botUserId ||
+      mention.referencedTweets.length !== 1 || parent?.type !== "replied_to" ||
+      (parent.authorId && parent.authorId !== botUserId) || mention.expandedUrls.length) return null;
+  targetArg = text.replace(/^@usesolshield\s+/i, "");
+  return parseSingleAddress(targetArg);
 }
 
 type ScanTarget = { target: string; extraText: string };
@@ -1027,7 +1065,7 @@ function linkedBuildCheckReports(post: XReferencedTweetContext): string[] {
 export function planBabyRequest(mention: XMentionItem, handle: string, botUserId: string): BabyRequest | null {
   const name = handle.toLowerCase();
   if (!Object.hasOwn(BUILDCHECK_X_ACCOUNTS, name) || !mention.authorId || mention.authorId === botUserId ||
-      Object.values(BUILDCHECK_X_ACCOUNTS).includes(mention.authorId) || mention.expandedUrls.length) return null;
+      Object.values(BUILDCHECK_X_ACCOUNTS).includes(mention.authorId)) return null;
   const [parent] = mention.referencedTweets;
   const isReply = !!parent || !!mention.inReplyToUserId;
   if (isReply && (mention.referencedTweets.length !== 1 || parent?.type !== "replied_to" ||
@@ -1038,17 +1076,27 @@ export function planBabyRequest(mention: XMentionItem, handle: string, botUserId
 
   const tag = "@" + handle;
   let scanText = tag;
+  let resolvedExpandedUrls = mention.expandedUrls;
   if (command[2]) {
     const input = command[2];
     if (/^@[a-z0-9_]{1,15}$/i.test(input)) {
+      if (mention.expandedUrls.length) return null;
       if (!isProjectTarget(input.slice(1), mention.authorUsername)) return null;
       scanText += " scan " + input;
     } else {
       const address = parseSingleAddress(input);
-      if (!address) return null;
-      scanText += " scan " + address;
+      if (address) {
+        if (mention.expandedUrls.length) return null;
+        scanText += " scan " + address;
+      } else {
+        const repoUrl = resolveSingleGithubTarget(input, mention.expandedUrls);
+        if (!repoUrl) return null;
+        scanText += " scan " + repoUrl;
+        resolvedExpandedUrls = [repoUrl];
+      }
     }
   } else {
+    if (mention.expandedUrls.length) return null;
     if (!parent?.authorId || parent.authorId !== mention.inReplyToUserId || parent.authorId === mention.authorId) {
       return { kind: "needs-target" };
     }
@@ -1065,7 +1113,7 @@ export function planBabyRequest(mention: XMentionItem, handle: string, botUserId
     }
   }
   // Keep the parent, URLs and author IDs intact so both modes resolve the same evidence.
-  return { kind: "scan", mention: { ...mention, text: scanText,
+  return { kind: "scan", mention: { ...mention, text: scanText, expandedUrls: resolvedExpandedUrls,
     visibleReply: isReply ? { text: scanText, addressedBotId: botUserId } : undefined } };
 }
 
@@ -1112,7 +1160,10 @@ export function requestedScanPlan(mention: XMentionItem, handle: string, botUser
       return target ? { scan: { target, extraText: target } } : null;
     }
   }
-  const command = /^(?:@[a-z0-9_]{1,15}[\s,:]+)*?@([a-z0-9_]{1,15})[\s,:]+scan(?:\s+@([a-z0-9_]{1,15}))?[!?.]?$/i.exec(mention.text.trim());
+  const command = new RegExp(
+    `^(?:@[a-z0-9_]{1,15}[\\s,:]+)*?@([a-z0-9_]{1,15})[\\s,:]+${DIRECT_SCAN_VERBS}(?:\\s+@([a-z0-9_]{1,15}))?[!?.]?$`,
+    "i"
+  ).exec(mention.text.trim());
   const directed = command?.[1].toLowerCase() === handle.toLowerCase();
   const projectReply = command ? null : projectReplyWithoutCommand(mention, handle, botUserId);
   if (projectReply?.kind === "address") return { scan: { target: projectReply.address, extraText: projectReply.address } };

@@ -39,10 +39,14 @@ export function summarizeXReport(report: BuildCheckReport) {
         : lean?.detected && lean.status === "INCOMPLETE_PROOFS"
           ? ` Lean 4 flag: ${lean.sorryCount + lean.admitCount} sorry/admit placeholder(s).`
           : "";
-  const explanation =
+  const baseExplanation =
     claim && (!risk || claim.status === "CONTRADICTED")
       ? claimSummary(claim)
-      : `${lead} ${usageSentence}${leanNote}`;
+      : `${lead} ${usageSentence}`;
+  const explanation =
+    leanNote && !/lean\s*4/i.test(baseExplanation)
+      ? `${baseExplanation}${leanNote}`
+      : baseExplanation;
   return {
     ticker, score: Math.round(report.authenticityScore), explanation,
   };

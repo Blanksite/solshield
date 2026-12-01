@@ -290,7 +290,7 @@ async function runDaemonLoop(config: XBotAuthConfig, signal: AbortSignal, additi
       saveBotState(stateFile, state);
 
       if (mentions.length > 0) {
-        console.log(`[Poll] Found ${mentions.length} new mention(s).`);
+        console.log(`[Poll] @${config.botHandle} found ${mentions.length} new mention(s).`);
       }
 
       const hasRequests = additionalMain
@@ -336,7 +336,16 @@ async function runDaemonLoop(config: XBotAuthConfig, signal: AbortSignal, additi
 
         const request = await resolveXRequest(mention, config, state.botUserId);
         if (!request) {
-          console.log(`[Skip:no_target] No unambiguous scan target on tweet ${mention.id}`);
+          const refSummary = mention.referencedTweets.length
+            ? mention.referencedTweets.map((r) => `${r.type}:${r.authorUsername ? "@" + r.authorUsername : r.authorId || r.id}`).join(",")
+            : "none";
+          const preview = (mention.visibleReply?.text ?? mention.text)
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 90);
+          console.log(
+            `[Skip:no_target] @${config.botHandle} tweet=${mention.id} author=${mention.authorUsername ? "@" + mention.authorUsername : mention.authorId || "unknown"} refs=${refSummary} urls=${mention.expandedUrls.length} text="${preview}"`
+          );
           recordProcessedMention(state, mention.id);
           saveBotState(stateFile, state);
           continue;
