@@ -6,6 +6,7 @@ on:
     paths:
       - "formal/**"
       - "formal-svm/**"
+      - "verify/**"
       - "programs/solshield-policy/**"
       - "src/lib/extension-verdict.ts"
       - ".github/workflows/lean-proofs.yml"
@@ -13,6 +14,7 @@ on:
     paths:
       - "formal/**"
       - "formal-svm/**"
+      - "verify/**"
       - ".github/workflows/lean-proofs.yml"
   workflow_dispatch:
 
@@ -164,6 +166,24 @@ jobs:
       - name: Run 3-Way LiteSVM vs lean-svm-jit (Eager + OnTheFly) Differential & CU Benchmarks
         working-directory: formal-svm/litesvm-tests
         run: cargo run --release
+
+      - name: Run 4th-Engine Differential Suite on MidTermDev/lean-Solana-client (leansol tx v0.19.0)
+        working-directory: .
+        run: |
+          LEANSOL_URL="https://github.com/MidTermDev/lean-Solana-client/releases/download/v0.19.0/leansol-x86_64-linux"
+          LEANSOL_SHA256="e7555412c5e9b8c78414be79181c7f0e8fa2eae8c0ed3bab5125e8b43631d157"
+          curl -fsSL -o /tmp/leansol "$LEANSOL_URL"
+          echo "$LEANSOL_SHA256  /tmp/leansol" | sha256sum -c -
+          chmod +x /tmp/leansol
+          node formal-svm/leansol-diff.mjs /tmp/leansol formal-svm/build/solshield_policy.so
+
+      - name: Verify lean-verify Reproducible Build Determinism (verify/build.sh)
+        working-directory: .
+        run: |
+          OUT=/tmp/solshield_policy_verified.so sh verify/build.sh
+          sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
+          cmp -s formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
+          echo "Reproducible lean-verify build matched byte-for-byte!"
 
       - name: Upload compiled Solana sBPF .so artifact
         uses: actions/upload-artifact@v4

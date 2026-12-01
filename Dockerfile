@@ -18,11 +18,18 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium \
     chromium-sandbox \
+    curl \
     fonts-liberation \
     fonts-noto-color-emoji \
     ca-certificates \
     dumb-init \
   && rm -rf /var/lib/apt/lists/* \
+  && if [ "$(uname -m)" = "x86_64" ]; then \
+       curl -fsSL -o /usr/local/bin/leansol \
+         https://github.com/MidTermDev/lean-Solana-client/releases/download/v0.19.0/leansol-x86_64-linux \
+       && echo "e7555412c5e9b8c78414be79181c7f0e8fa2eae8c0ed3bab5125e8b43631d157  /usr/local/bin/leansol" | sha256sum -c - \
+       && chmod 755 /usr/local/bin/leansol; \
+     fi \
   && mkdir -p /home/node/.cache /home/node/.config \
   && chown -R node:node /home/node
 
@@ -30,6 +37,7 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOME=/home/node \
     PORT=3000 \
+    LEANSOL_BIN=/usr/local/bin/leansol \
     BUILDCHECK_CHROME_PATH=/usr/bin/chromium \
     CHROME_PATH=/usr/bin/chromium \
     PUPPETEER_SKIP_DOWNLOAD=true \

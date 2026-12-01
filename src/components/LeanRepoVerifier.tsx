@@ -17,6 +17,7 @@ import type { VerifyLeanRepoPayload } from "@/lib/buildcheck/lean-audit";
 
 const PRESET_REPOS = [
   { repo: "Blanksite/solshield", label: "SolShield", tag: "Policy + Firewall + sBPF" },
+  { repo: "MidTermDev/lean-Solana-client", label: "Lean Client", tag: "MidTermDev · Validator + JIT" },
   { repo: "aeyakovenko/lean-svm", label: "lean-svm", tag: "Toly · sBPF Compiler" },
   { repo: "aeyakovenko/lean-svm-jit", label: "lean-svm-jit", tag: "Toly · x86-64 JIT" },
   { repo: "solana-foundation/leanprover-solanalib", label: "solanalib", tag: "Solana Foundation" },
@@ -329,6 +330,21 @@ export function LeanRepoVerifier() {
                 {result.leanAudit.toolchain && (
                   <span className="px-2.5 py-1 rounded-full border border-white/10 bg-white/[0.04] text-[11px] font-mono text-slate-300">
                     {result.leanAudit.toolchain}
+                  </span>
+                )}
+                {result.leanAudit.hasLeanVerifyConfig && (
+                  <span className="px-2.5 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-mono text-emerald-300">
+                    lean-verify Reproducible
+                  </span>
+                )}
+                {result.leanAudit.hasCustomLeanCompiler && (
+                  <span className="px-2.5 py-1 rounded-full border border-sky-500/35 bg-sky-500/10 text-[11px] font-mono text-sky-300">
+                    Custom leanc Compiler
+                  </span>
+                )}
+                {(result.leanAudit.inlineProofObligationCount ?? 0) > 0 && (
+                  <span className="px-2.5 py-1 rounded-full border border-indigo-400/30 bg-indigo-500/10 text-[11px] font-mono text-indigo-200">
+                    +{result.leanAudit.inlineProofObligationCount} inline bounds proofs
                   </span>
                 )}
                 {result.cached && (
