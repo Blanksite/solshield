@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, CheckCircle2, Code2, ShieldCheck, Terminal } from "lucide-react";
 import { buildLeanProofAuditReport } from "@/lib/buildcheck/lean-audit";
 import { LeanRepoVerifier } from "@/components/LeanRepoVerifier";
+import { LeanShadowSimulator } from "@/components/LeanShadowSimulator";
 
 export const metadata: Metadata = {
   title: "SolShield Lean 4 Formal Proofs, sBPF Binary & Repo Verifier",
@@ -349,6 +350,9 @@ export default function ProofsPage() {
         {/* Interactive 1-Click Solana Lean 4 Repo Verifier */}
         <LeanRepoVerifier />
 
+        {/* Interactive Anti-RPC-Spoofing Shadow VM Tester (leansol tx v0.19.0) */}
+        <LeanShadowSimulator />
+
         {/* Native lean-svm sBPF v3 Compilation Receipt */}
         <section className="rounded-2xl border border-[#2934FF]/35 bg-gradient-to-br from-[#2934FF]/[0.09] via-[#0B0E15] to-[#080A0F] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -538,15 +542,23 @@ export default function ProofsPage() {
                   <span className="text-[#93C5FD] font-semibold uppercase tracking-wider">
                     Anti-RPC-Spoofing Shadow Simulator
                   </span>
-                  <a
-                    href="/api/simulate-lean"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-0.5 text-[#93C5FD] hover:text-white"
-                  >
-                    <span>/api/simulate-lean</span>
-                    <ArrowUpRight className="w-3 h-3" />
-                  </a>
+                  <div className="flex items-center gap-2.5">
+                    <a
+                      href="#shadow-simulator"
+                      className="text-emerald-300 hover:text-white font-semibold"
+                    >
+                      Try Live UI ↑
+                    </a>
+                    <a
+                      href="/api/simulate-lean"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-0.5 text-[#93C5FD] hover:text-white"
+                    >
+                      <span>API</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   Linux x86-64 deployments bundle SHA-256 pinned{" "}
