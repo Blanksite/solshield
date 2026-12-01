@@ -15,6 +15,10 @@ import { clientNetworkPrefix } from "../../../lib/client-network";
 import { MAX_PROJECTS_PER_SYNC, readMonitoredProjects, saveMonitoredProjects, WatchdogStorageUnavailable } from "../../../lib/watchdog-storage";
 import { isWatchdogSyncKey, WATCH_SYNC_KEY_HEADER } from "../../../lib/watch-sync-key";
 import {
+  buildShieldTierLimitPayload,
+  type ResolvedShieldTier,
+} from "../../../lib/shield-tier";
+import {
   isValidWatchedChain,
   type WatchWalletChain,
 } from "../../../lib/wallet-watch-client";
@@ -22,6 +26,28 @@ import { normalizeWatchedAddress } from "../../../lib/wallet-watch-tracker";
 
 export const maxDuration = 30;
 export const dynamic = "force-dynamic";
+
+function buildWatchdogTierInfo(resolved: ResolvedShieldTier, used: number) {
+  return {
+    id: resolved.tier.id,
+    label: resolved.tier.label,
+    balanceUi: resolved.balanceUi,
+    walletLinked: Boolean(resolved.walletAddress),
+    maxWatchedProjects: resolved.tier.maxWatchedProjects,
+    used,
+    eip7702DriftAlerts: resolved.tier.eip7702DriftAlerts,
+    rateMultiplier: resolved.rateMultiplier,
+    nextTier: resolved.nextTier
+      ? {
+          id: resolved.nextTier.id,
+          label: resolved.nextTier.label,
+          minTokens: resolved.nextTier.minTokens,
+          maxWatchedProjects: resolved.nextTier.maxWatchedProjects,
+        }
+      : null,
+    upgradeUrl: "/shield",
+  };
+}
 
 function storageError(req: NextRequest, error: unknown) {
   if (!(error instanceof WatchdogStorageUnavailable)) throw error;
@@ -52,7 +78,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const projects = await readMonitoredProjects(syncKey);
-    return corsJson({ ok: true, projects }, { req, policy: "web", headers });
+    const tierInfo = buildWatchdogTierInfo(guarded.shieldTier, projects.length);
+    return corsJson({ ok: true, projects, tierInfo }, { req, policy: "web", headers });
   } catch (error) { return storageError(req, error); }
 }
 
@@ -94,8 +121,9 @@ async function updateWatchdog(req: NextRequest) {
     const id = String(body.id || "").trim();
     const updated = existing.filter((p) => p.id !== id);
     await saveMonitoredProjects(syncKey, updated);
+    const tierInfo = buildWatchdogTierInfo(guarded.shieldTier, updated.length);
     return corsJson(
-      { ok: true, projects: updated },
+      { ok: true, projects: updated, tierInfo },
       { req, policy: "web", headers: guarded.rateHeaders }
     );
   }
@@ -124,8 +152,9 @@ async function updateWatchdog(req: NextRequest) {
       });
     }
     await saveMonitoredProjects(syncKey, updated);
+    const tierInfo = buildWatchdogTierInfo(guarded.shieldTier, updated.length);
     return corsJson(
-      { ok: true, projects: updated },
+      { ok: true, projects: updated, tierInfo },
       { req, policy: "web", headers: guarded.rateHeaders }
     );
   }
@@ -187,14 +216,34 @@ async function updateWatchdog(req: NextRequest) {
 
   const duplicate = existing.find((project) => project.id === id);
   if (duplicate) {
-    return corsJson({ ok: true, project: duplicate, projects: existing }, {
+    const tierInfo = buildWatchdogTierInfo(guarded.shieldTier, existing.length);
+    return corsJson({ ok: true, project: duplicate, projects: existing, tierInfo }, {
       req, policy: "web", headers: { ...guarded.rateHeaders, "Cache-Control": "private, no-store" },
     });
   }
-  if (existing.length >= MAX_PROJECTS_PER_SYNC) {
-    return corsJson({ ok: false, error: "Watchdog list is full." }, {
-      status: 409, req, policy: "web", headers: guarded.rateHeaders,
+
+  const tierMaxProjects = Math.min(
+    MAX_PROJECTS_PER_SYNC,
+    guarded.shieldTier.tier.maxWatchedProjects
+  );
+  if (existing.length >= tierMaxProjects) {
+    const tierInfo = buildWatchdogTierInfo(guarded.shieldTier, existing.length);
+    if (tierMaxProjects >= MAX_PROJECTS_PER_SYNC) {
+      return corsJson(
+        { ok: false, error: `Watchdog list is full (${MAX_PROJECTS_PER_SYNC} max).`, tierInfo },
+        { status: 409, req, policy: "web", headers: guarded.rateHeaders }
+      );
+    }
+    const payload = buildShieldTierLimitPayload({
+      resource: "watched_projects",
+      currentCount: existing.length,
+      limit: tierMaxProjects,
+      resolved: guarded.shieldTier,
     });
+    return corsJson(
+      { ...payload, tierInfo },
+      { status: 403, req, policy: "web", headers: guarded.rateHeaders }
+    );
   }
 
   if (!existing.length) {
@@ -236,12 +285,13 @@ async function updateWatchdog(req: NextRequest) {
 
   const deduped = [record, ...existing.filter((p) => p.id !== id)].slice(
     0,
-    MAX_PROJECTS_PER_SYNC
+    tierMaxProjects
   );
   await saveMonitoredProjects(syncKey, deduped);
+  const tierInfo = buildWatchdogTierInfo(guarded.shieldTier, deduped.length);
 
   return corsJson(
-    { ok: true, project: record, projects: deduped },
+    { ok: true, project: record, projects: deduped, tierInfo },
     { req, policy: "web", headers: guarded.rateHeaders }
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -23,6 +24,16 @@ import {
 } from "@/lib/leansol-presets";
 import type { LeansolShadowSimReport } from "@/lib/leansol-simulator";
 
+interface LeanSimTierInfo {
+  id: string;
+  label: string;
+  walletLinked: boolean;
+  rateMultiplier: number;
+  presetsFree: boolean;
+  customReplayLimitPer15m: number;
+  upgradeUrl: string;
+}
+
 interface EngineStatus {
   available: boolean;
   executionOrigin?: string;
@@ -30,6 +41,7 @@ interface EngineStatus {
   policyGuardSha256?: string;
   pinnedVersion: string;
   pinnedSha256: string;
+  tierInfo?: LeanSimTierInfo;
 }
 
 function formatSol(lamports: number): string {
@@ -326,6 +338,7 @@ export function LeanShadowSimulator() {
   const [compareWithRpc, setCompareWithRpc] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tierLimitReached, setTierLimitReached] = useState(false);
   const [report, setReport] = useState<LeansolShadowSimReport | null>(null);
 
   useEffect(() => {
@@ -356,6 +369,7 @@ export function LeanShadowSimulator() {
 
       setLoading(true);
       setError(null);
+      setTierLimitReached(false);
       setLastScenarioLabel(opts.scenarioLabel);
       try {
         const res = await fetch("/api/simulate-lean", {
@@ -376,9 +390,13 @@ export function LeanShadowSimulator() {
         });
         const data = (await res.json()) as LeansolShadowSimReport & {
           error?: string;
+          code?: string;
         };
         if (!res.ok) {
           setReport(null);
+          if (data?.code === "SHIELD_TIER_LIMIT") {
+            setTierLimitReached(true);
+          }
           setError(data?.error || `Simulation failed (HTTP ${res.status}).`);
           return;
         }
@@ -683,14 +701,39 @@ export function LeanShadowSimulator() {
               )}
             </button>
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+            <span>
+              All 7 presets are 100% free · Custom Mainnet/Devnet replay quota:{" "}
+              <strong className="text-slate-200">
+                {status?.tierInfo?.customReplayLimitPer15m ?? 5}/15m
+              </strong>{" "}
+              ({status?.tierInfo?.id ?? "FREE"})
+            </span>
+            <Link
+              href="/shield"
+              className="text-emerald-300 hover:underline"
+            >
+              Unlock up to 100/15m via $SHIELD →
+            </Link>
+          </div>
         </form>
       )}
 
       {/* Error Box */}
       {error && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-mono text-rose-200 flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
-          <span>{error}</span>
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-mono text-rose-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+            <span>{error}</span>
+          </div>
+          {tierLimitReached && (
+            <Link
+              href="/shield"
+              className="px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-semibold hover:bg-emerald-500/30 transition-colors shrink-0"
+            >
+              Verify $SHIELD Tier →
+            </Link>
+          )}
         </div>
       )}
 

@@ -15,6 +15,10 @@ import {
   setCachedEntry,
 } from "./scan-cache";
 import {
+  resolveRequestShieldTier,
+  type ResolvedShieldTier,
+} from "./shield-tier";
+import {
   getUpstashConfig,
   runUpstashCommand,
   runUpstashPipeline,
@@ -97,6 +101,7 @@ const RATE_POLICY_TABLE: Record<string, RateLimitSpec> = {
   "web-ai:read": { limit: 40, windowMs: 60_000 },
   "web-tool:fresh": { limit: 45, windowMs: 60_000 },
   "watchdog-create:fresh": { limit: 4, windowMs: 15 * 60_000 },
+  "lean-custom-sim:fresh": { limit: 5, windowMs: 15 * 60_000 },
   "web-tool:read": { limit: 60, windowMs: 60_000 },
   "solana-actions:fresh": { limit: 15, windowMs: 5 * 60_000 },
   "solana-actions:read": { limit: 45, windowMs: 60_000 },
@@ -358,23 +363,67 @@ function buildRateLimitHeaders(
 }
 
 /**
- * Checks sliding-window rate limits per IP and route category.
+ * Checks sliding-window rate limits per IP (or verified holder wallet) and route category.
  */
-type RateLimitProfile = ApiGuardProfile | "watchdog-create" | `mcp-agent:${McpNetworkTool}`;
+type RateLimitProfile =
+  | ApiGuardProfile
+  | "watchdog-create"
+  | "lean-custom-sim"
+  | `mcp-agent:${McpNetworkTool}`;
+
+export interface RateLimitTierOptions {
+  rateMultiplier?: number;
+  bucketKeyIdentity?: string;
+}
+
+export function buildShieldTierRateOptions(
+  authMode: ApiAuthMode,
+  shieldTier: ResolvedShieldTier
+): RateLimitTierOptions | undefined {
+  if (
+    authMode === "api-key" ||
+    shieldTier.rateMultiplier <= 1 ||
+    !shieldTier.walletAddress
+  ) {
+    return undefined;
+  }
+  return {
+    rateMultiplier: shieldTier.rateMultiplier,
+    bucketKeyIdentity: `wallet:${shieldTier.walletAddress}`,
+  };
+}
+
+export function buildShieldTierHeaders(
+  shieldTier: ResolvedShieldTier
+): Record<string, string> {
+  return {
+    "X-SolShield-Tier": shieldTier.tier.id,
+    "X-SolShield-Tier-Multiplier": String(shieldTier.rateMultiplier),
+  };
+}
 
 export function checkRouteRateLimit(
   profile: RateLimitProfile,
   kind: "read" | "fresh",
   clientIp: string,
   authMode: ApiAuthMode,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  tierOpts?: RateLimitTierOptions
 ): RateLimitResult {
   const store = getGuardStore();
   const policyKey = `${profile}:${kind}`;
   const spec = RATE_POLICY_TABLE[policyKey] ?? { limit: 30, windowMs: 60_000 };
-  const effectiveLimit = authMode === "api-key" ? spec.limit * 20 : spec.limit;
+  const tierMult =
+    authMode === "api-key"
+      ? 20
+      : Math.max(1, Math.min(20, Math.floor(tierOpts?.rateMultiplier ?? 1)));
+  const effectiveLimit = spec.limit * tierMult;
 
-  const bucketKey = `${policyKey}:${authMode}:${clientIp}`;
+  const identity =
+    authMode !== "api-key" && tierOpts?.bucketKeyIdentity
+      ? tierOpts.bucketKeyIdentity
+      : clientIp;
+  const bucketKey = `${policyKey}:${authMode}:${identity}`;
   const cutoff = nowMs - spec.windowMs;
   const timestamps = (store.windows.get(bucketKey) ?? []).filter((ts) => ts > cutoff);
 
@@ -425,14 +474,16 @@ export async function checkDistributedFreshRateLimit(
   profile: RateLimitProfile,
   clientIp: string,
   authMode: ApiAuthMode,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  tierOpts?: RateLimitTierOptions
 ): Promise<RateLimitResult> {
   const localResult = checkRouteRateLimit(
     profile,
     "fresh",
     clientIp,
     authMode,
-    nowMs
+    nowMs,
+    tierOpts
   );
   if (!localResult.allowed || authMode === "api-key" || !getUpstashConfig()) {
     return localResult;
@@ -440,11 +491,16 @@ export async function checkDistributedFreshRateLimit(
 
   const policyKey = `${profile}:fresh`;
   const spec = RATE_POLICY_TABLE[policyKey] ?? { limit: 30, windowMs: 60_000 };
-  const effectiveLimit = spec.limit;
+  const tierMult = Math.max(
+    1,
+    Math.min(20, Math.floor(tierOpts?.rateMultiplier ?? 1))
+  );
+  const effectiveLimit = spec.limit * tierMult;
   const bucket = Math.floor(nowMs / spec.windowMs);
   const resetAtMs = (bucket + 1) * spec.windowMs;
   const ttlSec = Math.ceil(spec.windowMs / 1000) + 10;
-  const ipHash = await sha256HexPrefix(clientIp, 16);
+  const identity = tierOpts?.bucketKeyIdentity || clientIp;
+  const ipHash = await sha256HexPrefix(identity, 16);
   const rlKey = `solshield:rl:${policyKey}:${authMode}:${ipHash}:${bucket}`;
 
   const pipelineResult = await runUpstashPipeline([
@@ -697,7 +753,10 @@ export async function guardApiRoute(
     mcpNetworkTool?: McpNetworkTool;
   }
 ): Promise<
-  | (GuardAuthSuccess & { rateHeaders: Record<string, string> })
+  | (GuardAuthSuccess & {
+      rateHeaders: Record<string, string>;
+      shieldTier: ResolvedShieldTier;
+    })
   | GuardCheckFailure
 > {
   const auth = await authorizeApiCaller(req, {
@@ -707,19 +766,29 @@ export async function guardApiRoute(
   });
   if (!auth.ok) return auth;
 
+  const shieldTier = await resolveRequestShieldTier(req, {
+    authMode: auth.authMode,
+  });
+  const tierOpts = buildShieldTierRateOptions(auth.authMode, shieldTier);
+  const tierHeaders = buildShieldTierHeaders(shieldTier);
+
   const kind = options.kind ?? "read";
   const rate =
     kind === "fresh"
       ? await checkDistributedFreshRateLimit(
           options.profile,
           auth.clientIp,
-          auth.authMode
+          auth.authMode,
+          Date.now(),
+          tierOpts
         )
       : checkRouteRateLimit(
           options.profile,
           kind,
           auth.clientIp,
-          auth.authMode
+          auth.authMode,
+          Date.now(),
+          tierOpts
         );
   if (!rate.allowed) {
     return {
@@ -729,18 +798,29 @@ export async function guardApiRoute(
       headers: {
         ...buildCorsHeaders(req, auth.corsPolicy),
         ...rate.headers,
+        ...tierHeaders,
       },
     };
   }
 
   if (kind === "fresh" && options.profile === "mcp-agent" && options.mcpNetworkTool) {
     const toolRate = await checkDistributedFreshRateLimit(
-      `mcp-agent:${options.mcpNetworkTool}`, auth.clientIp, auth.authMode
+      `mcp-agent:${options.mcpNetworkTool}`,
+      auth.clientIp,
+      auth.authMode,
+      Date.now(),
+      tierOpts
     );
     if (!toolRate.allowed) {
       return {
-        ok: false, status: 429, error: "This MCP tool is temporarily rate limited.",
-        headers: { ...buildCorsHeaders(req, auth.corsPolicy), ...toolRate.headers },
+        ok: false,
+        status: 429,
+        error: "This MCP tool is temporarily rate limited.",
+        headers: {
+          ...buildCorsHeaders(req, auth.corsPolicy),
+          ...toolRate.headers,
+          ...tierHeaders,
+        },
       };
     }
   }
@@ -757,13 +837,15 @@ export async function guardApiRoute(
       headers: {
         ...buildCorsHeaders(req, auth.corsPolicy),
         ...rate.headers,
+        ...tierHeaders,
       },
     };
   }
 
   return {
     ...auth,
-    rateHeaders: rate.headers,
+    rateHeaders: { ...rate.headers, ...tierHeaders },
+    shieldTier,
   };
 }
 
@@ -811,12 +893,20 @@ export async function runGuardedCachedOperation<T>(
   });
   if (!auth.ok) return auth;
 
+  const shieldTier = await resolveRequestShieldTier(req, {
+    authMode: auth.authMode,
+  });
+  const tierOpts = buildShieldTierRateOptions(auth.authMode, shieldTier);
+  const tierHeaders = buildShieldTierHeaders(shieldTier);
+
   const corsHeaders = buildCorsHeaders(req, auth.corsPolicy);
   const readRate = checkRouteRateLimit(
     options.profile,
     "read",
     auth.clientIp,
-    auth.authMode
+    auth.authMode,
+    Date.now(),
+    tierOpts
   );
   if (!readRate.allowed) {
     return {
@@ -826,6 +916,7 @@ export async function runGuardedCachedOperation<T>(
       headers: {
         ...corsHeaders,
         ...readRate.headers,
+        ...tierHeaders,
       },
     };
   }
@@ -850,6 +941,7 @@ export async function runGuardedCachedOperation<T>(
         headers: {
           ...corsHeaders,
           ...readRate.headers,
+          ...tierHeaders,
           "X-SolShield-Cache": "HIT",
         },
       };
@@ -868,6 +960,7 @@ export async function runGuardedCachedOperation<T>(
         headers: {
           ...corsHeaders,
           ...readRate.headers,
+          ...tierHeaders,
           "X-SolShield-Cache": "COALESCED",
         },
       };
@@ -877,7 +970,9 @@ export async function runGuardedCachedOperation<T>(
   const freshRate = await checkDistributedFreshRateLimit(
     options.profile,
     auth.clientIp,
-    auth.authMode
+    auth.authMode,
+    Date.now(),
+    tierOpts
   );
   if (!freshRate.allowed) {
     return {
@@ -887,6 +982,7 @@ export async function runGuardedCachedOperation<T>(
       headers: {
         ...corsHeaders,
         ...freshRate.headers,
+        ...tierHeaders,
       },
     };
   }
@@ -900,6 +996,7 @@ export async function runGuardedCachedOperation<T>(
       headers: {
         ...corsHeaders,
         ...freshRate.headers,
+        ...tierHeaders,
       },
     };
   }
@@ -927,6 +1024,7 @@ export async function runGuardedCachedOperation<T>(
       headers: {
         ...corsHeaders,
         ...freshRate.headers,
+        ...tierHeaders,
         "X-SolShield-Cache": "MISS",
       },
     };

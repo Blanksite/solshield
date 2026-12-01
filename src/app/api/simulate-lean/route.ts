@@ -1,12 +1,20 @@
 import { NextRequest } from "next/server";
 import {
   buildGuardErrorResponse,
+  buildShieldTierHeaders,
+  buildShieldTierRateOptions,
+  checkDistributedFreshRateLimit,
   checkRouteRateLimit,
   getClientIp,
   guardApiRoute,
-} from "@/lib/api-guard";
-import { JsonBodyTooLargeError, readBoundedJsonObject } from "@/lib/bounded-json";
-import { corsJson, corsOptionsResponse } from "@/lib/cors";
+} from "../../../lib/api-guard";
+import { JsonBodyTooLargeError, readBoundedJsonObject } from "../../../lib/bounded-json";
+import { corsJson, corsOptionsResponse } from "../../../lib/cors";
+import {
+  buildShieldTierLimitPayload,
+  resolveRequestShieldTier,
+  type ResolvedShieldTier,
+} from "../../../lib/shield-tier";
 import {
   executeLeansolShadowSimulation,
   LEANSOL_PINNED_SHA256,
@@ -15,12 +23,12 @@ import {
   resolveLeansolBinaryPath,
   resolveRemoteLeansolWorkerOrigin,
   resolveVerifiedPolicyGuardSoPath,
-} from "@/lib/leansol-simulator";
+} from "../../../lib/leansol-simulator";
 import {
   findLeansolPresetById,
   SOLSHIELD_POLICY_SBPF_SHA256,
   type LeansolSandboxAccount,
-} from "@/lib/leansol-presets";
+} from "../../../lib/leansol-presets";
 
 export const runtime = "nodejs";
 export const maxDuration = 25;
@@ -30,18 +38,42 @@ export async function OPTIONS(req: NextRequest) {
   return corsOptionsResponse(req);
 }
 
+function buildLeanSimTierInfo(resolved: ResolvedShieldTier) {
+  return {
+    id: resolved.tier.id,
+    label: resolved.tier.label,
+    walletLinked: Boolean(resolved.walletAddress),
+    rateMultiplier: resolved.rateMultiplier,
+    presetsFree: true,
+    customReplayLimitPer15m: 5 * resolved.rateMultiplier,
+    nextTier: resolved.nextTier
+      ? {
+          id: resolved.nextTier.id,
+          label: resolved.nextTier.label,
+          minTokens: resolved.nextTier.minTokens,
+        }
+      : null,
+    upgradeUrl: "/shield",
+  };
+}
+
 export async function GET(req: NextRequest) {
+  const shieldTier = await resolveRequestShieldTier(req);
+  const tierHeaders = buildShieldTierHeaders(shieldTier);
+  const tierInfo = buildLeanSimTierInfo(shieldTier);
   const rl = checkRouteRateLimit(
     "web-tool",
     "read",
     getClientIp(req),
     "web-session",
-    Date.now()
+    Date.now(),
+    buildShieldTierRateOptions("web-session", shieldTier)
   );
+  const mergedHeaders = { ...rl.headers, ...tierHeaders };
   if (!rl.allowed) {
     return corsJson(
       { error: `Rate limit reached. Try again in ${rl.retryAfterSec}s.` },
-      { status: 429, req, headers: rl.headers }
+      { status: 429, req, headers: mergedHeaders }
     );
   }
 
@@ -58,8 +90,9 @@ export async function GET(req: NextRequest) {
         pinnedSha256: LEANSOL_PINNED_SHA256,
         platform: process.platform,
         arch: process.arch,
+        tierInfo,
       },
-      { status: 200, req, headers: rl.headers }
+      { status: 200, req, headers: mergedHeaders }
     );
   }
 
@@ -94,8 +127,9 @@ export async function GET(req: NextRequest) {
               pinnedSha256: LEANSOL_PINNED_SHA256,
               platform: process.platform,
               arch: process.arch,
+              tierInfo,
             },
-            { status: 200, req, headers: rl.headers }
+            { status: 200, req, headers: mergedHeaders }
           );
         }
       }
@@ -115,8 +149,9 @@ export async function GET(req: NextRequest) {
       pinnedSha256: LEANSOL_PINNED_SHA256,
       platform: process.platform,
       arch: process.arch,
+      tierInfo,
     },
-    { status: 200, req, headers: rl.headers }
+    { status: 200, req, headers: mergedHeaders }
   );
 }
 
@@ -180,6 +215,52 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // All 7 built-in presets & sandbox simulations stay 100% free.
+  // Custom Mainnet/Devnet RPC replays enforce tiered 15-min quotas (5 / 15 / 45 / 100).
+  const isCustomReplay =
+    !matchedPreset && !(sandboxAccounts && sandboxAccounts.length > 0);
+  const tierInfo = buildLeanSimTierInfo(guard.shieldTier);
+  let responseHeaders: Record<string, string> = {
+    ...guard.rateHeaders,
+    "Cache-Control": "private, no-store",
+  };
+
+  if (isCustomReplay && guard.authMode !== "api-key") {
+    const customRate = await checkDistributedFreshRateLimit(
+      "lean-custom-sim",
+      guard.clientIp,
+      guard.authMode,
+      Date.now(),
+      buildShieldTierRateOptions(guard.authMode, guard.shieldTier)
+    );
+    responseHeaders = {
+      ...responseHeaders,
+      "X-SolShield-CustomSim-Limit": String(customRate.limit),
+      "X-SolShield-CustomSim-Remaining": String(customRate.remaining),
+    };
+    if (!customRate.allowed) {
+      const payload = buildShieldTierLimitPayload({
+        resource: "lean_custom_sim",
+        currentCount: customRate.limit,
+        limit: customRate.limit,
+        resolved: guard.shieldTier,
+        retryAfterSec: customRate.retryAfterSec,
+      });
+      return corsJson(
+        { ...payload, retryAfterSec: customRate.retryAfterSec, tierInfo },
+        {
+          status: 429,
+          req,
+          policy: guard.corsPolicy,
+          headers: {
+            ...responseHeaders,
+            ...customRate.headers,
+          },
+        }
+      );
+    }
+  }
+
   try {
     const report = await executeLeansolShadowSimulation({
       txBase64,
@@ -190,12 +271,15 @@ export async function POST(req: NextRequest) {
       currentHostname: req.nextUrl.hostname,
       alreadyProxied: req.headers.get(LEANSOL_PROXY_HOP_HEADER) === "1",
     });
-    return corsJson(report, {
-      status: 200,
-      req,
-      policy: guard.corsPolicy,
-      headers: { ...guard.rateHeaders, "Cache-Control": "private, no-store" },
-    });
+    return corsJson(
+      { ...report, tierInfo },
+      {
+        status: 200,
+        req,
+        policy: guard.corsPolicy,
+        headers: responseHeaders,
+      }
+    );
   } catch (err) {
     return corsJson(
       {

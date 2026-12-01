@@ -1,8 +1,12 @@
 import { NextRequest } from "next/server";
-import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
-import { corsJson, corsOptionsResponse } from "@/lib/cors";
-import { runUpstashCommand } from "@/lib/upstash-rest";
-import { WATCH_SYNC_KEY_HEADER } from "@/lib/watch-sync-key";
+import { buildGuardErrorResponse, guardApiRoute } from "../../../lib/api-guard";
+import { corsJson, corsOptionsResponse } from "../../../lib/cors";
+import {
+  buildShieldTierLimitPayload,
+  type ResolvedShieldTier,
+} from "../../../lib/shield-tier";
+import { runUpstashCommand } from "../../../lib/upstash-rest";
+import { WATCH_SYNC_KEY_HEADER } from "../../../lib/watch-sync-key";
 import {
   fetchWatchedWalletActivity,
   isValidWatchedChain,
@@ -10,19 +14,46 @@ import {
   normalizeWatchedAddress,
   type TrackedWalletItem,
   type WatchWalletChain,
-} from "@/lib/wallet-watch-tracker";
+} from "../../../lib/wallet-watch-tracker";
 
 export const maxDuration = 30;
 export const dynamic = "force-dynamic";
 
 const WATCHLIST_SYNC_KEY_RE = /^[a-f0-9]{16,48}$/i;
 const WATCHLIST_TTL_SEC = 30 * 24 * 60 * 60;
+const MAX_WALLET_STORAGE = 50;
+
+function buildWalletTierInfo(resolved: ResolvedShieldTier, used: number) {
+  return {
+    id: resolved.tier.id,
+    label: resolved.tier.label,
+    balanceUi: resolved.balanceUi,
+    walletLinked: Boolean(resolved.walletAddress),
+    maxWatchedWallets: resolved.tier.maxWatchedWallets,
+    maxActivityBatch: Math.min(resolved.tier.maxWatchedWallets, 20),
+    used,
+    eip7702DriftAlerts: resolved.tier.eip7702DriftAlerts,
+    rateMultiplier: resolved.rateMultiplier,
+    nextTier: resolved.nextTier
+      ? {
+          id: resolved.nextTier.id,
+          label: resolved.nextTier.label,
+          minTokens: resolved.nextTier.minTokens,
+          maxWatchedWallets: resolved.nextTier.maxWatchedWallets,
+        }
+      : null,
+    upgradeUrl: "/shield",
+  };
+}
 
 function redisWatchlistKey(syncKey: string): string {
   return `solshield:watchlist:${syncKey.toLowerCase()}`;
 }
 
-function sanitizeTrackedWalletArray(raw: unknown): TrackedWalletItem[] {
+function sanitizeTrackedWalletArray(
+  raw: unknown,
+  maxItems = MAX_WALLET_STORAGE
+): TrackedWalletItem[] {
   if (!Array.isArray(raw)) return [];
   const deduped = new Map<string, TrackedWalletItem>();
   for (const item of raw) {
@@ -86,7 +117,7 @@ function sanitizeTrackedWalletArray(raw: unknown): TrackedWalletItem[] {
           ? candidate.lastNonce
           : null,
     });
-    if (deduped.size >= 30) break;
+    if (deduped.size >= maxItems) break;
   }
   return Array.from(deduped.values());
 }
@@ -118,13 +149,15 @@ export async function GET(req: NextRequest) {
         3000
       );
       const parsed = raw ? sanitizeTrackedWalletArray(JSON.parse(raw)) : [];
+      const tierInfo = buildWalletTierInfo(guard.shieldTier, parsed.length);
       return corsJson(
-        { ok: true, wallets: parsed, persistedInRedis: true },
+        { ok: true, wallets: parsed, persistedInRedis: true, tierInfo },
         { req, policy: "web", headers: { ...guard.rateHeaders, "Cache-Control": "private, no-store" } }
       );
     } catch {
+      const tierInfo = buildWalletTierInfo(guard.shieldTier, 0);
       return corsJson(
-        { ok: true, wallets: [], persistedInRedis: false },
+        { ok: true, wallets: [], persistedInRedis: false, tierInfo },
         { req, policy: "web", headers: guard.rateHeaders }
       );
     }
@@ -193,7 +226,25 @@ export async function POST(req: NextRequest) {
         { status: 400, req, policy: "web", headers: guard.rateHeaders }
       );
     }
-    const sanitized = sanitizeTrackedWalletArray(body.wallets);
+    const sanitized = sanitizeTrackedWalletArray(body.wallets, MAX_WALLET_STORAGE + 1);
+    const tierMaxWallets = Math.min(
+      MAX_WALLET_STORAGE,
+      guard.shieldTier.tier.maxWatchedWallets
+    );
+    if (sanitized.length > tierMaxWallets) {
+      const tierInfo = buildWalletTierInfo(guard.shieldTier, sanitized.length);
+      const payload = buildShieldTierLimitPayload({
+        resource: "watched_wallets",
+        currentCount: sanitized.length,
+        limit: tierMaxWallets,
+        resolved: guard.shieldTier,
+      });
+      return corsJson(
+        { ...payload, tierInfo },
+        { status: 403, req, policy: "web", headers: guard.rateHeaders }
+      );
+    }
+    const tierInfo = buildWalletTierInfo(guard.shieldTier, sanitized.length);
     try {
       const res = await runUpstashCommand<string>(
         [
@@ -210,12 +261,13 @@ export async function POST(req: NextRequest) {
           ok: true,
           count: sanitized.length,
           storedInRedis: res === "OK",
+          tierInfo,
         },
         { req, policy: "web", headers: guard.rateHeaders }
       );
     } catch {
       return corsJson(
-        { ok: true, count: sanitized.length, storedInRedis: false },
+        { ok: true, count: sanitized.length, storedInRedis: false, tierInfo },
         { req, policy: "web", headers: guard.rateHeaders }
       );
     }
@@ -229,13 +281,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const maxBatch = Math.min(guard.shieldTier.tier.maxWatchedWallets, 20);
+  const truncatedByTier = rawList.length > maxBatch;
+
   const validatedInputs: Array<{
     address: string;
     chain: WatchWalletChain;
     tokenAddress: string | null;
   }> = [];
 
-  for (const item of rawList.slice(0, 10)) {
+  for (const item of rawList.slice(0, maxBatch)) {
     if (!item || typeof item !== "object") continue;
     const row = item as { address?: unknown; chain?: unknown; tokenAddress?: unknown };
     if (typeof row.address !== "string") continue;
@@ -265,9 +320,10 @@ export async function POST(req: NextRequest) {
   const snapshots = await Promise.all(
     validatedInputs.map((item) => fetchWatchedWalletActivity(item))
   );
+  const tierInfo = buildWalletTierInfo(guard.shieldTier, validatedInputs.length);
 
   return corsJson(
-    { ok: true, snapshots },
+    { ok: true, snapshots, truncatedByTier, tierInfo },
     {
       req,
       policy: "web",

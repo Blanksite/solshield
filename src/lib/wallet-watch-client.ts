@@ -102,7 +102,7 @@ export interface WatchedWalletActivitySnapshot {
 
 export const LOCAL_WATCHED_WALLETS_KEY = "solshield_watched_wallets_v1";
 export const LOCAL_WATCHLIST_SYNC_KEY = "solshield_watchlist_sync_key_v1";
-export const MAX_LOCAL_WATCHED_WALLETS = 30;
+export const MAX_LOCAL_WATCHED_WALLETS = 50;
 export const WATCHLIST_CHANGED_EVENT = "solshield:watchlist-changed";
 
 const SOLANA_BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -217,6 +217,7 @@ export function syncWatchlistToServerBackground(items: TrackedWalletItem[]): voi
   if (!syncKey) return;
   void fetch("/api/wallet-tracker", {
     method: "POST",
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "save", syncKey, wallets: items }),
   }).catch(() => {});

@@ -60,6 +60,7 @@ export default function ShieldHubClient({
     try {
       const res = await fetch("/api/shield-tier", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ wallet: trimmed }),
       });
@@ -74,6 +75,30 @@ export default function ShieldHubClient({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function unlinkWallet() {
+    setLoading(true);
+    setError(null);
+    try {
+      await fetch("/api/shield-tier", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clear: true }),
+      });
+      setWallet("");
+      setResult(null);
+      try {
+        window.localStorage.removeItem("solshield:holder_wallet");
+      } catch {
+        // ignore
+      }
+    } catch {
+      setError("Failed to clear linked wallet.");
     } finally {
       setLoading(false);
     }
@@ -120,9 +145,14 @@ export default function ShieldHubClient({
 
         <section className="rounded-2xl border border-emerald-500/25 bg-[#0c1118] p-6 sm:p-8 space-y-5">
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300 uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" /> Non-Custodial Holder Utility
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300 uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" /> Non-Custodial Holder Utility
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-[11px] font-mono font-semibold text-sky-300 uppercase tracking-wider">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Live Backend Enforced
+              </span>
+            </div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
               $SHIELD Utility &amp; Tier Verifier
             </h1>
@@ -130,9 +160,10 @@ export default function ShieldHubClient({
               Core safety tools on SolShield stay free forever. Holding{" "}
               <code className="text-emerald-300">$SHIELD</code> in your own wallet
               (zero staking lockups, read-only RPC check) unlocks expanded Watchdog
-              wallet slots, EIP-7702 drift alerts, Forensic Dossier exports, and
-              higher <code className="text-emerald-300">@solshield/mcp</code> API
-              quotas.
+              &amp; wallet slots (up to 50), custom Lean 4 Mainnet replays, higher{" "}
+              <code className="text-emerald-300">@solshield/mcp</code> API rate limits
+              (up to 20×), and priority Telegram alerts via{" "}
+              <code className="text-emerald-300">/linkwallet</code>.
             </p>
           </div>
 
@@ -277,26 +308,45 @@ export default function ShieldHubClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-1 text-xs">
-                <Link
-                  href="/wallets"
-                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href="/wallets"
+                    className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
+                  >
+                    Open Wallet Tracker ↗
+                  </Link>
+                  <Link
+                    href="/watchdog"
+                    className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
+                  >
+                    Open Proof-of-Ship Watchdog ↗
+                  </Link>
+                  <Link
+                    href="/proofs#shadow-simulator"
+                    className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
+                  >
+                    Lean 4 Shadow VM ↗
+                  </Link>
+                  <Link
+                    href="/wallet-incident"
+                    className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
+                  >
+                    EIP-7702 &amp; Relay Autopsy ↗
+                  </Link>
+                </div>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void unlinkWallet()}
+                  className="px-3 py-2 rounded-lg border border-white/15 bg-black/35 hover:bg-white/10 text-slate-300 font-mono text-[11px] cursor-pointer disabled:opacity-50"
                 >
-                  Open Wallet Tracker ↗
-                </Link>
-                <Link
-                  href="/watchdog"
-                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
-                >
-                  Open Proof-of-Ship Watchdog ↗
-                </Link>
-                <Link
-                  href="/wallet-incident"
-                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
-                >
-                  EIP-7702 &amp; Relay Autopsy ↗
-                </Link>
+                  Unlink Wallet
+                </button>
               </div>
+              <p className="text-[11px] font-mono text-emerald-300/90">
+                ✓ Session cookie synced — your {result.tier.label} ({result.tier.id}) quotas are now automatically applied on /watchdog, /wallets, /proofs, and APIs. On Telegram, run <code>/linkwallet {result.walletAddress ?? "<solana_wallet>"}</code>.
+              </p>
             </div>
           )}
         </section>

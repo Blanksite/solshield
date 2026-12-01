@@ -2,7 +2,7 @@ import type { WatchedProjectRecord } from "./project-watchdog";
 import { getUpstashConfig, runUpstashCommand } from "./upstash-rest";
 import { isWatchdogSyncKey } from "./watch-sync-key";
 
-export const MAX_PROJECTS_PER_SYNC = 15;
+export const MAX_PROJECTS_PER_SYNC = 50;
 const TTL_SEC = 30 * 24 * 60 * 60;
 const MAX_LOCAL_LISTS = 128;
 const localLists = new Map<string, { projects: WatchedProjectRecord[]; expires: number }>();

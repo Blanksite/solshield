@@ -7,6 +7,10 @@ import { inspectEip7702AcrossChains } from "../src/lib/eip7702-inspector";
 import { findLeansolPresetById } from "../src/lib/leansol-presets";
 import { executeLeansolShadowSimulation } from "../src/lib/leansol-simulator";
 import {
+  resolveCachedShieldTier,
+  verifyShieldHolderTier,
+} from "../src/lib/shield-tier";
+import {
   formatTxAutopsyTelegramHtml,
   runUniversalTxAutopsy,
 } from "../src/lib/tx-autopsy";
@@ -58,7 +62,9 @@ import {
   type TgUpdate,
 } from "./tg-client";
 import {
+  clearTgChatHolderWallet,
   evaluateTgScanGuard,
+  getTgChatHolderWallet,
   getTgScansTodayCount,
   listTgWatchedProjects,
   listTgWatchedWallets,
@@ -68,6 +74,7 @@ import {
   removeTgWatchedProject,
   removeTgWatchedWallet,
   saveTgBotState,
+  setTgChatHolderWallet,
   upsertTgWatchedProject,
   upsertTgWatchedWallet,
   type TgBotPersistedState,
@@ -559,6 +566,9 @@ async function runDaemonLoop(): Promise<void> {
         if (action.kind === "ignore") continue;
 
         if (action.kind === "command") {
+          const chatTier = await resolveCachedShieldTier(
+            getTgChatHolderWallet(state, msg.chat.id)
+          );
           const replyText =
             action.command === "status"
               ? [
@@ -566,15 +576,41 @@ async function runDaemonLoop(): Promise<void> {
                   `• Status: <b>Online</b>`,
                   `• Venice AI: <b>${process.env.VENICE_API_KEY?.trim() ? "Zero-Retention Live" : "Deterministic Mode"}</b>`,
                   `• Scans Today: <b>${getTgScansTodayCount(state)}</b>${maxScansPerDay > 0 ? ` / ${maxScansPerDay}` : ""}`,
-                  `• Watched Wallets: <b>${listTgWatchedWallets(state, msg.chat.id).length}</b> (in this chat)`,
+                  `• $SHIELD Tier: <b>${escapeTgHtml(chatTier.tier.label)} (${chatTier.tier.id})</b>${chatTier.walletAddress ? ` · ${chatTier.balanceUi.toLocaleString("en-US")} $SHIELD` : ""}`,
+                  `• Watched Wallets: <b>${listTgWatchedWallets(state, msg.chat.id).length}/${chatTier.tier.maxWatchedWallets}</b> · Watchdog: <b>${listTgWatchedProjects(state, msg.chat.id).length}/${chatTier.tier.maxWatchedProjects}</b>`,
                   `• Web Auditor: ${escapeTgHtml(appPublicUrl)}/buildcheck`,
                 ].join("\n")
+              : action.command === "tier"
+                ? (() => {
+                    const wCount = listTgWatchedWallets(state, msg.chat.id).length;
+                    const pCount = listTgWatchedProjects(state, msg.chat.id).length;
+                    const linked = chatTier.walletAddress;
+                    const shortLinked = linked
+                      ? `${linked.slice(0, 6)}...${linked.slice(-6)}`
+                      : null;
+                    const nextLine = chatTier.nextTier
+                      ? `• Next Tier: <b>${escapeTgHtml(chatTier.nextTier.label)}</b> (${chatTier.nextTier.minTokens.toLocaleString("en-US")}+ $SHIELD → ${chatTier.nextTier.maxWatchedWallets} wallets / ${chatTier.nextTier.maxWatchedProjects} projects)`
+                      : `• Top tier unlocked! Maximum Watchdog &amp; wallet slots active.`;
+                    return [
+                      `🛡 <b>$SHIELD Holder Tier — ${escapeTgHtml(chatTier.tier.label)} (${chatTier.tier.id})</b>`,
+                      linked
+                        ? `• Linked Wallet: <code>${escapeTgHtml(shortLinked!)}</code> (read-only)`
+                        : `• Linked Wallet: <i>None — link via <code>/linkwallet &lt;solana_wallet&gt;</code></i>`,
+                      `• Verified Balance: <b>${chatTier.balanceUi.toLocaleString("en-US")} $SHIELD</b>`,
+                      `• Watched Wallets: <b>${wCount}/${chatTier.tier.maxWatchedWallets}</b>`,
+                      `• Proof-of-Ship Watchdog: <b>${pCount}/${chatTier.tier.maxWatchedProjects}</b>`,
+                      `• Priority Alert Queue: <b>${chatTier.tier.priorityTgAlerts ? "Active" : "Standard"}</b>`,
+                      nextLine,
+                      "",
+                      `Zero custody · zero lockup · Verify on Web: ${escapeTgHtml(appPublicUrl)}/shield`,
+                    ].join("\n");
+                  })()
               : action.command === "watchlist"
                 ? (() => {
                     const list = listTgWatchedWallets(state, msg.chat.id);
                     if (list.length === 0) {
                       return [
-                        "👁 <b>No wallets watched in this chat yet.</b>",
+                        `👁 <b>No wallets watched in this chat yet</b> (${chatTier.tier.id}: 0/${chatTier.tier.maxWatchedWallets} slots).`,
                         "",
                         "Usage: <code>/watch &lt;wallet_address&gt; [chain] [label]</code>",
                         "Chains: <code>solana</code>, <code>robinhood</code>, <code>ethereum</code>, <code>base</code>, <code>arbitrum</code>",
@@ -586,10 +622,10 @@ async function runDaemonLoop(): Promise<void> {
                       return `${idx + 1}. <b>${escapeTgHtml(getChainDisplayName(w.chain))}</b> · <a href="${escapeTgHtml(url)}"><code>${escapeTgHtml(shortAddr)}</code></a>${w.label ? ` — ${escapeTgHtml(w.label)}` : ""}${w.lastNativeBalance ? ` (${escapeTgHtml(w.lastNativeBalance)})` : ""}`;
                     });
                     return [
-                      `👁 <b>Watched Wallets (${list.length}/12)</b>`,
+                      `👁 <b>Watched Wallets (${list.length}/${chatTier.tier.maxWatchedWallets} · ${chatTier.tier.id})</b>`,
                       ...lines,
                       "",
-                      `Remove with <code>/unwatch &lt;address&gt;</code> · Manage on Web: ${escapeTgHtml(appPublicUrl)}/wallets`,
+                      `Remove with <code>/unwatch &lt;address&gt;</code> · Upgrade slots: <code>/linkwallet &lt;solana_wallet&gt;</code> · Web: ${escapeTgHtml(appPublicUrl)}/wallets`,
                     ].join("\n");
                   })()
                 : action.command === "watchprojects"
@@ -597,7 +633,7 @@ async function runDaemonLoop(): Promise<void> {
                       const list = listTgWatchedProjects(state, msg.chat.id);
                       if (list.length === 0) {
                         return [
-                          "🛡 <b>No projects monitored by Proof-of-Ship Watchdog yet.</b>",
+                          `🛡 <b>No projects monitored by Proof-of-Ship Watchdog yet</b> (${chatTier.tier.id}: 0/${chatTier.tier.maxWatchedProjects} slots).`,
                           "",
                           "Usage: <code>/watchproject &lt;CA|owner/repo|https://url&gt; [chain] [label]</code>",
                           `Web Dashboard: ${escapeTgHtml(appPublicUrl)}/watchdog`,
@@ -608,10 +644,10 @@ async function runDaemonLoop(): Promise<void> {
                           `${idx + 1}. <b>[${escapeTgHtml(p.status)}]</b> ${escapeTgHtml(p.label)} (${escapeTgHtml(p.chain)})`
                       );
                       return [
-                        `🛡 <b>Proof-of-Ship Watchdog (${list.length}/8)</b>`,
+                        `🛡 <b>Proof-of-Ship Watchdog (${list.length}/${chatTier.tier.maxWatchedProjects} · ${chatTier.tier.id})</b>`,
                         ...lines,
                         "",
-                        `Remove with <code>/unwatchproject &lt;target&gt;</code> · Dashboard: ${escapeTgHtml(appPublicUrl)}/watchdog`,
+                        `Remove with <code>/unwatchproject &lt;target&gt;</code> · Upgrade slots: <code>/linkwallet &lt;solana_wallet&gt;</code> · Web: ${escapeTgHtml(appPublicUrl)}/watchdog`,
                       ].join("\n");
                     })()
                 : formatTelegramHelpText(config.botUsername);
@@ -621,6 +657,73 @@ async function runDaemonLoop(): Promise<void> {
             parseMode: "HTML",
             disableWebPagePreview: true,
             text: replyText,
+          }).catch(() => {});
+          continue;
+        }
+
+        if (action.kind === "link_wallet") {
+          if (!action.address) {
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              disableWebPagePreview: true,
+              text: [
+                "🔗 <b>Link $SHIELD Holder Wallet (Read-Only)</b>",
+                "Usage: <code>/linkwallet &lt;solana_public_wallet&gt;</code>",
+                "",
+                "Zero signing, zero custody — checks your live on-chain $SHIELD balance to unlock up to <b>50</b> watched wallets, <b>50</b> Watchdog projects, and priority alerts.",
+                `Tiers: ${escapeTgHtml(appPublicUrl)}/shield`,
+              ].join("\n"),
+            }).catch(() => {});
+            continue;
+          }
+          await sendTgChatAction(config, msg.chat.id, "typing").catch(() => {});
+          try {
+            const verified = await verifyShieldHolderTier(action.address);
+            if (verified.walletAddress) {
+              setTgChatHolderWallet(state, msg.chat.id, verified.walletAddress);
+              saveTgBotState(stateFile, state);
+            }
+            const nextHint = verified.nextTier
+              ? `Need <b>${verified.tokensToNextTier.toLocaleString("en-US")}</b> more $SHIELD for <b>${escapeTgHtml(verified.nextTier.label)}</b> (${verified.nextTier.maxWatchedWallets} slots).`
+              : "Maximum tier unlocked!";
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              disableWebPagePreview: true,
+              text: [
+                `✅ <b>$SHIELD Wallet Linked (Read-Only)</b>`,
+                `• Wallet: <code>${escapeTgHtml(verified.walletAddress || action.address)}</code>`,
+                `• Live Balance: <b>${verified.balanceUi.toLocaleString("en-US")} $SHIELD</b>`,
+                `• Active Tier: <b>${escapeTgHtml(verified.tier.label)} (${verified.tier.id})</b>`,
+                `• Unlocked Slots: <b>${verified.tier.maxWatchedWallets} wallets</b> · <b>${verified.tier.maxWatchedProjects} Watchdog projects</b>`,
+                `• Priority Alerts: <b>${verified.tier.priorityTgAlerts ? "Active" : "Standard"}</b>`,
+                nextHint,
+              ].join("\n"),
+            }).catch(() => {});
+          } catch (err) {
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              text: `⚠️ ${escapeTgHtml(err instanceof Error ? err.message : "Could not verify Solana wallet address.")}`,
+            }).catch(() => {});
+          }
+          continue;
+        }
+
+        if (action.kind === "unlink_wallet") {
+          const cleared = clearTgChatHolderWallet(state, msg.chat.id);
+          saveTgBotState(stateFile, state);
+          await sendTgTextMessage(config, {
+            chatId: msg.chat.id,
+            replyToMessageId: msg.message_id,
+            parseMode: "HTML",
+            text: cleared
+              ? "✅ Unlinked $SHIELD holder wallet. This chat is now on <b>Public Shield (FREE: 2 wallets / 2 projects)</b>."
+              : "ℹ️ No $SHIELD holder wallet was linked in this chat.",
           }).catch(() => {});
           continue;
         }
@@ -637,26 +740,63 @@ async function runDaemonLoop(): Promise<void> {
             }).catch(() => {});
             continue;
           }
+          const chatTier = await resolveCachedShieldTier(
+            getTgChatHolderWallet(state, msg.chat.id)
+          );
+          const maxWallets = chatTier.tier.maxWatchedWallets;
+          const existingWallets = listTgWatchedWallets(state, msg.chat.id);
+          const normCheckAddr =
+            norm.chain === "solana" ? norm.address : norm.address.toLowerCase();
+          const alreadyWatched = existingWallets.some(
+            (w) =>
+              w.chain === norm.chain &&
+              (w.chain === "solana"
+                ? w.address === normCheckAddr
+                : w.address.toLowerCase() === normCheckAddr)
+          );
+          if (!alreadyWatched && existingWallets.length >= maxWallets) {
+            const nextNote = chatTier.nextTier
+              ? `Hold <b>${chatTier.nextTier.minTokens.toLocaleString("en-US")}+ $SHIELD</b> (${escapeTgHtml(chatTier.nextTier.label)}) and run <code>/linkwallet &lt;solana_wallet&gt;</code> to unlock <b>${chatTier.nextTier.maxWatchedWallets}</b> wallet slots.`
+              : `Remove one with <code>/unwatch &lt;address&gt;</code>.`;
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              disableWebPagePreview: true,
+              text: [
+                `⚠️ <b>Watchlist limit reached (${existingWallets.length}/${maxWallets} · ${escapeTgHtml(chatTier.tier.label)})</b>`,
+                nextNote,
+                `Check tiers: ${escapeTgHtml(appPublicUrl)}/shield · Or free a slot with <code>/unwatch &lt;address&gt;</code>.`,
+              ].join("\n"),
+            }).catch(() => {});
+            continue;
+          }
           const initialSnap = await fetchWatchedWalletActivity({
             address: norm.address,
             chain: norm.chain,
           }).catch(() => null);
-          const up = upsertTgWatchedWallet(state, msg.chat.id, {
-            address: norm.address,
-            chain: norm.chain,
-            label: action.label,
-            addedAt: new Date().toISOString(),
-            lastCheckedAt: initialSnap?.checkedAt || null,
-            lastSeenTxHash: initialSnap?.latestTxHash || null,
-            lastSummary: initialSnap?.latestSummary || null,
-            lastNativeBalance: initialSnap?.nativeBalance || null,
-          });
+          const up = upsertTgWatchedWallet(
+            state,
+            msg.chat.id,
+            {
+              address: norm.address,
+              chain: norm.chain,
+              label: action.label,
+              addedAt: new Date().toISOString(),
+              lastCheckedAt: initialSnap?.checkedAt || null,
+              lastSeenTxHash: initialSnap?.latestTxHash || null,
+              lastSummary: initialSnap?.latestSummary || null,
+              lastNativeBalance: initialSnap?.nativeBalance || null,
+            },
+            maxWallets
+          );
           saveTgBotState(stateFile, state);
           if (up.reachedLimit) {
             await sendTgTextMessage(config, {
               chatId: msg.chat.id,
               replyToMessageId: msg.message_id,
-              text: "⚠️ Chat watchlist limit reached (max 12 wallets). Remove one with /unwatch <address>.",
+              parseMode: "HTML",
+              text: `⚠️ Chat watchlist limit reached (${up.count}/${maxWallets} · ${chatTier.tier.id}). Link a $SHIELD wallet with <code>/linkwallet &lt;solana_wallet&gt;</code> or remove one with <code>/unwatch &lt;address&gt;</code>.`,
             }).catch(() => {});
             continue;
           }
@@ -667,7 +807,7 @@ async function runDaemonLoop(): Promise<void> {
             parseMode: "HTML",
             disableWebPagePreview: true,
             text: [
-              `👁 <b>${up.added ? "Added to Watchlist" : "Updated Watchlist"}</b> (${escapeTgHtml(getChainDisplayName(norm.chain))})`,
+              `👁 <b>${up.added ? "Added to Watchlist" : "Updated Watchlist"}</b> (${escapeTgHtml(getChainDisplayName(norm.chain))} · ${up.count}/${maxWallets} ${chatTier.tier.id})`,
               `Wallet: <a href="${escapeTgHtml(explorer)}"><code>${escapeTgHtml(norm.address)}</code></a>`,
               action.label ? `Label: <b>${escapeTgHtml(action.label)}</b>` : null,
               initialSnap?.nativeBalance ? `Balance: <b>${escapeTgHtml(initialSnap.nativeBalance)}</b>` : null,
@@ -721,6 +861,35 @@ async function runDaemonLoop(): Promise<void> {
 
           const contractAddress = normAddr?.valid ? normAddr.address : null;
           const chain = normAddr?.valid ? normAddr.chain : action.chain || "robinhood";
+          const projId = makeWatchedProjectId({
+            contractAddress,
+            chain,
+            websiteUrl,
+            githubRepo,
+          });
+          const chatTier = await resolveCachedShieldTier(
+            getTgChatHolderWallet(state, msg.chat.id)
+          );
+          const maxProjects = chatTier.tier.maxWatchedProjects;
+          const existingProjects = listTgWatchedProjects(state, msg.chat.id);
+          const alreadyMonitored = existingProjects.some((p) => p.id === projId);
+          if (!alreadyMonitored && existingProjects.length >= maxProjects) {
+            const nextNote = chatTier.nextTier
+              ? `Hold <b>${chatTier.nextTier.minTokens.toLocaleString("en-US")}+ $SHIELD</b> (${escapeTgHtml(chatTier.nextTier.label)}) and run <code>/linkwallet &lt;solana_wallet&gt;</code> to unlock <b>${chatTier.nextTier.maxWatchedProjects}</b> Watchdog slots.`
+              : `Remove one with <code>/unwatchproject &lt;target&gt;</code>.`;
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              disableWebPagePreview: true,
+              text: [
+                `⚠️ <b>Watchdog limit reached (${existingProjects.length}/${maxProjects} · ${escapeTgHtml(chatTier.tier.label)})</b>`,
+                nextNote,
+                `Check tiers: ${escapeTgHtml(appPublicUrl)}/shield · Or free a slot with <code>/unwatchproject &lt;target&gt;</code>.`,
+              ].join("\n"),
+            }).catch(() => {});
+            continue;
+          }
           const baseline = await probeProjectWatchdogSnapshot({
             contractAddress,
             chain,
@@ -728,7 +897,7 @@ async function runDaemonLoop(): Promise<void> {
             githubRepo,
           });
           const record: WatchedProjectRecord = {
-            id: makeWatchedProjectId({ contractAddress, chain, websiteUrl, githubRepo }),
+            id: projId,
             label:
               action.label ||
               githubRepo ||
@@ -746,13 +915,14 @@ async function runDaemonLoop(): Promise<void> {
             latest: baseline,
             mutations: [],
           };
-          const up = upsertTgWatchedProject(state, msg.chat.id, record);
+          const up = upsertTgWatchedProject(state, msg.chat.id, record, maxProjects);
           saveTgBotState(stateFile, state);
           if (up.reachedLimit) {
             await sendTgTextMessage(config, {
               chatId: msg.chat.id,
               replyToMessageId: msg.message_id,
-              text: "⚠️ Watchdog limit reached (max 8 projects per chat). Remove one with /unwatchproject <target>.",
+              parseMode: "HTML",
+              text: `⚠️ Watchdog limit reached (${up.count}/${maxProjects} · ${chatTier.tier.id}). Link a $SHIELD wallet with <code>/linkwallet &lt;solana_wallet&gt;</code> or remove one with <code>/unwatchproject &lt;target&gt;</code>.`,
             }).catch(() => {});
             continue;
           }
@@ -762,7 +932,7 @@ async function runDaemonLoop(): Promise<void> {
             parseMode: "HTML",
             disableWebPagePreview: true,
             text: [
-              `🛡 <b>Proof-of-Ship Watchdog Active</b> — <b>${escapeTgHtml(record.label)}</b>`,
+              `🛡 <b>Proof-of-Ship Watchdog Active</b> — <b>${escapeTgHtml(record.label)}</b> (${up.count}/${maxProjects} ${chatTier.tier.id})`,
               `Status: <b>${escapeTgHtml(record.status)}</b> (${escapeTgHtml(chain)})`,
               contractAddress ? `Contract: <code>${escapeTgHtml(contractAddress)}</code>` : null,
               githubRepo ? `GitHub: <code>${escapeTgHtml(githubRepo)}</code>` : null,
@@ -1040,6 +1210,7 @@ async function runDaemonLoop(): Promise<void> {
         });
       }
       // Periodic background poll for watched wallets across Telegram chats
+      // Prioritize chats with linked $SHIELD holder wallets first.
       const nowWatchMs = Date.now();
       if (
         !stopping &&
@@ -1047,12 +1218,16 @@ async function runDaemonLoop(): Promise<void> {
         nowWatchMs - lastWalletWatchPollMs >= WALLET_WATCH_INTERVAL_MS
       ) {
         lastWalletWatchPollMs = nowWatchMs;
-        const chatEntries = Object.entries(state.watchedWalletsByChat);
+        const chatEntries = Object.entries(state.watchedWalletsByChat).sort(
+          ([chatA], [chatB]) =>
+            (getTgChatHolderWallet(state, chatB) ? 1 : 0) -
+            (getTgChatHolderWallet(state, chatA) ? 1 : 0)
+        );
         let checkedInRound = 0;
         for (const [chatIdKey, walletList] of chatEntries) {
-          if (stopping || checkedInRound >= 8) break;
+          if (stopping || checkedInRound >= 16) break;
           for (const w of walletList) {
-            if (stopping || checkedInRound >= 8) break;
+            if (stopping || checkedInRound >= 16) break;
             checkedInRound += 1;
             const snap = await fetchWatchedWalletActivity({
               address: w.address,
@@ -1092,6 +1267,7 @@ async function runDaemonLoop(): Promise<void> {
       }
 
       // Periodic 3-layer Proof-of-Ship Watchdog poll for monitored projects
+      // Prioritize chats with linked $SHIELD holder wallets first.
       if (
         !stopping &&
         state.watchedProjectsByChat &&
@@ -1099,12 +1275,15 @@ async function runDaemonLoop(): Promise<void> {
       ) {
         lastProjectWatchPollMs = nowWatchMs;
         let checkedProjects = 0;
-        for (const [chatIdKey, projList] of Object.entries(
-          state.watchedProjectsByChat
-        )) {
-          if (stopping || checkedProjects >= 6) break;
+        const projectChatEntries = Object.entries(state.watchedProjectsByChat).sort(
+          ([chatA], [chatB]) =>
+            (getTgChatHolderWallet(state, chatB) ? 1 : 0) -
+            (getTgChatHolderWallet(state, chatA) ? 1 : 0)
+        );
+        for (const [chatIdKey, projList] of projectChatEntries) {
+          if (stopping || checkedProjects >= 12) break;
           for (const proj of projList) {
-            if (stopping || checkedProjects >= 6) break;
+            if (stopping || checkedProjects >= 12) break;
             checkedProjects += 1;
             const freshSnap = await probeProjectWatchdogSnapshot({
               contractAddress: proj.contractAddress,

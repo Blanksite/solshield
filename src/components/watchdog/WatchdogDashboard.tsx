@@ -41,12 +41,24 @@ export function getOrCreateWatchdogSyncKey(): string {
   }
 }
 
+interface WatchdogTierInfo {
+  id: string;
+  label: string;
+  balanceUi: number;
+  walletLinked: boolean;
+  maxWatchedProjects: number;
+  used: number;
+  upgradeUrl: string;
+}
+
 export default function WatchdogDashboard() {
   const [syncKey, setSyncKey] = useState("");
   const [projects, setProjects] = useState<WatchedProjectRecord[]>([]);
+  const [tierInfo, setTierInfo] = useState<WatchdogTierInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [probingId, setProbingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tierLimitReached, setTierLimitReached] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [label, setLabel] = useState("");
@@ -83,6 +95,9 @@ export default function WatchdogDashboard() {
         if (Array.isArray(data?.projects)) {
           setProjects(data.projects as WatchedProjectRecord[]);
         }
+        if (data?.tierInfo) {
+          setTierInfo(data.tierInfo as WatchdogTierInfo);
+        }
       })
       .catch(() => setError("Watchdog could not load your watchlist."));
   }, []);
@@ -92,6 +107,7 @@ export default function WatchdogDashboard() {
     if (!syncKey) return;
     setLoading(true);
     setError(null);
+    setTierLimitReached(false);
     try {
       const res = await fetch("/api/watchdog", {
         method: "POST",
@@ -108,7 +124,15 @@ export default function WatchdogDashboard() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to add project");
+      if (data?.tierInfo) {
+        setTierInfo(data.tierInfo as WatchdogTierInfo);
+      }
+      if (!res.ok) {
+        if (data?.code === "SHIELD_TIER_LIMIT") {
+          setTierLimitReached(true);
+        }
+        throw new Error(data?.error || "Failed to add project");
+      }
       if (Array.isArray(data.projects)) {
         setProjects(data.projects as WatchedProjectRecord[]);
       }
@@ -163,6 +187,10 @@ export default function WatchdogDashboard() {
       if (Array.isArray(data.projects)) {
         setProjects(data.projects as WatchedProjectRecord[]);
       }
+      if (data?.tierInfo) {
+        setTierInfo(data.tierInfo as WatchdogTierInfo);
+      }
+      setTierLimitReached(false);
     }
   }
 
@@ -253,9 +281,20 @@ export default function WatchdogDashboard() {
         {/* Summary Strip */}
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0B0F19]">
-            <div className="text-xs text-slate-400">Monitored Projects</div>
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+              <span>Monitored Projects</span>
+              <Link
+                href="/shield"
+                className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+              >
+                {tierInfo?.id ?? "FREE"}
+              </Link>
+            </div>
             <div className="text-2xl font-mono font-bold text-white mt-1">
               {projects.length}
+              <span className="text-sm font-normal text-slate-500">
+                /{tierInfo?.maxWatchedProjects ?? 2}
+              </span>
             </div>
           </div>
           <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0B0F19]">
@@ -363,8 +402,16 @@ export default function WatchdogDashboard() {
           </form>
 
           {error && (
-            <div className="p-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-xs text-rose-300">
-              {error}
+            <div className="p-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
+              <span>{error}</span>
+              {tierLimitReached && (
+                <Link
+                  href="/shield"
+                  className="px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-mono font-semibold hover:bg-emerald-500/30 transition-colors shrink-0"
+                >
+                  Verify $SHIELD Tier →
+                </Link>
+              )}
             </div>
           )}
         </section>
