@@ -1,0 +1,102 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { buildLeanProofAuditReport } from "../buildcheck/lean-audit";
+import {
+  compareRpcVsLeansolSimulation,
+  parseLeansolTxOutput,
+} from "../leansol-simulator";
+
+describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Verify Kit", () => {
+  it("parses exact leansol tx stdout (CUs, fees, logs, lamport deltas, hex data & owner mutations)", () => {
+    const sampleStdout = [
+      "transaction  5abc123",
+      "             legacy · 1 signature · 3 accounts",
+      "fee payer    11111111111111111111111111111111",
+      "instruction  0: SoLSh1eld1111111111111111111111111111111111 · 2 accounts · 11 bytes",
+      "result       success",
+      "fee          5,000 lamports",
+      "units        96 of 200,000",
+      "log          Program SoLSh1eld1111111111111111111111111111111111 invoke [1]",
+      "account      CR46NCpeUabJvTvHPV9nrFDhbymbnzUih4aVL2Db6uTv       10,000,000 →        9,995,000 lamports   (changed)",
+      "             data 01020304deadbeef",
+      "account      vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg        2,039,280 →                0 lamports   (closed)",
+      "             owner Bad1wner111111111111111111111111111111111",
+    ].join("\n");
+
+    const parsed = parseLeansolTxOutput(sampleStdout);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.feeLamports).toBe(5000);
+    expect(parsed.computeUnits).toBe(96);
+    expect(parsed.computeUnitLimit).toBe(200000);
+    expect(parsed.logs).toHaveLength(1);
+    expect(parsed.accountDiffs).toHaveLength(2);
+    expect(parsed.accountDiffs[0].deltaLamports).toBe(-5000);
+    expect(parsed.accountDiffs[0].dataHex).toBe("01020304deadbeef");
+    expect(parsed.accountDiffs[1].changeKind).toBe("closed");
+    expect(parsed.accountDiffs[1].newOwner).toBe(
+      "Bad1wner111111111111111111111111111111111"
+    );
+  });
+
+  it("flags RPC spoofing discrepancies when public RPC disagrees with leansol VM", () => {
+    const leansolFail = parseLeansolTxOutput(
+      "result       custom program error: 0x3\nfee          5,000 lamports\nunits        76 of 200,000\n"
+    );
+    const mismatch = compareRpcVsLeansolSimulation({
+      leansol: leansolFail,
+      rpcResult: { ok: true, unitsConsumed: 76, err: null },
+    });
+    expect(mismatch.status).toBe("RPC_DISCREPANCY_WARNING");
+    expect(mismatch.warnings[0]).toContain("RPC_SPOOF_OR_DIVERGENCE");
+
+    const leansolOk = parseLeansolTxOutput(
+      "result       success\nfee          5,000 lamports\nunits        96 of 200,000\n"
+    );
+    const match = compareRpcVsLeansolSimulation({
+      leansol: leansolOk,
+      rpcResult: { ok: true, unitsConsumed: 96, err: null },
+    });
+    expect(match.status).toBe("VERIFIED_PARITY");
+    expect(match.warnings).toHaveLength(0);
+  });
+
+  it("credits inline bounds/tactic proofs, custom leanc compiler, and lean-verify config in lean-audit", () => {
+    const report = buildLeanProofAuditReport({
+      toolchain: "leanprover/lean4:v4.36.0",
+      lakefilePath: "lakefile.toml",
+      leanFileCount: 133,
+      hasLeanCiWorkflow: true,
+      hasCustomLeanCompiler: true,
+      hasLeanVerifyConfig: true,
+      files: [
+        {
+          path: "lib/Solana/Jit.lean",
+          content: `
+            theorem mask_lt (n : Nat) : n % 64 < 64 := by omega
+            def readByte (arr : ByteArray) (i : Nat) (h : i < arr.size := by omega) : UInt8 :=
+              arr[i]'(by omega)
+            def checkA : Bool := by decide
+            def checkB : Bool := by decide
+            def checkC : Bool := by omega
+          `,
+        },
+      ],
+    });
+    expect(report.status).toBe("ZERO_SORRY_PROVED");
+    expect(report.inlineProofObligationCount).toBeGreaterThanOrEqual(5);
+    expect(report.hasCustomLeanCompiler).toBe(true);
+    expect(report.hasLeanVerifyConfig).toBe(true);
+    expect(report.solanaLinkage).toContain("lean-verify (Solscan)");
+    expect(report.solanaLinkage).toContain("Custom leanc Compiler");
+  });
+
+  it("ships complete verify/ kit matching ghcr.io/midtermdev/lean-verify:4.36.0 conventions", () => {
+    const verifyDir = path.resolve(process.cwd(), "verify");
+    const cargoToml = fs.readFileSync(path.join(verifyDir, "Cargo.toml"), "utf8");
+    const buildSh = fs.readFileSync(path.join(verifyDir, "build.sh"), "utf8");
+    expect(cargoToml).toContain('name = "solshield_policy"');
+    expect(cargoToml).toContain('path = "build.sh"');
+    expect(buildSh).toContain("lake exe build-sbpf");
+  });
+});

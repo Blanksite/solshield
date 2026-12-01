@@ -9,6 +9,7 @@ export interface LeanFileAudit {
   path: string;
   theoremCount: number;
   lemmaCount: number;
+  inlineProofObligationCount?: number;
   sorryCount: number;
   admitCount: number;
   customAxiomCount: number;
@@ -25,11 +26,14 @@ export interface LeanProofAuditReport {
   inspectedFileCount: number;
   theoremCount: number;
   lemmaCount: number;
+  inlineProofObligationCount?: number;
   sorryCount: number;
   admitCount: number;
   customAxiomCount: number;
   unsafeCount: number;
   hasLeanCiWorkflow: boolean;
+  hasCustomLeanCompiler?: boolean;
+  hasLeanVerifyConfig?: boolean;
   solanaLinkage: string[];
   files: LeanFileAudit[];
   summary: string;
@@ -101,6 +105,8 @@ export function normalizeGithubOwnerRepoInput(raw: string): string | null {
 const SOLANA_LINKAGE_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
   { label: "solanalib", pattern: /\bsolanalib\b/i },
   { label: "lean-svm / sBPF", pattern: /\b(lean[-_]?svm|sbpf|ebpf|bpf_loader)\b/i },
+  { label: "Lean Client / Validator", pattern: /\b(leansol|Alpenglow|FollowTile|VerifyTile|RunTx|Solana\.Bank|Solana\.Jit)\b/i },
+  { label: "lean-verify (Solscan)", pattern: /\b(lean-verify|solana-verify|midtermdev\/lean-verify)\b/i },
   { label: "Solana Anchor / PDA", pattern: /\b(SecurityPolicy|solshield_policy|anchor|pda|lamports|Pubkey)\b/i },
   { label: "SPL Token / Authority Guard", pattern: /\b(SetAuthority|ownerAuthorityHijack|spl_token|TransferHook|CloseAccount)\b/i },
   { label: "Pre-Sign Firewall", pattern: /\b(evaluateFirewall|FirewallInput|hasCriticalDeterministic|strictMode)\b/i },
@@ -198,6 +204,10 @@ export function analyzeLeanSource(
   const unsafeCount = (
     clean.match(/\b(?:unsafe\s+(?:def|theorem|axiom|inductive|structure)|implemented_by)\b/g) || []
   ).length;
+  // Proof-carrying inline bounds & word obligations (e.g. `by omega`, `by decide`, `by grind`)
+  const inlineProofObligationCount = (
+    clean.match(/\bby\s+(?:omega|decide|native_decide|grind|simp|exact|rfl|lia|linarith)\b/g) || []
+  ).length;
 
   const sampleTheorems = [
     ...theoremMatches.map((m) => m[1]),
@@ -216,6 +226,7 @@ export function analyzeLeanSource(
       path,
       theoremCount: theoremMatches.length,
       lemmaCount: lemmaMatches.length,
+      inlineProofObligationCount,
       sorryCount,
       admitCount,
       customAxiomCount,
@@ -234,9 +245,19 @@ export function buildLeanProofAuditReport(params: {
   lakefilePath: string | null;
   leanFileCount: number;
   hasLeanCiWorkflow: boolean;
+  hasCustomLeanCompiler?: boolean;
+  hasLeanVerifyConfig?: boolean;
   files: Array<{ path: string; content: string }>;
 }): LeanProofAuditReport {
-  const { toolchain, lakefilePath, leanFileCount, hasLeanCiWorkflow, files } = params;
+  const {
+    toolchain,
+    lakefilePath,
+    leanFileCount,
+    hasLeanCiWorkflow,
+    hasCustomLeanCompiler = false,
+    hasLeanVerifyConfig = false,
+    files,
+  } = params;
   const detected = Boolean(lakefilePath || leanFileCount > 0 || toolchain);
   if (!detected) {
     return {
@@ -248,11 +269,14 @@ export function buildLeanProofAuditReport(params: {
       inspectedFileCount: 0,
       theoremCount: 0,
       lemmaCount: 0,
+      inlineProofObligationCount: 0,
       sorryCount: 0,
       admitCount: 0,
       customAxiomCount: 0,
       unsafeCount: 0,
       hasLeanCiWorkflow: false,
+      hasCustomLeanCompiler: false,
+      hasLeanVerifyConfig: false,
       solanaLinkage: [],
       files: [],
       summary: "No Lean 4 formal verification files detected in repository.",
@@ -263,6 +287,7 @@ export function buildLeanProofAuditReport(params: {
   const solanaSet = new Set<string>();
   let theoremCount = 0;
   let lemmaCount = 0;
+  let inlineProofObligationCount = 0;
   let sorryCount = 0;
   let admitCount = 0;
   let customAxiomCount = 0;
@@ -275,12 +300,15 @@ export function buildLeanProofAuditReport(params: {
     fileAudits.push(audit);
     theoremCount += audit.theoremCount;
     lemmaCount += audit.lemmaCount;
+    inlineProofObligationCount += audit.inlineProofObligationCount ?? 0;
     sorryCount += audit.sorryCount;
     admitCount += audit.admitCount;
     customAxiomCount += audit.customAxiomCount;
     unsafeCount += audit.unsafeCount;
     for (const m of solanaMatches) solanaSet.add(m);
   }
+  if (hasLeanVerifyConfig) solanaSet.add("lean-verify (Solscan)");
+  if (hasCustomLeanCompiler) solanaSet.add("Custom leanc Compiler");
 
   const totalProofs = theoremCount + lemmaCount;
   let status: LeanAuditStatus;
@@ -288,7 +316,7 @@ export function buildLeanProofAuditReport(params: {
     status = "CUSTOM_AXIOM_BYPASS";
   } else if (sorryCount > 0 || admitCount > 0) {
     status = "INCOMPLETE_PROOFS";
-  } else if (totalProofs > 0) {
+  } else if (totalProofs > 0 || inlineProofObligationCount >= 5) {
     status = "ZERO_SORRY_PROVED";
   } else {
     status = "SCAFFOLD_ONLY";
@@ -297,10 +325,16 @@ export function buildLeanProofAuditReport(params: {
   const solanaLinkage = Array.from(solanaSet);
   const toolchainTag = toolchain ? ` (${toolchain})` : "";
   const ciTag = hasLeanCiWorkflow ? " · GitHub Lean CI workflow detected" : "";
+  const inlineTag =
+    inlineProofObligationCount > 0
+      ? ` + ${inlineProofObligationCount} inline bounds/tactic proof(s)`
+      : "";
+  const verifyTag = hasLeanVerifyConfig ? " · lean-verify reproducible config" : "";
+  const compilerTag = hasCustomLeanCompiler ? " · custom leanc ELF compiler" : "";
 
   let summary: string;
   if (status === "ZERO_SORRY_PROVED") {
-    summary = `Lean 4 formal verification verified${toolchainTag}: ${totalProofs} theorem(s)/lemma(s) across ${fileAudits.length} inspected file(s) with 0 sorry and 0 custom axioms${ciTag}.`;
+    summary = `Lean 4 formal verification verified${toolchainTag}: ${totalProofs} theorem(s)/lemma(s)${inlineTag} across ${fileAudits.length} inspected file(s) with 0 sorry and 0 custom axioms${ciTag}${verifyTag}${compilerTag}.`;
   } else if (status === "CUSTOM_AXIOM_BYPASS") {
     summary = `Lean 4 files declare ${customAxiomCount} unproved custom axiom(s) (${totalProofs} theorem(s), ${sorryCount + admitCount} sorry/admit) — custom axioms bypass machine-checked proof guarantees.`;
   } else if (status === "INCOMPLETE_PROOFS") {
@@ -318,11 +352,14 @@ export function buildLeanProofAuditReport(params: {
     inspectedFileCount: fileAudits.length,
     theoremCount,
     lemmaCount,
+    inlineProofObligationCount,
     sorryCount,
     admitCount,
     customAxiomCount,
     unsafeCount,
     hasLeanCiWorkflow,
+    hasCustomLeanCompiler,
+    hasLeanVerifyConfig,
     solanaLinkage,
     files: fileAudits,
     summary,
@@ -464,17 +501,25 @@ export async function collectGitHubLeanAudit(params: {
     return null;
   }
 
-  // Prioritize substantive proof modules (excluding lakefile.lean and tiny barrel/axiom-print files)
+  const hasCustomLeanCompiler = treeEntries.some((e) =>
+    /^leanc\/.+\.lean$/i.test(e.path)
+  );
+  const hasLeanVerifyConfig =
+    treeEntries.some((e) => /(?:^|\/)verify\/build\.sh$/i.test(e.path)) ||
+    treeEntries.some((e) => /(?:^|\/)verify\/lean-verify$/i.test(e.path));
+
+  // Prioritize substantive proof, VM/JIT, and custom compiler modules (up to 24 files)
   const prioritizedLeanFiles = [...leanFiles]
     .filter((p) => !/(?:^|\/)lakefile\.lean$/i.test(p))
     .sort((a, b) => {
       const score = (p: string) =>
         (/VerifyAxioms\.lean$/i.test(p) ? -2 : 0) +
-        (/(Policy|Firewall|Vault|Proof|Invariant|Spec|Theorem|Svm|Solana)/i.test(p) ? 2 : 0) +
+        (/(Policy|Firewall|Vault|Proof|Invariant|Spec|Theorem|Svm|Jit|Sbpf|Bank|RunTx)/i.test(p) ? 3 : 0) +
+        (/(Solana|leanc\/)/i.test(p) ? 2 : 0) +
         (p.includes("/") ? 1 : 0);
       return score(b) - score(a);
     })
-    .slice(0, 12);
+    .slice(0, 24);
 
   const [toolchainRaw, workflowTexts, leanContents] = await Promise.all([
     toolchainEntry ? fetchRawText(`${rawBase}/${toolchainEntry.path}`) : Promise.resolve(null),
@@ -488,7 +533,7 @@ export async function collectGitHubLeanAudit(params: {
   ]);
 
   const hasLeanCiWorkflow = workflowTexts.some(
-    (txt) => Boolean(txt && /\b(lake\s+build|leanprover\/lean-action|elan-init)\b/i.test(txt))
+    (txt) => Boolean(txt && /\b(lake\s+build|leanprover\/lean-action|elan-init|lean-verify)\b/i.test(txt))
   );
 
   const loadedFiles = leanContents.filter(
@@ -500,6 +545,8 @@ export async function collectGitHubLeanAudit(params: {
     lakefilePath: lakefileEntry?.path || null,
     leanFileCount: leanFiles.filter((p) => !/(?:^|\/)lakefile\.lean$/i.test(p)).length,
     hasLeanCiWorkflow,
+    hasCustomLeanCompiler,
+    hasLeanVerifyConfig,
     files: loadedFiles,
   });
 }

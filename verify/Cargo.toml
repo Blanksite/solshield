@@ -1,0 +1,13 @@
+# For solana-verify (via ghcr.io/midtermdev/lean-verify:4.36.0), which discovers a
+# program by its Cargo library name. There is no Rust here: inside the Lean Verify
+# image, `cargo build-sbf` executes verify/build.sh with the official Lean 4.36.0 toolchain.
+[package]
+name = "solshield_policy"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "build.sh"
+
+[workspace]
