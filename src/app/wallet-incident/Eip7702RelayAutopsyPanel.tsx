@@ -108,6 +108,7 @@ export default function Eip7702RelayAutopsyPanel({
         padding: 20,
         background: "rgba(10, 14, 20, 0.72)",
       }}
+      data-eip7702-panel="true"
       aria-label="EIP-7702 & Relay Cross-Chain Autopsy"
     >
       <div
@@ -122,6 +123,7 @@ export default function Eip7702RelayAutopsyPanel({
       >
         <div>
           <span
+            data-eip-eyebrow="true"
             style={{
               fontSize: 11,
               fontWeight: 700,
@@ -143,6 +145,7 @@ export default function Eip7702RelayAutopsyPanel({
         <div style={{ display: "flex", gap: 6 }}>
           <button
             type="button"
+            data-eip-tab={mode === "tx" ? "active" : "true"}
             onClick={() => {
               setMode("tx");
               setError(null);
@@ -166,6 +169,7 @@ export default function Eip7702RelayAutopsyPanel({
           </button>
           <button
             type="button"
+            data-eip-tab={mode === "eip7702" ? "active" : "true"}
             onClick={() => {
               setMode("eip7702");
               setError(null);
@@ -300,6 +304,7 @@ export default function Eip7702RelayAutopsyPanel({
 
       {autopsy && (
         <div
+          data-eip-card="true"
           style={{
             marginTop: 14,
             borderRadius: 12,
@@ -492,6 +497,7 @@ export default function Eip7702RelayAutopsyPanel({
 
       {eip7702Report && (
         <div
+          data-eip-card="true"
           style={{
             marginTop: 14,
             borderRadius: 12,
