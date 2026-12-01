@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { EVM_CHAINS } from "@/lib/evm-security";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import Eip7702RelayAutopsyPanel from "./Eip7702RelayAutopsyPanel";
 import IncidentForm from "./IncidentForm";
 import s from "./wallet-incident.module.css";
@@ -26,11 +27,14 @@ export default async function WalletIncidentPage({
   const initialNetwork = typeof rawNetwork === "string" ? rawNetwork.trim() : "";
 
   return (
-    <main className={s.page} lang="en">
+    <main className={`solshield-subpage ${s.page}`} lang="en">
       <div className={s.shell}>
         <header className={s.nav}>
           <Link href="/" className={s.brand}><img src="/logo.png" width="32" height="32" alt="" />SolShield</Link>
-          <Link href="/agents"><ArrowLeft size={16} aria-hidden="true" /> Security agents</Link>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+            <Link href="/agents"><ArrowLeft size={16} aria-hidden="true" /> Security agents</Link>
+            <ThemeToggleButton />
+          </div>
         </header>
         <div className={s.hero}>
           <div>

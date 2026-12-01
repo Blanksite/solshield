@@ -148,3 +148,11 @@
   .brands { gap: 8px; }
   .helius img { width: 61px; }
 }
+
+:global(html:not(.dark)) .page { background: #faf9f6; color: #141413; color-scheme: light; }
+:global(html:not(.dark)) .divider { background: rgba(10,10,12,0.2); }
+:global(html:not(.dark)) .helius img { filter: brightness(0.18); }
+:global(html:not(.dark)) .wallet { --panel-bg: linear-gradient(140deg, #f8faff, #ffffff 70%); --panel-edge: linear-gradient(140deg, #93c5fd, #e2e8f0 60%); --icon-color: #1d4ed8; --icon-bg: #dbeafe; }
+:global(html:not(.dark)) .alerts { --panel-bg: linear-gradient(150deg, #fffbeb, #ffffff 72%); --panel-edge: linear-gradient(150deg, #fdba74, #e2e8f0 60%); --icon-color: #c2410c; --icon-bg: #ffedd5; }
+:global(html:not(.dark)) .activity { --panel-bg: linear-gradient(145deg, #fdf2f8, #ffffff 70%); --panel-edge: linear-gradient(140deg, #f9a8d4, #e2e8f0 60%); --icon-color: #be123c; --icon-bg: #ffe4e6; }
+:global(html:not(.dark)) .page .start:disabled { background: #e2e8f0; border-color: #cbd5e1; color: #64748b; }

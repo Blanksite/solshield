@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowUpRight, CheckCircle2, Code2, ShieldCheck, Terminal } f
 import { buildLeanProofAuditReport } from "@/lib/buildcheck/lean-audit";
 import { LeanRepoVerifier } from "@/components/LeanRepoVerifier";
 import { LeanShadowSimulator } from "@/components/LeanShadowSimulator";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 export const metadata: Metadata = {
   title: "SolShield Lean 4 Formal Proofs, sBPF Binary & Repo Verifier",
@@ -236,7 +237,7 @@ export default function ProofsPage() {
   const totalSorry = audit.sorryCount + audit.admitCount;
 
   return (
-    <div className="min-h-screen bg-[#06070A] text-[#F1F5F9]">
+    <div className="solshield-subpage min-h-screen bg-[#06070A] text-[#F1F5F9]">
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#06070A]/90 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -269,6 +270,7 @@ export default function ProofsPage() {
               <span>formal/</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </a>
+            <ThemeToggleButton />
           </div>
         </div>
       </header>

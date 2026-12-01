@@ -72,3 +72,18 @@
   .address { font-size: .75rem; }
   .hero h1 { font-size: 2.25rem; }
 }
+
+:global(html:not(.dark)) .page { background: #faf9f6; color: #141413; color-scheme: light; }
+:global(html:not(.dark)) .nav a { color: #475569; }
+:global(html:not(.dark)) .nav .brand { color: #141413; }
+:global(html:not(.dark)) .hero { background: linear-gradient(112deg, #eef2ff, #ffffff 78%); border-color: rgba(10,10,12,0.14); color: #141413; }
+:global(html:not(.dark)) .label, :global(html:not(.dark)) .tx, :global(html:not(.dark)) .findings a, :global(html:not(.dark)) .sources a, :global(html:not(.dark)) .revision a, :global(html:not(.dark)) .amount a { color: #1d4ed8; }
+:global(html:not(.dark)) .scope, :global(html:not(.dark)) .line time, :global(html:not(.dark)) .details h3 { color: #141413; }
+:global(html:not(.dark)) .saved, :global(html:not(.dark)) .explainer, :global(html:not(.dark)) .noTransfer, :global(html:not(.dark)) .note, :global(html:not(.dark)) .field, :global(html:not(.dark)) .line > span, :global(html:not(.dark)) .amount > span, :global(html:not(.dark)) .owner, :global(html:not(.dark)) .tx code, :global(html:not(.dark)) .details, :global(html:not(.dark)) .details dt, :global(html:not(.dark)) .valuation p, :global(html:not(.dark)) .revision p, :global(html:not(.dark)) .valuationBreakdown dt, :global(html:not(.dark)) .findings li { color: #475569; }
+:global(html:not(.dark)) .valuation, :global(html:not(.dark)) .revision, :global(html:not(.dark)) .receipt { background: #ffffff; border-color: rgba(10,10,12,0.12); color: #141413; box-shadow: 0 1px 3px rgba(10,10,12,0.05); }
+:global(html:not(.dark)) .valuationHeader strong, :global(html:not(.dark)) .amount strong { color: #047857; }
+:global(html:not(.dark)) .recipient code, :global(html:not(.dark)) .address { color: #1e293b; }
+:global(html:not(.dark)) .valuationBreakdown > div, :global(html:not(.dark)) .movement, :global(html:not(.dark)) .details { border-color: rgba(10,10,12,0.1); }
+:global(html:not(.dark)) .arrow { border-color: rgba(10,10,12,0.18); color: #1d4ed8; }
+:global(html:not(.dark)) .arrow:hover { background: #eef2ff; }
+:global(html:not(.dark)) .page a:hover { color: #1e40af; }

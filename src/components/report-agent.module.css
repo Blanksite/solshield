@@ -16,3 +16,11 @@
 .agent ul { padding-left: 18px; }
 .action { margin-top: 18px; }
 .action p:not(:empty) { margin-top: 10px; }
+
+:global(html:not(.dark)) .agent { background: #ffffff; color: #141413; border-color: rgba(10,10,12,0.14); box-shadow: inset 3px 0 #2934ff, 0 1px 3px rgba(10,10,12,0.05); }
+:global(html:not(.dark)) .agent header, :global(html:not(.dark)) .agent .findings h4, :global(html:not(.dark)) .agent summary { color: #1d4ed8; }
+:global(html:not(.dark)) .agent header h3 { color: #141413; }
+:global(html:not(.dark)) .choices button, :global(html:not(.dark)) .action button { background: #f4f3ef; border-color: rgba(10,10,12,0.16); color: #141413; }
+:global(html:not(.dark)) .choices button[aria-pressed="true"] { background: #eef2ff; border-color: #2934ff; color: #1d4ed8; }
+:global(html:not(.dark)) .status, :global(html:not(.dark)) .agent p, :global(html:not(.dark)) .agent li { color: #475569; }
+:global(html:not(.dark)) .findings > div { border-color: rgba(10,10,12,0.12); }

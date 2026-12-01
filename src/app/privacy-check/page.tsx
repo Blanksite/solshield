@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import Inspector from "./inspector";
 import styles from "./privacy-check.module.css";
 
@@ -16,7 +17,10 @@ export default function PrivacyCheckPage() {
       <div className={styles.shell}>
         <nav className={styles.nav} aria-label="Page navigation">
           <Link href="/" className={styles.brand}><img src="/logo.jpg" alt="" width="30" height="30" />SolShield</Link>
-          <Link href="/#security-workspace"><ArrowLeft size={16} /> Tx Firewall</Link>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+            <Link href="/#security-workspace"><ArrowLeft size={16} /> Tx Firewall</Link>
+            <ThemeToggleButton />
+          </div>
         </nav>
         <header className={styles.hero}>
           <div>

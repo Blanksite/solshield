@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { EVM_CHAINS } from "@/lib/evm-security";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import AirdropForm from "./AirdropForm";
 import s from "./airdrop.module.css";
 
@@ -16,7 +17,10 @@ export default function AirdropPage() {
     <div className={s.wrap}>
       <header className={s.nav}>
         <Link href="/" className={s.brand}><img src="/logo.png" width="30" height="30" alt="" />SolShield</Link>
-        <Link href="/agents"><ArrowLeft size={15} /> Security agents</Link>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+          <Link href="/agents"><ArrowLeft size={15} /> Security agents</Link>
+          <ThemeToggleButton />
+        </div>
       </header>
       <div className={s.intro}>
         <h1>Airdrop Check</h1>

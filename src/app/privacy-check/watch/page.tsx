@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import WatchDashboard from "./watch-dashboard";
 import styles from "../privacy-check.module.css";
 import theme from "./watch.module.css";
@@ -19,7 +20,10 @@ export default function Page() {
           <img src="/privacy-watch/helius.svg" alt="Helius" width="95" height="20" />
         </a>
       </div>
-      <Link href="/privacy-check"><ArrowLeft size={16} /> Privacy Check</Link>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+        <Link href="/privacy-check"><ArrowLeft size={16} /> Privacy Check</Link>
+        <ThemeToggleButton />
+      </div>
     </nav>
     <header className={theme.hero}>
       <div className={theme.art} aria-hidden="true">
