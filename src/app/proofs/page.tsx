@@ -9,19 +9,19 @@ import { LeanRepoVerifier } from "@/components/LeanRepoVerifier";
 export const metadata: Metadata = {
   title: "SolShield Lean 4 Formal Proofs, sBPF Binary & Repo Verifier",
   description:
-    "26 machine-checked Lean 4 theorems (0 sorry, 0 axioms), a 2,008-byte Solana sBPF v3 .so Policy Guard verified across LiteSVM 0.18.2 & aeyakovenko/lean-svm-jit (36/36 pass, 75–96 CUs, 1.79 us/tx), plus a 1-click Lean 4 Repo Verifier.",
+    "26 machine-checked Lean 4 theorems (0 sorry, 0 axioms), a 2,008-byte Solana sBPF v3 .so Policy Guard verified across 4 independent VMs — LiteSVM, aeyakovenko/lean-svm-jit (Eager + OnTheFly) & MidTermDev/lean-Solana-client leansol v0.19.0 (48/48 pass, 75–96 CUs, 0 ΔCU), plus lean-verify reproducible builds & 1-click Lean 4 Repo Verifier.",
   alternates: { canonical: "/proofs" },
   openGraph: {
-    title: "SolShield Lean 4 Formal Proofs, sBPF Binary & 1-Click Repo Verifier",
+    title: "SolShield Lean 4 Formal Proofs, 4-VM sBPF Parity & Repo Verifier",
     description:
-      "26 zero-sorry Lean 4 theorems + 2,008 B sBPF v3 .so verified on LiteSVM & lean-svm-jit (36/36 pass, 75–96 CUs, 38.8x JIT speedup) + 1-click GitHub Lean 4 verifier.",
+      "26 zero-sorry Lean 4 theorems + 2,008 B sBPF v3 .so verified 48/48 across LiteSVM, lean-svm-jit & MidTermDev/lean-Solana-client (75–96 CUs, 0 ΔCU) + lean-verify reproducible build.",
     url: "/proofs",
   },
   twitter: {
     card: "summary_large_image",
-    title: "SolShield Lean 4 Proofs, sBPF Binary & 1-Click Repo Verifier",
+    title: "SolShield Lean 4 Proofs, 4-VM sBPF Parity & Repo Verifier",
     description:
-      "26 Lean 4 theorems (0 sorry) + 2,008 B sBPF v3 .so (75–96 CUs, 1.79 us/tx on lean-svm-jit) + 1-click Solana Lean 4 Repo Verifier.",
+      "26 Lean 4 theorems (0 sorry) + 2,008 B sBPF v3 .so verified 48/48 across LiteSVM, lean-svm-jit & leansol v0.19.0 (75–96 CUs, 0 ΔCU).",
   },
 };
 
@@ -335,12 +335,12 @@ export default function ProofsPage() {
               <div className="text-[11px] text-slate-500">100% closed kernel proofs</div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
-              <div className="text-[11px] text-slate-400">VM PARITY</div>
+              <div className="text-[11px] text-slate-400">4-VM PARITY</div>
               <div className="text-sm font-bold text-emerald-300 pt-1">
-                36 / 36 PASS
+                48 / 48 PASS
               </div>
               <div className="text-[11px] text-slate-500">
-                LiteSVM + lean-svm-jit (0 ΔCU)
+                LiteSVM + lean-svm-jit + leansol (0 ΔCU)
               </div>
             </div>
           </div>
@@ -391,22 +391,42 @@ export default function ProofsPage() {
   SHA-256      : 6548d1968a78b87bd57a7902cad9ce0985de16a02789da3b44d49db7125d6ff0`}
           </pre>
 
-          {/* Real 3-Way LiteSVM 0.18.2 vs aeyakovenko/lean-svm-jit Benchmark Receipt */}
+          {/* Real 4-Way LiteSVM vs lean-svm-jit vs MidTermDev/lean-Solana-client Benchmark Receipt */}
           <div className="rounded-xl border border-emerald-500/25 bg-[#06070A] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>3-Way Differential Execution: LiteSVM 0.18.2 vs aeyakovenko/lean-svm-jit (36/36 PASS)</span>
+                <span>4-Way Differential Execution: LiteSVM vs lean-svm-jit vs leansol v0.19.0 (48/48 PASS)</span>
               </div>
-              <a
-                href="https://github.com/Blanksite/solshield/tree/main/formal-svm/litesvm-tests"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-mono text-[#93C5FD] hover:text-white transition-colors"
-              >
-                <span>litesvm-tests/</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </a>
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href="https://github.com/Blanksite/solshield/actions/runs/46606072168"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-300 hover:text-white transition-colors"
+                >
+                  <span>CI Run #46606072168</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
+                <a
+                  href="https://github.com/Blanksite/solshield/blob/main/formal-svm/leansol-diff.mjs"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-[#93C5FD] hover:text-white transition-colors"
+                >
+                  <span>leansol-diff.mjs</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
+                <a
+                  href="https://github.com/Blanksite/solshield/tree/main/formal-svm/litesvm-tests"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-[#93C5FD] hover:text-white transition-colors"
+                >
+                  <span>litesvm-tests/</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono">
@@ -424,39 +444,46 @@ export default function ProofsPage() {
               </div>
             </div>
 
-            {/* Warm 1,000-tx Throughput Comparison (x86_64 CI) */}
+            {/* 4-Engine Differential Comparison Table (x86_64 CI) */}
             <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#080A0F]">
               <table className="w-full text-left font-mono text-[11px]">
                 <thead className="border-b border-white/[0.08] text-slate-400 uppercase">
                   <tr>
                     <th className="px-3 py-2">Solana VM Engine (x86_64 CI)</th>
                     <th className="px-3 py-2 text-right">Latency / tx</th>
-                    <th className="px-3 py-2 text-right">Throughput</th>
+                    <th className="px-3 py-2 text-right">Parity</th>
                     <th className="px-3 py-2 text-right">CUs (ΔCU)</th>
-                    <th className="px-3 py-2 text-right">Speedup</th>
+                    <th className="px-3 py-2 text-right">Notes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05] text-slate-200">
                   <tr>
-                    <td className="px-3 py-2">litesvm 0.18.2 (Agave sBPF)</td>
+                    <td className="px-3 py-2">litesvm 0.18.x (Agave sBPF)</td>
                     <td className="px-3 py-2 text-right tabular-nums">69.54 µs</td>
-                    <td className="px-3 py-2 text-right tabular-nums">14,379 tx/s</td>
-                    <td className="px-3 py-2 text-right tabular-nums">96 (baseline)</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-400">1.00×</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">12/12 PASS</td>
+                    <td className="px-3 py-2 text-right tabular-nums">75 / 76 / 96 (baseline)</td>
+                    <td className="px-3 py-2 text-right text-slate-400">1.00× Rust Agave</td>
                   </tr>
                   <tr>
                     <td className="px-3 py-2 text-white font-semibold">lean-svm-jit (Eager x86-64 · rev 7ea4c09)</td>
                     <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">1.82 µs</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">550,695 tx/s</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">96 (0 ΔCU)</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-bold">38.30×</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">12/12 PASS</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">75 / 76 / 96 (0 ΔCU)</td>
+                    <td className="px-3 py-2 text-right text-emerald-300 font-bold">38.30× vs LiteSVM</td>
                   </tr>
-                  <tr className="bg-emerald-500/[0.05]">
+                  <tr>
                     <td className="px-3 py-2 text-white font-semibold">lean-svm-jit (OnTheFly Lazy JIT · rev 7ea4c09)</td>
                     <td className="px-3 py-2 text-right tabular-nums text-[#93C5FD] font-semibold">1.79 µs</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-[#93C5FD]">558,089 tx/s</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">96 (0 ΔCU)</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-[#93C5FD] font-bold">38.81×</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">12/12 PASS</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">75 / 76 / 96 (0 ΔCU)</td>
+                    <td className="px-3 py-2 text-right text-[#93C5FD] font-bold">38.81× vs LiteSVM</td>
+                  </tr>
+                  <tr className="bg-emerald-500/[0.06]">
+                    <td className="px-3 py-2 text-white font-semibold">MidTermDev/lean-Solana-client (leansol tx v0.19.0)</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">~4.1 ms/cli</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">12/12 PASS</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">75 / 76 / 96 (0 ΔCU)</td>
+                    <td className="px-3 py-2 text-right text-emerald-300">Pure Lean 4 VM + Ed25519</td>
                   </tr>
                 </tbody>
               </table>
@@ -476,8 +503,60 @@ export default function ProofsPage() {
 [PASS] 11. Emergency Lock / Unlock (op=1) | CUs =   76 /   76 | Custom(3) blocks while locked
 [PASS] 12. Auth & Ownership Hardening     | MissingRequiredSignature & IllegalOwner
 [DIFF PASS] lean-svm-jit (Eager)          | 12/12 PASS | CUs = 75/76/96 | 0 CU delta · bit-exact 64B state
-[DIFF PASS] lean-svm-jit (OnTheFly)       | 12/12 PASS | CUs = 75/76/96 | 0 CU delta · bit-exact 64B state`}
+[DIFF PASS] lean-svm-jit (OnTheFly)       | 12/12 PASS | CUs = 75/76/96 | 0 CU delta · bit-exact 64B state
+[DIFF PASS] MidTermDev/lean-Solana-client | 12/12 PASS | CUs = 75/76/96 | 0 CU delta · bit-exact 64B state (leansol tx v0.19.0)
+[REPRODUCE] verify/build.sh (lean-verify) | SHA-256 6548d1968a78b87bd57a7902cad9ce0985de16a02789da3b44d49db7125d6ff0 (byte-for-byte match)`}
             </pre>
+
+            {/* Reproducible lean-verify + Shadow Simulator Strip */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-emerald-300 font-semibold uppercase tracking-wider">
+                    OtterSec / Solscan lean-verify Kit
+                  </span>
+                  <a
+                    href="https://github.com/Blanksite/solshield/tree/main/verify"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[#93C5FD] hover:text-white"
+                  >
+                    <span>verify/</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </a>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Includes <code className="text-slate-200">verify/Cargo.toml</code> +{" "}
+                  <code className="text-slate-200">verify/build.sh</code> compatible with{" "}
+                  <code className="text-emerald-300">ghcr.io/midtermdev/lean-verify:4.36.0</code>{" "}
+                  (matching SolShield&apos;s <code className="text-slate-200">lean4:v4.36.0</code>{" "}
+                  toolchain) and CI-verified byte-for-byte deterministic <code className="text-slate-200">.so</code> output.
+                </p>
+              </div>
+              <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-[#93C5FD] font-semibold uppercase tracking-wider">
+                    Anti-RPC-Spoofing Shadow Simulator
+                  </span>
+                  <a
+                    href="/api/simulate-lean"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[#93C5FD] hover:text-white"
+                  >
+                    <span>/api/simulate-lean</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </a>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Linux x86-64 deployments bundle SHA-256 pinned{" "}
+                  <code className="text-slate-200">leansol v0.19.0</code> to cross-check raw
+                  Base64 Solana transactions offline against untrusted RPC{" "}
+                  <code className="text-slate-200">simulateTransaction</code> responses and flag
+                  hidden lamport/owner mutations.
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -531,8 +610,15 @@ cd solshield/formal && lake build && lake env lean SolShield/VerifyAxioms.lean
 cd ../formal-svm && lake build && lake env lean SolShieldSVM/VerifyAxioms.lean
 lake exe build-sbpf build/solshield_policy.so
 
-# 3. Execute all 12 LiteSVM sBPF v3 runtime & Compute Unit (CU) benchmark tests
-cd litesvm-tests && cargo run --release`}
+# 3. Execute all 12 LiteSVM + lean-svm-jit differential tests & CU benchmarks
+cd litesvm-tests && cargo run --release
+
+# 4. Run 4th-engine differential suite on MidTermDev/lean-Solana-client (leansol tx v0.19.0)
+cd ../.. && node formal-svm/leansol-diff.mjs /path/to/leansol formal-svm/build/solshield_policy.so
+
+# 5. Reproduce byte-for-byte deterministic .so via lean-verify (OtterSec solana-verify)
+OUT=/tmp/solshield_policy_verified.so sh verify/build.sh
+sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so`}
           </pre>
           <p className="text-xs text-slate-400">
             The axiom audit script runs <code className="text-slate-200">#print axioms</code>{" "}
