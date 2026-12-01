@@ -502,7 +502,7 @@ export async function collectGitHubLeanAudit(params: {
   }
 
   const hasCustomLeanCompiler = treeEntries.some((e) =>
-    /^leanc\/.+\.lean$/i.test(e.path)
+    /^leanc\/.+\.(lean|c|h|rs)$/i.test(e.path) || /^bootstrap\/leanc$/i.test(e.path)
   );
   const hasLeanVerifyConfig =
     treeEntries.some((e) => /(?:^|\/)verify\/build\.sh$/i.test(e.path)) ||

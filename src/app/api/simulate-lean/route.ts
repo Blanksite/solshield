@@ -1,5 +1,10 @@
 import { NextRequest } from "next/server";
-import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
+import {
+  buildGuardErrorResponse,
+  checkRouteRateLimit,
+  getClientIp,
+  guardApiRoute,
+} from "@/lib/api-guard";
 import { JsonBodyTooLargeError, readBoundedJsonObject } from "@/lib/bounded-json";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
 import {
@@ -18,8 +23,19 @@ export async function OPTIONS(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const guard = await guardApiRoute(req, { profile: "web-tool", kind: "read" });
-  if (!guard.ok) return buildGuardErrorResponse(guard);
+  const rl = checkRouteRateLimit(
+    "web-tool",
+    "read",
+    getClientIp(req),
+    "web-session",
+    Date.now()
+  );
+  if (!rl.allowed) {
+    return corsJson(
+      { error: `Rate limit reached. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, req, headers: rl.headers }
+    );
+  }
 
   const bin = resolveLeansolBinaryPath();
   return corsJson(
@@ -31,7 +47,7 @@ export async function GET(req: NextRequest) {
       platform: process.platform,
       arch: process.arch,
     },
-    { status: 200, req, policy: guard.corsPolicy, headers: guard.rateHeaders }
+    { status: 200, req, headers: rl.headers }
   );
 }
 
