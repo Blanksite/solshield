@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { DeployerBoardEntry } from "@/lib/buildcheck/archive-store";
 import { formatRelativeTime } from "@/lib/buildcheck/war-room-metrics";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 interface BuildCheckDeployersClientProps {
   initialItems: DeployerBoardEntry[];
@@ -47,7 +48,7 @@ export function BuildCheckDeployersClient({
   }, [sort]);
 
   return (
-    <main className="min-h-screen bg-[#07090F] text-slate-100">
+    <main className="solshield-subpage min-h-screen bg-[#07090F] text-slate-100">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -79,6 +80,7 @@ export function BuildCheckDeployersClient({
               <GitBranch className="w-3.5 h-3.5 text-[#84A7FF]" />
               <span>Dev Lineage Tool</span>
             </Link>
+            <ThemeToggleButton />
           </div>
         </div>
 

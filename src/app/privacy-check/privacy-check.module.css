@@ -83,3 +83,26 @@
   .grid { grid-template-columns: 1fr; }
   .hero { background-position: center, 75% center; background-size: auto, auto 118%; background-image: linear-gradient(90deg, rgba(16,21,40,.98), rgba(16,21,40,.8) 63%, rgba(16,21,40,.57)), url('/shield-guardian.webp'); }
 }
+
+:global(html:not(.dark)) .page { background: #faf9f6; color: #141413; color-scheme: light; }
+:global(html:not(.dark)) .nav a { color: #475569; }
+:global(html:not(.dark)) .nav .brand { color: #141413; }
+:global(html:not(.dark)) .hero { border-color: rgba(10,10,12,0.14); color: #f5f6ff; }
+:global(html:not(.dark)) .panel { background: #ffffff; border-color: rgba(10,10,12,0.12); color: #141413; box-shadow: 0 1px 3px rgba(10,10,12,0.05); }
+:global(html:not(.dark)) .panel .muted, :global(html:not(.dark)) .empty, :global(html:not(.dark)) .small, :global(html:not(.dark)) .scope, :global(html:not(.dark)) .receiptProof dt, :global(html:not(.dark)) .footer { color: #52525b; }
+:global(html:not(.dark)) .examples button, :global(html:not(.dark)) .secondary { background: #f4f3ef; border-color: rgba(10,10,12,0.14); color: #141413; }
+:global(html:not(.dark)) .examples button[aria-pressed="true"] { background: #eef2ff; border-color: #2934ff; color: #1d4ed8; }
+:global(html:not(.dark)) .panel textarea, :global(html:not(.dark)) .panel select, :global(html:not(.dark)) .signatureInput { background: #ffffff; color: #141413; border-color: rgba(10,10,12,0.18); }
+:global(html:not(.dark)) .empty { border-color: rgba(10,10,12,0.2); }
+:global(html:not(.dark)) .verdict { color: #141413; }
+:global(html:not(.dark)) .results > div, :global(html:not(.dark)) .scope, :global(html:not(.dark)) .watchEvent { border-color: rgba(10,10,12,0.1); }
+:global(html:not(.dark)) .public { color: #b45309; }
+:global(html:not(.dark)) .encrypted, :global(html:not(.dark)) .finalized { color: #047857; }
+:global(html:not(.dark)) .unverified { color: #52525b; }
+:global(html:not(.dark)) .explorer, :global(html:not(.dark)) .footer a, :global(html:not(.dark)) .eventLinks { color: #1d4ed8; }
+:global(html:not(.dark)) .answer, :global(html:not(.dark)) .receiptProof { background: #f4f3ef; border-color: rgba(10,10,12,0.12); color: #141413; }
+:global(html:not(.dark)) .answer strong { color: #1d4ed8; }
+:global(html:not(.dark)) .error { color: #be123c; }
+:global(html:not(.dark)) .modes { background: #f1f0ec; border-color: rgba(10,10,12,0.12); }
+:global(html:not(.dark)) .modes button { color: #52525b; }
+:global(html:not(.dark)) .modes button[aria-pressed="true"] { background: #2934ff; color: #ffffff; }

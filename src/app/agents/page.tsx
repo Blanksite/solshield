@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Fingerprint, Radio, ScanLine } from "lucide-react";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import s from "./agents.module.css";
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ const agents = [
 ];
 export default function AgentsPage() {
   return <main className={s.page} lang="en"><div className={s.shell}>
-    <nav className={s.nav}><Link href="/"><img src="/logo.jpg" alt="" width="30" height="30"/> SolShield</Link><Link href="/"><ArrowLeft size={15}/> Home</Link></nav>
+    <nav className={s.nav}><Link href="/"><img src="/logo.jpg" alt="" width="30" height="30"/> SolShield</Link><div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}><Link href="/"><ArrowLeft size={15}/> Home</Link><ThemeToggleButton /></div></nav>
     <header className={s.hero}><div><h1>Security agents</h1><p>Check a claim before signing and trace a transaction after it settles.</p></div></header>
     <div className={s.grid}>{agents.map(({ title, icon: Icon, network, description, action, href }) => <article key={href} className={s.card}>
       <div className={s.meta}><Icon size={24} aria-hidden="true"/><span>{network}</span></div><h2>{title}</h2><p>{description}</p>

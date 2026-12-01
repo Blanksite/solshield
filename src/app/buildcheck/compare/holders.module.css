@@ -34,3 +34,12 @@
 .details th:first-child{padding-left:0}.details tbody th{max-width:210px}.details thead{color:#a6b4cc;font-size:13px}
 .notice{margin:16px 0;padding:12px 15px;border-left:3px solid #9faef2;background:#161f32;color:#d4ddef}
 @media(max-width:660px){.wrap{padding:20px 16px 52px}.pair{grid-template-columns:1fr}.form{display:grid}.snapshot,.details{padding:17px}.details td{min-width:93px;font-size:14px}.details th code{font-size:11px}.page h1{margin-top:28px}}
+
+:global(html:not(.dark)) .page{background:#faf9f6;color:#141413;color-scheme:light}
+:global(html:not(.dark)) .back,:global(html:not(.dark)) .example,:global(html:not(.dark)) .snapshot a,:global(html:not(.dark)) .eyebrow,:global(html:not(.dark)) .delta strong,:global(html:not(.dark)) .snapshot dl div:first-child dd,:global(html:not(.dark)) .demo strong{color:#1d4ed8}
+:global(html:not(.dark)) .lead,:global(html:not(.dark)) .details p,:global(html:not(.dark)) .demo,:global(html:not(.dark)) .time,:global(html:not(.dark)) .delta span,:global(html:not(.dark)) .snapshot dt,:global(html:not(.dark)) .details small,:global(html:not(.dark)) .details thead{color:#52525b}
+:global(html:not(.dark)) .form input{background:#ffffff;color:#141413;border-color:rgba(10,10,12,0.18)}
+:global(html:not(.dark)) .results,:global(html:not(.dark)) .details li,:global(html:not(.dark)) .details th,:global(html:not(.dark)) .details td{border-color:rgba(10,10,12,0.12)}
+:global(html:not(.dark)) .snapshot,:global(html:not(.dark)) .details{background:#ffffff;border-color:rgba(10,10,12,0.12);box-shadow:0 1px 3px rgba(10,10,12,0.05)}
+:global(html:not(.dark)) .page code{color:#1e293b}
+:global(html:not(.dark)) .notice{background:#eff6ff;border-color:#2934ff;color:#1e3a8a}

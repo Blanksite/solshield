@@ -24,6 +24,7 @@ import type {
   PulseTokenCard,
 } from "@/lib/buildcheck/pulse-radar";
 import { formatCompactUsd } from "@/lib/buildcheck/war-room-metrics";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 interface BuildCheckPulseClientProps {
   initialSnapshot: PulseRadarSnapshot;
@@ -200,7 +201,7 @@ export function BuildCheckPulseClient({
   }, [snapshot, query, hideThinLiq]);
 
   return (
-    <main className="min-h-screen bg-[#07090F] text-slate-100">
+    <main className="solshield-subpage min-h-screen bg-[#07090F] text-slate-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -234,6 +235,7 @@ export function BuildCheckPulseClient({
               <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
               <span>Deployers</span>
             </Link>
+            <ThemeToggleButton />
           </nav>
         </div>
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import { parseCompareReportId, snapshotHeight } from "@/lib/buildcheck/holder-comparison";
 import { getBuildCheckReportPermalink } from "@/lib/buildcheck/report-store";
 import { loadTokenScanHistory } from "@/lib/buildcheck/token-history";
@@ -30,9 +31,12 @@ export default async function TokenHistoryPage({ searchParams }: {
   const back = report && id ? "/buildcheck?report=" + encodeURIComponent(id) : "/buildcheck";
 
   return (
-    <main className={style.page}>
+    <main className={`solshield-subpage ${style.page}`}>
       <div className={style.wrap}>
-        <Link className={style.back} href={back}><ArrowLeft size={16} /> BuildCheck</Link>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <Link className={style.back} href={back}><ArrowLeft size={16} /> BuildCheck</Link>
+          <ThemeToggleButton />
+        </div>
         <h1>Token scan history</h1>
         {!history ? (
           <p className={style.notice}>Open an available public token report to view its scan history.</p>

@@ -117,3 +117,31 @@
   .field textarea { font-size: 16px; }
   .compare { flex: 1; }
 }
+
+:global(html:not(.dark)) .page { background: #faf9f6; color: #141413; color-scheme: light; }
+:global(html:not(.dark)) .nav a { color: #475569; }
+:global(html:not(.dark)) .nav .brand { color: #141413; }
+:global(html:not(.dark)) .hero { color: #f5f7ff; border-color: rgba(10,10,12,0.14); }
+:global(html:not(.dark)) .panel { background: #ffffff; border-color: rgba(10,10,12,0.12); color: #141413; box-shadow: 0 1px 3px rgba(10,10,12,0.05); }
+:global(html:not(.dark)) .panelHead svg, :global(html:not(.dark)) .private svg { color: #2934ff; }
+:global(html:not(.dark)) .help, :global(html:not(.dark)) .private, :global(html:not(.dark)) .caption, :global(html:not(.dark)) .contactNotice, :global(html:not(.dark)) .empty { color: #52525b; }
+:global(html:not(.dark)) .formats legend, :global(html:not(.dark)) .field label, :global(html:not(.dark)) .saveForm label { color: #141413; }
+:global(html:not(.dark)) .radioGroup { background: #f1f0ec; border-color: rgba(10,10,12,0.12); }
+:global(html:not(.dark)) .radioGroup span { color: #52525b; }
+:global(html:not(.dark)) .radioGroup input:checked + span { background: #2934ff; color: #ffffff; }
+:global(html:not(.dark)) .field textarea, :global(html:not(.dark)) .saveForm input { background: #ffffff; color: #141413; border-color: rgba(10,10,12,0.18); }
+:global(html:not(.dark)) .field textarea::placeholder, :global(html:not(.dark)) .saveForm input::placeholder { color: #71717a; }
+:global(html:not(.dark)) .clear, :global(html:not(.dark)) .smallAction, :global(html:not(.dark)) .removeContact { color: #475569; }
+:global(html:not(.dark)) .contact, :global(html:not(.dark)) .empty, :global(html:not(.dark)) .addressPair { background: #f4f3ef; border-color: rgba(10,10,12,0.12); color: #141413; }
+:global(html:not(.dark)) .contactAddress, :global(html:not(.dark)) .addressLabel { color: #475569; }
+:global(html:not(.dark)) .addressPair code { color: #141413; }
+:global(html:not(.dark)) .useContact, :global(html:not(.dark)) .saveButton { background: #ffffff; border-color: rgba(10,10,12,0.18); color: #141413; }
+:global(html:not(.dark)) .useContact:hover, :global(html:not(.dark)) .saveButton:not(:disabled):hover { background: #eef2ff; border-color: #2934ff; color: #2934ff; }
+:global(html:not(.dark)) .saveForm { border-color: rgba(10,10,12,0.12); }
+:global(html:not(.dark)) .match { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+:global(html:not(.dark)) .mismatch { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+:global(html:not(.dark)) .resultHeading p, :global(html:not(.dark)) .mismatch .resultHeading p, :global(html:not(.dark)) .differences ul { color: #475569; }
+:global(html:not(.dark)) .resultIcon { background: #d1fae5; color: #047857; }
+:global(html:not(.dark)) .mismatch .resultIcon { background: #ffedd5; color: #c2410c; }
+:global(html:not(.dark)) .changed { background: #fed7aa; color: #9a3412; }
+:global(html:not(.dark)) .differences summary, :global(html:not(.dark)) .fieldError, :global(html:not(.dark)) .storageWarning, :global(html:not(.dark)) .removeActions button { color: #b45309; }

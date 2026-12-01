@@ -172,15 +172,18 @@ html:not(.dark) .solshield-subpage {
 }
 
 /* Full-canvas dark backgrounds -> Warm Alabaster */
+html:not(.dark) .solshield-subpage [class~="bg-[#06070A]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#06080E]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#07080D]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0A0A0C]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#07090F]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#07090d]"],
 html:not(.dark) .solshield-subpage [class~="bg-zinc-950"] {
   background-color: #faf9f6 !important;
 }
 
 /* Elevated dark cards & panels -> Crisp Pure White */
+html:not(.dark) .solshield-subpage [class~="bg-[#06070A]/90"],
 html:not(.dark) .solshield-subpage [class~="bg-[#06080E]/90"],
 html:not(.dark) .solshield-subpage [class~="bg-[#07080D]/80"],
 html:not(.dark) .solshield-subpage [class~="bg-[#07090D]"],
@@ -188,14 +191,18 @@ html:not(.dark) .solshield-subpage [class~="bg-[#07090E]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#07090F]/92"],
 html:not(.dark) .solshield-subpage [class~="bg-[#070A12]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#080A0F]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#080A0F]/90"],
 html:not(.dark) .solshield-subpage [class~="bg-[#080B13]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#090B10]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#090B10]/85"],
 html:not(.dark) .solshield-subpage [class~="bg-[#090C14]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#0A0A0C]/90"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0A0C12]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0A0C12]/92"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0A0D14]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#0A0E17]/95"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0B0E14]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#0B0E15]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0B0F19]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0B0F1A]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0B101B]"],
@@ -203,14 +210,48 @@ html:not(.dark) .solshield-subpage [class~="bg-[#0C0F16]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0C0F16]/90"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0C0F16]/95"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0C111E]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#0c1118]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#0D1017]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#0D1017]/95"],
+html:not(.dark) .solshield-subpage [class~="bg-[#0D131D]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#0d111a]"],
+html:not(.dark) .solshield-subpage [class~="bg-[#101725]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#111622]"],
 html:not(.dark) .solshield-subpage [class~="bg-[#12162A]"],
 html:not(.dark) .solshield-subpage [class~="bg-zinc-900/60"],
+html:not(.dark) .solshield-subpage [class~="bg-zinc-950/90"],
 html:not(.dark) .solshield-subpage [class~="bg-white/[0.02]"],
 html:not(.dark) .solshield-subpage [class~="bg-white/[0.03]"] {
   background-color: #ffffff !important;
   box-shadow: 0 1px 3px rgba(10, 10, 12, 0.04);
+}
+
+/* Inset surfaces, nested code boxes, subtle pills -> Warm Stone (#F4F3EF) */
+html:not(.dark) .solshield-subpage [class~="bg-[#050608]"],
+html:not(.dark) .solshield-subpage [class~="bg-slate-950/35"],
+html:not(.dark) .solshield-subpage [class~="bg-black/50"],
+html:not(.dark) .solshield-subpage [class~="bg-black/75"],
+html:not(.dark) .solshield-subpage [class~="bg-black/90"],
+html:not(.dark) .solshield-subpage pre[class~="bg-[#06070A]"] {
+  background-color: #f4f3ef !important;
+  box-shadow: none !important;
+}
+
+/* Dark gradient hero/playground panels -> Soft Light Gradient Surfaces */
+html:not(.dark) .solshield-subpage [class~="from-emerald-500/[0.06]"],
+html:not(.dark) .solshield-subpage [class~="from-emerald-500/[0.07]"] {
+  background-image: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%) !important;
+  background-color: #ffffff !important;
+}
+
+html:not(.dark) .solshield-subpage [class~="from-[#2934FF]/[0.09]"] {
+  background-image: linear-gradient(135deg, #eef2ff 0%, #ffffff 65%, #f8fafc 100%) !important;
+  background-color: #ffffff !important;
+}
+
+html:not(.dark) .solshield-subpage [class~="to-[#0B0E15]"],
+html:not(.dark) .solshield-subpage [class~="to-[#080A0F]"] {
+  background-color: #ffffff !important;
 }
 
 /* Sticky Subpage Headers */
@@ -319,6 +360,7 @@ html:not(.dark) .solshield-subpage [class~="border-zinc-800/60"],
 html:not(.dark) .solshield-subpage [class~="border-zinc-700/40"],
 html:not(.dark) .solshield-subpage [class~="border-zinc-700/50"],
 html:not(.dark) .solshield-subpage [class~="border-zinc-600/50"],
+html:not(.dark) .solshield-subpage [class~="border-slate-700/70"],
 html:not(.dark) .solshield-subpage [class~="divide-white/[0.05]"] > *,
 html:not(.dark) .solshield-subpage [class~="divide-white/[0.06]"] > *,
 html:not(.dark) .solshield-subpage [class~="divide-white/[0.07]"] > * {

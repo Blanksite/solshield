@@ -151,3 +151,20 @@
 @media (prefers-reduced-motion: no-preference) {
   .spin { animation: spin 1s linear infinite; }
 }
+
+:global(html:not(.dark)) .page { background: #faf9f6; color: #141413; color-scheme: light; }
+:global(html:not(.dark)) .nav a { color: #475569; }
+:global(html:not(.dark)) .nav .brand { color: #141413; }
+:global(html:not(.dark)) .hero { color: #f1f4ff; border-color: rgba(10,10,12,0.14); }
+:global(html:not(.dark)) .form, :global(html:not(.dark)) .report { background: #ffffff; border-color: rgba(10,10,12,0.12); color: #141413; box-shadow: 0 1px 3px rgba(10,10,12,0.05); }
+:global(html:not(.dark)) .form p, :global(html:not(.dark)) .group > p, :global(html:not(.dark)) .note, :global(html:not(.dark)) .summary dt, :global(html:not(.dark)) .row > span, :global(html:not(.dark)) .reference, :global(html:not(.dark)) .footer, :global(html:not(.dark)) .optional summary span { color: #52525b; }
+:global(html:not(.dark)) .form input, :global(html:not(.dark)) .networkField select { background: #ffffff; color: #141413; border-color: rgba(10,10,12,0.18); }
+:global(html:not(.dark)) .input svg { color: #64748b; }
+:global(html:not(.dark)) .optional summary { color: #1d4ed8; }
+:global(html:not(.dark)) .form p.error, :global(html:not(.dark)) .notes { background: #fef2f2; border-color: #fda4af; color: #9f1239; }
+:global(html:not(.dark)) .sectionLabel, :global(html:not(.dark)) .address { color: #1d4ed8; }
+:global(html:not(.dark)) .actions a, :global(html:not(.dark)) .actions button, :global(html:not(.dark)) .detox { background: #ffffff; border-color: rgba(10,10,12,0.18); color: #141413; }
+:global(html:not(.dark)) .actions a:hover, :global(html:not(.dark)) .actions button:hover, :global(html:not(.dark)) .detox:hover { background: #eef2ff; border-color: #2934ff; color: #2934ff; }
+:global(html:not(.dark)) .summary div, :global(html:not(.dark)) .group { border-color: rgba(10,10,12,0.12); }
+:global(html:not(.dark)) .items li, :global(html:not(.dark)) .limit { background: #f4f3ef; border-color: rgba(10,10,12,0.12); color: #141413; }
+:global(html:not(.dark)) .badge { background: #eef2ff; border-color: rgba(41,52,255,0.28); color: #1d4ed8; }

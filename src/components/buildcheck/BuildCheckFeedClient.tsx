@@ -20,6 +20,7 @@ import type {
   BuildCheckFeedTally,
 } from "@/lib/buildcheck/archive-store";
 import { formatRelativeTime } from "@/lib/buildcheck/war-room-metrics";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 interface BuildCheckFeedClientProps {
   initialItems: BuildCheckFeedItem[];
@@ -120,7 +121,7 @@ export function BuildCheckFeedClient({
   }, [sort, q, fetchFeed]);
 
   return (
-    <main className="min-h-screen bg-[#07090F] text-slate-100">
+    <main className="solshield-subpage min-h-screen bg-[#07090F] text-slate-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -159,6 +160,7 @@ export function BuildCheckFeedClient({
               <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
               <span>Deployers</span>
             </Link>
+            <ThemeToggleButton />
           </nav>
         </div>
 

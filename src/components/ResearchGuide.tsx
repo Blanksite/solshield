@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import styles from "./research-guide.module.css";
 
 export type GuideSection = { id: string; title: string; body: ReactNode };
@@ -21,6 +22,7 @@ export default function ResearchGuide({ current, title, intro, sections }: Props
           <nav aria-label="Research guides" className={styles.tabs}>
             <Link href="/docs" aria-current={inDocs ? "page" : undefined}>Docs</Link>
             <Link href="/methodology" aria-current={inDocs ? undefined : "page"}>Methodology</Link>
+            <ThemeToggleButton />
           </nav>
         </header>
         <main>

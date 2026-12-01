@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import { getBuildCheckReportPermalink } from "@/lib/buildcheck/report-store";
 import { compareHolderScans, exclusionChanges, observationFromReport, parseCompareReportId, snapshotHeight, type HolderObservation } from "@/lib/buildcheck/holder-comparison";
 import type { HolderSnapshot } from "@/lib/holder-concentration";
@@ -96,8 +97,11 @@ export default async function HolderComparePage({searchParams}: {searchParams: P
       }
     }
   }
-  return <main className={style.page}><div className={style.wrap}>
-    <Link className={style.back} href="/buildcheck"><ArrowLeft size={16}/> BuildCheck</Link>
+  return <main className={`solshield-subpage ${style.page}`}><div className={style.wrap}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      <Link className={style.back} href="/buildcheck"><ArrowLeft size={16}/> BuildCheck</Link>
+      <ThemeToggleButton />
+    </div>
     <h1>Compare holder snapshots</h1><p className={style.lead}>See how the top five changed, which wallets were counted, and which vaults were excluded.</p>
     <form action="/buildcheck/compare" method="get" className={style.form}>
       <label>First report<input name="from" defaultValue={from} required maxLength={1500} placeholder="Report link or bc_…"/></label>

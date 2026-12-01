@@ -23,3 +23,13 @@
 .page a:focus-visible { outline: 2px solid #ffac84; outline-offset: 4px; }
 .footer { padding: 22px 4px; text-align: right; }
 @media(max-width:760px){ .grid { grid-template-columns: 1fr; }.card h2 { margin-top: 18px; }.hero { min-height: 230px; background-position: 60% center; } }
+
+:global(html:not(.dark)) .page { background: #faf9f6; color: #141413; color-scheme: light; }
+:global(html:not(.dark)) .nav a:first-child { color: #141413; }
+:global(html:not(.dark)) .nav a:last-child, :global(html:not(.dark)) .footer { color: #52525b; }
+:global(html:not(.dark)) .hero { color: #f5f7ff; border-color: rgba(10,10,12,0.14); }
+:global(html:not(.dark)) .card { background: #ffffff; border-color: rgba(10,10,12,0.12); box-shadow: 0 1px 3px rgba(10,10,12,0.05); --accent: #2934ff; }
+:global(html:not(.dark)) .card:nth-child(2) { --accent: #6d28d9; }
+:global(html:not(.dark)) .card:last-child { --accent: #c2410c; }
+:global(html:not(.dark)) .card h2 { color: #141413; }
+:global(html:not(.dark)) .card p { color: #475569; }

@@ -19,6 +19,7 @@ import {
   type ShieldSupplyTelemetry,
 } from "@/lib/shield-tier";
 import { DEFAULT_TOKEN_CA } from "@/lib/token-config";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 function fmtNum(val: number | null | undefined): string {
   if (val === null || val === undefined || !Number.isFinite(val)) return "—";
@@ -84,7 +85,7 @@ export default function ShieldHubClient({
   }
 
   return (
-    <main className="min-h-screen bg-[#07090d] text-slate-100 px-4 py-8 sm:px-6">
+    <main className="solshield-subpage min-h-screen bg-[#07090d] text-slate-100 px-4 py-8 sm:px-6">
       <div className="max-w-5xl mx-auto space-y-8">
         <header className="flex items-center justify-between gap-4">
           <Link
@@ -113,6 +114,7 @@ export default function ShieldHubClient({
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Home
             </Link>
+            <ThemeToggleButton />
           </div>
         </header>
 

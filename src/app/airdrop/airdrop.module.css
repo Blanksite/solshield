@@ -73,3 +73,19 @@
 .inputRow label { min-width:0; }
 @media (max-width:600px) { .inputRow { grid-template-columns:minmax(0,1fr); gap:12px; } }
 .network select { display:block; width:100%; min-height:50px; border:1px solid #47526d; border-radius:9px; background:#090d17; color:#f4f6ff; padding:8px 12px; margin-top:8px; font-size:16px; }
+
+:global(html:not(.dark)) .page { background:#faf9f6; color:#141413; color-scheme:light; }
+:global(html:not(.dark)) .nav a { color:#475569; }
+:global(html:not(.dark)) .nav a.brand { color:#141413; }
+:global(html:not(.dark)) .intro { color:#f5f7ff; border-color:rgba(10,10,12,0.14); }
+:global(html:not(.dark)) .form, :global(html:not(.dark)) .result { background:#ffffff; border-color:rgba(10,10,12,0.12); color:#141413; box-shadow:0 1px 3px rgba(10,10,12,0.05); }
+:global(html:not(.dark)) .result p, :global(html:not(.dark)) .advanced p { color:#475569; }
+:global(html:not(.dark)) .form input, :global(html:not(.dark)) .form textarea, :global(html:not(.dark)) .network select { background:#ffffff; color:#141413; border-color:rgba(10,10,12,0.18); }
+:global(html:not(.dark)) .modes { background:#f1f0ec; }
+:global(html:not(.dark)) .modes button { color:#52525b; }
+:global(html:not(.dark)) .modes button[aria-pressed=true] { background:#2934ff; color:#ffffff; }
+:global(html:not(.dark)) .advanced summary, :global(html:not(.dark)) .kicker { color:#1d4ed8; }
+:global(html:not(.dark)) .address, :global(html:not(.dark)) .effects li, :global(html:not(.dark)) .fee { background:#f4f3ef; color:#141413; }
+:global(html:not(.dark)) .address code, :global(html:not(.dark)) .effects small { color:#475569; }
+:global(html:not(.dark)) .warning { background:#fff7ed; border-color:#fdba74; color:#9a3412; }
+:global(html:not(.dark)) .result p.caution { color:#b45309; }

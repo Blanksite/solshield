@@ -10,6 +10,7 @@ import { incidentAmount, type IncidentReport, type IncidentTransfer } from "@/li
 import { bscTraceLink, formatUtc, receiptLink, receiptTime, reportOrigin, reportSummary, shortRef } from "./presentation";
 import IncidentValuation from "../../IncidentValuation";
 import TraceFurther from "../../TraceFurther";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import s from "./report.module.css";
 
 export const dynamic = "force-dynamic";
@@ -108,9 +109,12 @@ export default async function SharedIncidentPage({ params }: Props) {
   const { networks, receiptCount } = reportSummary(report);
   const revision = getMamahReportRevision(report.id);
   const savedTrace = revision?.kind === "current" ? mamahramonuTrace() : undefined;
-  return <main className={s.page} lang="en"><div className={s.shell}>
+  return <main className={`solshield-subpage ${s.page}`} lang="en"><div className={s.shell}>
     <header className={s.nav}><Link className={s.brand} href="/"><img src="/logo.png" height={33} width={33} alt="" /> SolShield</Link>
-      <Link href="/wallet-incident"><ArrowLeft size={15} aria-hidden="true" /> Wallet Incident Analyst</Link></header>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+        <Link href="/wallet-incident"><ArrowLeft size={15} aria-hidden="true" /> Wallet Incident Analyst</Link>
+        <ThemeToggleButton />
+      </div></header>
     <article>
       <header className={s.hero}><p className={s.label}>Wallet Incident Analyst</p><h1>{report.title}</h1>
         <p className={s.scope}>{receiptCount} · {networks.join(" / ")}</p>
