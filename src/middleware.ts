@@ -21,6 +21,8 @@ export const config = {
     "/watchdog",
     "/autopsy",
     "/agent-firewall",
+    "/proofs",
+    "/shield",
     "/report/:path*",
     "/privacy",
   ],
