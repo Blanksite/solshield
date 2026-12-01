@@ -38,6 +38,7 @@ import {
   fetchTgUpdates,
   formatTelegramAuditCaption,
   formatTelegramHelpText,
+  isTransientTgPollError,
   resolveTelegramMessageAction,
   sanitizeTgErrorMessage,
   sendTgChatAction,
@@ -446,6 +447,7 @@ async function runDaemonLoop(): Promise<void> {
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 
+  let consecutiveTransientErrors = 0;
   while (!stopping) {
     let errorSleepMs = 0;
     try {
@@ -458,6 +460,7 @@ async function runDaemonLoop(): Promise<void> {
         pollTimeoutSec,
         { signal: shutdownController.signal }
       );
+      consecutiveTransientErrors = 0;
       state.lastError = null;
       saveTgBotState(stateFile, state);
 
@@ -979,7 +982,23 @@ async function runDaemonLoop(): Promise<void> {
         console.warn(
           `[TG Rate Limit 429] Sleeping ${Math.round(errorSleepMs / 1000)}s...`
         );
+      } else if (isTransientTgPollError(err)) {
+        consecutiveTransientErrors += 1;
+        errorSleepMs = Math.min(
+          30_000,
+          2_000 * 2 ** Math.min(consecutiveTransientErrors - 1, 4)
+        );
+        if (consecutiveTransientErrors < 3) {
+          console.warn(
+            `[TG Poll Retry #${consecutiveTransientErrors}] ${msg} — retrying in ${Math.round(errorSleepMs / 1000)}s`
+          );
+        } else {
+          console.error(
+            `[TG Poll Error #${consecutiveTransientErrors}] ${msg} — retrying in ${Math.round(errorSleepMs / 1000)}s`
+          );
+        }
       } else {
+        consecutiveTransientErrors = 0;
         errorSleepMs = 5_000;
         console.error("[TG Poll Error]", msg);
       }

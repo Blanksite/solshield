@@ -35,6 +35,20 @@ export function explainBabyReport(report: BuildCheckReport): BabyExplanation {
   const contradiction = rows.find(r => r.status === "CONTRADICTED" && r.source?.label && r.evidence);
   if (contradiction) {
     const devnet = contradiction.source?.label === "Browser JSON response" && /devnet/i.test(contradiction.evidence) && /mainnet/i.test(contradiction.evidence);
+    const leanBypass =
+      report.github?.leanAudit?.detected &&
+      report.github.leanAudit.status === "CUSTOM_AXIOM_BYPASS" &&
+      (/\blean\s*4\b/i.test(contradiction.claim) || /\bcustom axiom/i.test(contradiction.evidence));
+    if (leanBypass && report.github?.leanAudit) {
+      const n = report.github.leanAudit.customAxiomCount;
+      return {
+        question: "Are the math proofs real?",
+        projectClaim: true,
+        claim: "Whether the project's Lean 4 math proofs are complete and honest.",
+        seen: `The Lean 4 files declare ${n} unproved custom ${n === 1 ? "axiom" : "axioms"}, which let code skip real proof.`,
+        open: "Until custom axioms are removed and checked in CI, the safety claims are not proved.",
+      };
+    }
     return devnet ? {
       question: "Is it running for real?", projectClaim: true, claim: "The project says this runs on the live network.",
       seen: "One part of the app said it was using the practice network.",
@@ -89,6 +103,35 @@ export function explainBabyReport(report: BuildCheckReport): BabyExplanation {
       : "This scan could not verify a matching deposit.",
     open: "We still need a receipt showing where the tokens went.",
   };
+  const lean = report.github?.leanAudit;
+  if (lean?.detected) {
+    const provedCount = lean.theoremCount + lean.lemmaCount;
+    if (lean.status === "CUSTOM_AXIOM_BYPASS") {
+      return {
+        question: "Are the math proofs real?",
+        claim: "Whether the project's Lean 4 math proofs are complete and honest.",
+        seen: `The Lean 4 files declare ${lean.customAxiomCount} unproved custom ${lean.customAxiomCount === 1 ? "axiom" : "axioms"}, which let code skip real proof.`,
+        open: "Until custom axioms are removed and checked in CI, the safety claims are not proved.",
+      };
+    }
+    if (lean.status === "INCOMPLETE_PROOFS") {
+      const holes = lean.sorryCount + lean.admitCount;
+      return {
+        question: "Are the math proofs finished?",
+        claim: "Whether the project's Lean 4 math proofs have no skipped steps.",
+        seen: `The Lean 4 files still contain ${holes} sorry placeholder${holes === 1 ? "" : "s"}, meaning parts of the proof were skipped.`,
+        open: "Skipped proofs do not guarantee safety until every sorry is closed.",
+      };
+    }
+    if (lean.status === "ZERO_SORRY_PROVED") {
+      return {
+        question: "Are the math proofs real?",
+        claim: "Whether the project's Lean 4 math proofs check out without shortcuts.",
+        seen: `We checked the Lean 4 files and found ${provedCount} proved ${provedCount === 1 ? "theorem" : "theorems"} with zero sorry shortcuts and zero custom axioms.`,
+        open: "Math proofs check the modeled rules, but still cannot stop stolen keys or off-chain bugs.",
+      };
+    }
+  }
   if (report.github?.exists) {
     const changes = report.github.recentCommitCount;
     return {

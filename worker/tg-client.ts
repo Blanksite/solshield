@@ -617,6 +617,17 @@ export function formatTelegramAuditCaption(
       ? `🛡 <i>Venice AI Zero-Retention · ${escapeTgHtml(cleanDomain)}</i>`
       : `🛡 <i>Deterministic Forensics · ${escapeTgHtml(cleanDomain)}</i>`;
 
+  const lean = report.github?.leanAudit;
+  const leanLine = lean?.detected
+    ? lean.status === "ZERO_SORRY_PROVED"
+      ? `📐 <b>Lean 4:</b> ${lean.theoremCount + lean.lemmaCount} proved (0 sorry, 0 custom axioms)`
+      : lean.status === "CUSTOM_AXIOM_BYPASS"
+        ? `📐 <b>Lean 4 Flag:</b> ${lean.customAxiomCount} unproved custom axiom(s)`
+        : lean.status === "INCOMPLETE_PROOFS"
+          ? `📐 <b>Lean 4 Flag:</b> ${lean.sorryCount + lean.admitCount} sorry/admit placeholder(s)`
+          : `📐 <b>Lean 4:</b> scaffold detected (0 proved theorems)`
+    : "";
+
   const evidence = summarizeBuildCheckEvidence(report);
   const integrityLine = `${verdictBadge} · Build Integrity <b>${report.authenticityScore}/100</b>`;
   const evidenceLine = `Token Risk <b>${escapeTgHtml(evidence.tokenRiskLabel)}</b> · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})`;
@@ -626,6 +637,7 @@ export function formatTelegramAuditCaption(
     evidenceLine,
     scoresLine,
     onChainLine,
+    leanLine,
     `<i>${escapeTgHtml(truncateLine(report.headline, 140))}</i>`,
   ].filter(Boolean);
 
@@ -718,7 +730,7 @@ export function formatTelegramHelpText(botUsername?: string): string {
     "<b>Supported Targets:</b>",
     "• <b>Solana Token CA</b> — e.g. <code>CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx</code>",
     "• <b>DEX / Launchpad Link</b> — Pump.fun, DexScreener, Solscan, Birdeye, GMGN",
-    "• <b>GitHub Repo</b> — <code>https://github.com/Blanksite/solshield</code>",
+    "• <b>GitHub Repo (incl. Lean 4 Proofs)</b> — <code>https://github.com/Blanksite/solshield</code>",
     "• <b>Website or X Post</b> — <code>https://sol-shield.xyz</code> or <code>https://x.com/...</code>",
     "",
     "<b>Commands:</b>",
@@ -740,6 +752,12 @@ function buildApiUrl(config: TgBotConfig, method: string): string {
 
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
+
+const IDEMPOTENT_TG_METHODS = new Set(["getUpdates", "getMe", "setMyCommands"]);
+
+export function isTransientTgPollError(err: unknown): boolean {
+  return err instanceof TgApiError && (err.status === 502 || err.status === 503 || err.status === 504);
+}
 
 async function tgFetchJson<T>(
   config: TgBotConfig,
@@ -774,6 +792,11 @@ async function tgFetchJson<T>(
       transport.signal?.removeEventListener("abort", onExternalAbort);
       if (transport.signal?.aborted) {
         throw new TgApiError(`Telegram ${method} aborted`, 499);
+      }
+      if (IDEMPOTENT_TG_METHODS.has(method) && attempt < maxRetries) {
+        const backoffMs = Math.min(5_000, 1000 * 2 ** attempt);
+        await sleepFn(backoffMs);
+        continue;
       }
       const rawMsg = err instanceof Error ? err.message : String(err);
       throw new TgApiError(
