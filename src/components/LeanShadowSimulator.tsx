@@ -5,15 +5,20 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
+  Download,
   Loader2,
   Play,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Terminal,
 } from "lucide-react";
 import {
   getLeansolDemoPresets,
+  getPolicyGuardDemoPresets,
+  SOLSHIELD_POLICY_SBPF_SHA256,
   type LeansolDemoPreset,
+  type LeansolPresetId,
   type LeansolSandboxAccount,
 } from "@/lib/leansol-presets";
 import type { LeansolShadowSimReport } from "@/lib/leansol-simulator";
@@ -21,6 +26,8 @@ import type { LeansolShadowSimReport } from "@/lib/leansol-simulator";
 interface EngineStatus {
   available: boolean;
   executionOrigin?: string;
+  policyGuardReady?: boolean;
+  policyGuardSha256?: string;
   pinnedVersion: string;
   pinnedSha256: string;
 }
@@ -40,10 +47,27 @@ function shortAddr(addr: string): string {
 
 function parityBadge(report: LeansolShadowSimReport) {
   const status = report.parity?.status;
+  if (status === "POLICY_GUARD_ALLOWED") {
+    return {
+      label: "POLICY GUARD ALLOWED · 2,008 B LEAN 4 sBPF",
+      cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
+      accentHex: "#34D399",
+      tone: "ok" as const,
+    };
+  }
+  if (status === "POLICY_GUARD_BLOCKED") {
+    return {
+      label: `POLICY GUARD BLOCKED · ${report.policyGuard?.errorName ?? "INVARIANT ENFORCED"}`,
+      cls: "bg-[#2934FF]/20 border-[#2934FF]/55 text-[#BFD0FF]",
+      accentHex: "#60A5FA",
+      tone: "policy" as const,
+    };
+  }
   if (status === "RPC_DISCREPANCY_WARNING") {
     return {
       label: "CRITICAL · OWNER / RPC DISCREPANCY",
       cls: "bg-rose-500/15 border-rose-500/45 text-rose-300",
+      accentHex: "#FB7185",
       tone: "crit" as const,
     };
   }
@@ -58,6 +82,7 @@ function parityBadge(report: LeansolShadowSimReport) {
       cls: hasCritical
         ? "bg-rose-500/15 border-rose-500/45 text-rose-300"
         : "bg-amber-500/15 border-amber-500/45 text-amber-300",
+      accentHex: hasCritical ? "#FB7185" : "#FBBF24",
       tone: hasCritical ? ("crit" as const) : ("warn" as const),
     };
   }
@@ -65,6 +90,7 @@ function parityBadge(report: LeansolShadowSimReport) {
     return {
       label: "VERIFIED PARITY · RPC MATCHES LEANSOL VM",
       cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
+      accentHex: "#34D399",
       tone: "ok" as const,
     };
   }
@@ -72,22 +98,227 @@ function parityBadge(report: LeansolShadowSimReport) {
     return {
       label: "CLEAN EXECUTION · LEANSOL VM VERIFIED",
       cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
+      accentHex: "#34D399",
       tone: "ok" as const,
     };
   }
   return {
     label: "LEANSOL EXECUTED (RPC COMPARISON UNAVAILABLE)",
     cls: "bg-sky-500/15 border-sky-500/40 text-sky-300",
+    accentHex: "#38BDF8",
     tone: "info" as const,
   };
 }
 
+function buildXShareUrl(
+  report: LeansolShadowSimReport,
+  scenarioLabel: string
+): string {
+  const b = parityBadge(report);
+  const cuStr =
+    report.execution?.computeUnits !== null &&
+    report.execution?.computeUnits !== undefined
+      ? `${report.execution.computeUnits} CUs`
+      : "n/a CUs";
+  const theoremLine = report.policyGuard?.provedTheorem
+    ? `\nProved Lean 4 theorem: ${report.policyGuard.provedTheorem}`
+    : "";
+  const text = `Ran live Solana Shadow VM verification on @usesolshield via @LeanClient (leansol ${report.pinnedVersion}):\n\nScenario: ${scenarioLabel}\nVerdict: ${b.label}\nExecution: ${report.execution?.result ?? "unknown"} · ${cuStr} · ${report.latencyMs}ms${theoremLine}\n\nTry it live (no wallet needed):\nhttps://sol-shield.xyz/proofs#shadow-simulator`;
+  return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
+}
+
+function downloadSimReceiptPng(
+  report: LeansolShadowSimReport,
+  scenarioLabel: string
+) {
+  if (!report.execution) return;
+  const b = parityBadge(report);
+  const canvas = document.createElement("canvas");
+  canvas.width = 1200;
+  canvas.height = 675;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  // Dark forensic background
+  ctx.fillStyle = "#06070A";
+  ctx.fillRect(0, 0, 1200, 675);
+
+  const grad = ctx.createLinearGradient(0, 0, 1200, 675);
+  grad.addColorStop(0, "rgba(41, 52, 255, 0.14)");
+  grad.addColorStop(0.5, "rgba(11, 14, 21, 0.96)");
+  grad.addColorStop(1, "rgba(16, 185, 129, 0.10)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1200, 675);
+
+  // Outer border
+  ctx.strokeStyle = "rgba(255,255,255,0.14)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 28, 1144, 619);
+
+  // Top header
+  ctx.fillStyle = "#93C5FD";
+  ctx.font = "600 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(
+    "SOLSHIELD × LEANCLIENT · SHADOW VM EXECUTION RECEIPT",
+    60,
+    78
+  );
+
+  ctx.fillStyle = "#94A3B8";
+  ctx.font = "500 16px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.textAlign = "right";
+  ctx.fillText(
+    `leansol ${report.pinnedVersion} · ${report.executionOrigin ?? "linux-x86_64"} · ${report.latencyMs}ms`,
+    1140,
+    78
+  );
+  ctx.textAlign = "left";
+
+  // Scenario title
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "700 34px system-ui, -apple-system, sans-serif";
+  ctx.fillText(scenarioLabel.slice(0, 56), 60, 136);
+
+  // Verdict pill
+  ctx.fillStyle = b.accentHex;
+  ctx.font = "700 20px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`● ${b.label}`, 60, 178);
+
+  // 4 Metric cards
+  const metrics = [
+    { label: "VM RESULT", val: report.execution.result.slice(0, 26) },
+    {
+      label: "COMPUTE UNITS",
+      val:
+        report.execution.computeUnits !== null
+          ? `${report.execution.computeUnits.toLocaleString()} CUs`
+          : "—",
+    },
+    {
+      label: "TX FEE",
+      val:
+        report.execution.feeLamports !== null
+          ? `${report.execution.feeLamports.toLocaleString()} L`
+          : "—",
+    },
+    {
+      label: "MODE",
+      val:
+        report.mode === "policy-guard-sbpf"
+          ? "2,008 B sBPF .so"
+          : report.mode,
+    },
+  ];
+
+  metrics.forEach((m, i) => {
+    const x = 60 + i * 274;
+    ctx.fillStyle = "#0B0E15";
+    ctx.fillRect(x, 208, 256, 94);
+    ctx.strokeStyle = "rgba(255,255,255,0.1)";
+    ctx.strokeRect(x, 208, 256, 94);
+    ctx.fillStyle = "#94A3B8";
+    ctx.font = "600 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(m.label, x + 16, 236);
+    ctx.fillStyle = i === 0 ? b.accentHex : "#F8FAFC";
+    ctx.font = "700 20px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(m.val.slice(0, 18), x + 16, 274);
+  });
+
+  // Policy theorem or warning strip
+  let nextY = 338;
+  if (report.policyGuard) {
+    ctx.fillStyle = "rgba(41, 52, 255, 0.14)";
+    ctx.fillRect(60, nextY, 1080, 74);
+    ctx.strokeStyle = "rgba(147, 197, 253, 0.35)";
+    ctx.strokeRect(60, nextY, 1080, 74);
+    ctx.fillStyle = "#93C5FD";
+    ctx.font = "700 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(
+      `LEAN 4 sBPF BINARY: solshield_policy.so (2,008 B · SHA-256 ${report.policyGuard.binarySha256.slice(0, 16)}…)`,
+      78,
+      nextY + 28
+    );
+    ctx.fillStyle = "#E2E8F0";
+    ctx.font = "500 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(
+      `Proved Theorem: ${report.policyGuard.provedTheorem ?? "SolShieldSVM.PolicyGuard"}  |  Outcome: ${report.policyGuard.outcome}`,
+      78,
+      nextY + 56
+    );
+    nextY += 96;
+  } else if (report.parity && report.parity.warnings.length > 0) {
+    ctx.fillStyle = "rgba(244, 63, 94, 0.14)";
+    ctx.fillRect(60, nextY, 1080, 74);
+    ctx.strokeStyle = "rgba(251, 113, 133, 0.45)";
+    ctx.strokeRect(60, nextY, 1080, 74);
+    ctx.fillStyle = "#FDA4AF";
+    ctx.font = "700 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(report.parity.warnings[0].slice(0, 102), 78, nextY + 42);
+    nextY += 96;
+  }
+
+  // Account diffs summary (up to 3 rows)
+  ctx.fillStyle = "#94A3B8";
+  ctx.font = "600 14px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText("STATE DIFFS OBSERVED BY LEAN 4 VM:", 60, nextY + 14);
+  const rows = report.execution.accountDiffs.slice(0, 3);
+  if (rows.length === 0) {
+    ctx.fillStyle = "#CBD5E1";
+    ctx.font = "500 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(
+      "Zero unauthorized account mutations (tx reverted cleanly with state preserved).",
+      60,
+      nextY + 46
+    );
+  } else {
+    rows.forEach((d, idx) => {
+      const y = nextY + 44 + idx * 34;
+      ctx.fillStyle = "#E2E8F0";
+      ctx.font = "500 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+      const ownerTag = d.newOwner ? `  |  OWNER → ${shortAddr(d.newOwner)}` : "";
+      ctx.fillText(
+        `${shortAddr(d.address)}   ${formatSol(d.beforeLamports)} → ${formatSol(d.afterLamports)}   [${d.changeKind}]${ownerTag}`,
+        60,
+        y
+      );
+    });
+  }
+
+  // Footer
+  ctx.fillStyle = "#64748B";
+  ctx.font = "500 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(
+    `leansol binary SHA-256: ${report.pinnedSha256.slice(0, 24)}…`,
+    60,
+    616
+  );
+  ctx.fillStyle = "#93C5FD";
+  ctx.textAlign = "right";
+  ctx.fillText("https://sol-shield.xyz/proofs#shadow-simulator", 1140, 616);
+
+  const link = document.createElement("a");
+  link.download = `solshield-leansol-receipt-${Date.now()}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}
+
 export function LeanShadowSimulator() {
-  const presets = useMemo(() => getLeansolDemoPresets(), []);
+  const walletPresets = useMemo(() => getLeansolDemoPresets(), []);
+  const policyPresets = useMemo(() => getPolicyGuardDemoPresets(), []);
+  const allPresets = useMemo(
+    () => [...policyPresets, ...walletPresets],
+    [policyPresets, walletPresets]
+  );
+
   const [status, setStatus] = useState<EngineStatus | null>(null);
-  const [inputMode, setInputMode] = useState<"preset" | "custom">("preset");
+  const [inputMode, setInputMode] = useState<"policy" | "wallet" | "custom">(
+    "policy"
+  );
   const [activePresetId, setActivePresetId] =
-    useState<LeansolDemoPreset["id"]>("clean-transfer");
+    useState<LeansolPresetId>("policy-allow-2sol");
+  const [lastScenarioLabel, setLastScenarioLabel] = useState<string>(
+    "Allow 2 SOL Spend (risk=25 ≤ 40)"
+  );
   const [customInput, setCustomInput] = useState("");
   const [cluster, setCluster] = useState<"mainnet-beta" | "devnet">(
     "mainnet-beta"
@@ -109,7 +340,9 @@ export function LeanShadowSimulator() {
   const runSimulation = useCallback(
     async (opts: {
       txBase64: string;
+      scenarioLabel: string;
       sandboxAccounts?: LeansolSandboxAccount[];
+      usePolicyGuardProgram?: boolean;
       targetCluster?: "mainnet-beta" | "devnet";
       crossCheckRpc?: boolean;
     }) => {
@@ -123,6 +356,7 @@ export function LeanShadowSimulator() {
 
       setLoading(true);
       setError(null);
+      setLastScenarioLabel(opts.scenarioLabel);
       try {
         const res = await fetch("/api/simulate-lean", {
           method: "POST",
@@ -132,6 +366,9 @@ export function LeanShadowSimulator() {
             txBase64: cleaned,
             cluster: opts.targetCluster ?? cluster,
             compareWithRpc: opts.crossCheckRpc ?? compareWithRpc,
+            ...(opts.usePolicyGuardProgram
+              ? { usePolicyGuardProgram: true }
+              : {}),
             ...(opts.sandboxAccounts && opts.sandboxAccounts.length > 0
               ? { sandboxAccounts: opts.sandboxAccounts }
               : {}),
@@ -161,27 +398,37 @@ export function LeanShadowSimulator() {
   );
 
   const handlePresetClick = (preset: LeansolDemoPreset) => {
-    setInputMode("preset");
     setActivePresetId(preset.id);
     setCustomInput(preset.txBase64);
     void runSimulation({
       txBase64: preset.txBase64,
+      scenarioLabel: preset.label,
       sandboxAccounts: preset.sandboxAccounts,
+      usePolicyGuardProgram: Boolean(preset.usePolicyGuardProgram),
       crossCheckRpc: false,
     });
   };
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = customInput.trim();
+    const label =
+      trimmed.length > 24
+        ? `Custom Solana Tx (${trimmed.slice(0, 12)}…)`
+        : "Custom Solana Tx";
     void runSimulation({
-      txBase64: customInput,
+      txBase64: trimmed,
+      scenarioLabel: label,
       targetCluster: cluster,
       crossCheckRpc: compareWithRpc,
     });
   };
 
-  const activePreset = presets.find((p) => p.id === activePresetId) ?? presets[0];
+  const activePreset =
+    allPresets.find((p) => p.id === activePresetId) ?? policyPresets[0];
   const badge = report ? parityBadge(report) : null;
+  const visiblePresets =
+    inputMode === "policy" ? policyPresets : walletPresets;
 
   return (
     <section
@@ -193,19 +440,20 @@ export function LeanShadowSimulator() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-300">
             <Cpu className="w-3.5 h-3.5" />
-            <span>Interactive Anti-RPC-Spoofing Shadow VM Tester</span>
+            <span>Interactive Lean 4 sBPF Policy Playground &amp; Shadow VM Tester</span>
           </div>
           <h2 className="text-xl font-semibold text-white">
-            Replay Any Solana Transaction in{" "}
+            Execute Live on{" "}
             <code className="text-emerald-300 text-lg">leansol tx v0.19.0</code>
+            {" + "}
+            <code className="text-[#93C5FD] text-lg">solshield_policy.so</code>
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
-            Execute raw Base64 wire transactions or Mainnet/Devnet tx signatures directly inside{" "}
-            <code className="text-slate-200">MidTermDev/lean-Solana-client</code> (SHA-256 pinned
-            Linux x86-64 binary) to verify lamport diffs, detect account closures or{" "}
-            <code className="text-rose-300">SystemProgram::Assign</code> owner hijacks, and
-            cross-check untrusted RPC <code className="text-slate-200">simulateTransaction</code>{" "}
-            responses.
+            Test our live <strong className="text-white">2,008-byte Lean 4 → sBPF v3 Policy Guard</strong>{" "}
+            binary directly inside <code className="text-slate-200">MidTermDev/lean-Solana-client</code>,
+            or replay any raw Base64 wire transaction / Mainnet signature to catch{" "}
+            <code className="text-rose-300">SystemProgram::Assign</code> owner hijacks and RPC
+            simulation spoofing.
           </p>
         </div>
 
@@ -232,12 +480,13 @@ export function LeanShadowSimulator() {
             {status === null
               ? "Probing leansol VM..."
               : status.available
-                ? `LIVE · leansol ${status.pinnedVersion}`
+                ? `LIVE · leansol ${status.pinnedVersion}${status.policyGuardReady ? " + sBPF .so" : ""}`
                 : "leansol worker offline"}
           </span>
           {status?.pinnedSha256 && (
             <span className="text-[10px] text-slate-500">
-              SHA-256 {status.pinnedSha256.slice(0, 12)}… ·{" "}
+              VM {status.pinnedSha256.slice(0, 10)}… · .so{" "}
+              {SOLSHIELD_POLICY_SBPF_SHA256.slice(0, 10)}… ·{" "}
               {status.executionOrigin ?? "linux-x86_64"}
             </span>
           )}
@@ -248,21 +497,42 @@ export function LeanShadowSimulator() {
       <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
         <button
           type="button"
-          onClick={() => setInputMode("preset")}
-          className={`px-3 py-1.5 rounded-lg border transition-colors ${
-            inputMode === "preset"
+          onClick={() => {
+            setInputMode("policy");
+            if (!activePresetId.startsWith("policy-")) {
+              setActivePresetId("policy-allow-2sol");
+            }
+          }}
+          className={`px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+            inputMode === "policy"
+              ? "bg-[#2934FF]/25 border-[#2934FF]/60 text-[#BFD0FF]"
+              : "bg-[#080A0F] border-white/10 text-slate-400 hover:text-white"
+          }`}
+        >
+          2,008 B Policy Guard (.so) Playground (4)
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setInputMode("wallet");
+            if (activePresetId.startsWith("policy-")) {
+              setActivePresetId("clean-transfer");
+            }
+          }}
+          className={`px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+            inputMode === "wallet"
               ? "bg-emerald-500/15 border-emerald-500/45 text-emerald-200"
               : "bg-[#080A0F] border-white/10 text-slate-400 hover:text-white"
           }`}
         >
-          1-Click Live VM Presets (3)
+          Wallet Attack Presets (3)
         </button>
         <button
           type="button"
           onClick={() => setInputMode("custom")}
-          className={`px-3 py-1.5 rounded-lg border transition-colors ${
+          className={`px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
             inputMode === "custom"
-              ? "bg-[#2934FF]/20 border-[#2934FF]/50 text-[#BFD0FF]"
+              ? "bg-sky-500/15 border-sky-500/45 text-sky-200"
               : "bg-[#080A0F] border-white/10 text-slate-400 hover:text-white"
           }`}
         >
@@ -271,17 +541,23 @@ export function LeanShadowSimulator() {
       </div>
 
       {/* Preset Cards */}
-      {inputMode === "preset" ? (
+      {inputMode !== "custom" ? (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {presets.map((preset) => {
+          <div
+            className={`grid grid-cols-1 gap-3 ${
+              inputMode === "policy" ? "md:grid-cols-2" : "md:grid-cols-3"
+            }`}
+          >
+            {visiblePresets.map((preset) => {
               const isSelected = activePresetId === preset.id;
               const badgeCls =
                 preset.badge === "SAFE"
                   ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
-                  : preset.badge === "WARNING"
-                    ? "bg-amber-500/15 border-amber-500/35 text-amber-300"
-                    : "bg-rose-500/15 border-rose-500/40 text-rose-300";
+                  : preset.badge === "ENFORCED"
+                    ? "bg-[#2934FF]/20 border-[#2934FF]/50 text-[#BFD0FF]"
+                    : preset.badge === "WARNING"
+                      ? "bg-amber-500/15 border-amber-500/35 text-amber-300"
+                      : "bg-rose-500/15 border-rose-500/40 text-rose-300";
 
               return (
                 <button
@@ -296,12 +572,14 @@ export function LeanShadowSimulator() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 font-mono">
-                    <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${badgeCls}`}>
+                    <span
+                      className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${badgeCls}`}
+                    >
                       {preset.badge}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
                       <Play className="w-3 h-3" />
-                      Run Live
+                      Execute Live
                     </span>
                   </div>
                   <div className="text-sm font-semibold text-white">
@@ -310,6 +588,11 @@ export function LeanShadowSimulator() {
                   <p className="text-[11px] text-slate-400 leading-relaxed">
                     {preset.description}
                   </p>
+                  {preset.expectedTheorem && (
+                    <div className="pt-0.5 text-[10px] font-mono text-[#93C5FD] truncate">
+                      theorem: {preset.expectedTheorem}
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -317,9 +600,9 @@ export function LeanShadowSimulator() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#06070A] px-3.5 py-2.5 text-[11px] font-mono text-slate-400">
             <span className="truncate">
-              Selected preset wire tx ({activePreset.txBase64.length} B Base64 ·{" "}
-              {activePreset.sandboxAccounts.length} sandbox pre-state account
-              {activePreset.sandboxAccounts.length === 1 ? "" : "s"})
+              {activePreset.usePolicyGuardProgram
+                ? `Mounting SHA-256 verified solshield_policy.so (2,008 B) · ${activePreset.txBase64.length} B Base64 tx`
+                : `Selected preset wire tx (${activePreset.txBase64.length} B Base64 · ${activePreset.sandboxAccounts.length} sandbox accounts)`}
             </span>
             <button
               type="button"
@@ -360,7 +643,7 @@ export function LeanShadowSimulator() {
                     key={c}
                     type="button"
                     onClick={() => setCluster(c)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] transition-colors ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] transition-colors cursor-pointer ${
                       cluster === c
                         ? "bg-[#2934FF] text-white"
                         : "text-slate-400 hover:text-white"
@@ -423,13 +706,13 @@ export function LeanShadowSimulator() {
             </div>
           ) : (
             <>
-              {/* Verdict Header */}
+              {/* Verdict Header + Export/Share Actions */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {badge && (
                   <span
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono font-semibold ${badge.cls}`}
                   >
-                    {badge.tone === "ok" ? (
+                    {badge.tone === "ok" || badge.tone === "policy" ? (
                       <ShieldCheck className="w-3.5 h-3.5" />
                     ) : badge.tone === "crit" ? (
                       <ShieldAlert className="w-3.5 h-3.5" />
@@ -439,20 +722,30 @@ export function LeanShadowSimulator() {
                     <span>{badge.label}</span>
                   </span>
                 )}
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-400">
-                  <span>
-                    mode:{" "}
-                    <strong className="text-slate-200">{report.mode}</strong>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                  <span className="text-slate-400 hidden sm:inline">
+                    {report.executionOrigin ?? "linux-x86_64"} ·{" "}
+                    {report.latencyMs} ms
                   </span>
-                  <span>·</span>
-                  <span>
-                    origin:{" "}
-                    <strong className="text-emerald-300">
-                      {report.executionOrigin ?? "linux-x86_64"}
-                    </strong>
-                  </span>
-                  <span>·</span>
-                  <span>{report.latencyMs} ms</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadSimReceiptPng(report, lastScenarioLabel)
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>PNG Receipt</span>
+                  </button>
+                  <a
+                    href={buildXShareUrl(report, lastScenarioLabel)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#2934FF]/45 bg-[#2934FF]/15 hover:bg-[#2934FF]/25 text-[#BFD0FF] transition-colors"
+                  >
+                    <Share2 className="w-3 h-3" />
+                    <span>Share on X</span>
+                  </a>
                 </div>
               </div>
 
@@ -464,8 +757,13 @@ export function LeanShadowSimulator() {
                   </div>
                   <div
                     className={`text-sm font-bold mt-0.5 truncate ${
-                      report.execution.ok ? "text-emerald-300" : "text-rose-300"
+                      report.execution.ok
+                        ? "text-emerald-300"
+                        : report.policyGuard
+                          ? "text-[#93C5FD]"
+                          : "text-rose-300"
                     }`}
+                    title={report.execution.result}
                   >
                     {report.execution.result}
                   </div>
@@ -500,10 +798,36 @@ export function LeanShadowSimulator() {
                 </div>
               </div>
 
+              {/* Policy Guard Formal Theorem Banner */}
+              {report.policyGuard && (
+                <div className="rounded-lg border border-[#2934FF]/40 bg-[#2934FF]/10 px-3.5 py-2.5 text-xs font-mono flex flex-wrap items-center justify-between gap-2 text-[#BFD0FF]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ShieldCheck className="w-4 h-4 shrink-0 text-[#93C5FD]" />
+                    <span className="break-all">
+                      <strong>solshield_policy.so</strong> (2,008 B ·{" "}
+                      {report.policyGuard.outcome})
+                      {report.policyGuard.provedTheorem && (
+                        <>
+                          {" "}
+                          ↔ Lean 4 theorem{" "}
+                          <code className="text-white">
+                            {report.policyGuard.provedTheorem}
+                          </code>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 shrink-0">
+                    SHA-256 {report.policyGuard.binarySha256.slice(0, 12)}…
+                  </span>
+                </div>
+              )}
+
               {/* Security / Discrepancy Alerts */}
               {report.parity && report.parity.warnings.length > 0 && (
                 <div className="space-y-2">
                   {report.parity.warnings.map((w, idx) => {
+                    const isPolicy = w.startsWith("POLICY GUARD ENFORCED:");
                     const isCrit =
                       w.startsWith("CRITICAL:") ||
                       w.startsWith("RPC_SPOOF_OR_DIVERGENCE:");
@@ -511,12 +835,16 @@ export function LeanShadowSimulator() {
                       <div
                         key={idx}
                         className={`rounded-lg border px-3.5 py-2.5 text-xs font-mono flex items-start gap-2 ${
-                          isCrit
-                            ? "border-rose-500/45 bg-rose-500/12 text-rose-200"
-                            : "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                          isPolicy
+                            ? "border-[#2934FF]/45 bg-[#2934FF]/12 text-[#BFD0FF]"
+                            : isCrit
+                              ? "border-rose-500/45 bg-rose-500/12 text-rose-200"
+                              : "border-amber-500/40 bg-amber-500/10 text-amber-200"
                         }`}
                       >
-                        {isCrit ? (
+                        {isPolicy ? (
+                          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#93C5FD]" />
+                        ) : isCrit ? (
                           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
                         ) : (
                           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
@@ -581,6 +909,14 @@ export function LeanShadowSimulator() {
                               >
                                 {diff.changeKind}
                               </span>
+                              {diff.dataHex && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded text-[10px] border bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
+                                  title={diff.dataHex}
+                                >
+                                  data ({diff.dataHex.length / 2}B)
+                                </span>
+                              )}
                               {diff.newOwner && (
                                 <span
                                   className="px-1.5 py-0.5 rounded text-[10px] border bg-rose-500/20 border-rose-500/50 text-rose-200 font-semibold"

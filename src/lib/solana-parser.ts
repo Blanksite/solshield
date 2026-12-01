@@ -43,7 +43,8 @@ export interface ThreatFlag {
     | "UNKNOWN_EXTERNAL_PROGRAM"
     | "SOL_DRAIN_TRANSFER"
     | "INCOMPLETE_NATIVE_SPEND"
-    | "BLINK_ENDPOINT_UNVERIFIED";
+    | "BLINK_ENDPOINT_UNVERIFIED"
+    | "LEANSOL_RPC_SPOOF_OR_OWNER_HIJACK";
   severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   title: string;
   description: string;

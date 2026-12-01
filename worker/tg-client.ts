@@ -262,6 +262,7 @@ export type TelegramMessageAction =
   | { kind: "unwatch_project"; target: string }
   | { kind: "trace_tx"; txHash: string; chain?: string }
   | { kind: "eip7702"; address: string }
+  | { kind: "sim_lean"; input: string; cluster?: "mainnet-beta" | "devnet" }
   | { kind: "scan"; target: string; forceRefresh?: boolean }
   | { kind: "prompt_for_target" }
   | { kind: "ignore"; reason: string };
@@ -458,6 +459,35 @@ export function resolveTelegramMessageAction(
         }
       }
       return { kind: "eip7702", address: "" };
+    }
+
+    if (cmd === "sim" || cmd === "leansol") {
+      const tokens = cmdArg.split(/\s+/).filter(Boolean);
+      const wantsDevnet = tokens.some((t) => /^devnet$/i.test(t));
+      const cleanTokens = tokens.filter((t) => !/^(mainnet|mainnet-beta|devnet)$/i.test(t));
+      const directInput = cleanTokens[0] || "";
+      if (directInput) {
+        return {
+          kind: "sim_lean",
+          input: directInput,
+          cluster: wantsDevnet ? "devnet" : "mainnet-beta",
+        };
+      }
+      if (safeReplyTo) {
+        const replyPayload = collectMessagePayloadStrings(safeReplyTo, botUsername);
+        const replyTx = extractTxTargetFromStrings([
+          replyPayload.rawText,
+          ...replyPayload.urls,
+        ]);
+        if (replyTx && replyTx.chain === "solana") {
+          return {
+            kind: "sim_lean",
+            input: replyTx.txHash,
+            cluster: wantsDevnet ? "devnet" : "mainnet-beta",
+          };
+        }
+      }
+      return { kind: "sim_lean", input: "" };
     }
 
     if (
@@ -793,6 +823,7 @@ export function formatTelegramHelpText(botUsername?: string): string {
     "• <code>/scan &lt;target&gt;</code> — audit a token, repo, website, or X link",
     "• <code>/trace &lt;tx_hash&gt;</code> — EIP-7702 + Relay cross-chain drain autopsy (EVM &amp; Solana)",
     "• <code>/eip7702 &lt;0x_wallet&gt;</code> — scan EIP-7702 SetCode delegations across 10 EVM chains",
+    "• <code>/sim &lt;sol_sig|base64|preset&gt;</code> — replay Solana tx inside Lean 4 VM (<code>leansol v0.19.0</code>) against RPC spoofing &amp; owner hijacks (try <code>/sim demo</code> or <code>/sim policy-block-risk</code>)",
     `• Reply to any message with <code>/scan</code>, <code>/trace</code>, or <code>${escapeTgHtml(handle)}</code> to audit the target inside it`,
     "• <code>/watch &lt;wallet&gt; [chain] [label]</code> — get live activity alerts for a Solana or EVM wallet",
     "• <code>/watchlist</code> · <code>/unwatch &lt;wallet&gt;</code> — view or remove watched wallets",
@@ -948,6 +979,9 @@ export async function setTgCommands(
       body: JSON.stringify({
         commands: [
           { command: "scan", description: "Audit a token CA, GitHub repo, website, or X link" },
+          { command: "trace", description: "Trace EVM/Solana drain tx (EIP-7702 + Relay autopsy)" },
+          { command: "eip7702", description: "Scan 10 EVM chains for active EIP-7702 delegations" },
+          { command: "sim", description: "Replay Solana tx in Lean 4 VM (leansol v0.19.0)" },
           { command: "watch", description: "Watch a Solana/EVM wallet for live on-chain moves" },
           { command: "watchlist", description: "Show wallets currently watched in this chat" },
           { command: "unwatch", description: "Stop watching a wallet address" },

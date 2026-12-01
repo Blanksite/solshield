@@ -52,6 +52,8 @@ COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/src ./src
 COPY --from=builder --chown=node:node /app/worker ./worker
+COPY --from=builder --chown=node:node /app/formal-svm/artifacts/solshield_policy.so ./formal-svm/artifacts/solshield_policy.so
+RUN echo "6548d1968a78b87bd57a7902cad9ce0985de16a02789da3b44d49db7125d6ff0  ./formal-svm/artifacts/solshield_policy.so" | sha256sum -c -
 
 USER node
 EXPOSE 3000

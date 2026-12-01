@@ -19,6 +19,10 @@ import {
   RpcTxSimulationReport,
   simulateSolanaTransactionRpc,
 } from "@/lib/tx-simulator";
+import {
+  executeLeansolShadowSimulation,
+  type LeansolShadowSimReport,
+} from "@/lib/leansol-simulator";
 import { auditTransactionWithVenice } from "@/lib/venice-ai";
 import {
   BlinkInspectionError,
@@ -95,6 +99,7 @@ export async function POST(req: NextRequest) {
       emergencyLocked,
       walletAddress,
       simulateRpc,
+      leanShadowCheck,
       network,
       inspectTokens,
       forceRefresh,
@@ -185,6 +190,10 @@ export async function POST(req: NextRequest) {
     }
 
     const shouldSimulateRpc = Boolean(simulateRpc);
+    const shouldLeanShadowCheck =
+      typeof leanShadowCheck === "boolean"
+        ? leanShadowCheck
+        : shouldSimulateRpc;
     const usesCallerKey = typeof veniceApiKey === "string" && Boolean(veniceApiKey.trim());
     const usesSharedCache = !usesCallerKey;
 
@@ -263,36 +272,72 @@ export async function POST(req: NextRequest) {
             ? Math.round(maxDailySol * 1e9)
             : 5_000_000_000;
 
-        const [veniceAudit, liveSolana, rpcSimulation] = await Promise.all([
-          auditTransactionWithVenice(report, {
-            apiKey: veniceApiKey,
-            model: veniceModel,
-            maxAllowedRiskScore:
-              typeof maxAllowedRiskScore === "number" ? maxAllowedRiskScore : 35,
-            maxDailyLamports,
-            blockUnknownTransferHooks:
-              typeof blockUnknownTransferHooks === "boolean"
-                ? blockUnknownTransferHooks
-                : true,
-            emergencyLocked: Boolean(emergencyLocked),
-          }),
-          fetchLiveSolanaSlot(),
-          shouldSimulateRpc && txToSimulate
-            ? simulateSolanaTransactionRpc(txToSimulate, {
-                network: network === "devnet" ? "devnet" : "mainnet",
-                veniceApiKey:
-                  typeof veniceApiKey === "string" ? veniceApiKey : undefined,
-                inspectTokens:
-                  typeof inspectTokens === "boolean" ? inspectTokens : true,
-                timeoutMs: 2800,
-              })
-            : Promise.resolve<RpcTxSimulationReport | null>(null),
-        ]);
+        const [veniceAudit, liveSolana, rpcSimulation, leanShadowVerification] =
+          await Promise.all([
+            auditTransactionWithVenice(report, {
+              apiKey: veniceApiKey,
+              model: veniceModel,
+              maxAllowedRiskScore:
+                typeof maxAllowedRiskScore === "number" ? maxAllowedRiskScore : 35,
+              maxDailyLamports,
+              blockUnknownTransferHooks:
+                typeof blockUnknownTransferHooks === "boolean"
+                  ? blockUnknownTransferHooks
+                  : true,
+              emergencyLocked: Boolean(emergencyLocked),
+            }),
+            fetchLiveSolanaSlot(),
+            shouldSimulateRpc && txToSimulate
+              ? simulateSolanaTransactionRpc(txToSimulate, {
+                  network: network === "devnet" ? "devnet" : "mainnet",
+                  veniceApiKey:
+                    typeof veniceApiKey === "string" ? veniceApiKey : undefined,
+                  inspectTokens:
+                    typeof inspectTokens === "boolean" ? inspectTokens : true,
+                  timeoutMs: 2800,
+                })
+              : Promise.resolve<RpcTxSimulationReport | null>(null),
+            shouldLeanShadowCheck && txToSimulate
+              ? executeLeansolShadowSimulation({
+                  txBase64: txToSimulate,
+                  cluster: network === "devnet" ? "devnet" : "mainnet-beta",
+                  compareWithRpc: true,
+                  currentHostname: req.nextUrl.hostname,
+                  timeoutMs: 3200,
+                }).catch(() => null)
+              : Promise.resolve<LeansolShadowSimReport | null>(null),
+          ]);
+
+        // Escalate deterministically if independent Lean 4 leansol VM detects
+        // RPC spoofing divergence or hidden account owner reassignment.
+        if (
+          leanShadowVerification?.available &&
+          leanShadowVerification.parity?.status === "RPC_DISCREPANCY_WARNING"
+        ) {
+          const detail =
+            leanShadowVerification.parity.warnings[0] ||
+            "Independent Lean 4 leansol VM disagreed with public RPC simulation.";
+          report.threatFlags.push({
+            code: "LEANSOL_RPC_SPOOF_OR_OWNER_HIJACK",
+            severity: "CRITICAL",
+            title: "Lean 4 Shadow VM Detected RPC Spoofing / Owner Reassignment",
+            description: detail,
+          });
+          report.deterministicRiskScore = Math.max(
+            report.deterministicRiskScore,
+            96
+          );
+          report.deterministicClassification = "CRITICAL";
+          veniceAudit.riskScore = Math.max(veniceAudit.riskScore, 96);
+          veniceAudit.classification = "CRITICAL";
+          veniceAudit.recommendedAction = "BLOCK_IMMEDIATELY";
+        }
 
         return {
           blinkMeta,
           simulation: report,
           rpcSimulation,
+          leanShadowVerification,
           veniceAudit,
           liveSolana,
         };

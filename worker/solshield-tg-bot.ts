@@ -4,6 +4,8 @@ import path from "node:path";
 import { runBuildCheckInvestigation } from "../src/lib/buildcheck/orchestrator";
 import { formatTelegramProofDispatchHtml } from "../src/lib/buildcheck/proof-dispatch";
 import { inspectEip7702AcrossChains } from "../src/lib/eip7702-inspector";
+import { findLeansolPresetById } from "../src/lib/leansol-presets";
+import { executeLeansolShadowSimulation } from "../src/lib/leansol-simulator";
 import {
   formatTxAutopsyTelegramHtml,
   runUniversalTxAutopsy,
@@ -793,6 +795,112 @@ async function runDaemonLoop(): Promise<void> {
               ? `✅ Removed <code>${escapeTgHtml(action.target)}</code> from Watchdog (${res.count} remaining).`
               : `ℹ️ <code>${escapeTgHtml(action.target)}</code> was not found in this chat's Watchdog list.`,
           }).catch(() => {});
+          continue;
+        }
+
+        if (action.kind === "sim_lean") {
+          if (!action.input) {
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              disableWebPagePreview: true,
+              text: [
+                "⚙️ <b>SolShield Lean 4 Shadow VM (<code>leansol v0.19.0</code>)</b>",
+                "Usage: <code>/sim &lt;solana_sig|base64_tx|preset&gt; [devnet]</code>",
+                "",
+                "<b>1-Click Presets:</b>",
+                "• <code>/sim demo</code> (Owner Hijack <code>SystemProgram::Assign</code>)",
+                "• <code>/sim policy-allow-2sol</code> (2,008 B Lean sBPF Policy Guard · 96 CUs)",
+                "• <code>/sim policy-block-risk</code> (2,008 B Policy Guard blocks risk 41 &gt; 40)",
+                "• <code>/sim policy-block-cap</code> (Daily spend cap +1L blocked)",
+                "• <code>/sim policy-block-lock</code> (Emergency kill-switch blocked)",
+                "",
+                `Interactive UI: ${escapeTgHtml(`${appPublicUrl}/proofs#shadow-simulator`)}`,
+              ].join("\n"),
+            }).catch(() => {});
+            continue;
+          }
+
+          await sendTgChatAction(config, msg.chat.id, "typing").catch(() => {});
+          try {
+            const presetAlias =
+              action.input.toLowerCase() === "demo"
+                ? "owner-hijack"
+                : action.input.toLowerCase();
+            const matchedPreset = findLeansolPresetById(presetAlias);
+            const sim = await executeLeansolShadowSimulation({
+              txBase64: matchedPreset?.txBase64 ?? action.input,
+              cluster: action.cluster ?? "mainnet-beta",
+              compareWithRpc: !matchedPreset,
+              sandboxAccounts: matchedPreset?.sandboxAccounts,
+              usePolicyGuardProgram: Boolean(matchedPreset?.usePolicyGuardProgram),
+              timeoutMs: 10_000,
+            });
+
+            if (!sim.available || !sim.execution) {
+              await sendTgTextMessage(config, {
+                chatId: msg.chat.id,
+                replyToMessageId: msg.message_id,
+                parseMode: "HTML",
+                text: `⚠️ Lean 4 shadow VM unavailable: ${escapeTgHtml(sim.reason || "leansol binary not active")}`,
+              }).catch(() => {});
+              continue;
+            }
+
+            const statusEmoji =
+              sim.parity?.status === "RPC_DISCREPANCY_WARNING" ||
+              sim.parity?.status === "SANDBOX_SECURITY_ALERT"
+                ? "🚨"
+                : sim.parity?.status === "POLICY_GUARD_BLOCKED"
+                  ? "🛡"
+                  : "✅";
+            const warnLines = (sim.parity?.warnings ?? [])
+              .slice(0, 3)
+              .map((w) => `⚠️ ${escapeTgHtml(w)}`);
+            const diffLines = sim.execution.accountDiffs
+              .slice(0, 4)
+              .map((d) => {
+                const deltaSol = (d.deltaLamports / 1e9).toFixed(6);
+                const ownerTag = d.newOwner
+                  ? ` · <b>OWNER → <code>${escapeTgHtml(d.newOwner.slice(0, 8))}…</code></b>`
+                  : "";
+                return `• <code>${escapeTgHtml(d.address.slice(0, 6))}…${escapeTgHtml(d.address.slice(-6))}</code>: ${d.deltaLamports >= 0 ? "+" : ""}${deltaSol} SOL (${escapeTgHtml(d.changeKind)})${ownerTag}`;
+              });
+
+            const tgReply = [
+              `${statusEmoji} <b>SolShield Lean 4 Shadow VM (<code>leansol ${escapeTgHtml(sim.pinnedVersion)}</code>)</b>`,
+              matchedPreset ? `Preset: <b>${escapeTgHtml(matchedPreset.label)}</b>` : null,
+              `Verdict: <b>${escapeTgHtml(sim.parity?.status ?? "EXECUTED")}</b>`,
+              `VM Result: <code>${escapeTgHtml(sim.execution.result)}</code> · CUs: <b>${sim.execution.computeUnits ?? "—"}</b> · Fee: ${sim.execution.feeLamports ?? "—"} L · ${sim.latencyMs}ms`,
+              sim.policyGuard
+                ? `sBPF Guard: <code>solshield_policy.so</code> (2,008 B) · Theorem: <code>${escapeTgHtml(sim.policyGuard.provedTheorem ?? "PolicyGuard")}</code>`
+                : null,
+              warnLines.length ? "" : null,
+              ...warnLines,
+              diffLines.length ? "" : null,
+              ...diffLines,
+              "",
+              `Try live UI: ${escapeTgHtml(`${appPublicUrl}/proofs#shadow-simulator`)}`,
+            ]
+              .filter((line): line is string => line !== null)
+              .join("\n");
+
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              disableWebPagePreview: true,
+              text: tgReply,
+            }).catch(() => {});
+          } catch (err) {
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              text: `⚠️ Lean 4 simulation failed: ${escapeTgHtml(err instanceof Error ? err.message : "invalid transaction")}`,
+            }).catch(() => {});
+          }
           continue;
         }
 

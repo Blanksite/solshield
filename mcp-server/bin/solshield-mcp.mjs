@@ -23,7 +23,7 @@ const PROTOCOL_VERSION = "2025-03-26";
 
 const LOCAL_SERVER_INFO = {
   name: "@solshield/mcp",
-  version: "1.1.0",
+  version: "1.2.0",
 };
 
 function writeMessage(obj) {
@@ -42,7 +42,7 @@ async function forwardToRemote(request) {
   const headers = {
     "content-type": "application/json",
     accept: "application/json",
-    "user-agent": "solshield-mcp/1.1.0",
+    "user-agent": "solshield-mcp/1.2.0",
   };
   if (API_KEY) headers["x-solshield-api-key"] = API_KEY;
   if (HOLDER_WALLET) headers["x-solshield-holder-wallet"] = HOLDER_WALLET;
@@ -103,7 +103,7 @@ async function handleJsonRpcMessage(msg) {
         },
         serverInfo: LOCAL_SERVER_INFO,
         instructions:
-          "SolShield MCP is a read-only, zero-retention Web3 security bodyguard. Call solshield_guard_trade before signing unknown swaps, solshield_trace_tx for EIP-7702/Relay drain autopsies, solshield_check_eip7702 for 10-chain SetCode audits, and solshield_verify_lean4_repo for Solana Lean 4 formal proof checks.",
+          "SolShield MCP is a read-only, zero-retention Web3 security bodyguard. Call solshield_guard_trade before signing unknown swaps, solshield_simulate_lean to replay Solana transactions inside the Lean 4 VM (leansol v0.19.0) against RPC spoofing & owner hijacks, solshield_trace_tx for EIP-7702/Relay drain autopsies, solshield_check_eip7702 for 10-chain SetCode audits, and solshield_verify_lean4_repo for Solana Lean 4 formal proof checks.",
       },
     });
     return;
