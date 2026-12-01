@@ -228,5 +228,7 @@ describe("incident-relay-trace", () => {
     expect(trace.destinationLive?.fundsStillUntouched).toBe(true);
     expect(trace.destinationLive?.looksLikeGaslessUnifiedWallet).toBe(true);
     expect(trace.summary).toContain("STILL sitting untouched");
+    // Ensure entire RelayCrossChainTrace payload is strictly JSON-serializable (no BigInt leaks)
+    expect(() => JSON.stringify(trace)).not.toThrow();
   });
 });

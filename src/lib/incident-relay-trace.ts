@@ -49,7 +49,7 @@ export interface RelayDepositDetection {
   depository: string;
   depositor: string | null;
   token: string | null;
-  amountRaw: bigint | null;
+  amountRaw: string | null;
   depositId: string | null;
   instruction: string;
   isNative: boolean;
@@ -124,7 +124,7 @@ export function detectRelayDepositsFromLogs(
             depository: RELAY_DEPOSITORY_ADDRESS,
             depositor,
             token,
-            amountRaw,
+            amountRaw: amountRaw.toString(),
             depositId,
             instruction,
             isNative: false,
@@ -141,7 +141,7 @@ export function detectRelayDepositsFromLogs(
             depository: RELAY_DEPOSITORY_ADDRESS,
             depositor,
             token: null,
-            amountRaw,
+            amountRaw: amountRaw.toString(),
             depositId,
             instruction,
             isNative: true,
@@ -150,11 +150,12 @@ export function detectRelayDepositsFromLogs(
         }
       }
       // Fallback: Depository emitted an event even if ABI layout differs across v2/v3
+      const fallbackAmt = hex.length >= 64 ? wordNumber(hex.slice(0, 64)) : null;
       results.push({
         depository: RELAY_DEPOSITORY_ADDRESS,
         depositor: topics[1] ? wordAddress(topics[1].slice(2)) : null,
         token: topics[2] ? wordAddress(topics[2].slice(2)) : null,
-        amountRaw: hex.length >= 64 ? wordNumber(hex.slice(0, 64)) : null,
+        amountRaw: fallbackAmt !== null ? fallbackAmt.toString() : null,
         depositId:
           topics[3] && /^0x[0-9a-f]{64}$/.test(topics[3])
             ? topics[3]
@@ -176,11 +177,12 @@ export function detectRelayDepositsFromLogs(
       if (topics.length === 3 && topics[0] === transferTopic) {
         const to = wordAddress(topics[2].slice(2));
         if (to === RELAY_DEPOSITORY_ADDRESS) {
+          const transferAmt = wordNumber(data.slice(2));
           results.push({
             depository: RELAY_DEPOSITORY_ADDRESS,
             depositor: wordAddress(topics[1].slice(2)),
             token: (log.address ?? "").toLowerCase(),
-            amountRaw: wordNumber(data.slice(2)),
+            amountRaw: transferAmt !== null ? transferAmt.toString() : null,
             depositId: null,
             instruction: log.instruction ?? `log ${i + 1}`,
             isNative: false,
@@ -533,7 +535,7 @@ export async function matchRelayBridge(
 
   const amountDetail =
     trace.deposit?.token && trace.deposit.amountRaw !== null
-      ? bridgeAmount(source.network, trace.deposit.token, trace.deposit.amountRaw)
+      ? bridgeAmount(source.network, trace.deposit.token, BigInt(trace.deposit.amountRaw))
       : "Funds deposited to Relay: Depository";
 
   const steps: TracePath["steps"] = [
