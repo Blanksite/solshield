@@ -10,6 +10,10 @@
 import { DEFAULT_TOKEN_CA, validateSolanaMintAddress } from "./token-config";
 
 export const SHIELD_INITIAL_SUPPLY = 1_000_000_000;
+export const HOLDER_WALLET_HEADER = "x-solshield-holder-wallet";
+export const HOLDER_WALLET_COOKIE = "solshield_holder_wallet";
+export const SHIELD_TIER_CACHE_TTL_MS = 5 * 60_000;
+const SHIELD_TIER_CACHE_MAX_ENTRIES = 500;
 
 export type ShieldTierId = "FREE" | "SCOUT" | "GUARDIAN" | "SENTINEL";
 
@@ -117,9 +121,191 @@ export interface ShieldHolderVerification {
   nextTier: ShieldTierSpec | null;
   tokensToNextTier: number;
   progressToNextTierPct: number;
+  rateMultiplier: number;
   supply: ShieldSupplyTelemetry;
   verifiedAt: string;
   nonCustodialAttestation: string;
+}
+
+export interface ResolvedShieldTier {
+  walletAddress: string | null;
+  balanceUi: number;
+  tier: ShieldTierSpec;
+  nextTier: ShieldTierSpec | null;
+  tokensToNextTier: number;
+  progressToNextTierPct: number;
+  rateMultiplier: number;
+  cached: boolean;
+  source: "anonymous" | "rpc" | "cache" | "api-key";
+}
+
+export interface ShieldTierLimitPayload {
+  ok: false;
+  code: "SHIELD_TIER_LIMIT";
+  resource: "watched_projects" | "watched_wallets" | "lean_custom_sim";
+  tier: ShieldTierId;
+  tierLabel: string;
+  limit: number;
+  used: number;
+  walletLinked: boolean;
+  nextTier: {
+    id: ShieldTierId;
+    label: string;
+    minTokens: number;
+    limit: number;
+  } | null;
+  upgradeUrl: string;
+  error: string;
+}
+
+interface CachedHolderBalanceEntry {
+  balanceUi: number;
+  cachedAtMs: number;
+}
+
+function getHolderTierCache(): Map<string, CachedHolderBalanceEntry> {
+  const g = globalThis as unknown as {
+    __solshieldHolderTierCache?: Map<string, CachedHolderBalanceEntry>;
+  };
+  if (!g.__solshieldHolderTierCache) {
+    g.__solshieldHolderTierCache = new Map();
+  }
+  return g.__solshieldHolderTierCache;
+}
+
+export function getShieldTierById(id: ShieldTierId): ShieldTierSpec {
+  return SHIELD_TIERS.find((t) => t.id === id) ?? SHIELD_TIERS[0];
+}
+
+export function getShieldTierRateMultiplier(tierId: ShieldTierId): number {
+  switch (tierId) {
+    case "SENTINEL":
+      return 20;
+    case "GUARDIAN":
+      return 9;
+    case "SCOUT":
+      return 3;
+    case "FREE":
+    default:
+      return 1;
+  }
+}
+
+export function cacheShieldHolderBalance(
+  walletAddress: string,
+  balanceUi: number,
+  nowMs = Date.now()
+): void {
+  const valid = validateSolanaMintAddress(walletAddress);
+  if (!valid) return;
+  const cache = getHolderTierCache();
+  cache.delete(valid);
+  if (cache.size >= SHIELD_TIER_CACHE_MAX_ENTRIES) {
+    const oldest = cache.keys().next();
+    if (!oldest.done) cache.delete(oldest.value);
+  }
+  cache.set(valid, {
+    balanceUi: Number.isFinite(balanceUi) && balanceUi > 0 ? Number(balanceUi.toFixed(6)) : 0,
+    cachedAtMs: nowMs,
+  });
+}
+
+export function resetShieldTierCacheForTests(): void {
+  getHolderTierCache().clear();
+}
+
+function parseCookieValue(cookieHeader: string | null, name: string): string | null {
+  if (!cookieHeader) return null;
+  for (const segment of cookieHeader.split(";")) {
+    const eqIdx = segment.indexOf("=");
+    if (eqIdx <= 0) continue;
+    if (segment.slice(0, eqIdx).trim() === name) {
+      try {
+        return decodeURIComponent(segment.slice(eqIdx + 1).trim());
+      } catch {
+        return segment.slice(eqIdx + 1).trim();
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Extracts and validates a Solana public wallet address carried via
+ * `x-solshield-holder-wallet` header, explicit payload field, or
+ * `solshield_holder_wallet` cookie. Returns null when absent or invalid.
+ */
+export function extractHolderWalletFromRequest(
+  req: Request,
+  explicitWallet?: string | null
+): string | null {
+  const candidates = [
+    req.headers.get(HOLDER_WALLET_HEADER),
+    explicitWallet ?? null,
+    parseCookieValue(req.headers.get("cookie"), HOLDER_WALLET_COOKIE),
+  ];
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    const valid = validateSolanaMintAddress(trimmed);
+    if (valid) return valid;
+  }
+  return null;
+}
+
+export function buildShieldTierLimitPayload(params: {
+  resource: "watched_projects" | "watched_wallets" | "lean_custom_sim";
+  currentCount: number;
+  limit: number;
+  resolved: ResolvedShieldTier;
+  retryAfterSec?: number;
+}): ShieldTierLimitPayload {
+  const { resource, currentCount, limit, resolved } = params;
+  const next = resolved.nextTier;
+  const nextLimit = next
+    ? resource === "watched_projects"
+      ? next.maxWatchedProjects
+      : resource === "watched_wallets"
+        ? next.maxWatchedWallets
+        : 5 * getShieldTierRateMultiplier(next.id)
+    : limit;
+
+  const resourceNoun =
+    resource === "watched_projects"
+      ? "Proof-of-Ship Watchdog projects"
+      : resource === "watched_wallets"
+        ? "watched wallets"
+        : "custom Lean 4 Mainnet/Devnet replays per 15 min";
+
+  const upgradeHint = next
+    ? ` Hold ${next.minTokens.toLocaleString("en-US")}+ $SHIELD (${next.label}) to unlock ${nextLimit} ${resourceNoun} — verify read-only at /shield.`
+    : "";
+
+  const retryHint =
+    resource === "lean_custom_sim" && params.retryAfterSec
+      ? ` Retry in ${params.retryAfterSec}s or verify a $SHIELD holder wallet at /shield.`
+      : "";
+
+  return {
+    ok: false,
+    code: "SHIELD_TIER_LIMIT",
+    resource,
+    tier: resolved.tier.id,
+    tierLabel: resolved.tier.label,
+    limit,
+    used: currentCount,
+    walletLinked: Boolean(resolved.walletAddress),
+    nextTier: next
+      ? {
+          id: next.id,
+          label: next.label,
+          minTokens: next.minTokens,
+          limit: nextLimit,
+        }
+      : null,
+    upgradeUrl: "/shield",
+    error: `${resolved.tier.label} (${resolved.tier.id}) allows up to ${limit} ${resourceNoun}.${upgradeHint}${retryHint}`,
+  };
 }
 
 export function resolveShieldTierForBalance(balanceUi: number): {
@@ -232,6 +418,157 @@ export async function fetchShieldSupplyTelemetry(
   };
 }
 
+export async function fetchHolderShieldBalanceUi(
+  walletAddress: string,
+  options?: { fetchImpl?: typeof fetch; mint?: string }
+): Promise<{ balanceUi: number; balanceRaw: string; rpcOk: boolean }> {
+  const fetchImpl = options?.fetchImpl ?? fetch;
+  const mint = options?.mint ?? DEFAULT_TOKEN_CA;
+  const tokenAccounts = await solanaRpcPost<{
+    value?: Array<{
+      account?: {
+        data?: {
+          parsed?: {
+            info?: {
+              tokenAmount?: {
+                amount?: string;
+                uiAmount?: number;
+                uiAmountString?: string;
+              };
+            };
+          };
+        };
+      };
+    }>;
+  }>(
+    "getTokenAccountsByOwner",
+    [walletAddress, { mint }, { encoding: "jsonParsed" }],
+    fetchImpl
+  );
+
+  if (tokenAccounts === null) {
+    return { balanceUi: 0, balanceRaw: "0", rpcOk: false };
+  }
+
+  let totalRaw = 0n;
+  let totalUi = 0;
+  for (const acct of tokenAccounts.value ?? []) {
+    const amt = acct.account?.data?.parsed?.info?.tokenAmount;
+    if (amt?.amount && /^\d+$/.test(amt.amount)) {
+      totalRaw += BigInt(amt.amount);
+    }
+    const uiNum = Number(amt?.uiAmountString ?? amt?.uiAmount ?? 0);
+    if (Number.isFinite(uiNum) && uiNum > 0) {
+      totalUi += uiNum;
+    }
+  }
+  return {
+    balanceUi: Number(totalUi.toFixed(6)),
+    balanceRaw: totalRaw.toString(),
+    rpcOk: true,
+  };
+}
+
+/**
+ * Lightweight 5-minute cached `$SHIELD` tier lookup used by backend enforcement
+ * routes, API guard rate multipliers, MCP tools, and Telegram bot limits.
+ * Makes ZERO RPC calls when no valid Solana wallet address is provided.
+ */
+export async function resolveCachedShieldTier(
+  rawWallet?: string | null,
+  options?: {
+    fetchImpl?: typeof fetch;
+    mint?: string;
+    nowMs?: number;
+    bypassCache?: boolean;
+  }
+): Promise<ResolvedShieldTier> {
+  const nowMs = options?.nowMs ?? Date.now();
+  const trimmed = rawWallet?.trim() ?? "";
+  const walletAddress = trimmed ? validateSolanaMintAddress(trimmed) : null;
+
+  if (!walletAddress) {
+    const res = resolveShieldTierForBalance(0);
+    return {
+      walletAddress: null,
+      balanceUi: 0,
+      ...res,
+      rateMultiplier: getShieldTierRateMultiplier(res.tier.id),
+      cached: false,
+      source: "anonymous",
+    };
+  }
+
+  const cache = getHolderTierCache();
+  if (!options?.bypassCache) {
+    const entry = cache.get(walletAddress);
+    if (entry && nowMs - entry.cachedAtMs < SHIELD_TIER_CACHE_TTL_MS) {
+      const res = resolveShieldTierForBalance(entry.balanceUi);
+      return {
+        walletAddress,
+        balanceUi: entry.balanceUi,
+        ...res,
+        rateMultiplier: getShieldTierRateMultiplier(res.tier.id),
+        cached: true,
+        source: "cache",
+      };
+    }
+  }
+
+  const bal = await fetchHolderShieldBalanceUi(walletAddress, {
+    fetchImpl: options?.fetchImpl,
+    mint: options?.mint,
+  });
+  if (bal.rpcOk) {
+    cacheShieldHolderBalance(walletAddress, bal.balanceUi, nowMs);
+  }
+  const res = resolveShieldTierForBalance(bal.balanceUi);
+  return {
+    walletAddress,
+    balanceUi: bal.balanceUi,
+    ...res,
+    rateMultiplier: getShieldTierRateMultiplier(res.tier.id),
+    cached: false,
+    source: "rpc",
+  };
+}
+
+/**
+ * Resolves the caller's `$SHIELD` holder tier from a Request's header or cookie.
+ * Trusted `api-key` callers automatically receive full SENTINEL allowances
+ * without making any Solana RPC queries.
+ */
+export async function resolveRequestShieldTier(
+  req: Request,
+  options?: {
+    authMode?: string;
+    explicitWallet?: string | null;
+    fetchImpl?: typeof fetch;
+    nowMs?: number;
+  }
+): Promise<ResolvedShieldTier> {
+  if (options?.authMode === "api-key") {
+    const sentinel = getShieldTierById("SENTINEL");
+    return {
+      walletAddress: extractHolderWalletFromRequest(req, options?.explicitWallet),
+      balanceUi: sentinel.minTokens,
+      tier: sentinel,
+      nextTier: null,
+      tokensToNextTier: 0,
+      progressToNextTierPct: 100,
+      rateMultiplier: getShieldTierRateMultiplier("SENTINEL"),
+      cached: false,
+      source: "api-key",
+    };
+  }
+
+  const wallet = extractHolderWalletFromRequest(req, options?.explicitWallet);
+  return resolveCachedShieldTier(wallet, {
+    fetchImpl: options?.fetchImpl,
+    nowMs: options?.nowMs,
+  });
+}
+
 export async function verifyShieldHolderTier(
   rawWallet?: string | null,
   options?: { fetchImpl?: typeof fetch; mint?: string }
@@ -249,55 +586,26 @@ export async function verifyShieldHolderTier(
     walletAddress = valid;
   }
 
-  const [supply, tokenAccounts] = await Promise.all([
+  const [supply, bal] = await Promise.all([
     fetchShieldSupplyTelemetry(fetchImpl, mint),
     walletAddress
-      ? solanaRpcPost<{
-          value?: Array<{
-            account?: {
-              data?: {
-                parsed?: {
-                  info?: {
-                    tokenAmount?: {
-                      amount?: string;
-                      uiAmount?: number;
-                      uiAmountString?: string;
-                    };
-                  };
-                };
-              };
-            };
-          }>;
-        }>(
-          "getTokenAccountsByOwner",
-          [walletAddress, { mint }, { encoding: "jsonParsed" }],
-          fetchImpl
-        )
-      : Promise.resolve(null),
+      ? fetchHolderShieldBalanceUi(walletAddress, { fetchImpl, mint })
+      : Promise.resolve({ balanceUi: 0, balanceRaw: "0", rpcOk: false }),
   ]);
 
-  let totalRaw = 0n;
-  let totalUi = 0;
-  for (const acct of tokenAccounts?.value ?? []) {
-    const amt = acct.account?.data?.parsed?.info?.tokenAmount;
-    if (amt?.amount && /^\d+$/.test(amt.amount)) {
-      totalRaw += BigInt(amt.amount);
-    }
-    const uiNum = Number(amt?.uiAmountString ?? amt?.uiAmount ?? 0);
-    if (Number.isFinite(uiNum) && uiNum > 0) {
-      totalUi += uiNum;
-    }
+  if (walletAddress && bal.rpcOk) {
+    cacheShieldHolderBalance(walletAddress, bal.balanceUi);
   }
-  totalUi = Number(totalUi.toFixed(6));
 
-  const tierResolution = resolveShieldTierForBalance(totalUi);
+  const tierResolution = resolveShieldTierForBalance(bal.balanceUi);
 
   return {
     walletAddress,
     mint,
-    balanceUi: totalUi,
-    balanceRaw: totalRaw.toString(),
+    balanceUi: bal.balanceUi,
+    balanceRaw: bal.balanceRaw,
     ...tierResolution,
+    rateMultiplier: getShieldTierRateMultiplier(tierResolution.tier.id),
     supply,
     verifiedAt: new Date().toISOString(),
     nonCustodialAttestation:

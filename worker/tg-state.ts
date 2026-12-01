@@ -24,6 +24,7 @@ export interface TgBotPersistedState {
   chatLastRunAt: Record<string, number>;
   watchedWalletsByChat?: Record<string, TgWatchedWalletEntry[]>;
   watchedProjectsByChat?: Record<string, WatchedProjectRecord[]>;
+  holderWalletByChat?: Record<string, string>;
   scansTodayDate?: string;
   scansTodayCount?: number;
   lastPollAt?: string | null;
@@ -57,6 +58,7 @@ function createEmptyTgState(): TgBotPersistedState {
     chatLastRunAt: {},
     watchedWalletsByChat: {},
     watchedProjectsByChat: {},
+    holderWalletByChat: {},
   };
 }
 
@@ -109,6 +111,10 @@ export function loadTgBotState(stateFilePath: string): TgBotPersistedState {
       watchedProjectsByChat:
         parsed.watchedProjectsByChat && typeof parsed.watchedProjectsByChat === "object"
           ? parsed.watchedProjectsByChat
+          : {},
+      holderWalletByChat:
+        parsed.holderWalletByChat && typeof parsed.holderWalletByChat === "object"
+          ? parsed.holderWalletByChat
           : {},
       scansTodayDate:
         typeof parsed.scansTodayDate === "string"
@@ -287,6 +293,34 @@ export function listTgWatchedProjects(
   const map = state.watchedProjectsByChat;
   if (!map) return [];
   return Array.isArray(map[String(chatId)]) ? map[String(chatId)] : [];
+}
+
+export function getTgChatHolderWallet(
+  state: TgBotPersistedState,
+  chatId: string | number
+): string | null {
+  const raw = state.holderWalletByChat?.[String(chatId)];
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
+export function setTgChatHolderWallet(
+  state: TgBotPersistedState,
+  chatId: string | number,
+  walletAddress: string
+): void {
+  const map = (state.holderWalletByChat ||= {});
+  map[String(chatId)] = walletAddress.trim();
+}
+
+export function clearTgChatHolderWallet(
+  state: TgBotPersistedState,
+  chatId: string | number
+): boolean {
+  const map = state.holderWalletByChat;
+  const key = String(chatId);
+  if (!map || !(key in map)) return false;
+  delete map[key];
+  return true;
 }
 
 export type TgScanGuardDecision =

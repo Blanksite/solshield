@@ -93,8 +93,20 @@ const DEMO_SAMPLE_WALLETS: Array<{
 
 type ChainFilter = "all" | "solana" | "evm";
 
+interface WalletTierInfo {
+  id: string;
+  label: string;
+  walletLinked: boolean;
+  maxWatchedWallets: number;
+  maxActivityBatch: number;
+  used: number;
+  upgradeUrl: string;
+}
+
 export default function WalletTrackerPanel() {
   const [wallets, setWallets] = useState<TrackedWalletItem[]>([]);
+  const [tierInfo, setTierInfo] = useState<WalletTierInfo | null>(null);
+  const [tierLimitReached, setTierLimitReached] = useState(false);
   const [snapshots, setSnapshots] = useState<Record<string, WatchedWalletActivitySnapshot>>({});
   const [newMovesById, setNewMovesById] = useState<Record<string, boolean>>({});
   const [isRefreshingAll, setIsRefreshingAll] = useState(false);
@@ -115,11 +127,18 @@ export default function WalletTrackerPanel() {
     syncLocal();
 
     const syncKey = getOrCreateLocalWatchlistSyncKey();
-    if (syncKey && readLocalWatchedWallets().length === 0) {
-      void fetch("/api/wallet-tracker", { headers: { "X-SolShield-Sync-Key": syncKey } })
+    if (syncKey) {
+      const localEmpty = readLocalWatchedWallets().length === 0;
+      void fetch("/api/wallet-tracker", {
+        credentials: "same-origin",
+        headers: { "X-SolShield-Sync-Key": syncKey },
+      })
         .then((r) => r.json())
-        .then((data: { ok?: boolean; wallets?: TrackedWalletItem[] }) => {
-          if (data.ok && Array.isArray(data.wallets) && data.wallets.length > 0) {
+        .then((data: { ok?: boolean; wallets?: TrackedWalletItem[]; tierInfo?: WalletTierInfo }) => {
+          if (data?.tierInfo) {
+            setTierInfo(data.tierInfo);
+          }
+          if (localEmpty && data.ok && Array.isArray(data.wallets) && data.wallets.length > 0) {
             saveLocalWatchedWallets(data.wallets);
             setWallets(data.wallets);
           }
@@ -132,12 +151,14 @@ export default function WalletTrackerPanel() {
   }, []);
 
   const refreshLiveActivity = async (targetList?: TrackedWalletItem[]) => {
-    const list = (targetList || wallets).slice(0, 10);
+    const maxBatch = tierInfo?.maxActivityBatch ?? 2;
+    const list = (targetList || wallets).slice(0, maxBatch);
     if (list.length === 0) return;
     setIsRefreshingAll(true);
     try {
       const res = await fetch("/api/wallet-tracker", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "activity",
@@ -151,7 +172,11 @@ export default function WalletTrackerPanel() {
       const json = (await res.json()) as {
         ok?: boolean;
         snapshots?: WatchedWalletActivitySnapshot[];
+        tierInfo?: WalletTierInfo;
       };
+      if (json.tierInfo) {
+        setTierInfo(json.tierInfo);
+      }
       if (json.ok && Array.isArray(json.snapshots)) {
         const nextSnapshots: Record<string, WatchedWalletActivitySnapshot> = {};
         const nextNewMoves: Record<string, boolean> = {};
@@ -199,9 +224,23 @@ export default function WalletTrackerPanel() {
 
   const handleAddWallet = (e: React.FormEvent) => {
     e.preventDefault();
+    setTierLimitReached(false);
     const norm = normalizeWatchedAddressClient(addressInput, chainInput);
     if (!norm.valid) {
       setFormError(norm.error || "Please enter a valid Solana or EVM wallet address.");
+      return;
+    }
+
+    const current = readLocalWatchedWallets();
+    const alreadyExists = current.some(
+      (w) => w.chain === norm.chain && w.address.toLowerCase() === norm.address.toLowerCase()
+    );
+    const maxWallets = tierInfo?.maxWatchedWallets ?? 2;
+    if (!alreadyExists && current.length >= maxWallets) {
+      setTierLimitReached(true);
+      setFormError(
+        `${tierInfo?.label ?? "Public Shield"} (${tierInfo?.id ?? "FREE"}) allows up to ${maxWallets} watched wallets. Hold $SHIELD and verify read-only at /shield to unlock up to 50 slots.`
+      );
       return;
     }
 
@@ -220,11 +259,15 @@ export default function WalletTrackerPanel() {
   };
 
   const handleLoadSamples = () => {
+    setFormError(null);
+    setTierLimitReached(false);
+    const maxWallets = tierInfo?.maxWatchedWallets ?? 2;
+    const samplesToLoad = DEMO_SAMPLE_WALLETS.slice(0, Math.min(DEMO_SAMPLE_WALLETS.length, maxWallets));
     let latest: TrackedWalletItem[] = [];
-    for (const s of [...DEMO_SAMPLE_WALLETS].reverse()) {
+    for (const s of [...samplesToLoad].reverse()) {
       latest = addOrUpdateLocalWatchedWallet(s);
     }
-    void refreshLiveActivity(latest.slice(0, 3));
+    void refreshLiveActivity(latest.slice(0, samplesToLoad.length));
   };
 
   const handleCopy = (key: string, text: string) => {
@@ -384,11 +427,22 @@ export default function WalletTrackerPanel() {
           >
             <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
               <div className="px-5 py-4">
-                <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
-                  Watched Wallets
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] uppercase tracking-wider text-slate-400">
+                    Watched Wallets
+                  </span>
+                  <Link
+                    href="/shield"
+                    className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+                  >
+                    {tierInfo?.id ?? "FREE"}
+                  </Link>
+                </div>
                 <span className="mt-1 block font-mono tabular-nums text-2xl font-semibold text-white">
                   <CountUp to={chainSummary.total} durationMs={650} />
+                  <span className="text-sm font-normal text-slate-500">
+                    /{tierInfo?.maxWatchedWallets ?? 2}
+                  </span>
                 </span>
               </div>
               <div className="px-5 py-4">
@@ -521,7 +575,19 @@ export default function WalletTrackerPanel() {
               </div>
             </form>
 
-            {formError && <p className="text-xs text-rose-400">{formError}</p>}
+            {formError && (
+              <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
+                <span>{formError}</span>
+                {tierLimitReached && (
+                  <Link
+                    href="/shield"
+                    className="px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-mono font-semibold hover:bg-emerald-500/30 transition-colors shrink-0"
+                  >
+                    Verify $SHIELD Tier →
+                  </Link>
+                )}
+              </div>
+            )}
           </SpotlightCard>
 
           {/* Active Watchlist Feed */}

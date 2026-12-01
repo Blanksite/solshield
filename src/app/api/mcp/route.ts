@@ -4,7 +4,14 @@ import {
   evaluateAgentPreTradeGuard,
   inspectPromptInjection,
 } from "../../../lib/agent-firewall";
-import { buildGuardErrorResponse, guardApiRoute, type McpNetworkTool } from "../../../lib/api-guard";
+import {
+  buildGuardErrorResponse,
+  buildShieldTierRateOptions,
+  checkDistributedFreshRateLimit,
+  guardApiRoute,
+  type ApiAuthMode,
+  type McpNetworkTool,
+} from "../../../lib/api-guard";
 import { collectGitHubForensics } from "../../../lib/buildcheck/collectors";
 import { normalizeGithubOwnerRepoInput } from "../../../lib/buildcheck/lean-audit";
 import { corsJson, corsOptionsResponse } from "../../../lib/cors";
@@ -19,7 +26,12 @@ import {
 } from "../../../lib/evm-security";
 import { findLeansolPresetById } from "../../../lib/leansol-presets";
 import { executeLeansolShadowSimulation } from "../../../lib/leansol-simulator";
-import { verifyShieldHolderTier } from "../../../lib/shield-tier";
+import {
+  buildShieldTierLimitPayload,
+  HOLDER_WALLET_HEADER,
+  verifyShieldHolderTier,
+  type ResolvedShieldTier,
+} from "../../../lib/shield-tier";
 import { scanSolanaTokenMint } from "../../../lib/token-scanner";
 import { runUniversalTxAutopsy } from "../../../lib/tx-autopsy";
 import { auditWalletApprovals } from "../../../lib/wallet-detox";
@@ -322,9 +334,16 @@ function jsonRpcErr(
   };
 }
 
+interface McpToolExecutionContext {
+  clientIp: string;
+  authMode: ApiAuthMode;
+  shieldTier: ResolvedShieldTier;
+}
+
 async function executeMcpTool(
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  ctx: McpToolExecutionContext
 ): Promise<{ content: Array<{ type: "text"; text: string }>; structuredContent?: unknown; isError?: boolean }> {
   try {
     if (name === "solshield_guard_trade") {
@@ -542,7 +561,10 @@ async function executeMcpTool(
     }
 
     if (name === "solshield_check_shield_tier") {
-      const wallet = typeof args.wallet === "string" ? args.wallet : undefined;
+      const wallet =
+        typeof args.wallet === "string" && args.wallet.trim()
+          ? args.wallet
+          : ctx.shieldTier.walletAddress ?? undefined;
       const tier = await verifyShieldHolderTier(wallet);
       return {
         structuredContent: tier,
@@ -570,6 +592,30 @@ async function executeMcpTool(
             },
           ],
         };
+      }
+      if (!matched) {
+        const tierOpts = buildShieldTierRateOptions(ctx.authMode, ctx.shieldTier);
+        const customRate = await checkDistributedFreshRateLimit(
+          "lean-custom-sim",
+          ctx.clientIp,
+          ctx.authMode,
+          Date.now(),
+          tierOpts
+        );
+        if (!customRate.allowed) {
+          const limitPayload = buildShieldTierLimitPayload({
+            resource: "lean_custom_sim",
+            currentCount: customRate.limit,
+            limit: customRate.limit,
+            resolved: ctx.shieldTier,
+            retryAfterSec: customRate.retryAfterSec,
+          });
+          return {
+            isError: true,
+            structuredContent: limitPayload,
+            content: [{ type: "text", text: JSON.stringify(limitPayload, null, 2) }],
+          };
+        }
       }
       const cluster = args.cluster === "devnet" ? "devnet" : "mainnet-beta";
       const report = await executeLeansolShadowSimulation({
@@ -622,6 +668,15 @@ export async function GET(req: NextRequest) {
       mode: "read-only-security-guardian",
       nonCustodial: true,
       zeroDataRetention: true,
+      holderTier: {
+        id: guard.shieldTier.tier.id,
+        label: guard.shieldTier.tier.label,
+        walletLinked: Boolean(guard.shieldTier.walletAddress),
+        rateMultiplier: guard.shieldTier.rateMultiplier,
+        apiRpm: guard.shieldTier.tier.apiRpm,
+        header: HOLDER_WALLET_HEADER,
+        upgradeUrl: "https://sol-shield.xyz/shield",
+      },
       tools: MCP_TOOLS.map((t) => ({
         name: t.name,
         description: t.description,
@@ -757,7 +812,11 @@ export async function POST(req: NextRequest) {
       payload.params?.arguments && typeof payload.params.arguments === "object"
         ? (payload.params.arguments as Record<string, unknown>)
         : {};
-    const result = await executeMcpTool(toolName, rawArgs);
+    const result = await executeMcpTool(toolName, rawArgs, {
+      clientIp: guard.clientIp,
+      authMode: guard.authMode,
+      shieldTier: guard.shieldTier,
+    });
     return corsJson(jsonRpcOk(payload.id, result), {
       status: 200,
       req,

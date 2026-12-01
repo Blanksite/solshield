@@ -245,7 +245,9 @@ function pickBestTargetFromTextAndUrls(
 }
 
 export type TelegramMessageAction =
-  | { kind: "command"; command: "help" | "status" | "watchlist" | "watchprojects" }
+  | { kind: "command"; command: "help" | "status" | "watchlist" | "watchprojects" | "tier" }
+  | { kind: "link_wallet"; address: string }
+  | { kind: "unlink_wallet" }
   | {
       kind: "watch_wallet";
       address: string;
@@ -337,6 +339,19 @@ export function resolveTelegramMessageAction(
 
     if (cmd === "watchprojects" || cmd === "watchdog") {
       return { kind: "command", command: "watchprojects" };
+    }
+
+    if (cmd === "tier" || cmd === "shield") {
+      return { kind: "command", command: "tier" };
+    }
+
+    if (cmd === "linkwallet" || cmd === "link") {
+      const addrToken = cmdArg.split(/\s+/).filter(Boolean)[0] || "";
+      return { kind: "link_wallet", address: addrToken };
+    }
+
+    if (cmd === "unlinkwallet" || cmd === "unlink") {
+      return { kind: "unlink_wallet" };
     }
 
     if (cmd === "watchproject") {
@@ -829,6 +844,7 @@ export function formatTelegramHelpText(botUsername?: string): string {
     "• <code>/watchlist</code> · <code>/unwatch &lt;wallet&gt;</code> — view or remove watched wallets",
     "• <code>/watchproject &lt;CA|repo|url&gt; [chain]</code> — 3-layer Proof-of-Ship Watchdog (contract, web &amp; GitHub alerts)",
     "• <code>/watchprojects</code> · <code>/unwatchproject &lt;target&gt;</code> — manage monitored projects",
+    "• <code>/linkwallet &lt;solana_wallet&gt;</code> · <code>/tier</code> · <code>/unlinkwallet</code> — link a read-only $SHIELD holder wallet to unlock up to 50 Watchdog/wallet slots &amp; priority alerts",
     "• <code>/status</code> — check bot health &amp; daily stats",
     "• <code>/help</code> — show this guide",
   ].join("\n");
@@ -988,6 +1004,9 @@ export async function setTgCommands(
           { command: "watchproject", description: "Monitor a project's contract, web & GitHub for mutations" },
           { command: "watchprojects", description: "List projects monitored by Proof-of-Ship Watchdog" },
           { command: "unwatchproject", description: "Stop monitoring a project" },
+          { command: "linkwallet", description: "Link read-only Solana wallet to unlock $SHIELD tier slots" },
+          { command: "tier", description: "Check this chat's $SHIELD holder tier & slot quota" },
+          { command: "unlinkwallet", description: "Unlink $SHIELD wallet from this chat" },
           { command: "status", description: "Check SolShield bot readiness & daily scan count" },
           { command: "help", description: "Show usage examples and supported targets" },
         ],
