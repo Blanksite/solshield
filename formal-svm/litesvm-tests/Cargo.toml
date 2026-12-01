@@ -7,6 +7,7 @@ edition = "2021"
 
 [dependencies]
 litesvm = "0.18.2"
+lean-svm-jit = { git = "https://github.com/aeyakovenko/lean-svm-jit", rev = "7ea4c097a1722493b017723452c56260215593cd" }
 solana-account = "4"
 solana-address = "~2.7.0"
 solana-instruction = "3"

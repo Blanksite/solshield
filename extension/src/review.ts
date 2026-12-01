@@ -178,12 +178,12 @@ function showSolShieldOverlay(
           padding: 16px;
         }
         .modal {
-          width: 100%; max-width: 470px; max-height: 92vh; overflow-y: auto;
+          width: 100%; max-width: 476px; max-height: 92vh; overflow-y: auto;
           background: #0B101B;
           color: #F1F5F9;
-          border: 1px solid rgba(41, 52, 255, 0.45);
+          border: 1px solid ${badgeColor}66;
           border-radius: 16px;
-          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255,255,255,0.04);
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255,255,255,0.05);
           padding: 16px 18px;
         }
         .header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -311,8 +311,8 @@ function showSolShieldOverlay(
           ${allowInputHtml}
 
           <div class="actions">
-            <button id="solsh-reject" type="button">Reject Transaction</button>
-            <button id="solsh-approve" type="button" class="${
+            <button id="solsh-reject" type="button" aria-label="Reject transaction and close review">Reject Transaction (Esc)</button>
+            <button id="solsh-approve" type="button" aria-label="Continue to wallet signing" class="${
               verdict.decision === "SAFE" ? "safe-btn" : ""
             }" ${verdict.requiresTypedConfirmation ? "disabled" : ""}>
               ${
@@ -324,7 +324,7 @@ function showSolShieldOverlay(
           </div>
           <div class="privacy-foot">${escapeHtml(
             verdict.privacyAttestation
-          )}</div>
+          )} · Formal Firewall Model (Lean 4) · v0.3.3</div>
         </div>
       </div>
     `;

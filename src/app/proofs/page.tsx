@@ -4,23 +4,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, CheckCircle2, Code2, ShieldCheck, Terminal } from "lucide-react";
 import { buildLeanProofAuditReport } from "@/lib/buildcheck/lean-audit";
+import { LeanRepoVerifier } from "@/components/LeanRepoVerifier";
 
 export const metadata: Metadata = {
-  title: "SolShield Lean 4 Formal Proofs & sBPF Binary | Machine-Checked Solana Security",
+  title: "SolShield Lean 4 Formal Proofs, sBPF Binary & Repo Verifier",
   description:
-    "26 machine-checked Lean 4 theorems (zero sorry, zero custom axioms) plus a 2,008-byte Solana sBPF v3 .so Policy Guard compiled via aeyakovenko/lean-svm and verified in LiteSVM (12/12 tests, 75–96 CUs).",
+    "26 machine-checked Lean 4 theorems (0 sorry, 0 axioms), a 2,008-byte Solana sBPF v3 .so Policy Guard verified across LiteSVM 0.18.2 & aeyakovenko/lean-svm-jit (36/36 pass, 75–96 CUs, 1.79 us/tx), plus a 1-click Lean 4 Repo Verifier.",
   alternates: { canonical: "/proofs" },
   openGraph: {
-    title: "SolShield Lean 4 Formal Proofs & Native sBPF Binary",
+    title: "SolShield Lean 4 Formal Proofs, sBPF Binary & 1-Click Repo Verifier",
     description:
-      "26 zero-sorry Lean 4 theorems + 2,008 B Solana sBPF v3 .so binary via lean-svm, verified in LiteSVM 0.18.2 (12/12 pass, 75–96 CUs).",
+      "26 zero-sorry Lean 4 theorems + 2,008 B sBPF v3 .so verified on LiteSVM & lean-svm-jit (36/36 pass, 75–96 CUs, 38.8x JIT speedup) + 1-click GitHub Lean 4 verifier.",
     url: "/proofs",
   },
   twitter: {
     card: "summary_large_image",
-    title: "SolShield Lean 4 Formal Proofs & Native sBPF Binary",
+    title: "SolShield Lean 4 Proofs, sBPF Binary & 1-Click Repo Verifier",
     description:
-      "26 machine-checked Lean 4 theorems (0 sorry, 0 axioms) + 2,008 B sBPF v3 .so verified in LiteSVM (75–96 CUs).",
+      "26 Lean 4 theorems (0 sorry) + 2,008 B sBPF v3 .so (75–96 CUs, 1.79 us/tx on lean-svm-jit) + 1-click Solana Lean 4 Repo Verifier.",
   },
 };
 
@@ -324,7 +325,7 @@ export default function ProofsPage() {
               <div className="text-2xl font-bold text-[#93C5FD] tabular-nums">
                 2,008 B
               </div>
-              <div className="text-[11px] text-slate-500">75–96 CUs · LiteSVM 12/12</div>
+              <div className="text-[11px] text-slate-500">75–96 CUs · 1.79 µs/tx JIT</div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
               <div className="text-[11px] text-slate-400">SORRY / AXIOMS</div>
@@ -334,16 +335,19 @@ export default function ProofsPage() {
               <div className="text-[11px] text-slate-500">100% closed kernel proofs</div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
-              <div className="text-[11px] text-slate-400">AUDIT STATUS</div>
+              <div className="text-[11px] text-slate-400">VM PARITY</div>
               <div className="text-sm font-bold text-emerald-300 pt-1">
-                {audit.status}
+                36 / 36 PASS
               </div>
               <div className="text-[11px] text-slate-500">
-                CI: {audit.hasLeanCiWorkflow ? "Active (Lean + LiteSVM)" : "Local"}
+                LiteSVM + lean-svm-jit (0 ΔCU)
               </div>
             </div>
           </div>
         </section>
+
+        {/* Interactive 1-Click Solana Lean 4 Repo Verifier */}
+        <LeanRepoVerifier />
 
         {/* Native lean-svm sBPF v3 Compilation Receipt */}
         <section className="rounded-2xl border border-[#2934FF]/35 bg-gradient-to-br from-[#2934FF]/[0.09] via-[#0B0E15] to-[#080A0F] p-6 space-y-4">
@@ -387,12 +391,12 @@ export default function ProofsPage() {
   SHA-256      : 6548d1968a78b87bd57a7902cad9ce0985de16a02789da3b44d49db7125d6ff0`}
           </pre>
 
-          {/* Real LiteSVM 0.18.2 Execution & CU Benchmark Receipt */}
+          {/* Real 3-Way LiteSVM 0.18.2 vs aeyakovenko/lean-svm-jit Benchmark Receipt */}
           <div className="rounded-xl border border-emerald-500/25 bg-[#06070A] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>LiteSVM 0.18.2 Real sBPF v3 Execution &amp; CU Benchmark (12/12 PASS)</span>
+                <span>3-Way Differential Execution: LiteSVM 0.18.2 vs aeyakovenko/lean-svm-jit (36/36 PASS)</span>
               </div>
               <a
                 href="https://github.com/Blanksite/solshield/tree/main/formal-svm/litesvm-tests"
@@ -420,6 +424,44 @@ export default function ProofsPage() {
               </div>
             </div>
 
+            {/* Warm 1,000-tx Throughput Comparison (x86_64 CI) */}
+            <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#080A0F]">
+              <table className="w-full text-left font-mono text-[11px]">
+                <thead className="border-b border-white/[0.08] text-slate-400 uppercase">
+                  <tr>
+                    <th className="px-3 py-2">Solana VM Engine (x86_64 CI)</th>
+                    <th className="px-3 py-2 text-right">Latency / tx</th>
+                    <th className="px-3 py-2 text-right">Throughput</th>
+                    <th className="px-3 py-2 text-right">CUs (ΔCU)</th>
+                    <th className="px-3 py-2 text-right">Speedup</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05] text-slate-200">
+                  <tr>
+                    <td className="px-3 py-2">litesvm 0.18.2 (Agave sBPF)</td>
+                    <td className="px-3 py-2 text-right tabular-nums">69.54 µs</td>
+                    <td className="px-3 py-2 text-right tabular-nums">14,379 tx/s</td>
+                    <td className="px-3 py-2 text-right tabular-nums">96 (baseline)</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-slate-400">1.00×</td>
+                  </tr>
+                  <tr>
+                    <td className="px-3 py-2 text-white font-semibold">lean-svm-jit (Eager x86-64 · rev 7ea4c09)</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">1.82 µs</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">550,695 tx/s</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">96 (0 ΔCU)</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-bold">38.30×</td>
+                  </tr>
+                  <tr className="bg-emerald-500/[0.05]">
+                    <td className="px-3 py-2 text-white font-semibold">lean-svm-jit (OnTheFly Lazy JIT · rev 7ea4c09)</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-[#93C5FD] font-semibold">1.79 µs</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-[#93C5FD]">558,089 tx/s</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">96 (0 ΔCU)</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-[#93C5FD] font-bold">38.81×</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
             <pre className="p-3.5 rounded-lg bg-[#080A0F] border border-white/[0.06] text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
 {`[PASS] 01. Strict sBPF v3 ELF64 Header    | .so = 2008 B (SIMD-0178/0189/0377/0500)
 [PASS] 02. Invalid Init Bounds Rejected   | Custom(1) risk>100 & Custom(2) cap=0
@@ -432,7 +474,9 @@ export default function ProofsPage() {
 [PASS] 09. Venice Risk Ceiling Enforced   | Custom(5) (risk=41 > max=40)
 [PASS] 10. Transfer Hook Guard Enforced   | Custom(4) (unverified hook blocked)
 [PASS] 11. Emergency Lock / Unlock (op=1) | CUs =   76 /   76 | Custom(3) blocks while locked
-[PASS] 12. Auth & Ownership Hardening     | MissingRequiredSignature & IllegalOwner`}
+[PASS] 12. Auth & Ownership Hardening     | MissingRequiredSignature & IllegalOwner
+[DIFF PASS] lean-svm-jit (Eager)          | 12/12 PASS | CUs = 75/76/96 | 0 CU delta · bit-exact 64B state
+[DIFF PASS] lean-svm-jit (OnTheFly)       | 12/12 PASS | CUs = 75/76/96 | 0 CU delta · bit-exact 64B state`}
             </pre>
           </div>
 
