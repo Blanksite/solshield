@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "solshield-mcp": "./bin/solshield-mcp.mjs"
+    "solshield-mcp": "bin/solshield-mcp.mjs"
   },
   "files": [
     "bin/solshield-mcp.mjs",
@@ -27,7 +27,7 @@
   "homepage": "https://sol-shield.xyz/agent-firewall",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Blanksite/solshield.git",
+    "url": "git+https://github.com/Blanksite/solshield.git",
     "directory": "mcp-server"
   }
 }
