@@ -2,9 +2,11 @@ import { runBuildCheckInvestigation } from "../src/lib/buildcheck/orchestrator";
 import { isValidBuildCheckReportId, MAX_REDIS_REPORT_BYTES } from "../src/lib/buildcheck/report-store";
 import type { BuildCheckReport } from "../src/lib/buildcheck/types";
 import { readPublicBody } from "../src/lib/buildcheck/url-safety";
+import { formatTxAutopsyXReply, runUniversalTxAutopsy } from "../src/lib/tx-autopsy";
 import { prepareBabyReply, renderBabyCard } from "./x-baby-card";
 import { planBabyRequest, prepareXReportReply, resolveRequestedTarget, type ContractAmbiguity, type XBotAuthConfig, type XMentionItem, type XReportReplyMode } from "./x-client";
 import { renderEvidenceCardPng, renderXCardPng } from "./card-renderer";
+import { extractTxAutopsyRequestFromMention } from "./tx-autopsy-parser";
 
 export async function renderStandardCard(report: BuildCheckReport, config: XBotAuthConfig, mode: XReportReplyMode) {
   const assets = { botHandle: config.botHandle, appPublicUrl: config.appPublicUrl };
@@ -17,12 +19,15 @@ export async function renderStandardCard(report: BuildCheckReport, config: XBotA
 
 type Scan = Exclude<Awaited<ReturnType<typeof resolveRequestedTarget>>, ContractAmbiguity | null>;
 type XRequest =
+  | { kind: "tx-autopsy"; txHash: string; chain?: string }
   | { kind: "scan"; baby: boolean; scan: Scan }
   | { kind: "report"; reportId: string }
   | (ContractAmbiguity & { baby: boolean })
   | { kind: "needs-target"; reason: "missing-context" | "unresolved" };
 
 export async function resolveXRequest(mention: XMentionItem, config: XBotAuthConfig, botUserId: string, resolve = resolveRequestedTarget): Promise<XRequest | null> {
+  const txReq = extractTxAutopsyRequestFromMention(mention);
+  if (txReq) return { kind: "tx-autopsy", txHash: txReq.txHash, chain: txReq.chain };
   const baby = planBabyRequest(mention, config.botHandle, botUserId);
   if (baby?.kind === "report") return baby;
   if (baby?.kind === "needs-target") return { kind: "needs-target", reason: "missing-context" };
@@ -54,11 +59,30 @@ type ReplyOutput = {
   reply: { shortText: string; longText?: string };
 };
 
-const services = { investigate: runBuildCheckInvestigation, readPublished: readPublishedXReport, renderStandard: renderStandardCard, renderBaby: renderBabyCard };
+const services = {
+  investigate: runBuildCheckInvestigation,
+  readPublished: readPublishedXReport,
+  renderStandard: renderStandardCard,
+  renderBaby: renderBabyCard,
+  traceTx: runUniversalTxAutopsy,
+};
 
 export async function buildXReplyOutput(request: XRequest, config: XBotAuthConfig, mode: XReportReplyMode, io = services): Promise<ReplyOutput | null> {
   const example = "@" + config.botHandle + " baby <contract address>";
   const guidance = (text: string): ReplyOutput => ({ fresh: false, needsPermalink: false, reply: { shortText: text } });
+  if (request.kind === "tx-autopsy") {
+    const autopsy = await io.traceTx(request.txHash, { chain: request.chain });
+    if (!autopsy) {
+      return guidance(
+        `Could not locate tx ${request.txHash.slice(0, 10)}... on supported EVM chains or finalized Solana mainnet. Run a manual check at ${config.appPublicUrl.replace(/\/+$/, "")}/wallet-incident`
+      );
+    }
+    return {
+      fresh: false,
+      needsPermalink: false,
+      reply: formatTxAutopsyXReply(autopsy, config.appPublicUrl),
+    };
+  }
   if (request.kind === "needs-target") {
     const command = "@" + config.botHandle + " baby";
     return guidance(request.reason === "unresolved"

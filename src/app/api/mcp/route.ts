@@ -5,8 +5,11 @@ import {
   inspectPromptInjection,
 } from "../../../lib/agent-firewall";
 import { buildGuardErrorResponse, guardApiRoute, type McpNetworkTool } from "../../../lib/api-guard";
+import { collectGitHubForensics } from "../../../lib/buildcheck/collectors";
+import { normalizeGithubOwnerRepoInput } from "../../../lib/buildcheck/lean-audit";
 import { corsJson, corsOptionsResponse } from "../../../lib/cors";
 import { evaluateDomainSafety } from "../../../lib/domain-guard";
+import { inspectEip7702AcrossChains } from "../../../lib/eip7702-inspector";
 import { auditEvmWalletApprovals } from "../../../lib/evm-detox";
 import {
   inspectEvmContractSecurity,
@@ -14,7 +17,9 @@ import {
   normalizeEvmAddress,
   resolveEvmChainKey,
 } from "../../../lib/evm-security";
+import { verifyShieldHolderTier } from "../../../lib/shield-tier";
 import { scanSolanaTokenMint } from "../../../lib/token-scanner";
+import { runUniversalTxAutopsy } from "../../../lib/tx-autopsy";
 import { auditWalletApprovals } from "../../../lib/wallet-detox";
 import {
   fetchWatchedWalletActivity,
@@ -27,8 +32,8 @@ export const dynamic = "force-dynamic";
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 const SERVER_INFO = {
   name: "solshield-mcp",
-  version: "1.0.0",
-  title: "SolShield MCP — AI Trading Agent Security Bodyguard",
+  version: "1.1.0",
+  title: "SolShield MCP — AI Trading Agent Security Bodyguard & Forensics",
 };
 
 interface JsonRpcRequest {
@@ -174,6 +179,74 @@ const MCP_TOOLS = [
         },
       },
       required: ["url"],
+    },
+  },
+  {
+    name: "solshield_trace_tx",
+    description:
+      "Runs a universal on-chain drain/incident autopsy on an EVM transaction hash (0x + 64 hex) or Solana transaction signature. Distinguishes old ERC-20 approvals from EIP-7702 root-key executions (Uniswap Calibur, FOMO Simple7702Account, unknown sweepers), traces Relay Protocol cross-chain fills, checks whether bridged funds are still sitting untouched, and produces a CEX compliance dossier.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tx: {
+          type: "string",
+          description: "EVM 0x transaction hash or Solana Base58 transaction signature.",
+        },
+        chain: {
+          type: "string",
+          description:
+            "Optional chain hint: bsc, ethereum, base, arbitrum, robinhood, optimism, polygon, or solana (auto-detected if omitted).",
+        },
+        requestId: {
+          type: "string",
+          description: "Optional Relay Protocol requestId (0x...) to resolve custom wrapper fills.",
+        },
+      },
+      required: ["tx"],
+    },
+  },
+  {
+    name: "solshield_check_eip7702",
+    description:
+      "Scans an EVM wallet across 10 networks (Ethereum, BSC, Base, Arbitrum, Optimism, Polygon, Robinhood Chain, HyperEVM, Elysium, Monad) for active EIP-7702 SetCode delegations (0xef0100...), identifying known official smart accounts vs unverified sweeper contracts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        address: {
+          type: "string",
+          description: "Public EVM wallet address (0x + 40 hex chars).",
+        },
+      },
+      required: ["address"],
+    },
+  },
+  {
+    name: "solshield_verify_lean4_repo",
+    description:
+      "Audits a public GitHub repository containing Solana/sBPF Lean 4 formal proofs for sorry placeholders, custom axioms, theorem counts, and proof soundness.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo: {
+          type: "string",
+          description: "GitHub repository slug or URL (e.g. Blanksite/solshield or aeyakovenko/lean-svm).",
+        },
+      },
+      required: ["repo"],
+    },
+  },
+  {
+    name: "solshield_check_shield_tier",
+    description:
+      "Read-only Solana RPC check of $SHIELD token balance, active holder tier (FREE / SCOUT / GUARDIAN / SENTINEL), unlocked Watchdog quotas, and live circulating/burned supply telemetry.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        wallet: {
+          type: "string",
+          description: "Optional Solana Base58 public wallet address to check $SHIELD tier.",
+        },
+      },
     },
   },
 ] as const;
@@ -340,6 +413,102 @@ async function executeMcpTool(
       };
     }
 
+    if (name === "solshield_trace_tx") {
+      const tx = String(args.tx || "").trim();
+      if (!tx) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing required argument: tx" }],
+        };
+      }
+      const autopsy = await runUniversalTxAutopsy(tx, {
+        chain: typeof args.chain === "string" ? args.chain : undefined,
+        requestIdHint: typeof args.requestId === "string" ? args.requestId : undefined,
+      });
+      if (!autopsy) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Transaction not found on supported EVM chains or finalized Solana mainnet.",
+            },
+          ],
+        };
+      }
+      return {
+        structuredContent: autopsy,
+        content: [{ type: "text", text: JSON.stringify(autopsy, null, 2) }],
+      };
+    }
+
+    if (name === "solshield_check_eip7702") {
+      const address = String(args.address || "").trim();
+      if (!isValidEvmAddress(address)) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Invalid EVM wallet address (expected 0x + 40 hex chars).",
+            },
+          ],
+        };
+      }
+      const report = await inspectEip7702AcrossChains(address);
+      return {
+        structuredContent: report,
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+      };
+    }
+
+    if (name === "solshield_verify_lean4_repo") {
+      const ownerRepo = normalizeGithubOwnerRepoInput(String(args.repo || ""));
+      if (!ownerRepo) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Provide a valid public GitHub repository (e.g. Blanksite/solshield).",
+            },
+          ],
+        };
+      }
+      const gh = await collectGitHubForensics(ownerRepo);
+      if (!gh.exists) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: gh.error || `Repository ${ownerRepo} was not found or is private.`,
+            },
+          ],
+        };
+      }
+      const result = {
+        repo: gh.fullName || ownerRepo,
+        url: gh.url || `https://github.com/${ownerRepo}`,
+        stars: gh.stars,
+        recentCommitCount: gh.recentCommitCount,
+        leanAudit: gh.leanAudit ?? null,
+      };
+      return {
+        structuredContent: result,
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+      };
+    }
+
+    if (name === "solshield_check_shield_tier") {
+      const wallet = typeof args.wallet === "string" ? args.wallet : undefined;
+      const tier = await verifyShieldHolderTier(wallet);
+      return {
+        structuredContent: tier,
+        content: [{ type: "text", text: JSON.stringify(tier, null, 2) }],
+      };
+    }
+
     return {
       isError: true,
       content: [{ type: "text", text: `Unknown MCP tool: ${name}` }],
@@ -406,6 +575,10 @@ export async function POST(req: NextRequest) {
     ["solshield_check_token_security", "token-security"],
     ["solshield_audit_wallet_approvals", "wallet-approvals"],
     ["solshield_check_wallet_activity", "wallet-activity"],
+    ["solshield_trace_tx", "tx-autopsy"],
+    ["solshield_check_eip7702", "eip7702"],
+    ["solshield_verify_lean4_repo", "lean4-repo"],
+    ["solshield_check_shield_tier", "shield-tier"],
   ]);
   const networkTool = method === "tools/call" ? networkTools.get(toolName) : undefined;
 

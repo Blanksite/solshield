@@ -1,9 +1,11 @@
+import { isValidEvmAddress } from "../src/lib/evm-security";
 import { holderMetricText } from "../src/lib/holder-concentration";
 import { extractEntitiesFromText, parseBuildCheckInput } from "../src/lib/buildcheck/input-parser";
 import type { BuildCheckReport } from "../src/lib/buildcheck/types";
 import { isEvmChainEvidence, summarizeBuildCheckEvidence } from "../src/lib/buildcheck/evidence";
 import { isValidWatchedChain, type WatchWalletChain } from "../src/lib/wallet-watch-client";
 import { formatTokenIdentityLabel } from "./x-client";
+import { extractTxTargetFromStrings } from "./tx-autopsy-parser";
 
 const TG_API_BASE = "https://api.telegram.org";
 const TG_CAPTION_MAX_LEN = 1024;
@@ -258,6 +260,8 @@ export type TelegramMessageAction =
       label?: string;
     }
   | { kind: "unwatch_project"; target: string }
+  | { kind: "trace_tx"; txHash: string; chain?: string }
+  | { kind: "eip7702"; address: string }
   | { kind: "scan"; target: string; forceRefresh?: boolean }
   | { kind: "prompt_for_target" }
   | { kind: "ignore"; reason: string };
@@ -418,6 +422,44 @@ export function resolveTelegramMessageAction(
       return { kind: "unwatch_wallet", address: addrToken };
     }
 
+    if (cmd === "trace" || cmd === "autopsy") {
+      if (cmdArg) {
+        const directPayload = collectMessagePayloadStrings(
+          { ...msg, text: cmdArg, caption: undefined },
+          botUsername
+        );
+        const tx = extractTxTargetFromStrings([
+          directPayload.rawText,
+          ...directPayload.urls,
+        ]);
+        if (tx) return { kind: "trace_tx", txHash: tx.txHash, chain: tx.chain };
+      }
+      if (safeReplyTo) {
+        const replyPayload = collectMessagePayloadStrings(safeReplyTo, botUsername);
+        const tx = extractTxTargetFromStrings([
+          replyPayload.rawText,
+          ...replyPayload.urls,
+        ]);
+        if (tx) return { kind: "trace_tx", txHash: tx.txHash, chain: tx.chain };
+      }
+      return { kind: "trace_tx", txHash: "" };
+    }
+
+    if (cmd === "eip7702" || cmd === "7702") {
+      const candidate = cmdArg.split(/\s+/).filter(Boolean)[0] || "";
+      if (isValidEvmAddress(candidate)) {
+        return { kind: "eip7702", address: candidate };
+      }
+      if (safeReplyTo) {
+        const replyPayload = collectMessagePayloadStrings(safeReplyTo, botUsername);
+        const evm = extractEntitiesFromText(replyPayload.rawText).evmAddresses?.[0];
+        if (evm && isValidEvmAddress(evm)) {
+          return { kind: "eip7702", address: evm };
+        }
+      }
+      return { kind: "eip7702", address: "" };
+    }
+
     if (
       cmd === "scan" ||
       cmd === "check" ||
@@ -482,6 +524,13 @@ export function resolveTelegramMessageAction(
 
   // 3. Extract target from current message, or fall back to reply_to_message
   const msgPayload = collectMessagePayloadStrings(msg, botUsername);
+  const directTx = extractTxTargetFromStrings([
+    msgPayload.rawText,
+    ...msgPayload.urls,
+  ]);
+  if (directTx) {
+    return { kind: "trace_tx", txHash: directTx.txHash, chain: directTx.chain };
+  }
   const directTarget = pickBestTargetFromTextAndUrls(
     msgPayload.rawText,
     msgPayload.urls,
@@ -496,6 +545,13 @@ export function resolveTelegramMessageAction(
       safeReplyTo,
       botUsername
     );
+    const replyTx = extractTxTargetFromStrings([
+      replyPayload.rawText,
+      ...replyPayload.urls,
+    ]);
+    if (replyTx) {
+      return { kind: "trace_tx", txHash: replyTx.txHash, chain: replyTx.chain };
+    }
     const replyTarget = pickBestTargetFromTextAndUrls(
       replyPayload.rawText,
       replyPayload.urls,
@@ -735,7 +791,9 @@ export function formatTelegramHelpText(botUsername?: string): string {
     "",
     "<b>Commands:</b>",
     "• <code>/scan &lt;target&gt;</code> — audit a token, repo, website, or X link",
-    `• Reply to any message with <code>/scan</code> or <code>${escapeTgHtml(handle)}</code> to audit the target inside it`,
+    "• <code>/trace &lt;tx_hash&gt;</code> — EIP-7702 + Relay cross-chain drain autopsy (EVM &amp; Solana)",
+    "• <code>/eip7702 &lt;0x_wallet&gt;</code> — scan EIP-7702 SetCode delegations across 10 EVM chains",
+    `• Reply to any message with <code>/scan</code>, <code>/trace</code>, or <code>${escapeTgHtml(handle)}</code> to audit the target inside it`,
     "• <code>/watch &lt;wallet&gt; [chain] [label]</code> — get live activity alerts for a Solana or EVM wallet",
     "• <code>/watchlist</code> · <code>/unwatch &lt;wallet&gt;</code> — view or remove watched wallets",
     "• <code>/watchproject &lt;CA|repo|url&gt; [chain]</code> — 3-layer Proof-of-Ship Watchdog (contract, web &amp; GitHub alerts)",

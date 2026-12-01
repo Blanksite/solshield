@@ -1,5 +1,7 @@
 import { displayUnits } from "./airdrop-effects";
+import { parseEip7702Transaction } from "./eip7702-inspector";
 import { evmRpcCall, isValidEvmAddress, type EvmChainConfig } from "./evm-security";
+import { detectRelayDepositsFromLogs, RELAY_DEPOSITORY_ADDRESS } from "./incident-relay-trace";
 import type { IncidentReport } from "./wallet-incident";
 import { incidentPublicFetch } from "./incident-public-http";
 
@@ -19,6 +21,7 @@ export interface EvmIncidentTransaction {
   value: string;
   blockHash: string | null;
   type?: string;
+  authorizationList?: unknown;
 }
 
 export interface EvmIncidentReceipt {
@@ -126,6 +129,31 @@ export function analyzeEvmIncident(hash: string, chain: EvmChainConfig, data: Ev
   const logs = Array.isArray(receipt?.logs) ? receipt.logs : [];
   if (!Array.isArray(receipt?.logs)) report.notes.push("Receipt logs were unavailable.");
   if (logs.length > MAX_LOGS) report.notes.push("Only the first 256 receipt logs were inspected.");
+
+  const eip7702 = parseEip7702Transaction(tx);
+  if (eip7702.rootCauseCode !== "NOT_EIP7702") {
+    report.notes.push(`EIP-7702 detected: ${eip7702.summary}`);
+    if (eip7702.notOldApprovalProof) {
+      report.notes.push(eip7702.notOldApprovalProof);
+    }
+  }
+
+  const relayDeposits = detectRelayDepositsFromLogs(
+    logs.slice(0, MAX_LOGS).map((entry, idx) => {
+      const rec = entry && typeof entry === "object" ? (entry as Record<string, unknown>) : {};
+      return {
+        address: typeof rec.address === "string" ? rec.address : undefined,
+        topics: Array.isArray(rec.topics) ? rec.topics.filter((t): t is string => typeof t === "string") : undefined,
+        data: typeof rec.data === "string" ? rec.data : undefined,
+        instruction: `log ${idx + 1}`,
+      };
+    })
+  );
+  if (relayDeposits.length > 0) {
+    report.notes.push(
+      `Relay Protocol cross-chain deposit detected (Relay: Depository ${RELAY_DEPOSITORY_ADDRESS}). Inspect destination fill at https://relay.link/transaction/${hash}.`
+    );
+  }
   for (const [index, entry] of logs.slice(0, MAX_LOGS).entries()) {
     const log = eventLog(entry);
     if (!log) continue;

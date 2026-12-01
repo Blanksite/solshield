@@ -1,8 +1,8 @@
-# SolShield Browser Guard — Chrome Web Store Submission Kit (v0.3.3)
+# SolShield Browser Guard — Chrome Web Store Submission Kit (v0.4.0)
 
 ## 1. Upload Package
 - **CWS-Compliant ZIP (Upload THIS file to Chrome Web Store Developer Dashboard):**
-  `extension/store-assets/solshield-browser-guard-cws-v0.3.3.zip`
+  `extension/store-assets/solshield-browser-guard-cws-v0.4.0.zip`
   - Built automatically by `node extension/scripts/build.mjs`
   - Developer `"key"` removed (required by Chrome Web Store)
   - `http://localhost/*` and `http://127.0.0.1/*` host permissions stripped
@@ -32,6 +32,7 @@ KEY PROTECTIONS
 • Real Balance Impact Simulation: Displays simulated token balance deltas and token mint risk scores (mint authority, freeze authority, concentration signals) inside a closed Shadow-DOM review overlay.
 • Fail-Safe Typed Confirmation Gate: Critical threats automatically require typing ALLOW before unlocking the continue button, with Escape-to-reject focused by default.
 • Phishing & Typosquat Domain Guard: Checks active tabs against verified Solana DeFi registries to catch lookalike phishing domains before you connect or sign.
+• Anti-Bookmarklet, ClickFix & Address-Poisoning Shield (v0.4.0): Blocks malicious javascript: "Drag to Bookmarks" session hijackers (targeting Privy/FOMO/Axiom/GMGN embedded wallets), ClickFix terminal infostealer pastes, silent clipboard hijacks, and vanity head/tail address poisoning alerts — with zero extra browser permissions.
 • Formally Modeled Firewall Logic: Core verdict invariants (non-bypassable SetAuthority blocking, strict-mode fail-closed timeouts, monotonicity) are machine-checked in Lean 4 with zero sorry and zero custom axioms (sol-shield.xyz/proofs).
 • Zero-Data-Retention AI Explanations: Optional Venice AI summaries run with zero data retention — your private keys and seed phrases are NEVER accessed, stored, or transmitted.
 

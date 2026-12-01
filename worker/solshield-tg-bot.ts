@@ -3,6 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { runBuildCheckInvestigation } from "../src/lib/buildcheck/orchestrator";
 import { formatTelegramProofDispatchHtml } from "../src/lib/buildcheck/proof-dispatch";
+import { inspectEip7702AcrossChains } from "../src/lib/eip7702-inspector";
+import {
+  formatTxAutopsyTelegramHtml,
+  runUniversalTxAutopsy,
+} from "../src/lib/tx-autopsy";
 import {
   deriveWatchdogStatus,
   detectProjectMutations,
@@ -788,6 +793,79 @@ async function runDaemonLoop(): Promise<void> {
               ? `✅ Removed <code>${escapeTgHtml(action.target)}</code> from Watchdog (${res.count} remaining).`
               : `ℹ️ <code>${escapeTgHtml(action.target)}</code> was not found in this chat's Watchdog list.`,
           }).catch(() => {});
+          continue;
+        }
+
+        if (action.kind === "trace_tx") {
+          if (!action.txHash) {
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              text: "Usage: <code>/trace &lt;0x_tx_hash_or_solana_sig&gt;</code> (or reply to a message containing a tx hash).",
+            }).catch(() => {});
+            continue;
+          }
+          await sendTgChatAction(config, msg.chat.id, "typing").catch(() => {});
+          const autopsy = await runUniversalTxAutopsy(action.txHash, {
+            chain: action.chain,
+          }).catch(() => null);
+          await sendTgTextMessage(config, {
+            chatId: msg.chat.id,
+            replyToMessageId: msg.message_id,
+            parseMode: "HTML",
+            disableWebPagePreview: true,
+            text: autopsy
+              ? formatTxAutopsyTelegramHtml(autopsy, appPublicUrl)
+              : `⚠️ Could not locate transaction <code>${escapeTgHtml(action.txHash)}</code> on supported EVM chains or finalized Solana mainnet.`,
+          }).catch(() => {});
+          continue;
+        }
+
+        if (action.kind === "eip7702") {
+          if (!action.address) {
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              text: "Usage: <code>/eip7702 &lt;0x_evm_wallet&gt;</code> — scans active EIP-7702 delegations across 10 EVM chains.",
+            }).catch(() => {});
+            continue;
+          }
+          await sendTgChatAction(config, msg.chat.id, "typing").catch(() => {});
+          try {
+            const scan = await inspectEip7702AcrossChains(action.address);
+            const activeLines = scan.statuses
+              .filter((st) => st.parsed.isDelegated)
+              .map(
+                (st) =>
+                  `• <b>${escapeTgHtml(st.chainName)}</b> (nonce ${st.nonce ?? "?"}): <code>${escapeTgHtml(st.parsed.delegateAddress ?? "")}</code> (${escapeTgHtml(st.parsed.knownDelegate?.name ?? "⚠️ UNVERIFIED CONTRACT")})`
+              );
+            const text = [
+              `🛡 <b>SolShield 10-Chain EIP-7702 Audit</b>`,
+              `Wallet: <code>${escapeTgHtml(scan.walletAddress)}</code>`,
+              `Reachable chains: ${scan.chainsReachable}/${scan.chainsChecked} · Active delegations: <b>${scan.delegatedCount}</b> (${scan.unknownDelegateCount} unverified)`,
+              "",
+              ...(activeLines.length
+                ? activeLines
+                : ["✅ Clean EOA across all reachable chains — no EIP-7702 delegation active."]),
+              "",
+              `<b>Guidance:</b> ${escapeTgHtml(scan.revokeGuidance[0] ?? "")}`,
+            ].join("\n");
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              parseMode: "HTML",
+              disableWebPagePreview: true,
+              text,
+            }).catch(() => {});
+          } catch {
+            await sendTgTextMessage(config, {
+              chatId: msg.chat.id,
+              replyToMessageId: msg.message_id,
+              text: "⚠️ EIP-7702 RPC check temporarily unavailable. Try again shortly.",
+            }).catch(() => {});
+          }
           continue;
         }
 

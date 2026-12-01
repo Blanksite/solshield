@@ -79,6 +79,10 @@ const MCP_TOOL_LIMITS = {
   "token-security": { limit: 10, windowMs: 5 * 60_000 },
   "wallet-approvals": { limit: 6, windowMs: 5 * 60_000 },
   "wallet-activity": { limit: 8, windowMs: 5 * 60_000 },
+  "tx-autopsy": { limit: 8, windowMs: 5 * 60_000 },
+  "eip7702": { limit: 10, windowMs: 5 * 60_000 },
+  "lean4-repo": { limit: 8, windowMs: 5 * 60_000 },
+  "shield-tier": { limit: 15, windowMs: 5 * 60_000 },
 } satisfies Record<string, RateLimitSpec>;
 
 export type McpNetworkTool = keyof typeof MCP_TOOL_LIMITS;

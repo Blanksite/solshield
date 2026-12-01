@@ -327,7 +327,7 @@ describe("Pillar #5: SolShield MCP Server & AI Agent Firewall", () => {
     });
     const listRes = await mcpPost(listReq);
     const listData = await listRes.json();
-    expect(listData.result.tools.length).toBe(6);
+    expect(listData.result.tools.length).toBe(10);
 
     const callReq = new NextRequest("http://localhost:3000/api/mcp", {
       method: "POST",

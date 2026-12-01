@@ -241,7 +241,10 @@ export default function SolShieldNavbar({
         },
         {
           label: "Wallet Incident Check",
-          desc: lang === "en" ? "Trace a Solana or EVM transaction" : "Lacak transaksi Solana atau EVM",
+          desc:
+            lang === "en"
+              ? "EIP-7702 & Relay cross-chain tx autopsy"
+              : "Autopsi tx EIP-7702 & bridge Relay lintas chain",
           icon: ShieldAlert,
           href: "/wallet-incident",
         },
@@ -293,17 +296,26 @@ export default function SolShieldNavbar({
           label: "Agent MCP Firewall",
           desc:
             lang === "en"
-              ? "Read-only bodyguard for AI trading agents"
-              : "Bodyguard read-only untuk AI trading agent",
+              ? "10-tool MCP + stdio server for AI agents"
+              : "10-tool MCP + stdio server untuk AI agent",
           icon: Cpu,
           href: "/agent-firewall",
         },
         {
-          label: "Browser Guard",
+          label: "$SHIELD Holder Utility",
           desc:
             lang === "en"
-              ? "Chrome MV3 pre-sign extension"
-              : "Ekstensi Chrome MV3 pra-sign",
+              ? "Verify tier, Watchdog slots & burn stats"
+              : "Cek tier holder, kuota Watchdog & burn",
+          icon: Key,
+          href: "/shield",
+        },
+        {
+          label: "Browser Guard v0.4",
+          desc:
+            lang === "en"
+              ? "Pre-sign + anti-bookmarklet & poisoning guard"
+              : "Pra-sign + anti-bookmarklet & address poisoning",
           icon: Globe,
           href: "#browser-guard",
           onClick: () => {
