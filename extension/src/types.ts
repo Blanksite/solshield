@@ -71,6 +71,8 @@ export interface InterceptDecisionResponse {
   allow: boolean;
   userAction: "APPROVED" | "REJECTED";
   verdict: ExtensionVerdict;
+  documentId?: string;
+  approvalMac?: string;
   errorMessage?: string;
 }
 

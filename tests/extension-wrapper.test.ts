@@ -14,7 +14,14 @@ import {
   wrapLegacyProvider,
   wrapWalletStandardWallet,
 } from "../extension/src/provider-wrapper";
-import { ApprovalReceipts, approvalFingerprint } from "../extension/src/approval-receipts";
+import {
+  ApprovalReceipts,
+  approvalFingerprint,
+  generateHexSecret,
+  importApprovalMacKey,
+  signApprovalReceipt,
+  verifyApprovalReceipt,
+} from "../extension/src/approval-receipts";
 
 function makeSampleTx() {
   const payer = Keypair.generate().publicKey;
@@ -143,6 +150,43 @@ describe("M0 Legacy & Wallet Standard Provider Interception", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("verifies per-document HMAC-SHA256 approval receipts and rejects tampering or cross-document replay", async () => {
+    const payload = {
+      requestId: "11111111-2222-4333-8444-555555555555",
+      walletName: "Phantom",
+      walletMethod: "signTransaction" as const,
+      originUrl: "https://jup.ag/",
+      hostname: "jup.ag",
+      base64Transactions: ["AQAB"],
+    };
+    const fp = await approvalFingerprint(payload);
+    const secretA = generateHexSecret(32);
+    const secretB = generateHexSecret(32);
+    expect(secretA).toMatch(/^[a-f0-9]{64}$/);
+    expect(secretA).not.toBe(secretB);
+
+    const signKeyA = await importApprovalMacKey(secretA, "sign");
+    const verifyKeyA = await importApprovalMacKey(secretA, "verify");
+    const verifyKeyB = await importApprovalMacKey(secretB, "verify");
+
+    const mac = await signApprovalReceipt(signKeyA, "doc-A", payload.requestId, fp);
+    expect(mac).toMatch(/^[a-f0-9]{64}$/);
+
+    // Valid receipt verifies
+    expect(await verifyApprovalReceipt(verifyKeyA, mac, "doc-A", payload.requestId, fp)).toBe(true);
+    // Cross-document replay fails
+    expect(await verifyApprovalReceipt(verifyKeyA, mac, "doc-B", payload.requestId, fp)).toBe(false);
+    // Different requestId fails
+    expect(await verifyApprovalReceipt(verifyKeyA, mac, "doc-A", "other-req", fp)).toBe(false);
+    // Tampered transaction fingerprint fails
+    const otherFp = await approvalFingerprint({ ...payload, base64Transactions: ["AQAC"] });
+    expect(await verifyApprovalReceipt(verifyKeyA, mac, "doc-A", payload.requestId, otherFp)).toBe(false);
+    // Wrong key fails
+    expect(await verifyApprovalReceipt(verifyKeyB, mac, "doc-A", payload.requestId, fp)).toBe(false);
+    // Malformed MAC fails closed
+    expect(await verifyApprovalReceipt(verifyKeyA, "not-hex", "doc-A", payload.requestId, fp)).toBe(false);
   });
 
   it("intercepts legacy provider methods without mutating transaction and preserves this binding", async () => {

@@ -1,4 +1,9 @@
-import { ApprovalReceipts, approvalFingerprint } from "./approval-receipts";
+import {
+  ApprovalReceipts,
+  approvalFingerprint,
+  importApprovalMacKey,
+  signApprovalReceipt,
+} from "./approval-receipts";
 import {
   evaluateDomainSafety,
   normalizeHostname,
@@ -426,10 +431,15 @@ function requestExtensionReview(
   });
 }
 
-async function auditFromTab(payload: InterceptRequestPayload, sender: chrome.runtime.MessageSender) {
+async function auditFromTab(
+  payload: InterceptRequestPayload,
+  sender: chrome.runtime.MessageSender,
+  docSecretHex?: unknown
+) {
   const tabId = sender.tab?.id;
-  if (tabId === undefined || !sender.documentId || !sender.url || !/^https?:\/\//i.test(sender.url) ||
-      typeof payload?.requestId !== "string" || reviewingTabs.has(tabId) || reviewingTabs.size >= 4) {
+  if (sender.id !== chrome.runtime.id || tabId === undefined || !sender.documentId || !sender.url ||
+      !/^https?:\/\//i.test(sender.url) || typeof payload?.requestId !== "string" ||
+      reviewingTabs.has(tabId) || reviewingTabs.size >= 4) {
     return { ok: false, error: "This tab already has a review or cannot start a SolShield review." };
   }
 
@@ -463,25 +473,35 @@ async function auditFromTab(payload: InterceptRequestPayload, sender: chrome.run
         txCount: verdict.txCount,
       }).catch(() => undefined);
     }
-    if (allow) approvals.issue(sender.documentId, payload.requestId, await approvalFingerprint(trustedPayload));
-    return { ok: true, allow, verdict };
+    if (allow) {
+      if (typeof docSecretHex !== "string" || !/^[a-f0-9]{64}$/.test(docSecretHex)) {
+        return { ok: false, error: "Document approval channel was not initialized." };
+      }
+      const fp = await approvalFingerprint(trustedPayload);
+      approvals.issue(sender.documentId, payload.requestId, fp);
+      if (!approvals.consume(sender.documentId, payload.requestId, fp)) {
+        return { ok: false, error: "Approval receipt expired." };
+      }
+      const macKey = await importApprovalMacKey(docSecretHex, "sign");
+      const approvalMac = await signApprovalReceipt(
+        macKey,
+        sender.documentId,
+        payload.requestId,
+        fp
+      );
+      return {
+        ok: true,
+        allow: true,
+        verdict,
+        documentId: sender.documentId,
+        approvalMac,
+      };
+    }
+    return { ok: true, allow: false, verdict };
   } finally {
     reviewingTabs.delete(tabId);
   }
 }
-
-// Web pages can only consume a short-lived receipt for their own document.
-// Settings, history, audit initiation and review decisions remain internal.
-chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
-  const msg = message as { type?: string; requestId?: string; fingerprint?: string } | null;
-  const allowed = msg?.type === "SOLSHIELD_VERIFY_APPROVAL" && !sender.id &&
-    typeof sender.tab?.id === "number" && !!sender.documentId && /^https?:\/\//i.test(sender.url || "") &&
-    typeof msg.requestId === "string" && msg.requestId.length === 36 &&
-    typeof msg.fingerprint === "string" && /^[a-f0-9]{64}$/.test(msg.fingerprint) &&
-    approvals.consume(sender.documentId, msg.requestId, msg.fingerprint);
-  sendResponse({ verified: allowed === true });
-  return false;
-});
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const msg = message as Record<string, unknown>;
@@ -496,7 +516,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (msg?.type === "SOLSHIELD_RUN_AUDIT") {
-    auditFromTab(msg.payload as InterceptRequestPayload, sender)
+    auditFromTab(msg.payload as InterceptRequestPayload, sender, msg.docSecretHex)
       .then((res) => sendResponse(res))
       .catch((err) =>
         sendResponse({

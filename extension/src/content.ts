@@ -1,4 +1,5 @@
 import type { ExtensionVerdict } from "../../src/lib/extension-verdict";
+import { generateHexSecret } from "./approval-receipts";
 import {
   detectClipboardOrPoisoningThreat,
   detectMaliciousBookmarkletOrPaste,
@@ -12,31 +13,77 @@ import type {
   ProviderProtectionStatus,
 } from "./types";
 
+const BOOTSTRAP_ATTR = "data-solshield-init";
+const BOOTSTRAP_EVENT = "__solshield_bootstrap_v1__";
+const MAIN_READY_EVENT = "__solshield_main_ready_v1__";
+
 (() => {
   const WIN = window as unknown as Record<string, unknown>;
   if (WIN.__SOLSHIELD_CONTENT_ACTIVE__) return;
   WIN.__SOLSHIELD_CONTENT_ACTIVE__ = true;
 
+  // Per-document ephemeral secrets created at document_start before any page scripts run.
+  const docSecretHex = generateHexSecret(32);
+  const portNonce = generateHexSecret(16);
+
   let activePort: MessagePort | null = null;
+  let bootstrapDelivered = false;
   let handshakeAcked = false;
-  function setupMessageChannel() {
+
+  function openAuthenticatedChannel() {
     if (handshakeAcked) return;
     const channel = new MessageChannel();
     const port1 = channel.port1;
     port1.onmessage = (event: MessageEvent) => {
       void handleInjectedMessage(event.data, port1);
     };
-    window.postMessage({ source: "SOLSHIELD_PORT_INIT", extensionId: chrome.runtime.id }, "*", [channel.port2]);
+    window.postMessage(
+      { source: "SOLSHIELD_PORT_INIT", nonce: portNonce },
+      "*",
+      [channel.port2]
+    );
   }
+
+  function deliverBootstrapAndPort() {
+    if (bootstrapDelivered) {
+      if (!handshakeAcked) openAuthenticatedChannel();
+      return;
+    }
+    const root = document.documentElement;
+    if (!root) return;
+    let consumed = false;
+    try {
+      root.setAttribute(
+        BOOTSTRAP_ATTR,
+        JSON.stringify({ nonce: portNonce, secretHex: docSecretHex })
+      );
+      document.dispatchEvent(new Event(BOOTSTRAP_EVENT));
+      consumed = !root.hasAttribute(BOOTSTRAP_ATTR);
+    } finally {
+      root.removeAttribute(BOOTSTRAP_ATTR);
+    }
+    if (consumed) {
+      bootstrapDelivered = true;
+      openAuthenticatedChannel();
+    }
+  }
+
+  document.addEventListener(
+    MAIN_READY_EVENT,
+    () => {
+      deliverBootstrapAndPort();
+    },
+    true
+  );
 
   window.addEventListener("message", (event: MessageEvent) => {
     if (event.source !== window) return;
     if (event.data?.source === "SOLSHIELD_MAIN_READY" && !handshakeAcked) {
-      setupMessageChannel();
+      deliverBootstrapAndPort();
     }
   });
 
-  setupMessageChannel();
+  deliverBootstrapAndPort();
 
   // --- Browser Guard v0.4.0: Anti-Bookmarklet & Clipboard/Address-Poisoning Shield ---
   const recentCopiedAddresses: CopiedAddressRecord[] = [];
@@ -214,10 +261,13 @@ import type {
         ok: boolean;
         allow?: boolean;
         verdict?: ExtensionVerdict;
+        documentId?: string;
+        approvalMac?: string;
         error?: string;
       }>({
         type: "SOLSHIELD_RUN_AUDIT",
         payload,
+        docSecretHex,
       });
 
       if (!auditResponse?.ok || !auditResponse.verdict) {
@@ -229,6 +279,8 @@ import type {
         allow,
         userAction: allow ? "APPROVED" : "REJECTED",
         verdict: auditResponse.verdict,
+        documentId: allow ? auditResponse.documentId : undefined,
+        approvalMac: allow ? auditResponse.approvalMac : undefined,
         errorMessage: allow ? undefined : "SolShield review declined or expired.",
       };
     } catch (err) {

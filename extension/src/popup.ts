@@ -113,6 +113,11 @@ async function refreshPopup() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const versionBadge = document.getElementById("version-badge");
+  if (versionBadge && typeof chrome?.runtime?.getManifest === "function") {
+    const v = chrome.runtime.getManifest()?.version;
+    if (v) versionBadge.textContent = `v${v}`;
+  }
   void refreshPopup();
 
   document
