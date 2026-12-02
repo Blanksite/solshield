@@ -36,8 +36,8 @@ export default function ArchitecturalProofStrip({
         <div className={styles.proofGrid}>
           <div className={styles.proofMetric}>
             <Layers aria-hidden="true" size={20} />
-            <strong>{en ? "8 chains" : "8 chain"}</strong>
-            <span>{en ? "Solana and 7 EVM networks" : "Solana dan 7 jaringan EVM"}</span>
+            <strong>{en ? "9 chains" : "9 chain"}</strong>
+            <span>{en ? "Solana, 7 EVM & TRON" : "Solana, 7 EVM & TRON"}</span>
           </div>
           <div className={styles.proofMetric}>
             <Terminal aria-hidden="true" size={20} />
@@ -65,17 +65,17 @@ export default function ArchitecturalProofStrip({
           <div className="min-w-0">
             <div className="mb-4 flex flex-wrap items-center gap-3">
               <span className={styles.featureIcon}><ShieldCheck aria-hidden="true" size={24} /></span>
-              <span className={styles.eyebrow}>Chrome MV3 · Beta v0.3.2</span>
+              <span className={styles.eyebrow}>Chrome MV3 · v0.5.0</span>
             </div>
             <h2 id="browser-guard-heading" className={styles.browserTitle}>SolShield Browser Guard</h2>
             <p className={styles.cardDescription}>
               {en
-                ? "Review supported Solana and EVM requests, then confirm the details in your wallet."
-                : "Tinjau permintaan Solana dan EVM yang didukung, lalu periksa detailnya di wallet kamu."}
+                ? "Review supported Solana and EVM requests, block phishing bookmarklets & address poisoning, then confirm safely in your wallet."
+                : "Tinjau permintaan Solana & EVM yang didukung, blokir bookmarklet phishing & address poisoning, lalu konfirmasi aman di wallet."}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
               <a
-                href="/downloads/solshield-browser-guard-v0.3.2.zip"
+                href="/downloads/solshield-browser-guard-v0.5.0.zip"
                 download
                 className={styles.primaryAction}
               >

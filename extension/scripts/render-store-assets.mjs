@@ -16,13 +16,29 @@ const iconB64 = fs
   .readFileSync(path.join(extensionDir, "public", "icons", "icon128.png"))
   .toString("base64");
 const iconUri = `data:image/png;base64,${iconB64}`;
+const { version: manifestVersion } = JSON.parse(
+  fs.readFileSync(path.join(extensionDir, "public", "manifest.json"), "utf8")
+);
+
+function findPlaywrightChromium() {
+  const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+  const pwRoot = path.join(localAppData, "ms-playwright");
+  if (!fs.existsSync(pwRoot)) return null;
+  for (const dir of fs.readdirSync(pwRoot).sort().reverse()) {
+    if (!dir.startsWith("chromium-")) continue;
+    const cand = path.join(pwRoot, dir, "chrome-win64", "chrome.exe");
+    if (fs.existsSync(cand)) return cand;
+  }
+  return null;
+}
 
 const chrome = [
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+  findPlaywrightChromium(),
   "/usr/bin/google-chrome",
   "/usr/bin/chromium",
-].find((p) => fs.existsSync(p));
+].find((p) => p && fs.existsSync(p));
 
 if (!chrome) {
   throw new Error("Chrome/Chromium executable not found to render store assets.");
@@ -108,7 +124,7 @@ function screenshotShell(title, accent, subtitle, rightMockupHtml, badgeText, ba
     <div>
       <div class="brand">
         <img src="${iconUri}" alt="SolShield" />
-        <div><div class="brand-txt">SOLSHIELD BROWSER GUARD</div><div class="brand-sub mono">MV3 PRE-SIGN FIREWALL · v0.3.3</div></div>
+        <div><div class="brand-txt">SOLSHIELD BROWSER GUARD</div><div class="brand-sub mono">MV3 PRE-SIGN FIREWALL · v${manifestVersion}</div></div>
       </div>
       <div class="pill mono">${badgeText}</div>
       <h1>${title}</h1>
@@ -179,7 +195,7 @@ const assets = [
       "#60A5FA",
       "Check active tab verification status, wrapped Solana & EVM wallet coverage, strict fail-closed mode, and your local history directly from the Chrome toolbar.",
       `<div class="modal" style="max-width:410px;margin:0 auto;">
-        <div class="m-head"><div class="m-brand"><img src="${iconUri}"/><span>SOLSHIELD GUARD <span style="color:#93C5FD;font-size:11px;">v0.3.3</span></span></div><span class="m-tag mono" style="color:#6EE7B7;border-color:#10B981;">ACTIVE</span></div>
+        <div class="m-head"><div class="m-brand"><img src="${iconUri}"/><span>SOLSHIELD GUARD <span style="color:#93C5FD;font-size:11px;">v${manifestVersion}</span></span></div><span class="m-tag mono" style="color:#6EE7B7;border-color:#10B981;">ACTIVE</span></div>
         <div class="m-sec"><div class="m-stitle mono">Active Tab Domain Guard · MAINNET</div><div class="m-row"><span class="mono" style="font-weight:700;">raydium.io</span><span class="mono" style="color:#6EE7B7;font-weight:700;">VERIFIED</span></div></div>
         <div class="m-sec"><div class="m-stitle mono">Wallet Review Coverage</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
@@ -216,13 +232,39 @@ const assets = [
         <div class="m-sec mono" style="font-size:12px;">
           <div class="m-stitle">Native sBPF v3 Policy Guard (aeyakovenko/lean-svm)</div>
           <div class="m-row"><span>Binary Size</span><span style="color:#93C5FD;font-weight:700;">2,008 bytes (0B stack/heap)</span></div>
-          <div class="m-row"><span>VerifyAndRecordExec</span><span style="color:#34D399;font-weight:700;">96 CUs (0 ΔCU)</span></div>
+          <div class="m-row"><span>4-VM Parity</span><span style="color:#34D399;font-weight:700;">48/48 PASS · 0 ΔCU</span></div>
           <div class="m-row"><span>lean-svm-jit OnTheFly</span><span style="color:#93C5FD;font-weight:700;">1.79 µs/tx (38.81× LiteSVM)</span></div>
         </div>
-        <div style="text-align:center;font-size:12px;color:#93C5FD;" class="mono">Inspect live proofs at sol-shield.xyz/proofs</div>
+        <div style="text-align:center;font-size:12px;color:#93C5FD;" class="mono">Inspect live proofs &amp; leansol Shadow VM at sol-shield.xyz/proofs</div>
       </div>`,
-      "26 LEAN 4 THEOREMS · CI GREEN",
+      "26 LEAN 4 THEOREMS · 48/48 4-VM PARITY",
       "#10B981"
+    ),
+  },
+  {
+    name: "screenshot-5-bookmarklet-poisoning-1280x800.png",
+    w: 1280,
+    h: 800,
+    html: screenshotShell(
+      `Block <span class="accent">Bookmarklets</span><br/>&amp; Address Poisoning.`,
+      "#F59E0B",
+      "Catch vanity lookalike address-poisoning pastes, clipboard hijackers, ClickFix terminal traps, and drag-to-bookmark session stealers — 100% locally in memory.",
+      `<div class="modal">
+        <div class="m-head"><div class="m-brand"><img src="${iconUri}"/><span>SOLSHIELD LOCAL SHIELD</span></div><span class="m-tag mono" style="color:#FCD34D;border-color:#F59E0B;">ZERO DATA SENT</span></div>
+        <div class="m-verdict"><div class="m-vtop mono"><span>CRITICAL</span><span>ADDRESS POISONING</span></div><div class="m-vhead">Pasted Address Matches Start &amp; End — Middle Differs!</div></div>
+        <div class="m-sec mono" style="font-size:12px;">
+          <div class="m-stitle">Address Diff Comparison (100% Local In-Memory)</div>
+          <div class="m-row"><span>Copied</span><span style="color:#34D399;">0xd1a8...b5b354efa...8128</span></div>
+          <div class="m-row"><span>Pasted</span><span style="color:#F87171;">0xd1a8...999999999...8128</span></div>
+        </div>
+        <div class="m-sec"><div class="m-stitle mono">Also Blocked Locally (Zero Extra Permissions)</div><ul class="m-ul">
+          <li>Malicious <span class="mono">javascript:</span> bookmarklet session hijackers (Privy / embedded wallets)</li>
+          <li>ClickFix <span class="mono">powershell -enc</span> &amp; <span class="mono">curl | sh</span> clipboard infostealer traps</li>
+        </ul></div>
+        <div class="m-btns"><div class="m-btn m-btn-rej" style="background:#EF4444;">Clear Pasted Field</div><div class="m-btn m-btn-dis" style="color:#E2E8F0;">Dismiss Alert</div></div>
+      </div>`,
+      "100% LOCAL IN-MEMORY SHIELD · v" + manifestVersion,
+      "#F59E0B"
     ),
   },
   {

@@ -209,7 +209,7 @@ async function runBuild() {
   // Build strict Chrome Web Store submission bundle:
   // - Removes developer "key" (rejected by Chrome Web Store uploader)
   // - Removes localhost / 127.0.0.1 host permissions
-  // - Restricts externally_connectable to HTTPS origins only
+  // - Removes any externally_connectable block (CWS forbids wildcard origins)
   ensureCleanDir(cwsDistDir);
   for (const file of collectFiles(distDir)) {
     const dest = path.join(cwsDistDir, file.rel);
@@ -217,13 +217,11 @@ async function runBuild() {
     if (file.rel === "manifest.json") {
       const manifest = JSON.parse(fs.readFileSync(file.full, "utf8"));
       delete manifest.key;
+      delete manifest.externally_connectable;
       if (Array.isArray(manifest.host_permissions)) {
         manifest.host_permissions = manifest.host_permissions.filter(
           (p) => !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(p)
         );
-      }
-      if (manifest.externally_connectable?.matches) {
-        manifest.externally_connectable.matches = ["https://*/*"];
       }
       fs.writeFileSync(dest, JSON.stringify(manifest, null, 2) + "\n", "utf8");
     } else {

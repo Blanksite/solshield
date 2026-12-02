@@ -18,9 +18,8 @@ declare namespace chrome {
       ): void;
     };
     function getURL(path: string): string;
-    const onMessageExternal: typeof onMessage;
+    function getManifest(): { version: string; name: string };
     const lastError: { message?: string } | undefined;
-    function sendMessage(id: string, message: unknown, callback: (response: unknown) => void): void;
     function openOptionsPage(): Promise<void>;
     function sendMessage<T = unknown>(message: unknown): Promise<T>;
   }

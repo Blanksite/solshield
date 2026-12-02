@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
           </Link>
           <div className="flex items-center gap-2.5">
             <span className="text-[12px] font-mono uppercase tracking-[0.08em] px-3 py-1 border border-white/15 text-slate-300">
-              Updated November 26, 2026
+              Updated December 2, 2026
             </span>
             <ThemeToggleButton />
           </div>
@@ -72,6 +72,15 @@ export default function PrivacyPolicyPage() {
                 access to private key material.
               </li>
               <li>
+                <strong>Local-only clipboard, bookmarklet &amp; address-poisoning shield.</strong>{" "}
+                Browser Guard inspects copy/paste events and{" "}
+                <code className="font-mono text-[#93C5FD]">javascript:</code> anchor drags
+                strictly in-memory inside the active tab to warn against lookalike address
+                poisoning, clipboard hijackers, ClickFix terminal traps, and session-stealing
+                bookmarklets. Clipboard contents and copied addresses are{" "}
+                <strong>never persisted to disk or transmitted to any remote server</strong>.
+              </li>
+              <li>
                 <strong>Local review history.</strong> Browser Guard keeps up to
                 20 recent review summaries in your browser, including the hostname,
                 time, wallet method, risk assessment, and your decision to approve
@@ -86,15 +95,21 @@ export default function PrivacyPolicyPage() {
             </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <code className="font-mono text-[#93C5FD]">&lt;all_urls&gt;</code>{" "}
+                <code className="font-mono text-[#93C5FD]">http://*/*</code> &amp;{" "}
+                <code className="font-mono text-[#93C5FD]">https://*/*</code>{" "}
                 (MAIN &amp; ISOLATED content scripts) lets Browser Guard review
-                supported requests sent through the wallet providers it wraps. Your
-                wallet controls signing and may receive requests through other paths.
+                supported requests sent through the wallet providers it wraps and
+                detect local phishing/bookmarklet traps on web pages. Your wallet
+                controls signing and may receive requests through other paths.
               </li>
               <li>
-                HTTP and HTTPS pages can ask Chrome to verify a single-use receipt
-                for a request reviewed in that same document. The review window
-                records your decision.
+                <strong>Isolated approval verification:</strong> Each tab initializes an
+                ephemeral per-document HMAC-SHA256 key at{" "}
+                <code className="font-mono text-[#93C5FD]">document_start</code> so review
+                decisions confirmed in the extension&apos;s isolated popup window cannot be
+                forged by page scripts — without using{" "}
+                <code className="font-mono text-[#93C5FD]">externally_connectable</code>{" "}
+                or exposing background APIs to web pages.
               </li>
               <li>
                 <code className="font-mono text-[#93C5FD]">storage</code>: Stores
@@ -106,6 +121,12 @@ export default function PrivacyPolicyPage() {
                 <code className="font-mono text-[#93C5FD]">activeTab</code>: Reads
                 the current tab&apos;s stripped hostname strictly when you click
                 the extension popup icon to display Domain Guard status.
+              </li>
+              <li>
+                <code className="font-mono text-[#93C5FD]">host_permissions</code>{" "}
+                (<code className="font-mono text-[#93C5FD]">sol-shield.xyz</code> &amp;
+                Solana public RPCs): Enables the MV3 service worker to run unsigned
+                transaction simulation and zero-retention risk checks.
               </li>
             </ul>
           </section>
@@ -187,18 +208,37 @@ export default function PrivacyPolicyPage() {
             <h2 className="text-[18px] font-semibold text-white mb-3">
               6. Source Transparency &amp; Contact
             </h2>
-            <p className="mb-4">
+            <p className="mb-3">
               Every line of SolShield&apos;s parser, provider wrapper, and API is
-              open-source MIT software.
+              open-source MIT software. For privacy questions, security disclosures,
+              or data deletion requests, contact us via{" "}
+              <a
+                href="https://github.com/Blanksite/solshield/issues"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[#93C5FD] underline"
+              >
+                GitHub Issues
+              </a>{" "}
+              or{" "}
+              <a
+                href="https://x.com/usesolshield"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[#93C5FD] underline"
+              >
+                @usesolshield
+              </a>
+              .
             </p>
             <div className="flex flex-wrap gap-3">
               <a
-                href="/downloads/solshield-browser-guard-v0.3.2.zip"
+                href="/downloads/solshield-browser-guard-v0.5.0.zip"
                 download
                 className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#2934FF] text-white text-[13px] font-mono uppercase tracking-[0.06em] hover:opacity-95 transition-opacity"
               >
                 <Download className="w-4 h-4" />
-                <span>Download MV3 Extension v0.3.2</span>
+                <span>Download MV3 Extension v0.5.0</span>
               </a>
               <a
                 href="https://github.com/Blanksite/solshield/tree/main/extension"

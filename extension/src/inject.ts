@@ -11,7 +11,17 @@ import {
   wrapWalletStandardWallet,
 } from "./provider-wrapper";
 import type { ProviderProtectionStatus } from "./types";
-import { approvalFingerprint } from "./approval-receipts";
+import {
+  approvalFingerprint,
+  importApprovalMacKey,
+  verifyApprovalReceipt,
+} from "./approval-receipts";
+
+const BOOTSTRAP_ATTR = "data-solshield-init";
+const BOOTSTRAP_EVENT = "__solshield_bootstrap_v1__";
+const MAIN_READY_EVENT = "__solshield_main_ready_v1__";
+const HEX_32_RE = /^[a-f0-9]{32}$/;
+const HEX_64_RE = /^[a-f0-9]{64}$/;
 
 (() => {
   const WIN = window as unknown as Record<string, unknown>;
@@ -26,8 +36,19 @@ import { approvalFingerprint } from "./approval-receipts";
   const nativePostMessage = window.postMessage.bind(window);
   const nativeAddEventListener = window.addEventListener.bind(window);
   const nativeDispatchEvent = window.dispatchEvent.bind(window);
-  const browserRuntime = globalThis.chrome?.runtime;
-  const sendToExtension = browserRuntime?.sendMessage?.bind(browserRuntime);
+  const nativeDocAddEventListener = document.addEventListener.bind(document);
+  const nativeDocRemoveEventListener = document.removeEventListener.bind(document);
+  const nativeDocDispatchEvent = document.dispatchEvent.bind(document);
+  const nativeGetAttribute = Function.prototype.call.bind(Element.prototype.getAttribute) as (
+    el: Element,
+    name: string
+  ) => string | null;
+  const nativeRemoveAttribute = Function.prototype.call.bind(Element.prototype.removeAttribute) as (
+    el: Element,
+    name: string
+  ) => void;
+  const nativeJsonParse = JSON.parse;
+  const NativeEvent = Event;
   const NativePromise = Promise;
   const schedule = window.setTimeout.bind(window);
   const cancel = window.clearTimeout.bind(window);
@@ -35,16 +56,54 @@ import { approvalFingerprint } from "./approval-receipts";
     (port: MessagePort, message: unknown) => void;
 
   let bridgePort: MessagePort | null = null;
-  let extensionId: string | null = null;
+  let expectedPortNonce: string | null = null;
+  let hmacKeyPromise: Promise<CryptoKey> | null = null;
+  let bootstrapConsumed = false;
   const queuedMessages: unknown[] = [];
   const pendingDecisions = new Map<
     string,
-    { resolve: (decision: { allow: boolean; reason?: string }) => void }
+    {
+      resolve: (decision: {
+        allow: boolean;
+        documentId?: string;
+        approvalMac?: string;
+        reason?: string;
+      }) => void;
+    }
   >();
   const requestUuid = crypto.randomUUID?.bind(crypto);
   const remember = pendingDecisions.set.bind(pendingDecisions);
   const lookup = pendingDecisions.get.bind(pendingDecisions);
   const forget = pendingDecisions.delete.bind(pendingDecisions);
+
+  // Receive ephemeral per-document HMAC key & port nonce synchronously at document_start
+  // before the HTML parser executes any page script.
+  const onBootstrap = () => {
+    if (bootstrapConsumed) return;
+    const root = document.documentElement;
+    if (!root) return;
+    const raw = nativeGetAttribute(root, BOOTSTRAP_ATTR);
+    if (!raw) return;
+    nativeRemoveAttribute(root, BOOTSTRAP_ATTR);
+    nativeDocRemoveEventListener(BOOTSTRAP_EVENT, onBootstrap, true);
+    bootstrapConsumed = true;
+    try {
+      const parsed = nativeJsonParse(raw) as { nonce?: unknown; secretHex?: unknown };
+      if (
+        typeof parsed?.nonce === "string" &&
+        HEX_32_RE.test(parsed.nonce) &&
+        typeof parsed?.secretHex === "string" &&
+        HEX_64_RE.test(parsed.secretHex)
+      ) {
+        expectedPortNonce = parsed.nonce;
+        hmacKeyPromise = importApprovalMacKey(parsed.secretHex, "verify").catch(() => null as unknown as CryptoKey);
+      }
+    } catch {
+      // Fail closed if bootstrap payload is malformed
+    }
+  };
+  nativeDocAddEventListener(BOOTSTRAP_EVENT, onBootstrap, true);
+  nativeDocDispatchEvent(new NativeEvent(MAIN_READY_EVENT));
 
   const trackedStatus: ProviderProtectionStatus = {
     legacyProvidersWrapped: [],
@@ -100,7 +159,12 @@ import { approvalFingerprint } from "./approval-receipts";
     signMessagePreviewText?: string;
     signInInput?: SignInInspectionInput;
   }): Promise<{ allow: boolean; reason?: string }> {
-    if (!requestUuid || !sendToExtension) return { allow: false, reason: "SolShield could not connect to Chrome for this wallet review." };
+    if (!requestUuid || !hmacKeyPromise) {
+      return {
+        allow: false,
+        reason: "SolShield could not verify a secure review channel for this tab.",
+      };
+    }
     const requestId = requestUuid();
     const payload = { ...input, requestId, originUrl: window.location.href, hostname: window.location.hostname };
     const fingerprint = await approvalFingerprint(payload);
@@ -112,24 +176,39 @@ import { approvalFingerprint } from "./approval-receipts";
 
       remember(requestId, {
         resolve: (res) => {
-          if (!res.allow || !extensionId) {
-            cancel(timer);
+          cancel(timer);
+          if (!res.allow || !res.documentId || !res.approvalMac || !hmacKeyPromise) {
             resolve({ allow: false, reason: res.reason });
             return;
           }
-          // Only Chrome's direct response may release this reviewed request.
-          // A message on the page bridge is merely a notification to check.
-          try {
-            sendToExtension(extensionId, { type: "SOLSHIELD_VERIFY_APPROVAL", requestId, fingerprint }, (reply) => {
-              cancel(timer);
-              const verified = !browserRuntime.lastError && !!reply && typeof reply === "object" &&
-                hasOwn(reply, "verified") && (reply as { verified?: boolean }).verified === true;
-              resolve({ allow: verified, reason: verified ? undefined : "Chrome could not verify this review. Submit the request again." });
+          // Cryptographically verify the single-use HMAC-SHA256 receipt issued by
+          // the isolated background service worker for this exact request & document.
+          hmacKeyPromise
+            .then((key) =>
+              key
+                ? verifyApprovalReceipt(
+                    key,
+                    res.approvalMac!,
+                    res.documentId!,
+                    requestId,
+                    fingerprint
+                  )
+                : false
+            )
+            .then((verified) => {
+              resolve({
+                allow: verified,
+                reason: verified
+                  ? undefined
+                  : "SolShield could not verify this approval receipt. Submit the request again.",
+              });
+            })
+            .catch(() => {
+              resolve({
+                allow: false,
+                reason: "The extension could not verify this review.",
+              });
             });
-          } catch {
-            cancel(timer);
-            resolve({ allow: false, reason: "The extension could not verify this review." });
-          }
         },
       });
 
@@ -152,6 +231,14 @@ import { approvalFingerprint } from "./approval-receipts";
           forget(data.requestId);
           entry.resolve({
             allow: data.allow === true,
+            documentId:
+              hasOwn(data, "documentId") && typeof data.documentId === "string"
+                ? data.documentId
+                : undefined,
+            approvalMac:
+              hasOwn(data, "approvalMac") && typeof data.approvalMac === "string"
+                ? data.approvalMac
+                : undefined,
             reason: data.errorMessage || data.verdict?.headline,
           });
         }
@@ -165,14 +252,14 @@ import { approvalFingerprint } from "./approval-receipts";
   nativeAddEventListener("message", (event: MessageEvent) => {
     if (!event.isTrusted || event.source !== window) return;
     if (
-      event.data && typeof event.data === "object" && hasOwn(event.data, "source") && hasOwn(event.data, "extensionId") &&
+      event.data && typeof event.data === "object" && hasOwn(event.data, "source") && hasOwn(event.data, "nonce") &&
       event.data.source === "SOLSHIELD_PORT_INIT" &&
       event.ports?.[0] &&
       !bridgePort &&
-      (event.data.extensionId === "dkddplibjobnngcgdhiglallpgclfhih" ||
-        event.data.extensionId === "lfcjpkkgdfhbacffgcckppjfjlkefkip")
+      expectedPortNonce !== null &&
+      event.data.nonce === expectedPortNonce
     ) {
-      extensionId = event.data.extensionId;
+      expectedPortNonce = null;
       attachBridgePort(event.ports[0]);
     }
   });
