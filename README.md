@@ -20,7 +20,7 @@
 
 | | |
 |---|---|
-| **Contract Address (CA)** | `CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx` |
+| **Contract Address (CA)** | `` |
 | **Chain** | Solana |
 | **Links** | [Pump.fun](https://pump.fun/coin/CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx) · [DexScreener](https://dexscreener.com/solana/CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx) · [Solscan](https://solscan.io/token/CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx) · [X @usesolshield](https://x.com/usesolshield) |
 
