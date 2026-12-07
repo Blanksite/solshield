@@ -25,6 +25,29 @@ describe("incident intake", () => {
     expect(result.addresses).toEqual([first, second]);
     expect(result.leads.map(x => x.signature)).toEqual([hash, otherHash]);
   });
+  it("returns wallet candidates with their provider timestamps and reports the six-result limit", async () => {
+    const items = Array.from({ length: 7 }, (_, i) => ({
+      network: "base" as const,
+      signature: "0x" + i.toString(16).padStart(64, "0"),
+      time: 1_700_000_000 + i,
+    }));
+    const history = async () => ({ items, unsupported: false });
+    const result = await discoverIncident(first, null, "", { post: async () => "", history });
+    expect(result.leads).toEqual(items.slice(1).reverse().map(row => ({ ...row, origin: "history" })));
+    expect(result.notes).toContain("This search returns the first six transaction candidates.");
+  });
+  it.each([0, -1, NaN, 1.5, 1_700_000_000_000])("omits unusable provider time %s without losing the candidate", async invalidTime => {
+    const history = async () => ({ items: [{ ...sample, time: invalidTime }], unsupported: false });
+    const result = await discoverIncident(first, null, "", { post: async () => "", history });
+    expect(result.leads).toEqual([{ signature: hash, network: "robinhood", origin: "history" }]);
+  });
+  it("keeps saved-case candidates undated when live history has no matches", async () => {
+    const result = await discoverIncident("https://x.com/patt_wtf/status/2125205138260516918", null, "", {
+      post: async () => "", history: empty,
+    });
+    expect(result.leads.length).toBeGreaterThan(0);
+    for (const lead of result.leads) expect(lead).not.toHaveProperty("time");
+  });
   it("asks for a public lead when text is missing and can continue with a user-provided explorer receipt", async () => {
     const sources = { post: async () => { throw new Error("unavailable"); }, history: empty };
     expect((await discoverIncident(post, null, "", sources)).leads).toHaveLength(0);

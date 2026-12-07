@@ -1,3 +1,4 @@
+import { languageNames, type SiteLanguage } from "./site-language";
 import {
   Connection,
   PublicKey,
@@ -90,6 +91,7 @@ export interface WalletTokenAccountAudit {
 }
 
 export interface WalletDetoxReport {
+  summaryLanguage?: SiteLanguage;
   walletAddress: string;
   cluster: DetoxCluster;
   solBalance: number;
@@ -120,6 +122,7 @@ export interface WalletDetoxReport {
 }
 
 export interface WalletDetoxOptions {
+  language?: SiteLanguage;
   cluster?: string;
   rpcUrl?: string;
   veniceApiKey?: string;
@@ -744,7 +747,7 @@ const WALLET_DETOX_SYSTEM_PROMPT = `You are SolShield Wallet Detox AI running on
 Explain the audited wallet's on-chain SPL and Token-2022 exposure strictly from the anonymized structural JSON telemetry provided (never fabricate mint names, delegates, or balances).
 Rules:
 - Distinguish clearly between revocable SPL/Token-2022 delegate allowances (which the user can clear with Instruction Tag 5 Revoke) and non-revocable mint-level Token-2022 PermanentDelegate / TransferHook extensions.
-- Keep output crisp, plain English, and actionable.
+- Keep output crisp, plain language, and actionable.
 Respond ONLY with valid JSON matching:
 {
   "veniceSummary": "<1-2 concise sentences summarizing exact exposure>",
@@ -764,6 +767,7 @@ async function synthesizeDetoxWithVenice(
   },
   options: {
     apiKey?: string;
+    language?: SiteLanguage;
     model?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
@@ -828,7 +832,7 @@ async function synthesizeDetoxWithVenice(
           include_venice_system_prompt: false,
         },
         messages: [
-          { role: "system", content: WALLET_DETOX_SYSTEM_PROMPT },
+          { role: "system", content: WALLET_DETOX_SYSTEM_PROMPT + " Write all explanations in " + languageNames[options.language ?? "en"] + ". Keep JSON keys, numbers and identifiers unchanged." },
           {
             role: "user",
             content: JSON.stringify({
@@ -966,6 +970,7 @@ export async function auditWalletApprovals(
     },
     {
       apiKey: options.veniceApiKey,
+      language: options.language,
       model: options.model,
       timeoutMs: options.timeoutMs,
       fetchImpl: options.fetchImpl,
@@ -996,6 +1001,7 @@ export async function auditWalletApprovals(
     veniceActionPlan: briefing.actionPlan,
     inferenceMode: briefing.inferenceMode,
     modelUsed: briefing.modelUsed,
+    summaryLanguage: briefing.inferenceMode === "venice-live-api" ? options.language ?? "en" : "en",
     privacyAttestation:
       "Zero Data Retention — read-only Solana RPC inspection; wallet addresses and holdings are never persisted in any SolShield database, Redis cache, or Venice prompt log.",
     walletConnectionRequired: false,

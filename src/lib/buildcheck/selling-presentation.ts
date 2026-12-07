@@ -6,12 +6,13 @@ export function sellingEvidence(report: BuildCheckReport) {
   return report.chain.deep?.selling;
 }
 
-export function saleAmount(receipt: SolanaSellReceipt): string {
+export function saleAmount(receipt: SolanaSellReceipt, locale = "en-US"): string {
   const { amountRaw, decimals } = receipt;
   if (typeof amountRaw !== "string" || !/^\d{1,20}$/.test(amountRaw) ||
       !Number.isInteger(decimals) || decimals < 0 || decimals > 255) return "Amount unavailable";
   const [whole, fraction] = displayUnits(BigInt(amountRaw), decimals).split(".");
-  return BigInt(whole).toLocaleString("en-US") + (fraction ? "." + fraction : "");
+  const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === "decimal")?.value ?? ".";
+  return BigInt(whole).toLocaleString(locale) + (fraction ? decimal + fraction : "");
 }
 
 export function sellingCardRow(report: BuildCheckReport) {

@@ -232,6 +232,33 @@ describe("BuildCheck Permalink Store, API & X Reply Links", () => {
     expect(isValidBuildCheckReportId("not_a_report")).toBe(false);
   });
 
+  it("rechecks stored scanner and fee claims without trusting a client-provided project or endpoint", async () => {
+    const report = makeSampleReport("bc_deep_two");
+    report.investigationSubjects = [{ kind: "scanner", source: "project-site" }, { kind: "fee-flow", source: "project-post" }];
+    report.target = { kind: "website", rawInput: "https://example.org", hostname: "example.org" };
+    await saveBuildCheckReportPermalink(report);
+    const post = (body: object) => postDeepCheck(new NextRequest("http://localhost:3000/api/buildcheck/deep-check", {
+      method: "POST", headers: { "Content-Type": "application/json", origin: "http://localhost:3000",
+        "x-solshield-api-key": "test-permalink-secret-987654321" }, body: JSON.stringify(body),
+    }));
+    const network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected remote call"));
+    try {
+      for (const claim of ["scanner", "fee-flow"]) {
+        const response = await post({ reportId: report.id, claim, url: "https://rugcheck.xyz", report: { target: "other" } });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ ok: true, investigation: { claim, status: "unsupported" } });
+      }
+      expect(network).not.toHaveBeenCalled();
+      const old = makeSampleReport("bc_deep_none");
+      await saveBuildCheckReportPermalink(old);
+      expect((await post({ reportId: old.id, claim: "scanner" })).status).toBe(409);
+      expect((await post({ reportId: report.id, claim: "fee-flow", signature: "made-up" })).status).toBe(400);
+      expect((await post({ reportId: report.id, claim: "scanner", surplus: "x".repeat(66000) })).status).toBe(413);
+    } finally {
+      network.mockRestore();
+    }
+  });
+
   it("only deep-checks an existing shared staking claim and validates user-supplied transaction links", async () => {
     const report = makeSampleReport("bc_deep_stake");
     report.target = { rawInput: STAKE_FAST_MINT, kind: "token_ca", mintAddress: STAKE_FAST_MINT, chainFamily: "solana" };

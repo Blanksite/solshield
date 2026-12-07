@@ -1,0 +1,77 @@
+WEBVTT
+
+1
+00:00:00.300 --> 00:00:05.117
+SolShield BuildCheck uses Helius RPC to verify finalized Solana receipts.
+
+2
+00:00:05.117 --> 00:00:09.452
+Let's follow a staking claim back to its transaction.
+
+3
+00:00:10.433 --> 00:00:13.672
+On X, mention either SolShieldScan or usesolshield.
+
+4
+00:00:13.672 --> 00:00:17.372
+Type scan, then paste the token's contract address.
+
+5
+00:00:17.372 --> 00:00:19.223
+One handle is enough.
+
+6
+00:00:20.200 --> 00:00:24.066
+If you're replying to a project, mention the bot and type scan.
+
+7
+00:00:24.066 --> 00:00:27.287
+Open the report and check where it found the contract.
+
+8
+00:00:27.287 --> 00:00:29.864
+If the address is unclear, paste it directly.
+
+9
+00:00:30.833 --> 00:00:35.902
+On this Stake Fast scan, the evidence points to a finalized staking transaction.
+
+10
+00:00:35.902 --> 00:00:38.631
+Open the receipt and match the slot.
+
+11
+00:00:38.631 --> 00:00:42.140
+Helius provides Solana RPC data for checks like this.
+
+12
+00:00:43.100 --> 00:00:44.965
+Read the holder snapshot separately.
+
+13
+00:00:44.965 --> 00:00:50.558
+Look for the top five wallets, the vaults excluded, and the snapshot height when available.
+
+14
+00:00:50.558 --> 00:00:52.423
+Each number describes that scan.
+
+15
+00:00:53.400 --> 00:00:58.405
+A project can advertise a privacy wallet while its payment privacy is still unverified.
+
+16
+00:00:58.405 --> 00:01:00.908
+That distinction is right on the card.
+
+17
+00:01:00.908 --> 00:01:03.768
+Open the full report to see what's missing.
+
+18
+00:01:04.733 --> 00:01:07.452
+Try BuildCheck at sol-shield.xyz/buildcheck.
+
+19
+00:01:07.452 --> 00:01:09.491
+Built in Venice.

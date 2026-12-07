@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolText } from "@/components/ToolText";
+
 import { useRef, useState, type FormEvent } from "react";
 import ReportAgent from "@/components/ReportAgent";
 import { reviewClaim } from "@/lib/report-agent-evidence";
@@ -18,6 +20,7 @@ const domainLabels = {
 };
 
 function Effect({ item }: { item: ClaimEffect }) {
+  const t = useToolText();
   const token = item.asset && item.asset !== "SOL";
   let text: string;
   switch (item.kind) {
@@ -26,39 +29,41 @@ function Effect({ item }: { item: ClaimEffect }) {
     case "account-funding": text = item.amount + " SOL held in a new token account"; break;
     case "balance": text = (item.amount?.startsWith("-") ? "" : "+") + item.amount + (token ? " token" : " SOL") + " balance change"; break;
   }
-  return <li><strong>{text}</strong>{token && <small>Mint · {item.asset}</small>}
-    <small>Account · {item.account}</small>{item.target && <small>New authority · {item.target}</small>}</li>;
+  return <li><strong>{t(text)}</strong>{token && <small>{t("Mint")} · {item.asset}</small>}
+    <small>{t("Account")} · {item.account}</small>{item.target && <small>{t("New authority")} · {item.target}</small>}</li>;
 }
 
 function Result({ result }: { result: AirdropResult }) {
+  const t = useToolText();
   const { effects, domain } = result;
   const caution = result.warnings.length > 0 || domain?.status === "TYPOSQUAT_CRITICAL" || domain?.status === "SUSPICIOUS";
-  return <section className={s.result} aria-label="Check results">
-    <span className={s.kicker}>Check results{result.network ? " · " + result.network : ""}</span>
-    <h2>{titles[result.status]}</h2>
-    {domain && <p className={caution ? s.caution : s.detail}><strong>{domain.hostname}</strong> · {domainLabels[domain.status]}{domain.closestVerifiedBrand ? " · " + domain.closestVerifiedBrand : ""}</p>}
-    <p>{result.note}</p>
+  return <section className={s.result} aria-label={t("Check results")}>
+    <span className={s.kicker}>{t("Check results")}{result.network ? " · " + result.network : ""}</span>
+    <h2>{t(titles[result.status])}</h2>
+    {domain && <p className={caution ? s.caution : s.detail}><strong>{domain.hostname}</strong> · {t(domainLabels[domain.status])}{domain.closestVerifiedBrand ? " · " + domain.closestVerifiedBrand : ""}</p>}
+    <p>{t(result.note)}</p>
     {result.wallet && <div className={s.address}>
-      <strong>{result.perspective === "example" ? "Example address · your wallet may see different effects" : result.perspective === "fee-payer" ? "Showing effects for the fee payer" : "Address inspected"}</strong>
+      <strong>{t(result.perspective === "example" ? "Example address · your wallet may see different effects" : result.perspective === "fee-payer" ? "Showing effects for the fee payer" : "Address inspected")}</strong>
       <code>{result.wallet}</code>
     </div>}
-    {result.warnings.length > 0 && <div className={s.warning}><h3>Review before claiming</h3><ul>{result.warnings.map(w => <li key={w}>{w}</li>)}</ul></div>}
+    {result.warnings.length > 0 && <div className={s.warning}><h3>{t("Review before claiming")}</h3><ul>{result.warnings.map(w => <li key={w}>{t(w)}</li>)}</ul></div>}
     {result.evm && <>
-      <h3>Events for this address</h3>
-      {result.evm.events.length ? <ul className={s.effects}>{result.evm.events.map((event, i) => <li key={i}>{event}</li>)}</ul>
-        : <p>No supported transfer or approval events for this address were reported.</p>}
-      {result.evm.gasUsed && <p className={s.fee}><strong>Gas used in simulation</strong> · {result.evm.gasUsed} units</p>}
+      <h3>{t("Events for this address")}</h3>
+      {result.evm.events.length ? <ul className={s.effects}>{result.evm.events.map((event, i) => <li key={i}>{t(event)}</li>)}</ul>
+        : <p>{t("No supported transfer or approval events for this address were reported.")}</p>}
+      {result.evm.gasUsed && <p className={s.fee}><strong>{t("Gas used in simulation")}</strong> · {result.evm.gasUsed} {t("units")}</p>}
     </>}
     {effects && <>
-      <h3>Effects on this address</h3>
-      {effects.effects.length ? <ul className={s.effects}>{effects.effects.map((item, i) => <Effect key={i} item={item} />)}</ul> : <p>No balance or permission changes were observed in the inspected accounts.</p>}
-      <p className={s.fee}><strong>Network fee</strong> {effects.feeLamports === null ? "Unavailable from this RPC." :
-        effects.feeLamports + " lamports" + (effects.feePaidByWallet ? " · included in this address’s SOL balance change." : " · paid by another address.")}</p>
+      <h3>{t("Effects on this address")}</h3>
+      {effects.effects.length ? <ul className={s.effects}>{effects.effects.map((item, i) => <Effect key={i} item={item} />)}</ul> : <p>{t("No balance or permission changes were observed in the inspected accounts.")}</p>}
+      <p className={s.fee}><strong>{t("Network fee")}</strong> {effects.feeLamports === null ? t("Unavailable from this RPC.") :
+        effects.feeLamports + " lamports" + " · " + t(effects.feePaidByWallet ? "included in this address’s SOL balance change." : "paid by another address.")}</p>
     </>}
   </section>;
 }
 
 export default function AirdropForm({ networks }: { networks: { key: string; label: string }[] }) {
+  const t = useToolText();
   const unsigned = useRef<HTMLTextAreaElement>(null);
   const [kind, setKind] = useState<"link" | "transaction">("link");
   const [link, setLink] = useState(""), [tx, setTx] = useState(""), [wallet, setWallet] = useState("");
@@ -89,32 +94,32 @@ export default function AirdropForm({ networks }: { networks: { key: string; lab
   return <>
     <form onSubmit={submit} className={s.form}>
       <fieldset disabled={busy}>
-        <legend className={s.sr}>Input type</legend>
+        <legend className={s.sr}>{t("Input type")}</legend>
         <div className={s.modes}>{(["link", "transaction"] as const).map(mode =>
           <button type="button" key={mode} aria-pressed={kind === mode} onClick={() => { setKind(mode); clear(); }}>
-            {mode === "link" ? <Link2 size={16} /> : <FileCode2 size={16} />}{mode === "link" ? "Claim link" : "Transaction data"}
+            {mode === "link" ? <Link2 size={16} /> : <FileCode2 size={16} />}{mode === "link" ? t("Claim link") : t("Transaction data")}
           </button>)}</div>
         <div className={s.inputRow}>
-        {kind === "link" ? <label>Paste your claim link
+        {kind === "link" ? <label>{t("Paste your claim link")}
           <input name="input" required value={link} onChange={e => { setLink(e.target.value); clear(); }} inputMode="url" autoCorrect="off" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={2048} placeholder="https://example.org/claim" />
-        </label> : <label>Paste the unsigned transaction
-          <textarea ref={unsigned} name="input" required rows={4} value={tx} onChange={e => { setTx(e.target.value); clear(); }} autoCorrect="off" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={24576} placeholder="Solana Base64 or EVM transaction JSON" />
+        </label> : <label>{t("Paste the unsigned transaction")}
+          <textarea ref={unsigned} name="input" required rows={4} value={tx} onChange={e => { setTx(e.target.value); clear(); }} autoCorrect="off" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={24576} placeholder={t("Solana Base64 or EVM transaction JSON")} />
         </label>}
-        <label className={s.network}>Network
+        <label className={s.network}>{t("Network")}
           <select name="network" defaultValue="auto" onChange={clear}>
-            <option value="auto">Auto-detect</option><option value="solana">Solana</option>
+            <option value="auto">{t("Auto-detect")}</option><option value="solana">Solana</option>
             {networks.map(n => <option key={n.key} value={n.key}>{n.label}</option>)}
           </select>
         </label>
         </div>
-        <details className={s.advanced}><summary>Add a wallet address (optional) <ChevronDown size={15} /></summary>
-          <label>Public wallet address <input name="wallet" value={wallet} onChange={e => { setWallet(e.target.value); clear(); }} autoCorrect="off" autoCapitalize="none" spellCheck={false} autoComplete="off" maxLength={44} /></label>
-          <p>{kind === "link" ? "For a Solana Action, we share this public address with the action provider. Leave it blank to use an example address." : "Leave blank to use the transaction sender or Solana fee payer."}</p>
+        <details className={s.advanced}><summary>{t("Add a wallet address (optional)")} <ChevronDown size={15} /></summary>
+          <label>{t("Public wallet address")} <input name="wallet" value={wallet} onChange={e => { setWallet(e.target.value); clear(); }} autoCorrect="off" autoCapitalize="none" spellCheck={false} autoComplete="off" maxLength={44} /></label>
+          <p>{kind === "link" ? t("For a Solana Action, we share this public address with the action provider. Leave it blank to use an example address.") : t("Leave blank to use the transaction sender or Solana fee payer.")}</p>
         </details>
-        <button className={s.submit} type="submit">{busy ? <><LoaderCircle size={17} className={s.spin} /> Checking…</> : <>{kind === "link" ? "Check link" : "Preview transaction"} <ArrowRight size={17} /></>}</button>
+        <button className={s.submit} type="submit">{busy ? <><LoaderCircle size={17} className={s.spin} /> {t("Checking…")}</> : <>{kind === "link" ? t("Check link") : t("Preview transaction")} <ArrowRight size={17} /></>}</button>
       </fieldset>
     </form>
-    <div aria-live="polite">{error && <p className={s.warning} role="alert">{error}</p>}{result && <Result result={result} />}</div>
+    <div aria-live="polite">{error && <p className={s.warning} role="alert">{t(error)}</p>}{result && <Result result={result} />}</div>
     {result && <ReportAgent agent="claim" brief={reviewClaim(result)} onPreview={result.status === "link-only" ? () => {
       setKind("transaction"); clear(); requestAnimationFrame(() => unsigned.current?.focus());
     } : undefined} />}

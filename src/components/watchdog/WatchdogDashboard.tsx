@@ -1,5 +1,11 @@
 "use client";
 
+import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
+
+
+import { WalletLabel, useWalletLabel } from "@/components/tools/WalletLabel";
+import { LanguageSelect } from "@/components/SiteLanguage";
+import { useToolText } from "@/components/tools/ToolText";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
@@ -52,6 +58,9 @@ interface WatchdogTierInfo {
 }
 
 export default function WatchdogDashboard() {
+  const walletLabel = useWalletLabel();
+  const locale = useOptionalSiteLanguage()?.lang ?? "en";
+  const translate = useToolText();
   const [syncKey, setSyncKey] = useState("");
   const [projects, setProjects] = useState<WatchedProjectRecord[]>([]);
   const [tierInfo, setTierInfo] = useState<WatchdogTierInfo | null>(null);
@@ -225,7 +234,7 @@ export default function WatchdogDashboard() {
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-emerald-400" />
               <span className="text-sm font-semibold text-white">
-                Proof-of-Ship Watchdog
+                {translate("Proof-of-Ship Watchdog")}
               </span>
             </div>
           </div>
@@ -234,21 +243,15 @@ export default function WatchdogDashboard() {
             <Link
               href="/wallets"
               className="hidden sm:inline-flex px-2.5 py-1 rounded-md text-xs text-slate-300 hover:text-white hover:bg-white/[0.05]"
-            >
-              Wallets
-            </Link>
+            ><WalletLabel value={"Wallets"} /></Link>
             <Link
               href="/autopsy"
               className="hidden sm:inline-flex px-2.5 py-1 rounded-md text-xs text-slate-300 hover:text-white hover:bg-white/[0.05]"
-            >
-              Rug Autopsy
-            </Link>
+            ><WalletLabel value={"Rug Autopsy"} /></Link>
             <Link
               href="/agent-firewall"
               className="hidden sm:inline-flex px-2.5 py-1 rounded-md text-xs text-sky-300 hover:bg-sky-500/10 border border-sky-500/25"
-            >
-              Agent MCP
-            </Link>
+            ><WalletLabel value={"Agent MCP"} /></Link>
             <button
               type="button"
               disabled={probingId !== null || projects.length === 0}
@@ -258,8 +261,9 @@ export default function WatchdogDashboard() {
               <RefreshCw
                 className={`w-3.5 h-3.5 ${probingId === "ALL" ? "animate-spin" : ""}`}
               />
-              <span>Re-Probe All</span>
+              <span>{translate("Re-Probe All")}</span>
             </button>
+            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>
@@ -268,13 +272,10 @@ export default function WatchdogDashboard() {
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
         <section className="space-y-3 max-w-3xl">
           <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-[1.15]">
-            Continuous Proof-of-Ship Watchdog.
+            {translate("Continuous Proof-of-Ship Watchdog.")}
           </h1>
           <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
-            Catch post-launch rugs after the initial scan. SolShield continuously checks
-            all 3 layers against your baseline: on-chain proxy/tax/LP mutations, live
-            website availability &amp; phishing redirects, and GitHub repo visibility or
-            dev ghosting.
+            {translate("Catch post-launch rugs after the initial scan. SolShield continuously checks all 3 layers against your baseline: on-chain proxy/tax/LP mutations, live website availability & phishing redirects, and GitHub repo visibility or dev ghosting.")}
           </p>
         </section>
 
@@ -282,7 +283,7 @@ export default function WatchdogDashboard() {
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0B0F19]">
             <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
-              <span>Monitored Projects</span>
+              <span>{translate("Monitored Projects")}</span>
               <Link
                 href="/shield"
                 className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-colors"
@@ -298,19 +299,19 @@ export default function WatchdogDashboard() {
             </div>
           </div>
           <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0B0F19]">
-            <div className="text-xs text-slate-400">Critical Mutations</div>
+            <div className="text-xs text-slate-400">{translate("Critical Mutations")}</div>
             <div className="text-2xl font-mono font-bold text-rose-400 mt-1">
               {mutatedCount}
             </div>
           </div>
           <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0B0F19]">
-            <div className="text-xs text-slate-400">Ghosting / Offline</div>
+            <div className="text-xs text-slate-400">{translate("Ghosting / Offline")}</div>
             <div className="text-2xl font-mono font-bold text-amber-300 mt-1">
               {ghostingCount}
             </div>
           </div>
           <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0B0F19]">
-            <div className="text-xs text-slate-400">Telegram Command</div>
+            <div className="text-xs text-slate-400">{translate("Telegram Command")}</div>
             <div className="text-sm font-mono font-semibold text-sky-300 mt-2 truncate">
               /watchproject &lt;CA&gt;
             </div>
@@ -321,7 +322,7 @@ export default function WatchdogDashboard() {
         <section className="rounded-xl border border-white/[0.08] bg-[#0B0F19] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-white">
-              Add Project to 3-Layer Continuous Monitor
+              {translate("Add Project to 3-Layer Continuous Monitor")}
             </h2>
             <button
               type="button"
@@ -334,7 +335,7 @@ export default function WatchdogDashboard() {
               }}
               className="text-xs font-mono text-sky-300 hover:text-sky-200 cursor-pointer"
             >
-              Load Archivum Sample
+              {translate("Load Archivum Sample")}
             </button>
           </div>
 
@@ -343,13 +344,13 @@ export default function WatchdogDashboard() {
               <input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="Project label (e.g. Archivum $ARCH)"
+                placeholder={translate("Project label (e.g. Archivum $ARCH)")}
                 className="sm:col-span-3 h-10 px-3 rounded-lg bg-[#06080E] border border-white/[0.1] text-sm text-white focus:outline-none focus:border-sky-400"
               />
               <input
                 value={contractAddress}
                 onChange={(e) => setContractAddress(e.target.value)}
-                placeholder="Solana CA or EVM 0x contract (optional)"
+                placeholder={translate("Solana CA or EVM 0x contract (optional)")}
                 className="sm:col-span-6 h-10 px-3 rounded-lg bg-[#06080E] border border-white/[0.1] text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
               <select
@@ -372,13 +373,13 @@ export default function WatchdogDashboard() {
               <input
                 value={websiteUrl}
                 onChange={(e) => setWebsiteUrl(e.target.value)}
-                placeholder="Live Website URL (e.g. https://sol-shield.xyz)"
+                placeholder={translate("Live Website URL (e.g. https://sol-shield.xyz)")}
                 className="sm:col-span-5 h-10 px-3 rounded-lg bg-[#06080E] border border-white/[0.1] text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
               <input
                 value={githubRepo}
                 onChange={(e) => setGithubRepo(e.target.value)}
-                placeholder="GitHub repo (owner/repo or URL)"
+                placeholder={translate("GitHub repo (owner/repo or URL)")}
                 className="sm:col-span-4 h-10 px-3 rounded-lg bg-[#06080E] border border-white/[0.1] text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
               <button
@@ -389,12 +390,12 @@ export default function WatchdogDashboard() {
                 {loading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Capturing Baseline...</span>
+                    <span><WalletLabel value={"Capturing Baseline..."} /></span>
                   </>
                 ) : (
                   <>
                     <Plus className="w-4 h-4" />
-                    <span>Monitor Project</span>
+                    <span>{translate("Monitor Project")}</span>
                   </>
                 )}
               </button>
@@ -403,14 +404,12 @@ export default function WatchdogDashboard() {
 
           {error && (
             <div className="p-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
-              <span>{error}</span>
+              <span><WalletLabel value={error} /></span>
               {tierLimitReached && (
                 <Link
                   href="/shield"
                   className="px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-mono font-semibold hover:bg-emerald-500/30 transition-colors shrink-0"
-                >
-                  Verify $SHIELD Tier →
-                </Link>
+                ><WalletLabel value={"Verify $SHIELD Tier →"} /></Link>
               )}
             </div>
           )}
@@ -421,14 +420,8 @@ export default function WatchdogDashboard() {
           {projects.length === 0 ? (
             <div className="rounded-xl border border-white/[0.08] bg-[#0B0F19] p-10 text-center space-y-2">
               <ShieldCheck className="w-8 h-8 text-slate-600 mx-auto" />
-              <p className="text-sm font-medium text-slate-300">
-                No projects monitored yet
-              </p>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Add a token contract, website, or GitHub repo above (or click &ldquo;Monitor
-                Project&rdquo; on any BuildCheck audit) to detect silent post-launch
-                mutations.
-              </p>
+              <p className="text-sm font-medium text-slate-300"><WalletLabel value={"No projects monitored yet"} /></p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto"><WalletLabel value={"Add a token contract, website, or GitHub repo above (or click “Monitor Project” on any BuildCheck audit) to detect silent post-launch mutations."} /></p>
             </div>
           ) : (
             projects.map((proj) => {
@@ -452,7 +445,7 @@ export default function WatchdogDashboard() {
                         <span
                           className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold border ${statusBadge}`}
                         >
-                          {proj.status}
+                          <WalletLabel value={proj.status} />
                         </span>
                         <h3 className="text-base font-semibold text-white truncate">
                           {proj.label}
@@ -461,8 +454,7 @@ export default function WatchdogDashboard() {
                           {proj.chain}
                         </span>
                       </div>
-                      <div className="text-xs font-mono text-slate-400">
-                        Last probed: {new Date(proj.latest.checkedAt).toLocaleString()}
+                      <div className="text-xs font-mono text-slate-400"><WalletLabel value={"Last probed:"} />{" "}{new Date(proj.latest.checkedAt).toLocaleString(locale)}
                       </div>
                     </div>
 
@@ -475,12 +467,12 @@ export default function WatchdogDashboard() {
                         {copiedId === proj.id ? (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Copied TG Cmd</span>
+                            <span><WalletLabel value={"Copied TG Cmd"} /></span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>TG /watchproject</span>
+                            <span><WalletLabel value={"TG /watchproject"} /></span>
                           </>
                         )}
                       </button>
@@ -494,14 +486,14 @@ export default function WatchdogDashboard() {
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${probingId === proj.id ? "animate-spin" : ""}`}
                         />
-                        <span>Re-Probe</span>
+                        <span>{translate("Re-Probe")}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleRemove(proj.id)}
                         className="p-1.5 rounded-lg border border-white/[0.08] text-slate-400 hover:text-rose-300 hover:border-rose-500/35 cursor-pointer"
-                        aria-label="Remove project"
+                        aria-label={walletLabel("Remove project")}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -514,18 +506,17 @@ export default function WatchdogDashboard() {
                     <div className="p-4 space-y-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
                         <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
-                        <span>Layer 1 · On-Chain Bytecode &amp; LP</span>
+                        <span><WalletLabel value={"Layer 1 · On-Chain Bytecode & LP"} /></span>
                       </div>
                       {!proj.latest.onchain.queried ? (
-                        <p className="text-xs text-slate-500">No contract configured</p>
+                        <p className="text-xs text-slate-500"><WalletLabel value={"No contract configured"} /></p>
                       ) : proj.latest.onchain.error ? (
                         <p className="text-xs text-amber-300">
-                          {proj.latest.onchain.error}
+                          <WalletLabel value={proj.latest.onchain.error} />
                         </p>
                       ) : (
                         <div className="text-xs font-mono text-slate-300 space-y-0.5">
-                          <div>
-                            Proxy:{" "}
+                          <div><WalletLabel value={"Proxy:"} />{" "}
                             <span
                               className={
                                 proj.latest.onchain.isProxy
@@ -533,24 +524,22 @@ export default function WatchdogDashboard() {
                                   : "text-emerald-300"
                               }
                             >
-                              {proj.latest.onchain.isProxy ? "UPGRADEABLE" : "Non-Proxy"}
+                              {proj.latest.onchain.isProxy ? <WalletLabel value={"UPGRADEABLE"} /> : <WalletLabel value={"Non-Proxy"} />}
                             </span>
                           </div>
-                          <div>
-                            Exit / Tax:{" "}
+                          <div><WalletLabel value={"Exit / Tax:"} />{" "}
                             <span className="text-white">
-                              {proj.latest.onchain.honeypotStatus || "Checked"}{" "}
+                              <WalletLabel value={proj.latest.onchain.honeypotStatus || "Checked"} source />{" "}
                               {proj.latest.onchain.sellTaxPct !== null
                                 ? `(${proj.latest.onchain.sellTaxPct}%)`
                                 : ""}
                             </span>
                           </div>
-                          <div>
-                            DEX LP:{" "}
+                          <div><WalletLabel value={"DEX LP:"} />{" "}
                             <span className="text-white">
                               {proj.latest.onchain.liquidityUsd !== null
-                                ? `$${proj.latest.onchain.liquidityUsd.toLocaleString()}`
-                                : "Unindexed"}
+                                ? `$${proj.latest.onchain.liquidityUsd.toLocaleString(locale)}`
+                                : <WalletLabel value={"Unindexed"} />}
                             </span>
                           </div>
                         </div>
@@ -561,14 +550,13 @@ export default function WatchdogDashboard() {
                     <div className="p-4 space-y-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
                         <Globe className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Layer 2 · Live Website &amp; Domain</span>
+                        <span><WalletLabel value={"Layer 2 · Live Website & Domain"} /></span>
                       </div>
                       {!proj.latest.web.queried ? (
-                        <p className="text-xs text-slate-500">No website configured</p>
+                        <p className="text-xs text-slate-500"><WalletLabel value={"No website configured"} /></p>
                       ) : (
                         <div className="text-xs font-mono text-slate-300 space-y-0.5">
-                          <div>
-                            Status:{" "}
+                          <div><WalletLabel value={"Status:"} />{" "}
                             <span
                               className={
                                 proj.latest.web.online
@@ -577,12 +565,11 @@ export default function WatchdogDashboard() {
                               }
                             >
                               {proj.latest.web.online
-                                ? `ONLINE (${proj.latest.web.httpStatus})`
-                                : `OFFLINE (${proj.latest.web.error || proj.latest.web.httpStatus})`}
+                                ? <WalletLabel value={`ONLINE (${proj.latest.web.httpStatus})`} />
+                                : <WalletLabel value={`OFFLINE (${proj.latest.web.error || proj.latest.web.httpStatus})`} />}
                             </span>
                           </div>
-                          <div className="truncate">
-                            Host: {proj.latest.web.finalHostname || "unknown"} (
+                          <div className="truncate"><WalletLabel value={"Host:"} />{" "}{proj.latest.web.finalHostname || "unknown"} (
                             {proj.latest.web.domainStatus || "N/A"})
                           </div>
                         </div>
@@ -593,14 +580,13 @@ export default function WatchdogDashboard() {
                     <div className="p-4 space-y-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
                         <GitBranch className="w-3.5 h-3.5 text-purple-400" />
-                        <span>Layer 3 · GitHub Proof-of-Ship</span>
+                        <span><WalletLabel value={"Layer 3 · GitHub Proof-of-Ship"} /></span>
                       </div>
                       {!proj.latest.github.queried ? (
-                        <p className="text-xs text-slate-500">No GitHub repo configured</p>
+                        <p className="text-xs text-slate-500"><WalletLabel value={"No GitHub repo configured"} /></p>
                       ) : (
                         <div className="text-xs font-mono text-slate-300 space-y-0.5">
-                          <div>
-                            Visibility:{" "}
+                          <div><WalletLabel value={"Visibility:"} />{" "}
                             <span
                               className={
                                 proj.latest.github.accessible
@@ -609,16 +595,15 @@ export default function WatchdogDashboard() {
                               }
                             >
                               {proj.latest.github.accessible
-                                ? `PUBLIC (${proj.latest.github.stars ?? 0} stars)`
-                                : proj.latest.github.error || "INACCESSIBLE"}
+                                ? <WalletLabel value={`PUBLIC (${proj.latest.github.stars ?? 0} stars)`} />
+                                : <WalletLabel value={proj.latest.github.error || "INACCESSIBLE"} source />}
                             </span>
                           </div>
-                          <div>
-                            Last push:{" "}
+                          <div><WalletLabel value={"Last push:"} />{" "}
                             <span className="text-white">
                               {proj.latest.github.daysSincePush !== null
-                                ? `${proj.latest.github.daysSincePush}d ago`
-                                : "Unknown"}
+                                ? <WalletLabel value={`${proj.latest.github.daysSincePush}d ago`} />
+                                : <WalletLabel value={"Unknown"} />}
                             </span>
                           </div>
                         </div>
@@ -629,8 +614,7 @@ export default function WatchdogDashboard() {
                   {/* Detected Mutations Strip */}
                   {proj.mutations.length > 0 && (
                     <div className="px-5 py-3.5 border-t border-white/[0.07] bg-[#080B13] space-y-2">
-                      <div className="text-xs font-semibold text-slate-300">
-                        Mutations &amp; Activity Since Baseline ({proj.mutations.length})
+                      <div className="text-xs font-semibold text-slate-300"><WalletLabel value={"Mutations & Activity Since Baseline ("} />{proj.mutations.length})
                       </div>
                       <div className="space-y-1.5">
                         {proj.mutations.map((m, idx) => (
@@ -652,8 +636,8 @@ export default function WatchdogDashboard() {
                               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                             )}
                             <div>
-                              <span className="font-semibold">{m.title}: </span>
-                              <span className="font-mono">{m.detail}</span>
+                              <span className="font-semibold"><WalletLabel value={m.title} />: </span>
+                              <span className="font-mono"><WalletLabel value={m.detail} source /></span>
                             </div>
                           </div>
                         ))}

@@ -1,18 +1,25 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  CheckCircle2,
-  Download,
-  LoaderCircle,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-} from "lucide-react";
+import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
+
+
+import TransferAmount from "./TransferAmount";
+import { WalletLabel } from "@/components/tools/WalletLabel";
+import { usePanelText } from "./panel-language";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowUpRight, Download, LoaderCircle, Search } from "lucide-react";
 import type { UniversalTxAutopsyReport } from "@/lib/tx-autopsy";
-import type { Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
+import type { Eip7702ChainStatus, Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
+import s from "./permission-check.module.css";
+
+type Mode = "tx" | "eip7702";
+
+const networkOptions = [
+  ["", "Find the network for me"], ["bsc", "BNB Chain"], ["ethereum", "Ethereum"],
+  ["base", "Base"], ["arbitrum", "Arbitrum"], ["robinhood", "Robinhood L2"],
+  ["optimism", "Optimism"], ["polygon", "Polygon"], ["solana", "Solana"], ["tron", "TRON"],
+];
 
 function downloadTextFile(filename: string, content: string, mime: string) {
   const url = URL.createObjectURL(new Blob([content], { type: mime }));
@@ -23,631 +30,255 @@ function downloadTextFile(filename: string, content: string, mime: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function transactionFinding(report: UniversalTxAutopsyReport) {
+  if (report.status === "failed") return "The transaction failed.";
+  if (report.status === "pending") return "The transaction is still pending.";
+  if (report.status !== "success") return "The transaction result is unavailable.";
+  if (report.chainFamily === "solana" && report.incident.approvals.some(item => item.action === "change-owner")) {
+    return "Control of a Solana token account changed hands.";
+  }
+  if (report.eip7702Tx?.rootCauseCode === "EIP7702_SET_CODE_ONLY") {
+    return "This transaction recorded a change to the wallet’s permissions.";
+  }
+  switch (report.rootCause) {
+    case "EIP7702_UNKNOWN_DELEGATE_DRAIN": return "This transaction involved a contract SolShield does not recognize.";
+    case "EIP7702_ROOT_KEY_AUTO_SWEEP_OR_COMPROMISE": return "The transaction used the wallet’s main signing key.";
+    case "EIP7702_SESSION_KEY_EXECUTION": return "An extra key authorized for this wallet was used.";
+    case "OLD_APPROVAL_TRANSFER_FROM":
+    case "SPL_DELEGATE_TRANSFER":
+    case "TRON_TRC20_APPROVAL_DRAIN": return "Tokens moved using permission the wallet had granted.";
+    case "TRON_MULTISIG_PERMISSION_HIJACK": return "Check which addresses can approve activity on this TRON wallet.";
+    case "DIRECT_OWNER_TRANSFER": return "The sending wallet signed this transaction directly.";
+    case "CONTRACT_INTERACTION": return "The wallet interacted with a smart contract.";
+    default: return "There is not enough information to explain this transaction.";
+  }
+}
+
+export function TransactionFinding({ report }: { report: UniversalTxAutopsyReport }) {
+  const locale = useOptionalSiteLanguage()?.lang ?? "en";
+
+  const panelText = usePanelText();
+  const trace = report.relayTrace;
+  const destination = trace?.destinationLive;
+  const scan = report.eip7702WalletScan;
+  const tron = report.tronPermissionAudit;
+  return (
+    <section className={s.result} aria-label={panelText("Transaction check result")}>
+      <p className={s.meta}>{report.networkLabel}</p>
+      <h3>{panelText(transactionFinding(report))}</h3>
+      {report.status === "success" && <p>{panelText("This shows how the transaction was carried out. Only you can confirm whether you meant to approve it.")}</p>}
+      <a className={s.inlineLink} href={report.explorerTxUrl} target="_blank" rel="noreferrer">{panelText("Open the transaction receipt")} <ArrowUpRight size={14} aria-hidden="true" /></a>
+      {trace?.detected && (
+        <section className={s.finding}>
+          <h4>{panelText("Did the money move to another network?")}</h4>
+          <p>{panelText("This transaction used Relay, a service that moves funds between networks.")}</p>
+          <dl className={s.facts}>
+            <dt>{panelText("Transfer status")}</dt><dd>{trace.status === "unknown" ? panelText("Could not confirm") : trace.status}</dd>
+            <dt>{panelText("Destination network")}</dt><dd>{destination?.chainName ?? trace.destinationChainName ?? panelText("Could not confirm")}</dd>
+            {destination?.recipient && <><dt>{panelText("Receiving address")}</dt><dd><code>{destination.recipient}</code></dd></>}
+            {destination?.amountReceivedUi != null && <><dt>{panelText("Amount received")}</dt><dd>{destination.amountReceivedUi} {destination.tokenSymbol}</dd></>}
+            {destination?.liveRecipientBalanceUi != null && <><dt>{panelText("Balance when checked")}</dt><dd>{destination.liveRecipientBalanceUi} {destination.tokenSymbol}</dd></>}
+          </dl>
+          <div className={s.actions}>
+            <a href={trace.relayExplorerUrl} target="_blank" rel="noreferrer">{panelText("View Relay’s record ↗")}</a>
+            {destination?.explorerTxUrl && <a href={destination.explorerTxUrl} target="_blank" rel="noreferrer">{panelText("View receiving transaction ↗")}</a>}
+            {destination?.explorerRecipientUrl && <a href={destination.explorerRecipientUrl} target="_blank" rel="noreferrer">{panelText("View receiving address ↗")}</a>}
+          </div>
+        </section>
+      )}
+      {scan && scan.delegatedCount > 0 && (
+        <section className={s.finding}>
+          <h4>{panelText("Contracts that can act for this wallet today")}</h4>
+          <ul>{scan.statuses.filter(st => st.reachable && st.parsed.isDelegated).map(st => (
+            <li key={st.chainKey}><strong>{st.chainName}</strong> · {st.parsed.knownDelegate?.name ?? panelText("Unrecognized contract")}<br /><code>{st.parsed.delegateAddress}</code></li>
+          ))}</ul>
+        </section>
+      )}
+      {tron && (
+        <section className={s.finding}>
+          <h4>{panelText("Who can approve activity on this TRON wallet?")}</h4>
+          <p>{!tron.checked ? panelText("Current signing permissions could not be checked.") : tron.isHijacked
+            ? panelText("The wallet has extra signers or requires another key to approve activity. Check whether you set this up.")
+            : panelText("The account shows standard single-owner permissions.")}</p>
+          {tron.checked && tron.foreignSigners.length > 0 && <ul aria-label={panelText("Other signing addresses")}>{tron.foreignSigners.map(address => <li key={address}><code>{address}</code></li>)}</ul>}
+        </section>
+      )}
+      {report.keyTransfers.length > 0 && (
+        <section className={s.finding}>
+          <h4>{panelText("Where the money went")}</h4>
+          <ul className={s.moves}>{report.keyTransfers.slice(0, 8).map((t, i) => (
+            <li key={i}>{report.chainFamily === "evm" && report.incident.transfers[i]
+              ? <TransferAmount transfer={report.incident.transfers[i]} report={report.incident} /> : <strong>{t.amount}</strong>}<dl className={s.facts}><dt>{panelText("From")}</dt><dd><code>{t.from}</code></dd><dt>{panelText("To")}</dt><dd><code>{t.to}</code></dd></dl></li>
+          ))}</ul>
+          {report.keyTransfers.length > 8 && <p><WalletLabel value={"Showing the first 8 of"} />{" "}{report.keyTransfers.length}{" "}<WalletLabel value={"transfers. Download the full data below for all transfers."} /></p>}
+        </section>
+      )}
+      <details className={s.details}>
+        <summary>{panelText("Technical details and suggested next steps")}</summary>
+        <p><strong><WalletLabel value={report.rootCauseHeadline} /></strong></p>
+        <p><WalletLabel value={report.rootCauseExplanation} source /></p>
+        <dl className={s.facts}>
+          <dt>{report.chainFamily === "solana" ? <WalletLabel value={"Slot"} /> : panelText("Block")}</dt><dd>{report.blockOrSlot?.toLocaleString(locale) ?? panelText("Unavailable")}</dd>
+          <dt>{panelText("Earlier token permission used")}</dt><dd>{report.isOldApproval ? panelText("Detected") : panelText("Not established by this check")}</dd>
+        </dl>
+        {trace?.detected && <p><WalletLabel value={trace.summary} source /></p>}
+        {tron?.checked && <p><WalletLabel value={tron.summary} source /></p>}
+        {report.emergencyActions.length > 0 && <ul>{report.emergencyActions.map(action => <li key={action}><WalletLabel value={action} source /></li>)}</ul>}
+      </details>
+      <div className={s.actions}>
+        <button type="button" onClick={() => downloadTextFile("solshield-dossier-" + report.txHash.slice(0, 12) + ".md", report.forensicDossierMarkdown, "text/markdown;charset=utf-8")}><Download size={15} aria-hidden="true" /> {panelText("Download report")}</button>
+        <button type="button" onClick={() => downloadTextFile("solshield-autopsy-" + report.txHash.slice(0, 12) + ".json", JSON.stringify(report, null, 2), "application/json")}>{panelText("Download full data (JSON)")}</button>
+      </div>
+    </section>
+  );
+}
+
+function permissionLabel(status: Eip7702ChainStatus) {
+  if (!status.reachable) return "Could not check";
+  if (status.parsed.isDelegated) return status.parsed.knownDelegate?.name ?? "Unrecognized contract";
+  if (status.parsed.isContractAccount) return "Contract account · no delegation found";
+  return "No delegation found";
+}
+
+function PermissionFinding({ report }: { report: Eip7702MultiChainReport }) {
+  const panelText = usePanelText();
+  const count = report.delegatedCount;
+  return (
+    <section className={s.result} aria-label={panelText("Wallet permission check result")}>
+      <p className={s.meta}><WalletLabel value={"Checked"} />{" "}{report.chainsReachable}{" "}<WalletLabel value={"of"} />{" "}{report.chainsChecked}{" "}<WalletLabel value={"networks"} /></p>
+      <h3>{report.chainsReachable === 0 ? panelText("We couldn’t check the wallet on any network.")
+        : count === 0 ? panelText("No active wallet delegation found on the networks we could check.")
+        : panelText("A contract can act for this wallet on " + count + (count === 1 ? " network." : " networks."))}</h3>
+      <p>{report.chainsReachable === 0
+        ? panelText("Try again when the networks are available.")
+        : panelText("This checks one kind of wallet permission (EIP-7702). Token spending approvals and earlier permissions are outside this check.")}</p>
+      {report.unknownDelegateCount > 0 && <p><WalletLabel value={"SolShield could not identify the contract on"} />{" "}{report.unknownDelegateCount}{" "}<WalletLabel value={"of those networks. Check whether you recognize the address."} /></p>}
+      <ul className={s.networks}>{report.statuses.map(st => (
+        <li key={st.chainKey}><strong>{st.chainName}</strong><span>{panelText(permissionLabel(st))}</span>
+          {st.reachable && st.parsed.delegateAddress && <code>{st.parsed.delegateAddress}</code>}
+        </li>
+      ))}</ul>
+      {report.chainsReachable > 0 && <details className={s.details}><summary>{panelText("Technical details and permission guidance")}</summary>
+        <p>{panelText("Transaction counts (nonce) reported for this address")}</p>
+        <ul>{report.statuses.filter(st => st.reachable).map(st => <li key={st.chainKey}>{st.chainName} · {st.nonce ?? panelText("Unavailable")}</li>)}</ul>
+        {report.delegatedCount > 0 && <ul>{report.revokeGuidance.map(line => <li key={line}><WalletLabel value={line} source /></li>)}</ul>}
+      </details>}
+    </section>
+  );
+}
+
+function requestError(status: number, mode: Mode, fallback?: string) {
+  if (status === 400) return mode === "tx"
+    ? "Copy the full transaction ID from your wallet’s activity. Choose the network if you know it."
+    : "Enter a public Ethereum-compatible wallet address. It starts with 0x and has 42 characters in total.";
+  if (status === 404) return "We couldn’t find that transaction. Check the ID and network. Recent transactions may take a little longer to appear.";
+  if (status === 429) return "Too many checks were requested. Wait a moment and try again.";
+  if (status >= 500) return "The network could not complete this check. Try again in a moment.";
+  return fallback || "This check could not be completed. Please try again.";
+}
+
 export default function Eip7702RelayAutopsyPanel({
-  initialTx = "",
-  initialNetwork = "",
-}: {
-  initialTx?: string;
-  initialNetwork?: string;
-}) {
-  const [mode, setMode] = useState<"tx" | "eip7702">("tx");
-  const [input, setInput] = useState(initialTx);
+  initialTx = "", initialNetwork = "",
+}: { initialTx?: string; initialNetwork?: string }) {
+  const panelText = usePanelText();
+  const [mode, setMode] = useState<Mode>("tx");
+  const [tx, setTx] = useState(initialTx);
+  const [wallet, setWallet] = useState("");
   const [network, setNetwork] = useState(initialNetwork);
   const [requestId, setRequestId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [autopsy, setAutopsy] = useState<UniversalTxAutopsyReport | null>(null);
-  const [eip7702Report, setEip7702Report] = useState<Eip7702MultiChainReport | null>(
-    null
-  );
+  const [permissionReport, setPermissionReport] = useState<Eip7702MultiChainReport | null>(null);
+  const pending = useRef<AbortController | null>(null);
 
-  async function runQuery(rawInput: string, rawNetwork: string, rawRequestId: string, activeMode: "tx" | "eip7702") {
-    const trimmed = rawInput.trim();
-    if (!trimmed) {
-      setError(
-        activeMode === "tx"
-          ? "Paste an EVM tx hash (0x...), Solana signature, or TRON 64-hex tx ID."
-          : "Paste an EVM wallet address (0x...) to inspect EIP-7702 delegations."
-      );
+  async function runQuery(raw: string, chain: string, relayId: string, active: Mode) {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const value = raw.trim();
+    setError(null);
+    setAutopsy(null);
+    setPermissionReport(null);
+    if (!value) {
+      setLoading(false);
+      setError(active === "tx" ? "Enter the transaction ID from your wallet’s activity." : "Enter the public address of the wallet you want to check.");
       return;
     }
     setLoading(true);
-    setError(null);
-    setAutopsy(null);
-    setEip7702Report(null);
-
     try {
-      if (activeMode === "eip7702") {
-        const res = await fetch("/api/eip7702", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ address: trimmed }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setEip7702Report(data as Eip7702MultiChainReport);
-      } else {
-        const res = await fetch("/api/tx-autopsy", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            tx: trimmed,
-            chain: rawNetwork || undefined,
-            requestId: rawRequestId.trim() || undefined,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setAutopsy(data as UniversalTxAutopsyReport);
-      }
+      const res = await fetch(active === "tx" ? "/api/tx-autopsy" : "/api/eip7702", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+        body: JSON.stringify(active === "tx"
+          ? { tx: value, chain: chain || undefined, requestId: relayId.trim() || undefined }
+          : { address: value }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(requestError(res.status, active, data.error));
+      if (controller.signal.aborted) return;
+      if (active === "tx") setAutopsy(data);
+      else setPermissionReport(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lookup failed.");
+      if (!controller.signal.aborted) setError(err instanceof TypeError ? "We couldn’t reach the service. Check your connection and try again." : err instanceof Error ? err.message : "Please try the check again.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }
 
   useEffect(() => {
     if (initialTx.trim()) {
+      setMode("tx");
+      setTx(initialTx);
+      setNetwork(initialNetwork);
       void runQuery(initialTx, initialNetwork, "", "tx");
     }
+    return () => pending.current?.abort();
   }, [initialTx, initialNetwork]);
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    void runQuery(input, network, requestId, mode);
+  function selectMode(next: Mode) {
+    if (mode === next) return;
+    pending.current?.abort();
+    setMode(next);
+    setLoading(false);
+    setError(null);
+    setAutopsy(null);
+    setPermissionReport(null);
+  }
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    void runQuery(mode === "tx" ? tx : wallet, network, requestId, mode);
   }
 
   return (
-    <section
-      style={{
-        marginTop: 24,
-        marginBottom: 24,
-        border: "1px solid rgba(16, 185, 129, 0.25)",
-        borderRadius: 16,
-        padding: 20,
-        background: "rgba(10, 14, 20, 0.72)",
-      }}
-      data-eip7702-panel="true"
-      aria-label="EIP-7702 & Relay Cross-Chain Autopsy"
-    >
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          marginBottom: 14,
-        }}
-      >
-        <div>
-          <span
-            data-eip-eyebrow="true"
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: "#34d399",
-            }}
-          >
-            NEW · EVM EIP-7702 + Relay + Solana + TRON Forensic Engine
-          </span>
-          <h2 style={{ fontSize: 20, fontWeight: 700, margin: "4px 0 0" }}>
-            Instant Drain Autopsy &amp; 10-Chain EIP-7702 Inspector
-          </h2>
-          <p style={{ fontSize: 13, opacity: 0.8, margin: "4px 0 0" }}>
-            Distinguishes old ERC-20/TRC-20 approvals from EIP-7702 root-key executions &amp; TRON AccountPermissionUpdate multisig hijacks, traces Relay cross-chain bridges, checks live destination balances, and exports a CEX compliance dossier.
-          </p>
-        </div>
-
-        <div style={{ display: "flex", gap: 6 }}>
-          <button
-            type="button"
-            data-eip-tab={mode === "tx" ? "active" : "true"}
-            onClick={() => {
-              setMode("tx");
-              setError(null);
-            }}
-            style={{
-              padding: "7px 12px",
-              borderRadius: 9,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: "pointer",
-              border:
-                mode === "tx"
-                  ? "1px solid #34d399"
-                  : "1px solid rgba(255,255,255,0.14)",
-              background:
-                mode === "tx" ? "rgba(16, 185, 129, 0.16)" : "transparent",
-              color: "inherit",
-            }}
-          >
-            Tx Autopsy + Relay Trace
-          </button>
-          <button
-            type="button"
-            data-eip-tab={mode === "eip7702" ? "active" : "true"}
-            onClick={() => {
-              setMode("eip7702");
-              setError(null);
-            }}
-            style={{
-              padding: "7px 12px",
-              borderRadius: 9,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: "pointer",
-              border:
-                mode === "eip7702"
-                  ? "1px solid #34d399"
-                  : "1px solid rgba(255,255,255,0.14)",
-              background:
-                mode === "eip7702" ? "rgba(16, 185, 129, 0.16)" : "transparent",
-              color: "inherit",
-            }}
-          >
-            10-Chain EIP-7702 Check
-          </button>
-        </div>
+    <section className={s.panel} aria-label={panelText("Extra wallet checks")}>
+      <div className={s.tabs} role="group" aria-label={panelText("Choose a check")}>
+        <button type="button" aria-pressed={mode === "tx"} onClick={() => selectMode("tx")}>{panelText("Check a transaction")}</button>
+        <button type="button" aria-pressed={mode === "eip7702"} onClick={() => selectMode("eip7702")}>{panelText("Check wallet permissions")}</button>
       </div>
-
-      <form
-        onSubmit={onSubmit}
-        style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}
-      >
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={
-            mode === "tx"
-              ? "Paste EVM tx hash (0x...), Solana sig, or TRON 64-hex tx ID..."
-              : "Paste EVM wallet address (0x...)..."
-          }
-          style={{
-            flex: "1 1 320px",
-            padding: "10px 12px",
-            borderRadius: 10,
-            border: "1px solid rgba(255,255,255,0.16)",
-            background: "rgba(0,0,0,0.35)",
-            color: "inherit",
-            fontSize: 13,
-            fontFamily: "monospace",
-          }}
-        />
-        {mode === "tx" && (
-          <>
-            <select
-              value={network}
-              onChange={(e) => setNetwork(e.target.value)}
-              aria-label="Network hint"
-              style={{
-                padding: "10px 10px",
-                borderRadius: 10,
-                border: "1px solid rgba(255,255,255,0.16)",
-                background: "rgba(0,0,0,0.45)",
-                color: "inherit",
-                fontSize: 13,
-              }}
-            >
-              <option value="">Auto-detect chain</option>
-              <option value="bsc">BNB Chain</option>
-              <option value="ethereum">Ethereum</option>
-              <option value="base">Base</option>
-              <option value="arbitrum">Arbitrum</option>
-              <option value="robinhood">Robinhood L2</option>
-              <option value="optimism">Optimism</option>
-              <option value="polygon">Polygon</option>
-              <option value="solana">Solana</option>
-              <option value="tron">TRON Mainnet</option>
-            </select>
-            <input
-              type="text"
-              value={requestId}
-              onChange={(e) => setRequestId(e.target.value)}
-              placeholder="Optional Relay requestId (0x...)"
-              style={{
-                flex: "0 1 220px",
-                padding: "10px 12px",
-                borderRadius: 10,
-                border: "1px solid rgba(255,255,255,0.12)",
-                background: "rgba(0,0,0,0.35)",
-                color: "inherit",
-                fontSize: 12,
-                fontFamily: "monospace",
-              }}
-            />
-          </>
-        )}
-        <button
-          type="submit"
-          disabled={loading}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "10px 16px",
-            borderRadius: 10,
-            border: "none",
-            background: "#10b981",
-            color: "#05100c",
-            fontWeight: 700,
-            fontSize: 13,
-            cursor: loading ? "wait" : "pointer",
-          }}
-        >
-          {loading ? (
-            <LoaderCircle size={15} className="animate-spin" />
-          ) : (
-            <Search size={15} />
-          )}
-          {loading ? "Inspecting..." : mode === "tx" ? "Run Autopsy" : "Scan 10 Chains"}
+      <form onSubmit={onSubmit} className={s.form}>
+        <label htmlFor="extra-check-input">{mode === "tx" ? panelText("Transaction ID") : panelText("Public wallet address")}</label>
+        <p id="extra-check-help" className={s.hint}>{mode === "tx"
+          ? panelText("See how a transfer was approved and whether it went through Relay to another network. Supports Solana, TRON and Ethereum-compatible networks.")
+          : panelText("See whether a contract currently has permission to act for this wallet on supported Ethereum-compatible networks.")}</p>
+        <input id="extra-check-input" aria-describedby="extra-check-help" autoComplete="off" spellCheck={false}
+          type="text" value={mode === "tx" ? tx : wallet} onChange={event => mode === "tx" ? setTx(event.target.value) : setWallet(event.target.value)}
+          placeholder={mode === "tx" ? panelText("Paste the transaction ID from your wallet") : panelText("Wallet address starting with 0x")} />
+        {mode === "tx" && <details className={s.details}><summary>{panelText("Network and bridge settings (optional)")}</summary>
+          <div className={s.fields}><label>{panelText("Network")}<select value={network} onChange={event => setNetwork(event.target.value)}>
+            {networkOptions.map(([key, label]) => <option value={key} key={key}>{panelText(label)}</option>)}
+          </select></label>
+          <label>{panelText("Relay request ID")}<input type="text" autoComplete="off" spellCheck={false} value={requestId} onChange={event => setRequestId(event.target.value)} placeholder={panelText("From your Relay receipt")} /></label></div>
+        </details>}
+        <button type="submit" disabled={loading} className={s.submit}>
+          {loading ? <LoaderCircle size={16} aria-hidden="true" className={s.spin} /> : <Search size={16} aria-hidden="true" />}
+          {loading ? panelText("Checking…") : mode === "tx" ? panelText("Check transaction") : panelText("Check permissions")}
         </button>
       </form>
-
-      {error && (
-        <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: 10,
-            background: "rgba(239,68,68,0.12)",
-            border: "1px solid rgba(239,68,68,0.35)",
-            color: "#fca5a5",
-            fontSize: 13,
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      {autopsy && (
-        <div
-          data-eip-card="true"
-          style={{
-            marginTop: 14,
-            borderRadius: 12,
-            border: "1px solid rgba(255,255,255,0.12)",
-            padding: 16,
-            background: "rgba(0,0,0,0.3)",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              marginBottom: 12,
-            }}
-          >
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {autopsy.rootCause.includes("UNKNOWN_DELEGATE") ||
-                autopsy.rootCause === "TRON_MULTISIG_PERMISSION_HIJACK" ? (
-                  <ShieldAlert size={18} color="#f87171" />
-                ) : (
-                  <AlertTriangle size={18} color="#fbbf24" />
-                )}
-                <strong style={{ fontSize: 15 }}>
-                  {autopsy.rootCauseHeadline}
-                </strong>
-              </div>
-              <div style={{ fontSize: 12, opacity: 0.75, marginTop: 4 }}>
-                {autopsy.networkLabel} · Block/Slot{" "}
-                {autopsy.blockOrSlot?.toLocaleString() ?? "?"} · Old dApp Approval?{" "}
-                <strong>{autopsy.isOldApproval ? "YES" : "NO"}</strong>
-              </div>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <button
-                type="button"
-                onClick={() =>
-                  downloadTextFile(
-                    `solshield-dossier-${autopsy.txHash.slice(0, 12)}.md`,
-                    autopsy.forensicDossierMarkdown,
-                    "text/markdown;charset=utf-8"
-                  )
-                }
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "7px 11px",
-                  borderRadius: 8,
-                  border: "1px solid rgba(16,185,129,0.45)",
-                  background: "rgba(16,185,129,0.12)",
-                  color: "#6ee7b7",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                <Download size={14} /> Export Forensic Dossier (.md)
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  downloadTextFile(
-                    `solshield-autopsy-${autopsy.txHash.slice(0, 12)}.json`,
-                    JSON.stringify(autopsy, null, 2),
-                    "application/json"
-                  )
-                }
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "7px 11px",
-                  borderRadius: 8,
-                  border: "1px solid rgba(255,255,255,0.18)",
-                  background: "transparent",
-                  color: "inherit",
-                  fontSize: 12,
-                  cursor: "pointer",
-                }}
-              >
-                <Download size={14} /> JSON
-              </button>
-              <a
-                href={autopsy.explorerTxUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  padding: "7px 10px",
-                  borderRadius: 8,
-                  border: "1px solid rgba(255,255,255,0.14)",
-                  fontSize: 12,
-                  color: "inherit",
-                  textDecoration: "none",
-                }}
-              >
-                Explorer <ArrowUpRight size={13} />
-              </a>
-            </div>
-          </div>
-
-          <p style={{ fontSize: 13, lineHeight: 1.55, margin: "0 0 12px" }}>
-            {autopsy.rootCauseExplanation}
-          </p>
-
-          {autopsy.relayTrace?.detected && (
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 10,
-                background: "rgba(59,130,246,0.10)",
-                border: "1px solid rgba(59,130,246,0.32)",
-                marginBottom: 12,
-                fontSize: 13,
-              }}
-            >
-              <div style={{ fontWeight: 700, marginBottom: 4 }}>
-                Relay Protocol Cross-Chain Bridge Detected
-              </div>
-              <div>{autopsy.relayTrace.summary}</div>
-              <div style={{ marginTop: 6, display: "flex", gap: 12, flexWrap: "wrap" }}>
-                <a
-                  href={autopsy.relayTrace.relayExplorerUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ color: "#93c5fd", textDecoration: "underline" }}
-                >
-                  Open Relay Explorer Proof ↗
-                </a>
-                {autopsy.relayTrace.destinationLive?.explorerRecipientUrl && (
-                  <a
-                    href={autopsy.relayTrace.destinationLive.explorerRecipientUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ color: "#93c5fd", textDecoration: "underline" }}
-                  >
-                    Inspect Destination Recipient ↗
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
-
-          {autopsy.eip7702WalletScan &&
-            autopsy.eip7702WalletScan.delegatedCount > 0 && (
-              <div
-                style={{
-                  padding: 12,
-                  borderRadius: 10,
-                  background: "rgba(245,158,11,0.10)",
-                  border: "1px solid rgba(245,158,11,0.3)",
-                  marginBottom: 12,
-                  fontSize: 12,
-                }}
-              >
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>
-                  Active EIP-7702 Delegations on Affected Wallet (
-                  {autopsy.eip7702WalletScan.delegatedCount} chain
-                  {autopsy.eip7702WalletScan.delegatedCount > 1 ? "s" : ""})
-                </div>
-                <ul style={{ margin: 0, paddingLeft: 18 }}>
-                  {autopsy.eip7702WalletScan.statuses
-                    .filter((st) => st.parsed.isDelegated)
-                    .map((st) => (
-                      <li key={st.chainKey}>
-                        <strong>{st.chainName}</strong> (nonce {st.nonce ?? "?"}) →{" "}
-                        <code>{st.parsed.delegateAddress}</code> (
-                        {st.parsed.knownDelegate?.name ?? "UNVERIFIED CONTRACT"})
-                      </li>
-                    ))}
-                </ul>
-              </div>
-            )}
-
-          {autopsy.tronPermissionAudit?.checked && (
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 10,
-                background: autopsy.tronPermissionAudit.isHijacked
-                  ? "rgba(239,68,68,0.12)"
-                  : "rgba(16,185,129,0.10)",
-                border: autopsy.tronPermissionAudit.isHijacked
-                  ? "1px solid rgba(239,68,68,0.45)"
-                  : "1px solid rgba(16,185,129,0.32)",
-                marginBottom: 12,
-                fontSize: 12,
-              }}
-            >
-              <div style={{ fontWeight: 700, marginBottom: 4 }}>
-                {autopsy.tronPermissionAudit.isHijacked
-                  ? "🚨 TRON Multisig / Account Permission Takeover Detected"
-                  : "✅ TRON Account Owner Permission Intact"}
-              </div>
-              <div>{autopsy.tronPermissionAudit.summary}</div>
-              {autopsy.tronPermissionAudit.foreignSigners.length > 0 && (
-                <div style={{ marginTop: 6, fontFamily: "monospace", fontSize: 11 }}>
-                  Foreign signer(s):{" "}
-                  {autopsy.tronPermissionAudit.foreignSigners.join(", ")}
-                </div>
-              )}
-            </div>
-          )}
-
-          {autopsy.keyTransfers.length > 0 && (
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 10,
-                background: "rgba(255,255,255,0.03)",
-                border: "1px solid rgba(255,255,255,0.10)",
-                marginBottom: 12,
-                fontSize: 12,
-              }}
-            >
-              <div style={{ fontWeight: 700, marginBottom: 6 }}>
-                Observed Transfers ({autopsy.keyTransfers.length})
-              </div>
-              <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
-                {autopsy.keyTransfers.slice(0, 8).map((t, idx) => (
-                  <li key={`${t.from}-${t.to}-${idx}`} style={{ fontFamily: "monospace", fontSize: 11 }}>
-                    <strong>{t.amount}</strong> ({t.asset}): {t.from} → {t.to} [{t.authorityType}]
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div style={{ fontSize: 12 }}>
-            <strong>Recommended Emergency Actions:</strong>
-            <ul style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.55 }}>
-              {autopsy.emergencyActions.map((act) => (
-                <li key={act}>{act}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {eip7702Report && (
-        <div
-          data-eip-card="true"
-          style={{
-            marginTop: 14,
-            borderRadius: 12,
-            border: "1px solid rgba(255,255,255,0.12)",
-            padding: 16,
-            background: "rgba(0,0,0,0.3)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-            {eip7702Report.unknownDelegateCount > 0 ? (
-              <ShieldAlert size={18} color="#f87171" />
-            ) : eip7702Report.delegatedCount > 0 ? (
-              <AlertTriangle size={18} color="#fbbf24" />
-            ) : (
-              <ShieldCheck size={18} color="#34d399" />
-            )}
-            <strong>
-              {eip7702Report.delegatedCount === 0
-                ? "Clean EOA across all reachable chains — 0 active EIP-7702 delegations"
-                : `${eip7702Report.delegatedCount} active EIP-7702 delegation(s) detected (${eip7702Report.unknownDelegateCount} unverified)`}
-            </strong>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-              gap: 8,
-              marginBottom: 12,
-            }}
-          >
-            {eip7702Report.statuses.map((st) => (
-              <div
-                key={st.chainKey}
-                style={{
-                  padding: 10,
-                  borderRadius: 9,
-                  border: st.parsed.isDelegated
-                    ? st.parsed.knownDelegate
-                      ? "1px solid rgba(245,158,11,0.45)"
-                      : "1px solid rgba(239,68,68,0.6)"
-                    : "1px solid rgba(255,255,255,0.10)",
-                  background: "rgba(255,255,255,0.03)",
-                  fontSize: 12,
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    fontWeight: 700,
-                  }}
-                >
-                  <span>{st.chainName}</span>
-                  <span style={{ opacity: 0.7 }}>
-                    {st.reachable ? `nonce ${st.nonce ?? 0}` : "RPC timeout"}
-                  </span>
-                </div>
-                <div style={{ marginTop: 4, opacity: 0.85 }}>
-                  {st.parsed.isDelegated ? (
-                    <>
-                      <span
-                        style={{
-                          color: st.parsed.knownDelegate ? "#fbbf24" : "#f87171",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {st.parsed.knownDelegate?.name ?? "UNVERIFIED 7702"}
-                      </span>
-                      <div style={{ fontFamily: "monospace", fontSize: 11, marginTop: 2 }}>
-                        {st.parsed.delegateAddress?.slice(0, 12)}...
-                        {st.parsed.delegateAddress?.slice(-6)}
-                      </div>
-                    </>
-                  ) : (
-                    <span style={{ color: "#6ee7b7", display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <CheckCircle2 size={12} /> Standard EOA
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div style={{ fontSize: 12 }}>
-            <strong>Undelegate / Safety Guidance:</strong>
-            <ul style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.55 }}>
-              {eip7702Report.revokeGuidance.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
+      {error && <p role="alert" className={s.error}>{panelText(error)}</p>}
+      <div aria-live="polite" aria-atomic="true" className={s.screenReader}>{loading ? panelText("Checking. This may take a moment.") : autopsy || permissionReport ? panelText("Your results are ready below.") : ""}</div>
+      {autopsy && <TransactionFinding report={autopsy} />}
+      {permissionReport && <PermissionFinding report={permissionReport} />}
     </section>
   );
 }

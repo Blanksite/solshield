@@ -1,5 +1,9 @@
 "use client";
 
+import { SourceText } from "@/components/SourceText";
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
+import { useSiteLanguage } from "@/components/SiteLanguage";
+import { buildCheckCopy } from "@/lib/buildcheck/interface-copy";
 import React, { useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -22,6 +26,7 @@ interface AskBuildCheckPanelProps {
 }
 
 interface UiChatMessage extends BuildCheckChatMessage {
+  language?: import("@/lib/site-language").SiteLanguage;
   id: string;
   mode?: "venice-live-api" | "deterministic-fallback";
   model?: string;
@@ -31,6 +36,9 @@ export function AskBuildCheckPanel({
   report,
   veniceApiKey,
 }: AskBuildCheckPanelProps) {
+  const { bt } = useBuildText();
+  const { lang } = useSiteLanguage();
+  const copy = buildCheckCopy[lang];
   const [messages, setMessages] = useState<UiChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -38,7 +46,7 @@ export function AskBuildCheckPanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const suggestions = useMemo(() => buildSuggestedQuestions(report), [report]);
+  const suggestions = useMemo(() => buildSuggestedQuestions(report, lang), [report, lang]);
 
   async function askQuestion(rawQuestion: string) {
     const question = rawQuestion.trim();
@@ -57,6 +65,7 @@ export function AskBuildCheckPanel({
     const assistantMsg: UiChatMessage = {
       id: assistantId,
       role: "assistant",
+      language: lang,
       content: "",
     };
 
@@ -76,6 +85,7 @@ export function AskBuildCheckPanel({
         signal: controller.signal,
         body: JSON.stringify({
           reportId: report.id,
+          lang,
           report: report.shareable === false ? report : undefined,
           question,
           history: historyPayload,
@@ -88,7 +98,7 @@ export function AskBuildCheckPanel({
           error?: string;
         } | null;
         throw new Error(
-          errData?.error || `Ask BuildCheck request failed (${res.status}).`
+          errData?.error || `${copy.askFail} (${res.status})`
         );
       }
 
@@ -142,7 +152,7 @@ export function AskBuildCheckPanel({
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") return;
       const msg =
-        err instanceof Error ? err.message : "Failed to stream answer.";
+        err instanceof Error ? err.message : copy.askFail;
       setError(msg);
       setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content.length > 0));
     } finally {
@@ -166,13 +176,11 @@ export function AskBuildCheckPanel({
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.08em] text-[#93C5FD]">
             <MessageSquare className="w-3.5 h-3.5" />
-            <span>Ask BuildCheck</span>
-            <span className="px-1.5 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[10px] text-[#93C5FD]">
-              NDJSON · Zero-Retention
-            </span>
+            <span>{copy.askTitle}</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[10px] text-[#93C5FD]">{bt("NDJSON · Zero-Retention")}</span>
           </div>
           <p className="text-[11px] text-slate-400">
-            Interrogate this report&apos;s recorded evidence without re-running Chromium or RPC scans.
+            {copy.askDesc}
           </p>
         </div>
 
@@ -188,7 +196,7 @@ export function AskBuildCheckPanel({
             className="px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-mono text-slate-400 hover:text-slate-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Trash2 className="w-3 h-3" />
-            <span>Clear</span>
+            <span>{copy.clear}</span>
           </button>
         )}
       </div>
@@ -224,12 +232,12 @@ export function AskBuildCheckPanel({
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
                   {msg.role === "user"
-                    ? "You"
+                    ? copy.you
                     : msg.mode === "venice-live-api"
                       ? `Venice AI · ${msg.model || "llama-3.3-70b"}`
                       : msg.mode === "deterministic-fallback"
-                        ? "Deterministic Evidence"
-                        : "BuildCheck Analyst"}
+                        ? copy.det
+                         : copy.analyst}
                 </span>
                 {msg.role === "assistant" && msg.content && (
                   <button
@@ -240,22 +248,23 @@ export function AskBuildCheckPanel({
                     {copiedId === msg.id ? (
                       <>
                         <Check className="w-3 h-3 text-emerald-400" />
-                        <span>Copied</span>
+                        <span>{copy.copied}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3 h-3" />
-                        <span>Copy</span>
+                        <span>{copy.copy}</span>
                       </>
                     )}
                   </button>
                 )}
               </div>
               <div className="whitespace-pre-wrap break-words">
-                {msg.content || (
+                {msg.content ? (msg.role === "assistant" && msg.language && msg.language !== lang
+                  ? <SourceText text={msg.content} sourceLang={msg.language} /> : msg.content) : (
                   <span className="inline-flex items-center gap-1.5 text-slate-400 font-mono">
                     <Loader2 className="w-3 h-3 animate-spin" />
-                    Analyzing recorded proof...
+                    {copy.analyzing}
                   </span>
                 )}
               </div>
@@ -266,7 +275,7 @@ export function AskBuildCheckPanel({
 
       {error && (
         <p className="text-xs font-mono text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2">
-          {error}
+          <BuildEvidence text={error} />
         </p>
       )}
 
@@ -284,7 +293,8 @@ export function AskBuildCheckPanel({
           onChange={(e) => setInput(e.target.value)}
           disabled={isStreaming}
           maxLength={800}
-          placeholder="Ask about claims, dev history, cluster risk, or missing evidence..."
+          placeholder={copy.askPlaceholder}
+          aria-label={copy.askPlaceholder}
           className="flex-1 px-3 py-2 rounded-lg bg-[#090B10] border border-white/[0.1] focus:border-[#2934FF]/60 outline-none text-xs text-slate-100 placeholder:text-slate-500"
         />
         <button
@@ -297,7 +307,7 @@ export function AskBuildCheckPanel({
           ) : (
             <Send className="w-3.5 h-3.5" />
           )}
-          <span>Ask</span>
+          <span>{copy.ask}</span>
         </button>
       </form>
     </section>

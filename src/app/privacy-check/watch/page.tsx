@@ -1,7 +1,9 @@
+import { ToolText } from "@/components/ToolText";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
+import { LanguageSelect } from "@/components/SiteLanguage";
 import WatchDashboard from "./watch-dashboard";
 import styles from "../privacy-check.module.css";
 import theme from "./watch.module.css";
@@ -20,9 +22,10 @@ export default function Page() {
           <img src="/privacy-watch/helius.svg" alt="Helius" width="95" height="20" />
         </a>
       </div>
-      <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-        <Link href="/privacy-check"><ArrowLeft size={16} /> Privacy Check</Link>
-        <ThemeToggleButton />
+      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
+        <Link href="/privacy-check"><ArrowLeft size={16} /> <ToolText text={"Privacy Check"} /></Link>
+        <LanguageSelect />
+            <ThemeToggleButton />
       </div>
     </nav>
     <header className={theme.hero}>
@@ -31,9 +34,9 @@ export default function Page() {
         <img className={theme.ring} src="/privacy-watch/ring.svg" alt="" width="920" height="730" />
       </div>
       <div className={theme.copy}><p className={theme.eyebrow}>Solana mainnet <span aria-hidden="true">/</span> Privacy Rings</p>
-      <h1>Privacy Watch</h1><p>Watch one public Solana address and see which finalized Rings payments reveal their amount.</p>
+      <h1>Privacy Watch</h1><p><ToolText text={"Watch one public Solana address and see which finalized Rings payments reveal their amount."} /></p>
     </div></header>
     <WatchDashboard />
-    <footer className={styles.footer}><Link href="/privacy-check">Inspect a single transaction</Link><Link href="/agents">Explore security agents</Link><span>Built in Venice · <a href="https://x.com/Veniceai">@Veniceai</a></span></footer>
+    <footer className={styles.footer}><Link href="/privacy-check"><ToolText text={"Inspect a single transaction"} /></Link><Link href="/agents"><ToolText text={"Explore security agents"} /></Link><span>Built in Venice · <a href="https://x.com/Veniceai">@Veniceai</a></span></footer>
   </div></main>;
 }

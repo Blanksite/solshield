@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { SiteLanguageProvider } from "../src/components/SiteLanguage";
 import { AuditLedgerSection } from "../src/components/buildcheck/AuditLedgerSection";
 import { extractClaimsReceiptsLedger } from "../src/lib/buildcheck/claims-receipts";
 import { summarizeBuildCheckEvidence } from "../src/lib/buildcheck/evidence";
@@ -324,7 +325,7 @@ describe("BuildCheck evidence replay", () => {
   });
 
   it("shows a fabrication warning and a separate risk label in the web ledger", () => {
-    const markup = renderToStaticMarkup(createElement(AuditLedgerSection, {
+    const markup = renderToStaticMarkup(createElement(SiteLanguageProvider, null, createElement(AuditLedgerSection, {
       tokens: [{
         mintAddress: contract, symbol: "EX", name: "Example", tokenProgram: "ERC-20",
         riskScore: 12, classification: "SAFE", recommendedAction: "VERIFIED_SAFE",
@@ -333,10 +334,10 @@ describe("BuildCheck evidence replay", () => {
         buildEvidence: { observed: 2, browserLabel: "Chromium", tokenRiskLabel: "Unverified" },
       }],
       onOpenPermalink: () => {}, onRunAudit: () => {}, onRefresh: () => {}, onClearLocal: () => {},
-    }));
+    })));
     expect(markup).toContain("HIGH FABRICATION RISK");
-    expect(markup).toContain("Token Risk · Unverified");
-    expect(markup).toContain("Evidence Coverage 2/4 · Chromium");
+    expect(markup).toMatch(/Token risk · Unverified/i);
+    expect(markup).toMatch(/Evidence coverage 2\/4 · Chromium/i);
   });
 
   it("shows consistent evidence and risk labels in X and Telegram for the same report", () => {

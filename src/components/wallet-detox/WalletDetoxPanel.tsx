@@ -1,5 +1,8 @@
 "use client";
 
+import { WalletLabel, useWalletLabel } from "@/components/tools/WalletLabel";
+import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { useToolText } from "@/components/tools/ToolText";
 import React, { useState } from "react";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
@@ -109,13 +112,12 @@ function shortAddress(addr: string, head = 6, tail = 4): string {
   return `${addr.slice(0, head)}...${addr.slice(-tail)}`;
 }
 
-function formatAmount(val: number | null | undefined): string {
+function formatAmount(val: number | null | undefined, locale: string): string {
   if (val == null || Number.isNaN(val)) return "0";
   if (val === 0) return "0";
-  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`;
-  if (val >= 1_000) return `${(val / 1_000).toFixed(2)}K`;
-  if (val < 0.0001) return val.toExponential(2);
-  return val.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  if (val >= 1000) return val.toLocaleString(locale, { notation: "compact", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (val > 0 && val < 0.0001) return val.toLocaleString(locale, { notation: "scientific", maximumFractionDigits: 2 });
+  return val.toLocaleString(locale, { maximumFractionDigits: 4 });
 }
 
 interface WalletDetoxPanelProps {
@@ -127,6 +129,9 @@ export default function WalletDetoxPanel({
   initialAddress = "",
   initialEvmNetwork,
 }: WalletDetoxPanelProps) {
+  const walletLabel = useWalletLabel();
+  const translate = useToolText();
+  const { lang } = useSiteLanguage();
   const [addressInput, setAddressInput] = useState<string>(initialAddress);
   const [networkTarget, setNetworkTarget] = useState<NetworkTargetOption>(
     initialAddress.trim().startsWith("0x") ? `evm:${initialEvmNetwork ?? "robinhood"}` : "sol:mainnet"
@@ -214,7 +219,7 @@ export default function WalletDetoxPanel({
     setIsScanning(true);
 
     try {
-      const res = await fetch("/api/wallet-detox", {
+      const res = await fetch("/api/wallet-detox?lang=" + lang, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -564,7 +569,7 @@ export default function WalletDetoxPanel({
               <div className="flex items-center gap-2">
                 <img
                   src="/logo.png?v=2"
-                  alt="SolShield Logo"
+                  alt={walletLabel("SolShield Logo")}
                   className="w-7 h-7 rounded-md border border-white/15"
                 />
                 <span className="font-semibold tracking-tight text-sm sm:text-base">
@@ -580,9 +585,7 @@ export default function WalletDetoxPanel({
               <Link
                 href="/dev-lineage"
                 className="hidden lg:inline-flex items-center px-2.5 py-1 rounded-md text-xs text-purple-300/90 hover:text-white border border-purple-500/25 hover:border-purple-400/50 bg-purple-500/[0.06] transition-colors"
-              >
-                Dev Lineage
-              </Link>
+              ><WalletLabel value={"Dev Lineage"} /></Link>
             </div>
 
             <div className="flex items-center gap-2">
@@ -599,7 +602,7 @@ export default function WalletDetoxPanel({
                 <span>
                   {connectedWallet
                     ? shortAddress(connectedWallet)
-                    : "Optional: Connect Wallet"}
+                    : translate("Optional: Connect Wallet")}
                 </span>
               </button>
 
@@ -614,9 +617,11 @@ export default function WalletDetoxPanel({
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">
-                  {veniceApiKey.trim() ? "Venice Active" : "Venice BYOK"}
+                  {veniceApiKey.trim() ? <WalletLabel value={"Venice Active"} /> : <WalletLabel value={"Venice BYOK"} />}
                 </span>
               </button>
+
+              <LanguageSelect />
 
               <ThemeToggleButton />
             </div>
@@ -625,9 +630,7 @@ export default function WalletDetoxPanel({
           {showKeyInput && (
             <div className="border-t border-white/[0.06] bg-[#0D1017] px-4 sm:px-6 py-3">
               <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center gap-2.5">
-                <span className="text-xs text-slate-400 shrink-0">
-                  Venice API Key (optional BYOK, zero retention, never stored):
-                </span>
+                <span className="text-xs text-slate-400 shrink-0"><WalletLabel value={"Venice API Key (optional BYOK, zero retention, never stored):"} /></span>
                 <input
                   type="password"
                   value={veniceApiKey}
@@ -640,7 +643,7 @@ export default function WalletDetoxPanel({
                   onClick={() => setShowKeyInput(false)}
                   className="px-3 py-1.5 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-xs font-medium text-white cursor-pointer"
                 >
-                  Apply
+                  {translate("Apply")}
                 </button>
               </div>
             </div>
@@ -658,24 +661,22 @@ export default function WalletDetoxPanel({
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                   <span className="px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/35 text-emerald-300 inline-flex items-center gap-1.5">
                     <EyeOff className="w-3.5 h-3.5" />
-                    No Wallet Connect Required · Read-Only RPC
+                    {translate("No Wallet Connect Required · Read-Only RPC")}
                   </span>
                   <span className="px-2.5 py-1 rounded-full bg-[#2934FF]/15 border border-[#2934FF]/40 text-[#93C5FD] inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
-                    Zero-Retention Venice AI
+                    {translate("Zero-Retention Venice AI")}
                   </span>
                 </div>
 
                 <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
                   <DecryptedText
-                    text="Wallet Health & Approval Detox"
+                    text={translate("Wallet Health & Approval Detox")}
                     speed={26}
                   />
                 </h1>
                 <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                  Paste any Solana or EVM (0x...) address to uncover hidden SPL Token delegates,
-                  Token-2022 PermanentDelegate/TransferHook traps, or active ERC-20 &amp; Permit2
-                  allowances on Robinhood Chain L2, Base, Ethereum, and Arbitrum.
+                  {translate("Paste any Solana or EVM (0x...) address to uncover hidden SPL Token delegates, Token-2022 PermanentDelegate/TransferHook traps, or active ERC-20 & Permit2 allowances on Robinhood Chain L2, Base, Ethereum, and Arbitrum.")}
                 </p>
               </div>
 
@@ -698,7 +699,7 @@ export default function WalletDetoxPanel({
                   type="text"
                   value={addressInput}
                   onChange={(e) => setAddressInput(e.target.value)}
-                  placeholder="Paste Solana Base58 or EVM 0x... wallet address..."
+                  placeholder={translate("Paste Solana Base58 or EVM 0x... wallet address...")}
                   className="w-full bg-[#07080D] border border-white/15 focus:border-[#2934FF] rounded-xl pl-10 pr-4 py-3 text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none"
                 />
               </div>
@@ -708,12 +709,12 @@ export default function WalletDetoxPanel({
                 onChange={(e) =>
                   setNetworkTarget(e.target.value as NetworkTargetOption)
                 }
-                aria-label="Network Cluster"
+                aria-label={translate("Network Cluster")}
                 className="bg-[#07080D] border border-white/15 rounded-xl px-3 py-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-[#2934FF]"
               >
                 {NETWORK_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    <WalletLabel value={opt.label} />
                   </option>
                 ))}
               </select>
@@ -728,14 +729,14 @@ export default function WalletDetoxPanel({
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>
                       {activeFamily === "evm"
-                        ? "Scanning ERC-20 & Permit2..."
-                        : "Scanning SPL & T-2022..."}
+                        ? translate("Scanning ERC-20 & Permit2...")
+                        : translate("Scanning SPL & T-2022...")}
                     </span>
                   </>
                 ) : (
                   <>
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Audit Approvals</span>
+                    <span>{translate("Audit Approvals")}</span>
                   </>
                 )}
               </button>
@@ -747,7 +748,7 @@ export default function WalletDetoxPanel({
                   type="text"
                   value={extraEvmToken}
                   onChange={(e) => setExtraEvmToken(e.target.value)}
-                  placeholder="Optional EVM Token CA (0x...) to probe allowance directly alongside Permit2 & trending pools..."
+                  placeholder={translate("Optional EVM Token CA (0x...) to probe allowance directly alongside Permit2 & trending pools...")}
                   className="w-full bg-[#07080D]/80 border border-white/10 focus:border-[#2934FF] rounded-lg px-3 py-2 text-xs font-mono text-slate-200 placeholder:text-slate-500 focus:outline-none"
                 />
               </div>
@@ -755,7 +756,7 @@ export default function WalletDetoxPanel({
 
             {/* Quick actions / sample pills */}
             <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              <span>Quick test (read-only):</span>
+              <span>{translate("Quick test (read-only):")}</span>
               {SAMPLE_PUBLIC_WALLETS.map((sample) => (
                 <button
                   key={sample.address}
@@ -767,7 +768,7 @@ export default function WalletDetoxPanel({
                   }}
                   className="px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:text-white font-mono transition-colors cursor-pointer"
                 >
-                  {sample.label}
+                  <WalletLabel value={sample.label} />
                 </button>
               ))}
               {connectedWallet && (
@@ -778,8 +779,7 @@ export default function WalletDetoxPanel({
                     void runAudit(connectedWallet, networkTarget);
                   }}
                   className="px-2.5 py-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 font-mono transition-colors cursor-pointer"
-                >
-                  Scan Connected ({shortAddress(connectedWallet)})
+                ><WalletLabel value={"Scan Connected ("} />{shortAddress(connectedWallet)})
                 </button>
               )}
             </div>
@@ -787,20 +787,20 @@ export default function WalletDetoxPanel({
             {errorMsg && (
               <div className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0 text-red-400" />
-                <span>{errorMsg}</span>
+                <span><WalletLabel value={errorMsg} /></span>
               </div>
             )}
 
             {walletNotice && (
               <div className="mt-4 rounded-xl border border-[#2934FF]/40 bg-[#2934FF]/12 px-4 py-3 text-xs text-slate-200 flex items-center justify-between gap-3">
-                <span>{walletNotice}</span>
+                <span><WalletLabel value={walletNotice} /></span>
                 {!connectedWallet && (
                   <button
                     type="button"
                     onClick={() => handleConnectWallet(false)}
                     className="px-3 py-1 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white font-semibold shrink-0 cursor-pointer"
                   >
-                    Connect Wallet
+                    {translate("Connect Wallet")}
                   </button>
                 )}
               </div>
@@ -809,8 +809,7 @@ export default function WalletDetoxPanel({
             {revokeTxSignature && report && (
               <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-4 py-3 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  Revoke TX Confirmed: <code className="font-mono">{shortAddress(revokeTxSignature, 8, 8)}</code>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /><WalletLabel value={"Revoke TX Confirmed:"} />{" "}<code className="font-mono">{shortAddress(revokeTxSignature, 8, 8)}</code>
                 </span>
                 <a
                   href={
@@ -824,7 +823,7 @@ export default function WalletDetoxPanel({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-emerald-300 underline hover:text-white"
                 >
-                  <span>{evmReport ? "View on Explorer" : "View on Solscan"}</span>
+                  <span>{evmReport ? <WalletLabel value={"View on Explorer"} /> : <WalletLabel value={"View on Solscan"} />}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
@@ -846,22 +845,19 @@ export default function WalletDetoxPanel({
                   }`}
                 >
                   <div className="space-y-1 text-xs">
-                    <p className="font-mono uppercase tracking-wider font-semibold">
-                      EIP-7702 SetCode Delegation ({evmReport.networkName})
+                    <p className="font-mono uppercase tracking-wider font-semibold"><WalletLabel value={"EIP-7702 SetCode Delegation ("} />{evmReport.networkName})
                     </p>
-                    <p className="opacity-90">{evmReport.eip7702Delegation.summary}</p>
+                    <p className="opacity-90"><WalletLabel value={evmReport.eip7702Delegation.summary} /></p>
                     {evmReport.eip7702Delegation.isDelegated && (
-                      <p className="opacity-75">
-                        To undelegate: sign a Type-4 EIP-7702 authorization setting code target to{" "}
-                        <code>0x0000000000000000000000000000000000000000</code>. If an unauthorized tx used your root key, rotate to a brand-new seed.
-                      </p>
+                      <p className="opacity-75"><WalletLabel value={"To undelegate: sign a Type-4 EIP-7702 authorization setting code target to"} />{" "}
+                        <code>0x0000000000000000000000000000000000000000</code><WalletLabel value={". If an unauthorized tx used your root key, rotate to a brand-new seed."} /></p>
                     )}
                   </div>
                   <Link
                     href="/wallet-incident"
                     className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-black/30 text-xs font-semibold hover:bg-black/50"
                   >
-                    <span>10-Chain 7702 Check</span>
+                    <span><WalletLabel value={"10-Chain 7702 Check"} /></span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -870,9 +866,7 @@ export default function WalletDetoxPanel({
                 <div className="lg:col-span-5 rounded-2xl border border-white/[0.08] bg-[#0D1017] p-6 space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                        EVM Allowance Health Score
-                      </p>
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400"><WalletLabel value={"EVM Allowance Health Score"} /></p>
                       <div className="flex items-baseline gap-2 mt-1">
                         <span
                           className={`text-4xl font-bold font-mono tabular-nums ${statusTone.scoreText}`}
@@ -889,7 +883,7 @@ export default function WalletDetoxPanel({
                       className={`px-3 py-1 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 ${statusTone.badge}`}
                     >
                       <statusTone.Icon className="w-3.5 h-3.5" />
-                      <span>{evmReport.verdictLabel}</span>
+                      <span><WalletLabel value={evmReport.verdictLabel} /></span>
                     </span>
                   </div>
 
@@ -902,25 +896,19 @@ export default function WalletDetoxPanel({
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
                     <div className="rounded-xl bg-[#07080D] border border-white/[0.06] p-3">
-                      <p className="text-[10px] font-mono text-slate-400">
-                        NATIVE BALANCE
-                      </p>
+                      <p className="text-[10px] font-mono text-slate-400"><WalletLabel value={"NATIVE BALANCE"} /></p>
                       <p className="text-sm font-mono font-semibold text-white mt-0.5">
-                        {evmReport.nativeBalance.toFixed(4)} {evmReport.nativeSymbol}
+                        {evmReport.nativeBalance.toLocaleString(lang, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} {evmReport.nativeSymbol}
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#07080D] border border-white/[0.06] p-3">
-                      <p className="text-[10px] font-mono text-slate-400">
-                        TOKENS PROBED
-                      </p>
+                      <p className="text-[10px] font-mono text-slate-400"><WalletLabel value={"TOKENS PROBED"} /></p>
                       <p className="text-sm font-mono font-semibold text-white mt-0.5">
                         {evmReport.tokensScannedCount}
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#07080D] border border-white/[0.06] p-3 col-span-2 sm:col-span-1">
-                      <p className="text-[10px] font-mono text-slate-400">
-                        ACTIVE ALLOWANCES
-                      </p>
+                      <p className="text-[10px] font-mono text-slate-400"><WalletLabel value={"ACTIVE ALLOWANCES"} /></p>
                       <p
                         className={`text-sm font-mono font-semibold mt-0.5 ${
                           evmReport.activeApprovalCount > 0
@@ -950,7 +938,7 @@ export default function WalletDetoxPanel({
                       className="inline-flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
                     >
                       <RefreshCw className="w-3 h-3" />
-                      <span>Re-scan</span>
+                      <span><WalletLabel value={"Re-scan"} /></span>
                     </button>
                   </div>
                 </div>
@@ -960,23 +948,21 @@ export default function WalletDetoxPanel({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#93C5FD]">
                         <Sparkles className="w-4 h-4 text-[#2934FF]" />
-                        <span>Venice AI Zero-Retention EVM Briefing</span>
+                        <span><WalletLabel value={"Venice AI Zero-Retention EVM Briefing"} /></span>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.1] text-[10px] font-mono text-slate-300">
                         {evmReport.inferenceMode === "venice-live-api"
-                          ? `Venice Live · ${evmReport.modelUsed}`
-                          : "Deterministic Zero-Cost Engine"}
+                          ? <WalletLabel value={`Venice Live · ${evmReport.modelUsed}`} />
+                          : <WalletLabel value={"Deterministic Zero-Cost Engine"} />}
                       </span>
                     </div>
 
                     <p className="text-sm text-slate-200 leading-relaxed">
-                      {evmReport.veniceSummary}
+                      <WalletLabel value={evmReport.veniceSummary} sourceLang={evmReport.summaryLanguage} source />
                     </p>
 
                     <div className="space-y-1.5 pt-1">
-                      <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                        Recommended Action Plan
-                      </p>
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400"><WalletLabel value={"Recommended Action Plan"} /></p>
                       <ul className="space-y-1.5">
                         {evmReport.veniceActionPlan.map((step, i) => (
                           <li
@@ -986,7 +972,7 @@ export default function WalletDetoxPanel({
                             <span className="text-[#60a5fa] font-mono shrink-0">
                               0{i + 1}.
                             </span>
-                            <span>{step}</span>
+                            <span><WalletLabel value={step} sourceLang={evmReport.summaryLanguage} source /></span>
                           </li>
                         ))}
                       </ul>
@@ -995,7 +981,7 @@ export default function WalletDetoxPanel({
 
                   <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] px-3.5 py-2.5 text-[11px] text-emerald-200/90 flex items-start gap-2">
                     <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400" />
-                    <span>{evmReport.privacyAttestation}</span>
+                    <span><WalletLabel value={evmReport.privacyAttestation} /></span>
                   </div>
                 </div>
               </div>
@@ -1004,12 +990,9 @@ export default function WalletDetoxPanel({
               <div className="rounded-2xl border border-white/[0.08] bg-[#0D1017] overflow-hidden">
                 <div className="px-5 py-4 border-b border-white/[0.07] bg-[#090B10] flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-semibold text-white">
-                      Active ERC-20 &amp; Permit2 Approvals ({evmReport.findings.length})
+                    <h2 className="text-sm font-semibold text-white"><WalletLabel value={"Active ERC-20 & Permit2 Approvals ("} />{evmReport.findings.length})
                     </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Revoke with standard ERC-20 approve(0) or batched Permit2 lockdown().
-                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5"><WalletLabel value={"Revoke with standard ERC-20 approve(0) or batched Permit2 lockdown()."} /></p>
                   </div>
 
                   {evmReport.findings.length > 1 && (
@@ -1024,7 +1007,7 @@ export default function WalletDetoxPanel({
                       ) : (
                         <Trash2 className="w-3.5 h-3.5" />
                       )}
-                      <span>Revoke All ({evmReport.findings.length})</span>
+                      <span><WalletLabel value={"Revoke All ("} />{evmReport.findings.length})</span>
                     </button>
                   )}
                 </div>
@@ -1032,12 +1015,8 @@ export default function WalletDetoxPanel({
                 {evmReport.findings.length === 0 ? (
                   <div className="p-8 text-center space-y-2">
                     <CheckCircle2 className="w-9 h-9 text-emerald-400 mx-auto" />
-                    <p className="text-sm font-semibold text-white">
-                      Clean EVM Surface — Zero Active Allowances Detected
-                    </p>
-                    <p className="text-xs text-slate-400 max-w-md mx-auto">
-                      Inspected {evmReport.tokensScannedCount} token(s) across {evmReport.networkName} including Permit2 singleton permissions.
-                    </p>
+                    <p className="text-sm font-semibold text-white"><WalletLabel value={"Clean EVM Surface — Zero Active Allowances Detected"} /></p>
+                    <p className="text-xs text-slate-400 max-w-md mx-auto"><WalletLabel value={"Inspected"} />{" "}{evmReport.tokensScannedCount}{" "}<WalletLabel value={"token(s) across"} />{" "}{evmReport.networkName}{" "}<WalletLabel value={"including Permit2 singleton permissions."} /></p>
                   </div>
                 ) : (
                   <div className="divide-y divide-white/[0.06]">
@@ -1057,7 +1036,7 @@ export default function WalletDetoxPanel({
                                     : "bg-amber-500/15 text-amber-300 border-amber-500/40"
                                 }`}
                               >
-                                {item.severity}
+                                <WalletLabel value={item.severity} />
                               </span>
                               <span className="text-sm font-semibold text-white">
                                 {item.tokenSymbol ? `$${item.tokenSymbol}` : shortAddress(item.tokenAddress)}
@@ -1066,26 +1045,21 @@ export default function WalletDetoxPanel({
                                 {item.kind === "permit2" ? "Permit2" : "ERC-20"}
                               </span>
                               {item.isUnlimited && (
-                                <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px] font-mono font-semibold">
-                                  UNLIMITED
-                                </span>
+                                <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px] font-mono font-semibold"><WalletLabel value={"UNLIMITED"} /></span>
                               )}
                               {item.spenderIsContract === false && (
-                                <span className="px-2 py-0.5 rounded bg-red-500/25 text-red-200 text-[10px] font-mono font-semibold">
-                                  EOA SPENDER
-                                </span>
+                                <span className="px-2 py-0.5 rounded bg-red-500/25 text-red-200 text-[10px] font-mono font-semibold"><WalletLabel value={"EOA SPENDER"} /></span>
                               )}
                             </div>
 
-                            <p className="text-xs text-slate-300">{item.summary}</p>
+                            <p className="text-xs text-slate-300"><WalletLabel value={item.summary} source /></p>
 
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400">
-                              <span>Token: {shortAddress(item.tokenAddress)}</span>
-                              <span className="text-red-300">
-                                Spender: {item.spenderLabel ? `${item.spenderLabel} · ` : ""}
+                              <span><WalletLabel value={"Token:"} />{" "}{shortAddress(item.tokenAddress)}</span>
+                              <span className="text-red-300"><WalletLabel value={"Spender:"} />{" "}{item.spenderLabel ? `${item.spenderLabel} · ` : ""}
                                 {shortAddress(item.spenderAddress)}
                               </span>
-                              <span>Balance: {formatAmount(item.balanceUi)}</span>
+                              <span><WalletLabel value={"Balance:"} />{" "}{formatAmount(item.balanceUi, lang)}</span>
                             </div>
                           </div>
 
@@ -1103,8 +1077,8 @@ export default function WalletDetoxPanel({
                             <span>
                               {connectedWallet?.toLowerCase() ===
                               evmReport.walletAddress.toLowerCase()
-                                ? "Revoke Now"
-                                : "Build Revoke Calldata"}
+                                ? <WalletLabel value={"Revoke Now"} />
+                                : <WalletLabel value={"Build Revoke Calldata"} />}
                             </span>
                           </button>
                         </div>
@@ -1117,9 +1091,8 @@ export default function WalletDetoxPanel({
                   <div className="border-t border-white/[0.08] bg-[#07090F] p-5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-mono text-[#93C5FD]">
-                        {evmRevokeArtifact.networkName} (Chain {evmRevokeArtifact.chainId}) ·{" "}
-                        {evmRevokeArtifact.txCount} Revoke Calldata Ready
-                      </span>
+                        {evmRevokeArtifact.networkName}{" "}<WalletLabel value={"(Chain"} />{" "}{evmRevokeArtifact.chainId}) ·{" "}
+                        {evmRevokeArtifact.txCount}{" "}<WalletLabel value={"Revoke Calldata Ready"} /></span>
                       <button
                         type="button"
                         onClick={() =>
@@ -1133,12 +1106,12 @@ export default function WalletDetoxPanel({
                         {copiedId === "evm-revoke-json" ? (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Copied Calldata</span>
+                            <span><WalletLabel value={"Copied Calldata"} /></span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>Copy Calldata JSON</span>
+                            <span><WalletLabel value={"Copy Calldata JSON"} /></span>
                           </>
                         )}
                       </button>
@@ -1162,9 +1135,7 @@ export default function WalletDetoxPanel({
                 <div className="lg:col-span-5 rounded-2xl border border-white/[0.08] bg-[#0D1017] p-6 space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                        Approval Health Score
-                      </p>
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400"><WalletLabel value={"Approval Health Score"} /></p>
                       <div className="flex items-baseline gap-2 mt-1">
                         <span
                           className={`text-4xl font-bold font-mono tabular-nums ${statusTone.scoreText}`}
@@ -1181,7 +1152,7 @@ export default function WalletDetoxPanel({
                       className={`px-3 py-1 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 ${statusTone.badge}`}
                     >
                       <statusTone.Icon className="w-3.5 h-3.5" />
-                      <span>{report.verdictLabel}</span>
+                      <span><WalletLabel value={report.verdictLabel} /></span>
                     </span>
                   </div>
 
@@ -1194,17 +1165,13 @@ export default function WalletDetoxPanel({
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
                     <div className="rounded-xl bg-[#07080D] border border-white/[0.06] p-3">
-                      <p className="text-[10px] font-mono text-slate-400">
-                        SOL BALANCE
-                      </p>
+                      <p className="text-[10px] font-mono text-slate-400"><WalletLabel value={"SOL BALANCE"} /></p>
                       <p className="text-sm font-mono font-semibold text-white mt-0.5">
-                        {report.solBalance.toFixed(4)} SOL
+                        {report.solBalance.toLocaleString(lang, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} SOL
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#07080D] border border-white/[0.06] p-3">
-                      <p className="text-[10px] font-mono text-slate-400">
-                        ACCOUNTS SCANNED
-                      </p>
+                      <p className="text-[10px] font-mono text-slate-400"><WalletLabel value={"ACCOUNTS SCANNED"} /></p>
                       <p className="text-sm font-mono font-semibold text-white mt-0.5">
                         {report.totalTokenAccounts}
                         <span className="text-[10px] text-slate-400 font-normal ml-1">
@@ -1213,9 +1180,7 @@ export default function WalletDetoxPanel({
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#07080D] border border-white/[0.06] p-3 col-span-2 sm:col-span-1">
-                      <p className="text-[10px] font-mono text-slate-400">
-                        ACTIVE DELEGATES
-                      </p>
+                      <p className="text-[10px] font-mono text-slate-400"><WalletLabel value={"ACTIVE DELEGATES"} /></p>
                       <p
                         className={`text-sm font-mono font-semibold mt-0.5 ${
                           report.activeDelegateCount > 0
@@ -1229,8 +1194,7 @@ export default function WalletDetoxPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-400">
-                    <span>
-                      Target: {shortAddress(report.walletAddress, 6, 6)} ({report.cluster})
+                    <span><WalletLabel value={"Target:"} />{" "}{shortAddress(report.walletAddress, 6, 6)} ({report.cluster})
                     </span>
                     <button
                       type="button"
@@ -1238,7 +1202,7 @@ export default function WalletDetoxPanel({
                       className="inline-flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
                     >
                       <RefreshCw className="w-3 h-3" />
-                      <span>Re-scan</span>
+                      <span><WalletLabel value={"Re-scan"} /></span>
                     </button>
                   </div>
                 </div>
@@ -1249,23 +1213,21 @@ export default function WalletDetoxPanel({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#93C5FD]">
                         <Sparkles className="w-4 h-4 text-[#2934FF]" />
-                        <span>Venice AI Zero-Retention Detox Briefing</span>
+                        <span><WalletLabel value={"Venice AI Zero-Retention Detox Briefing"} /></span>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.1] text-[10px] font-mono text-slate-300">
                         {report.inferenceMode === "venice-live-api"
-                          ? `Venice Live · ${report.modelUsed}`
-                          : "Deterministic Zero-Cost Engine"}
+                          ? <WalletLabel value={`Venice Live · ${report.modelUsed}`} />
+                          : <WalletLabel value={"Deterministic Zero-Cost Engine"} />}
                       </span>
                     </div>
 
                     <p className="text-sm text-slate-200 leading-relaxed">
-                      {report.veniceSummary}
+                      <WalletLabel value={report.veniceSummary} sourceLang={report.summaryLanguage} source />
                     </p>
 
                     <div className="space-y-1.5 pt-1">
-                      <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                        Recommended Action Plan
-                      </p>
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400"><WalletLabel value={"Recommended Action Plan"} /></p>
                       <ul className="space-y-1.5">
                         {report.veniceActionPlan.map((step, i) => (
                           <li
@@ -1275,7 +1237,7 @@ export default function WalletDetoxPanel({
                             <span className="text-[#60a5fa] font-mono shrink-0">
                               0{i + 1}.
                             </span>
-                            <span>{step}</span>
+                            <span><WalletLabel value={step} sourceLang={report.summaryLanguage} source /></span>
                           </li>
                         ))}
                       </ul>
@@ -1284,7 +1246,7 @@ export default function WalletDetoxPanel({
 
                   <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] px-3.5 py-2.5 text-[11px] text-emerald-200/90 flex items-start gap-2">
                     <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400" />
-                    <span>{report.privacyAttestation}</span>
+                    <span><WalletLabel value={report.privacyAttestation} /></span>
                   </div>
                 </div>
               </div>
@@ -1293,14 +1255,9 @@ export default function WalletDetoxPanel({
               <div className="rounded-2xl border border-white/[0.08] bg-[#0D1017] overflow-hidden">
                 <div className="px-5 py-4 border-b border-white/[0.07] bg-[#090B10] flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-semibold text-white">
-                      Flagged Allowances &amp; Token-2022 Extensions (
-                      {report.findings.length})
+                    <h2 className="text-sm font-semibold text-white"><WalletLabel value={"Flagged Allowances & Token-2022 Extensions ("} />{report.findings.length})
                     </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Spender approvals allow third-party contracts to move tokens
-                      without another prompt until revoked.
-                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5"><WalletLabel value={"Spender approvals allow third-party contracts to move tokens without another prompt until revoked."} /></p>
                   </div>
 
                   {revocableFindings.length > 1 && (
@@ -1315,8 +1272,7 @@ export default function WalletDetoxPanel({
                       ) : (
                         <Trash2 className="w-3.5 h-3.5" />
                       )}
-                      <span>
-                        Batch Revoke All ({Math.min(revocableFindings.length, 8)})
+                      <span><WalletLabel value={"Batch Revoke All ("} />{Math.min(revocableFindings.length, 8)})
                       </span>
                     </button>
                   )}
@@ -1325,14 +1281,8 @@ export default function WalletDetoxPanel({
                 {report.findings.length === 0 ? (
                   <div className="p-8 text-center space-y-2">
                     <CheckCircle2 className="w-9 h-9 text-emerald-400 mx-auto" />
-                    <p className="text-sm font-semibold text-white">
-                      Clean Approval Surface — Zero Exposed Delegates
-                    </p>
-                    <p className="text-xs text-slate-400 max-w-md mx-auto">
-                      All {report.totalTokenAccounts} SPL Token and Token-2022 accounts
-                      under this address have no active delegated spenders or unverified
-                      mint-level clawback extensions.
-                    </p>
+                    <p className="text-sm font-semibold text-white"><WalletLabel value={"Clean Approval Surface — Zero Exposed Delegates"} /></p>
+                    <p className="text-xs text-slate-400 max-w-md mx-auto"><WalletLabel value={"All"} />{" "}{report.totalTokenAccounts}{" "}<WalletLabel value={"SPL Token and Token-2022 accounts under this address have no active delegated spenders or unverified mint-level clawback extensions."} /></p>
                   </div>
                 ) : (
                   <div className="divide-y divide-white/[0.06]">
@@ -1352,7 +1302,7 @@ export default function WalletDetoxPanel({
                                     : "bg-amber-500/15 text-amber-300 border-amber-500/40"
                                 }`}
                               >
-                                {item.severity}
+                                <WalletLabel value={item.severity} />
                               </span>
                               <span className="text-sm font-semibold text-white">
                                 {item.symbol ? `$${item.symbol}` : shortAddress(item.mint)}
@@ -1361,28 +1311,24 @@ export default function WalletDetoxPanel({
                                 {item.tokenProgram}
                               </span>
                               {item.isUnlimitedAllowance && (
-                                <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px] font-mono font-semibold">
-                                  UNLIMITED ALLOWANCE
-                                </span>
+                                <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px] font-mono font-semibold"><WalletLabel value={"UNLIMITED ALLOWANCE"} /></span>
                               )}
                             </div>
 
-                            <p className="text-xs text-slate-300">{item.summary}</p>
+                            <p className="text-xs text-slate-300"><WalletLabel value={item.summary} source /></p>
 
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400 pt-0.5">
-                              <span>
-                                Balance: {formatAmount(item.balanceUi)}
+                              <span><WalletLabel value={"Balance:"} />{" "}{formatAmount(item.balanceUi, lang)}
                               </span>
                               {item.delegate && (
-                                <span className="inline-flex items-center gap-1 text-red-300">
-                                  Delegate: {shortAddress(item.delegate, 6, 4)}
+                                <span className="inline-flex items-center gap-1 text-red-300"><WalletLabel value={"Delegate:"} />{" "}{shortAddress(item.delegate, 6, 4)}
                                   <button
                                     type="button"
                                     onClick={() =>
                                       copyValue(`del-${item.tokenAccount}`, item.delegate!)
                                     }
                                     className="text-slate-400 hover:text-white cursor-pointer"
-                                    title="Copy Delegate Address"
+                                    title={walletLabel("Copy Delegate Address")}
                                   >
                                     {copiedId === `del-${item.tokenAccount}` ? (
                                       <Check className="w-3 h-3 text-emerald-400" />
@@ -1393,12 +1339,10 @@ export default function WalletDetoxPanel({
                                 </span>
                               )}
                               {item.permanentDelegate && (
-                                <span className="text-amber-300">
-                                  PermDelegate: {shortAddress(item.permanentDelegate)}
+                                <span className="text-amber-300"><WalletLabel value={"PermDelegate:"} />{" "}{shortAddress(item.permanentDelegate)}
                                 </span>
                               )}
-                              <span>
-                                Account: {shortAddress(item.tokenAccount)}
+                              <span><WalletLabel value={"Account:"} />{" "}{shortAddress(item.tokenAccount)}
                               </span>
                             </div>
                           </div>
@@ -1418,14 +1362,12 @@ export default function WalletDetoxPanel({
                                 )}
                                 <span>
                                   {connectedWallet === report.walletAddress
-                                    ? "Revoke Now"
+                                    ? <WalletLabel value={"Revoke Now"} />
                                     : "Build Revoke Tx"}
                                 </span>
                               </button>
                             ) : (
-                              <span className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/[0.03] text-[11px] font-mono text-slate-400">
-                                Mint-Enforced (Non-Revocable)
-                              </span>
+                              <span className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/[0.03] text-[11px] font-mono text-slate-400"><WalletLabel value={"Mint-Enforced (Non-Revocable)"} /></span>
                             )}
                           </div>
                         </div>
@@ -1438,10 +1380,7 @@ export default function WalletDetoxPanel({
                 {revokeArtifact && (
                   <div className="border-t border-white/[0.08] bg-[#07090F] p-5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-mono text-[#93C5FD]">
-                        Instruction Tag 5 (Revoke) · {revokeArtifact.instructionCount}{" "}
-                        instruction{revokeArtifact.instructionCount > 1 ? "s" : ""} ·
-                        Blockhash {shortAddress(revokeArtifact.recentBlockhashUsed, 6, 4)}
+                      <span className="text-xs font-mono text-[#93C5FD]"><WalletLabel value={"Instruction Tag 5 (Revoke) ·"} />{" "}{revokeArtifact.instructionCount}{" "}<WalletLabel value={"instruction"} />{revokeArtifact.instructionCount > 1 ? "s" : ""}{" "}<WalletLabel value={"· Blockhash"} />{" "}{shortAddress(revokeArtifact.recentBlockhashUsed, 6, 4)}
                       </span>
                       <button
                         type="button"
@@ -1453,12 +1392,12 @@ export default function WalletDetoxPanel({
                         {copiedId === "revoke-b64" ? (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Copied Base64</span>
+                            <span><WalletLabel value={"Copied Base64"} /></span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>Copy Unsigned Base64 Tx</span>
+                            <span><WalletLabel value={"Copy Unsigned Base64 Tx"} /></span>
                           </>
                         )}
                       </button>
@@ -1480,8 +1419,7 @@ export default function WalletDetoxPanel({
                   >
                     <div className="flex items-center gap-2 text-xs font-medium text-slate-200">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      <span>
-                        Verified Clean Token Accounts ({report.cleanAccounts.length})
+                      <span><WalletLabel value={"Verified Clean Token Accounts ("} />{report.cleanAccounts.length})
                       </span>
                     </div>
                     {showCleanAccounts ? (
@@ -1496,11 +1434,11 @@ export default function WalletDetoxPanel({
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[#090B10] text-[10px] font-mono uppercase text-slate-400">
                           <tr>
-                            <th className="px-4 py-2.5">Asset</th>
-                            <th className="px-4 py-2.5">Program</th>
-                            <th className="px-4 py-2.5">Balance</th>
-                            <th className="px-4 py-2.5">Mint</th>
-                            <th className="px-4 py-2.5">Delegate</th>
+                            <th className="px-4 py-2.5"><WalletLabel value={"Asset"} /></th>
+                            <th className="px-4 py-2.5"><WalletLabel value={"Program"} /></th>
+                            <th className="px-4 py-2.5"><WalletLabel value={"Balance"} /></th>
+                            <th className="px-4 py-2.5"><WalletLabel value={"Mint"} /></th>
+                            <th className="px-4 py-2.5"><WalletLabel value={"Delegate"} /></th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/[0.05]">
@@ -1518,14 +1456,12 @@ export default function WalletDetoxPanel({
                                 {acc.tokenProgram}
                               </td>
                               <td className="px-4 py-2.5 font-mono text-slate-200">
-                                {formatAmount(acc.balanceUi)}
+                                {formatAmount(acc.balanceUi, lang)}
                               </td>
                               <td className="px-4 py-2.5 font-mono text-slate-400">
                                 {shortAddress(acc.mint)}
                               </td>
-                              <td className="px-4 py-2.5 font-mono text-emerald-400">
-                                None (Clean)
-                              </td>
+                              <td className="px-4 py-2.5 font-mono text-emerald-400"><WalletLabel value={"None (Clean)"} /></td>
                             </tr>
                           ))}
                         </tbody>

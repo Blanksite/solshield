@@ -1,3 +1,5 @@
+import { buildTechnicalText } from "../../lib/buildcheck/technical-copy";
+import type { SiteLanguage } from "../../lib/site-language";
 import { holderMetric } from "../../lib/holder-concentration";
 import type { BuildCheckReport } from "@/lib/buildcheck/types";
 import { summarizeBuildCheckEvidence } from "@/lib/buildcheck/evidence";
@@ -56,7 +58,8 @@ function shortenMiddle(raw: string, head = 7, tail = 5): string {
  * PNG via HTML5 Canvas, synchronized visually with the X & Telegram Bot card renderer.
  */
 export async function generateBuildCheckEvidencePng(
-  report: BuildCheckReport
+  report: BuildCheckReport,
+  lang: SiteLanguage = "en"
 ): Promise<string> {
   const width = 1200;
   const height = 675;
@@ -214,10 +217,10 @@ export async function generateBuildCheckEvidencePng(
   ctx.stroke();
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "800 10.5px 'Space Grotesk', sans-serif";
-  ctx.fillText("VENICE AI ENGINE", width - 220, 40);
+  ctx.fillText(buildTechnicalText(lang, "VENICE AI ENGINE"), width - 220, 40);
   ctx.fillStyle = "#93C5FD";
   ctx.font = "700 9px 'JetBrains Mono', monospace";
-  ctx.fillText("ZERO-DATA RETENTION", width - 220, 53);
+  ctx.fillText(buildTechnicalText(lang, "ZERO-DATA RETENTION"), width - 220, 53);
 
   // Hero Dossier Card
   const heroY = 76;
@@ -293,7 +296,7 @@ export async function generateBuildCheckEvidencePng(
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = accentColor;
-  ctx.fillText(verdictBadgeText, metaX + 9, heroY + 35);
+  ctx.fillText(buildTechnicalText(lang, verdictBadgeText), metaX + 9, heroY + 35);
 
   const tokenSym =
     report.chain?.deep?.metadata?.symbol || report.chain?.tokenReport?.symbol;
@@ -362,7 +365,7 @@ export async function generateBuildCheckEvidencePng(
 
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "800 34px 'Space Grotesk', sans-serif";
-  ctx.fillText(heroHeadline, metaX, heroY + 80);
+  ctx.fillText(buildTechnicalText(lang, heroHeadline), metaX, heroY + 80);
 
   ctx.fillStyle = "#CBD5E1";
   ctx.font = "500 13.5px 'Plus Jakarta Sans', sans-serif";
@@ -385,7 +388,7 @@ export async function generateBuildCheckEvidencePng(
 
   ctx.fillStyle = "#94A3B8";
   ctx.font = "800 10px 'JetBrains Mono', monospace";
-  ctx.fillText("BUILD INTEGRITY", scX + 16, scY + 22);
+  ctx.fillText(buildTechnicalText(lang, "BUILD INTEGRITY"), scX + 16, scY + 22);
 
   ctx.fillStyle = accentColor;
   ctx.font = "800 44px 'Space Grotesk', sans-serif";
@@ -405,7 +408,7 @@ export async function generateBuildCheckEvidencePng(
   }
   ctx.fillStyle = accentColor;
   ctx.font = "800 10px 'JetBrains Mono', monospace";
-  ctx.fillText(scoreSubLabel, scX + 16, scY + 102);
+  ctx.fillText(buildTechnicalText(lang, scoreSubLabel), scX + 16, scY + 102);
 
   // Lower Two-Column Forensic Matrix
   const bodyY = 238;
@@ -424,9 +427,9 @@ export async function generateBuildCheckEvidencePng(
 
   ctx.fillStyle = "#93C5FD";
   ctx.font = "800 10.5px 'JetBrains Mono', monospace";
-  ctx.fillText("ON-CHAIN & BUILD MATRIX", 60, bodyY + 26);
+  ctx.fillText(buildTechnicalText(lang, "ON-CHAIN & BUILD MATRIX"), 60, bodyY + 26);
   ctx.fillStyle = "#64748B";
-  ctx.fillText("MULTI-CHAIN", 40 + leftW - 96, bodyY + 26);
+  ctx.fillText(buildTechnicalText(lang, "MULTI-CHAIN"), 40 + leftW - 96, bodyY + 26);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
   ctx.beginPath();
   ctx.moveTo(60, bodyY + 38);
@@ -561,15 +564,15 @@ export async function generateBuildCheckEvidencePng(
     const r = matrixRows[i];
     ctx.fillStyle = "#94A3B8";
     ctx.font = "800 10.5px 'JetBrains Mono', monospace";
-    ctx.fillText(r.label, 60, ry);
+    ctx.fillText(buildTechnicalText(lang, r.label), 60, ry);
     ctx.fillStyle = "#CBD5E1";
     ctx.font = "500 12px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(r.sub.slice(0, 34), 60, ry + 20);
+    ctx.fillText(buildTechnicalText(lang, r.sub).slice(0, 34), 60, ry + 20);
 
     ctx.fillStyle = r.color;
     ctx.font = "800 19px 'Space Grotesk', sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText(r.val.slice(0, 22), 40 + leftW - 20, ry + 14);
+    ctx.fillText(buildTechnicalText(lang, r.val).slice(0, 22), 40 + leftW - 20, ry + 14);
     ctx.textAlign = "start";
 
     if (i < matrixRows.length - 1) {
@@ -592,9 +595,9 @@ export async function generateBuildCheckEvidencePng(
 
   ctx.fillStyle = "#93C5FD";
   ctx.font = "800 10.5px 'JetBrains Mono', monospace";
-  ctx.fillText("EVIDENCE & RISK BREAKDOWN", rightX + 20, bodyY + 26);
+  ctx.fillText(buildTechnicalText(lang, "EVIDENCE & RISK BREAKDOWN"), rightX + 20, bodyY + 26);
   ctx.fillStyle = "#64748B";
-  ctx.fillText("LIVE AUDIT", rightX + rightW - 84, bodyY + 26);
+  ctx.fillText(buildTechnicalText(lang, "LIVE AUDIT"), rightX + rightW - 84, bodyY + 26);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
   ctx.beginPath();
   ctx.moveTo(rightX + 20, bodyY + 38);
@@ -613,8 +616,8 @@ export async function generateBuildCheckEvidencePng(
 
   ctx.fillStyle = "#94A3B8";
   ctx.font = "800 10px 'JetBrains Mono', monospace";
-  ctx.fillText("GREEN FLAGS", rightX + 20, flagY);
-  ctx.fillText("RED FLAGS & GAPS", rightX + 32 + colW, flagY);
+  ctx.fillText(buildTechnicalText(lang, "GREEN FLAGS"), rightX + 20, flagY);
+  ctx.fillText(buildTechnicalText(lang, "RED FLAGS & GAPS"), rightX + 32 + colW, flagY);
 
   const greens = (report.verifiedSignals ?? []).filter(Boolean).slice(0, 2);
   const reds = (report.keyRedFlags ?? []).filter(Boolean).slice(0, 2);
@@ -662,7 +665,7 @@ export async function generateBuildCheckEvidencePng(
   // Proof Stack footer inside right box
   ctx.fillStyle = "#94A3B8";
   ctx.font = "800 10px 'JetBrains Mono', monospace";
-  ctx.fillText("PROOF STACK", rightX + 20, bodyY + bodyH - 22);
+  ctx.fillText(buildTechnicalText(lang, "PROOF STACK"), rightX + 20, bodyY + bodyH - 22);
 
   const chips: string[] = [];
   if (evmSec) chips.push("ERC-20", evmSec.verificationBasis);

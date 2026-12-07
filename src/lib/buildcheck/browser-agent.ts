@@ -177,6 +177,7 @@ async function captureStop(
       if (networkReceipts.size < 8) {
         const response = browserResponseReceipt({
           url: resUrl, method: req.method(), status: res.status(), contentType: res.headers()["content-type"] ?? "",
+          anonymous: !Object.keys(req.headers()).some(name => /cookie|authorization|api[-_]?key|token|secret/i.test(name)),
         }, targetUrl);
         if (response && response.origin !== "other") {
           networkReceipts.set(response.method + " " + response.endpoint + " " + response.status, response);

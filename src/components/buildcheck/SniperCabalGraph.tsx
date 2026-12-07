@@ -1,5 +1,7 @@
 "use client";
 
+import { BuildEvidence } from "@/components/buildcheck/BuildTechnicalText";
+import { useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -84,6 +86,7 @@ export function SniperCabalGraph({
   holders,
   onOpenWalletsToWatch,
 }: SniperCabalGraphProps) {
+  const { bt, locale } = useBuildText();
   const safeNodes = Array.isArray(holders.nodes) ? holders.nodes : [];
   const safeClusters = Array.isArray(holders.clusters) ? holders.clusters : [];
   const safeChecks = Array.isArray(holders.checks) ? holders.checks : [];
@@ -198,29 +201,23 @@ export function SniperCabalGraph({
             {verdictDisplayLabel} · {holders.score} / 100
           </span>
           {safeDist.insidersPct > 0 ? (
-            <span className="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 font-mono text-[11px] text-rose-300">
-              CABAL {safeDist.insidersPct}%
+            <span className="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 font-mono text-[11px] text-rose-300">{bt("CABAL ")}{safeDist.insidersPct}%
             </span>
           ) : null}
           {holders.totalHolders !== null ? (
             <span className="font-mono text-xs text-white/50">
-              {holders.totalHolders.toLocaleString("en-US")} total holders
-            </span>
+              {holders.totalHolders.toLocaleString(locale)}{bt(" total holders")}</span>
           ) : null}
         </div>
         <div className="flex items-center gap-3 text-[11px] font-mono text-white/55">
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-rose-500" /> Cabal
-          </span>
+            <span className="w-2 h-2 rounded-full bg-rose-500" />{bt(" Cabal")}</span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-amber-400" /> Sniper
-          </span>
+            <span className="w-2 h-2 rounded-full bg-amber-400" />{bt(" Sniper")}</span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" /> LP/Burn
-          </span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />{bt(" LP/Burn")}</span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-zinc-400" /> Retail
-          </span>
+            <span className="w-2 h-2 rounded-full bg-zinc-400" />{bt(" Retail")}</span>
         </div>
       </div>
 
@@ -238,7 +235,7 @@ export function SniperCabalGraph({
             <div
               style={{ width: `${Math.min(100, safeDist.snipersPct)}%` }}
               className="bg-amber-400 h-full"
-              title={`Launch Snipers ${safeDist.snipersPct}%`}
+              title={bt(`Launch Snipers ${safeDist.snipersPct}%`)}
             />
           ) : null}
           {safeDist.burnedOrLockedPct > 0 ? (
@@ -255,29 +252,29 @@ export function SniperCabalGraph({
               title={`Dev ${safeDist.devPct}%`}
             />
           ) : null}
-          <div className="bg-zinc-600/70 h-full flex-1" title="Retail / Remaining Holders" />
+          <div className="bg-zinc-600/70 h-full flex-1" title={bt("Retail / Remaining Holders")} />
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 rounded-xl border border-white/[0.08] bg-[#090B10] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.06] text-xs">
           <div className="px-3.5 py-2.5">
-            <span className="text-slate-400 block text-[11px]">Insiders / Cabal</span>
+            <span className="text-slate-400 block text-[11px]">{bt("Insiders / Cabal")}</span>
             <span className="font-mono tabular-nums text-rose-300 font-semibold">
               {safeDist.insidersPct}%
             </span>
           </div>
           <div className="px-3.5 py-2.5">
-            <span className="text-slate-400 block text-[11px]">Launch Snipers</span>
+            <span className="text-slate-400 block text-[11px]">{bt("Launch Snipers")}</span>
             <span className="font-mono tabular-nums text-amber-300 font-semibold">
               {safeDist.snipersPct}%
             </span>
           </div>
           <div className="px-3.5 py-2.5">
-            <span className="text-slate-400 block text-[11px]">Burned / Locked</span>
+            <span className="text-slate-400 block text-[11px]">{bt("Burned / Locked")}</span>
             <span className="font-mono tabular-nums text-emerald-300 font-semibold">
               {safeDist.burnedOrLockedPct}%
             </span>
           </div>
           <div className="px-3.5 py-2.5">
-            <span className="text-slate-400 block text-[11px]">Dev / Retail</span>
+            <span className="text-slate-400 block text-[11px]">{bt("Dev / Retail")}</span>
             <span className="font-mono tabular-nums text-white font-semibold">
               {safeDist.devPct}% / {safeDist.retailPct}%
             </span>
@@ -291,7 +288,7 @@ export function SniperCabalGraph({
           {layout.placedNodes.length === 0 ? (
             <div className="h-[320px] flex flex-col items-center justify-center text-xs text-white/45 gap-2">
               <Network className="w-6 h-6 text-white/25" />
-              <span>Top holder clustering unavailable on this mint.</span>
+              <span>{bt("Top holder clustering unavailable on this mint.")}</span>
             </div>
           ) : (
             <svg viewBox="0 0 640 350" className="w-full h-[320px] select-none">
@@ -440,7 +437,7 @@ export function SniperCabalGraph({
                     ROLE_COLORS[selectedNode.role].badge
                   }`}
                 >
-                  {ROLE_COLORS[selectedNode.role].label}
+                  {bt(ROLE_COLORS[selectedNode.role].label)}
                 </span>
                 <div className="flex items-center gap-2.5">
                   <a
@@ -449,7 +446,7 @@ export function SniperCabalGraph({
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] font-mono text-[#84A7FF] hover:text-white"
                   >
-                    {isEvmMint ? "Explorer" : "Solscan"} <ExternalLink className="w-3 h-3" />
+                    {isEvmMint ? bt("Explorer") : "Solscan"} <ExternalLink className="w-3 h-3" />
                   </a>
                   {selectedNode.role !== "pool" && selectedNode.role !== "burn" && (
                     (() => {
@@ -489,12 +486,12 @@ export function SniperCabalGraph({
                           {isWatched ? (
                             <>
                               <Check className="w-3 h-3" />
-                              <span>Watching</span>
+                              <span>{bt("Watching")}</span>
                             </>
                           ) : (
                             <>
                               <Plus className="w-3 h-3" />
-                              <span>Watch</span>
+                              <span>{bt("Watch")}</span>
                             </>
                           )}
                         </button>
@@ -508,25 +505,25 @@ export function SniperCabalGraph({
               </div>
               <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs border-t border-white/[0.06]">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Supply Share</span>
+                  <span className="text-slate-400 block text-[11px]">{bt("Supply Share")}</span>
                   <span className="font-mono tabular-nums text-white font-semibold">{selectedNode.pct}%</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Wallet Age</span>
+                  <span className="text-slate-400 block text-[11px]">{bt("Wallet Age")}</span>
                   <span className={`font-mono tabular-nums ${selectedNode.isFresh ? "text-amber-300" : "text-slate-200"}`}>
                     {selectedNode.txCount === 0
-                      ? "Vault/Program"
+                      ? bt("Vault/Program")
                       : selectedNode.isFresh
-                        ? `Fresh (${selectedNode.txCount} txs)`
-                        : "60+ txs"}
+                        ? bt(`Fresh (${selectedNode.txCount} txs)`)
+                        : bt("60+ txs")}
                   </span>
                 </div>
                 <div className="col-span-2">
-                  <span className="text-slate-400 block text-[11px]">Traced Funder / First Slot</span>
+                  <span className="text-slate-400 block text-[11px]">{bt("Traced Funder / First Slot")}</span>
                   <span className="font-mono tabular-nums text-slate-300">
                     {selectedNode.funder
                       ? `${selectedNode.funder.slice(0, 12)}...`
-                      : "Self / Multi-hop"}
+                      : bt("Self / Multi-hop")}
                     {selectedNode.firstSlot ? ` · Slot ${selectedNode.firstSlot}` : ""}
                   </span>
                 </div>
@@ -537,15 +534,14 @@ export function SniperCabalGraph({
           {safeClusters.length > 0 ? (
             <div className="p-3.5 rounded-xl border border-rose-500/25 bg-[#160D11] space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-rose-300">
-                <ShieldAlert className="w-3.5 h-3.5" /> Linked Clusters Detected
-              </div>
+                <ShieldAlert className="w-3.5 h-3.5" />{bt(" Linked Clusters Detected")}</div>
               {safeClusters.map((cl) => (
                 <div
                   key={cl.clusterId}
                   className="text-xs border-t border-white/[0.07] pt-2 first:border-t-0 first:pt-0"
                 >
                   <div className="flex items-center justify-between text-slate-200 font-mono text-[11px]">
-                    <span>{cl.label}</span>
+                    <span>{bt(cl.label)}</span>
                     <span className="text-rose-300 font-semibold">{cl.combinedPct}%</span>
                   </div>
                 </div>
@@ -555,8 +551,8 @@ export function SniperCabalGraph({
             <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-[#0B1410] text-xs text-emerald-200/90 space-y-2">
               <p>
                 {isEvmMint
-                  ? "No same-block buyer bundles detected in recent EVM transfers."
-                  : "No co-funded cabal clusters detected among top 10 non-pool wallets."}
+                  ? bt("No same-block buyer bundles detected in recent EVM transfers.")
+                  : bt("No co-funded cabal clusters detected among top 10 non-pool wallets.")}
               </p>
               {onOpenWalletsToWatch && (holders.walletsToWatch?.length ?? 0) > 0 && (
                 <button
@@ -565,10 +561,7 @@ export function SniperCabalGraph({
                   className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#84A7FF] hover:text-white cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  <span>
-                    View {holders.walletsToWatch!.length} traced Wallets to Watch (
-                    {holders.possibleMmCount ?? 0} possible MM · {holders.earlyBuyersCount ?? 0} early buyers)
-                  </span>
+                  <span>{bt("View ")}{holders.walletsToWatch!.length}{bt(" traced Wallets to Watch (")}{holders.possibleMmCount ?? 0}{bt(" possible MM · ")}{holders.earlyBuyersCount ?? 0}{bt(" early buyers)")}</span>
                 </button>
               )}
             </div>
@@ -583,10 +576,8 @@ export function SniperCabalGraph({
           onClick={() => setShowChecks((v) => !v)}
           className="w-full px-4 py-3 flex items-center justify-between text-xs font-medium text-slate-200 hover:bg-white/[0.02] cursor-pointer"
         >
-          <span>
-            What we checked ({safeFlagsCount} flags · {safeWatchCount} watch ·{" "}
-            {safeClearCount} clear)
-          </span>
+          <span>{bt("What we checked (")}{safeFlagsCount}{bt(" flags · ")}{safeWatchCount}{bt(" watch ·")}{" "}
+            {safeClearCount}{bt(" clear)")}</span>
           {showChecks ? (
             <ChevronUp className="w-4 h-4 text-slate-400" />
           ) : (
@@ -608,11 +599,11 @@ export function SniperCabalGraph({
                   ) : (
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   )}
-                  {chk.label}
+                  {bt(chk.label)}
                 </span>
                 {chk.value ? (
                   <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
-                    {chk.value}
+                    <BuildEvidence text={chk.value} />
                   </span>
                 ) : null}
               </div>

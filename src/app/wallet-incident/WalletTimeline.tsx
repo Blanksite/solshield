@@ -1,4 +1,7 @@
 "use client";
+
+import { WalletLabel } from "@/components/tools/WalletLabel";
+import { usePanelText } from "./panel-language";
 import { useEffect, useId, useState } from "react";
 import { walletReceiptFacts, type ActivityContext, type ActivityRow, type ActivitySide, type WalletWindow } from "@/lib/incident-timeline";
 import type { IncidentReport } from "@/lib/wallet-incident";
@@ -8,6 +11,7 @@ const utc = (t: number) => new Date(t * 1000).toISOString().replace("T"," ").sli
 const short = (address: string) => address.slice(0,7) + "…" + address.slice(-5);
 
 function ReceiptCheck({row,wallet}: {row: ActivityRow;wallet:string}) {
+  const panelText = usePanelText();
   const [facts,setFacts]=useState<string[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -22,24 +26,26 @@ function ReceiptCheck({row,wallet}: {row: ActivityRow;wallet:string}) {
       setFacts(walletReceiptFacts(report,wallet));
     } catch {setError("Could not verify this receipt.");} finally {setBusy(false);}
   }
-  return <div>{facts.length ? <div aria-label="Receipt details">{facts.map((v,i)=><p key={i}>{v}</p>)}</div> :
-    <button disabled={busy} type="button" onClick={inspect}>{busy?"Checking…":"Check transfers and permissions"}</button>}{error && <p role="status">{error}</p>}</div>;
+  return <div>{facts.length ? <div aria-label={panelText("Receipt details")}>{facts.map((v,i)=><p key={i}>{v}</p>)}</div> :
+    <button disabled={busy} type="button" onClick={inspect}>{busy?panelText("Checking…"):panelText("Check transfers and permissions")}</button>}{error && <p role="status">{panelText(error)}</p>}</div>;
 }
 
 function Entries({ side, label, wallet }: { side: ActivitySide; label: string; wallet:string }) {
+  const panelText = usePanelText();
   return <section className={s.side}><h4>{label}</h4>
     {side.rows.length > 0 ? <ol>{side.rows.map(row => <li key={row.url}>
-      <div className={s.line}><strong>{row.activity}</strong><span>{row.chain}</span></div>
-      <div>{row.detail}</div><time dateTime={new Date(row.time*1000).toISOString()}>{utc(row.time)} UTC</time>
-      <div className={s.line}><small>{row.source} · {row.status}</small><a href={row.url} target="_blank" rel="noreferrer" aria-label={"Open transaction " + row.hash}>Receipt ↗</a></div>
+      <div className={s.line}><strong><WalletLabel value={row.activity} /></strong><span>{row.chain}</span></div>
+      <div><WalletLabel value={row.detail} /></div><time dateTime={new Date(row.time*1000).toISOString()}>{utc(row.time)} UTC</time>
+      <div className={s.line}><small><WalletLabel value={row.source} /> · <WalletLabel value={row.status} /></small><a href={row.url} target="_blank" rel="noreferrer" aria-label={panelText("Open transaction " + row.hash)}>{panelText("Receipt ↗")}</a></div>
       <ReceiptCheck key={wallet+"/"+row.hash} row={row} wallet={wallet}/>
-    </li>)}</ol> : <p>{side.status === "unavailable" ? "The history provider did not respond." : "No matching activity in the sampled records."}</p>}
-    {side.status === "partial" && <p>Partial sample. Other transactions may be closer to the selected window.</p>}
-    {side.skipped > 0 && <p>{side.skipped} {side.skipped === 1 ? "entry omitted" : "entries omitted"} due to provider flags, unsupported data or an unconfirmed address match.</p>}
+    </li>)}</ol> : <p>{side.status === "unavailable" ? panelText("The history provider did not respond.") : panelText("No matching activity in the sampled records.")}</p>}
+    {side.status === "partial" && <p>{panelText("Partial sample. Other transactions may be closer to the selected window.")}</p>}
+    {side.skipped > 0 && <p>{side.skipped} {side.skipped === 1 ? <WalletLabel value={"entry omitted"} /> : <WalletLabel value={"entries omitted"} />}{" "}<WalletLabel value={"due to provider flags, unsupported data or an unconfirmed address match."} /></p>}
   </section>;
 }
 
 export default function WalletTimeline({windows, saved}: {windows: WalletWindow[]; saved?: Record<string, ActivityContext>}) {
+  const panelText = usePanelText();
   const id = useId();
   const [address, setAddress] = useState("");
   const [attempt, retry] = useState(0);
@@ -71,15 +77,15 @@ export default function WalletTimeline({windows, saved}: {windows: WalletWindow[
   const data = snapshot ?? (reply?.key === key ? reply.data : undefined);
   const error = !data && reply?.key === key ? reply.error : null;
   return <section className={s.panel} aria-labelledby={id+"title"}>
-    <div className={s.header}><div><h3 id={id+"title"}>Before and after</h3>
-      <p>Compare wallet activity around the selected transfers. Timing alone does not establish what caused an incident.</p></div>
-      <label>Wallet<select value={w.address} onChange={e=>{setAddress(e.target.value);setRefresh(false);}}>
+    <div className={s.header}><div><h3 id={id+"title"}>{panelText("Before and after")}</h3>
+      <p>{panelText("Compare wallet activity around the selected transfers. Timing alone does not establish what caused an incident.")}</p></div>
+      <label>{panelText("Wallet")}<select value={w.address} onChange={e=>{setAddress(e.target.value);setRefresh(false);}}>
         {windows.map(v=><option key={v.address} value={v.address}>{v.label} · {short(v.address)}</option>)}</select></label></div>
-    <div className={s.anchor}><span>Selected transfer window · UTC</span><strong>{utc(w.first.time)}{w.last.time !== w.first.time && " → " + utc(w.last.time)}</strong><code>{w.address}</code></div>
+    <div className={s.anchor}><span>{panelText("Selected transfer window · UTC")}</span><strong>{utc(w.first.time)}{w.last.time !== w.first.time && " → " + utc(w.last.time)}</strong><code>{w.address}</code></div>
     {data ? <>
-      <div className={s.columns}><Entries side={data.before} label="Before the first transfer" wallet={w.address}/><Entries side={data.after} label="After the last transfer" wallet={w.address}/></div>
-      <p>{snapshot ? "Saved history" : "History checked"} {utc(data.asOf)} UTC. Up to five entries per side. Entries in the same {w.family==="solana"?"slot":"second"} as a boundary are excluded. Later activity is sampled through seven days after the window or the check time, whichever comes first.{w.family === "evm" && " EVM history covers transactions where this address appears as the sender or direct recipient. Transfers recorded only in contract logs can be missing."}</p>
-    </> : <p role="status">{error || "Reading wallet history…"}</p>}
-    {(data || error) && <button type="button" onClick={()=>{setRefresh(true);retry(n=>n+1);}}>Refresh history</button>}
+      <div className={s.columns}><Entries side={data.before} label={panelText("Before the first transfer")} wallet={w.address}/><Entries side={data.after} label={panelText("After the last transfer")} wallet={w.address}/></div>
+      <p>{snapshot ? panelText("Saved history") : panelText("History checked")} {utc(data.asOf)}{" "}<WalletLabel value={"UTC. Up to five entries per side. Entries in the same"} />{" "}{w.family==="solana"?<WalletLabel value={"slot"} />:<WalletLabel value={"second"} />}{" "}<WalletLabel value={"as a boundary are excluded. Later activity is sampled through seven days after the window or the check time, whichever comes first."} />{w.family === "evm" && <WalletLabel value={"EVM history covers transactions where this address appears as the sender or direct recipient. Transfers recorded only in contract logs can be missing."} />}</p>
+    </> : <p role="status">{error ? panelText(error) : panelText("Reading wallet history…")}</p>}
+    {(data || error) && <button type="button" onClick={()=>{setRefresh(true);retry(n=>n+1);}}>{panelText("Refresh history")}</button>}
   </section>;
 }

@@ -1,5 +1,11 @@
 "use client";
 
+import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
+
+
+import { WalletLabel } from "@/components/tools/WalletLabel";
+import { LanguageSelect } from "@/components/SiteLanguage";
+import { useToolText } from "@/components/tools/ToolText";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
@@ -21,16 +27,16 @@ import {
 import { DEFAULT_TOKEN_CA } from "@/lib/token-config";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 
-function fmtNum(val: number | null | undefined): string {
-  if (val === null || val === undefined || !Number.isFinite(val)) return "—";
-  return val.toLocaleString("en-US", { maximumFractionDigits: 2 });
-}
 
 export default function ShieldHubClient({
   initialSupply,
 }: {
   initialSupply: ShieldSupplyTelemetry;
 }) {
+  const locale = useOptionalSiteLanguage()?.lang ?? "en";
+  const fmtNum = (value: number | null | undefined) => value != null && Number.isFinite(value)
+    ? value.toLocaleString(locale, { maximumFractionDigits: 2 }) : "—";
+  const translate = useToolText();
   const [wallet, setWallet] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,20 +131,19 @@ export default function ShieldHubClient({
               href="/wallet-incident"
               className="text-slate-300 hover:text-emerald-300 transition"
             >
-              Tx Autopsy
+              {translate("Tx Autopsy")}
             </Link>
             <Link
               href="/agent-firewall"
               className="text-slate-300 hover:text-emerald-300 transition"
-            >
-              MCP &amp; Firewall
-            </Link>
+            ><WalletLabel value={"MCP & Firewall"} /></Link>
             <Link
               href="/"
               className="inline-flex items-center gap-1 text-slate-400 hover:text-white transition"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Home
+              <ArrowLeft className="w-3.5 h-3.5" /> {translate("Home")}
             </Link>
+            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </header>
@@ -147,22 +152,19 @@ export default function ShieldHubClient({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300 uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" /> Non-Custodial Holder Utility
+                <Sparkles className="w-3.5 h-3.5" /> {translate("Non-Custodial Holder Utility")}
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-[11px] font-mono font-semibold text-sky-300 uppercase tracking-wider">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Live Backend Enforced
+                <CheckCircle2 className="w-3.5 h-3.5" /> {translate("Live Backend Enforced")}
               </span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-              $SHIELD Utility &amp; Tier Verifier
+              {translate("$SHIELD Utility & Tier Verifier")}
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Core safety tools on SolShield stay free forever. Holding{" "}
-              <code className="text-emerald-300">$SHIELD</code> in your own wallet
-              (zero staking lockups, read-only RPC check) unlocks expanded Watchdog
-              &amp; wallet slots (up to 50), custom Lean 4 Mainnet replays, higher{" "}
-              <code className="text-emerald-300">@usesolshield/mcp</code> API rate limits
-              (up to 20×), and priority Telegram alerts via{" "}
+              {translate("Core safety tools on SolShield stay free forever. Holding")}{" "}
+              <code className="text-emerald-300">$SHIELD</code> {translate("in your own wallet (zero staking lockups, read-only RPC check) unlocks expanded Watchdog & wallet slots (up to 50), custom Lean 4 Mainnet replays, higher")}{" "}
+              <code className="text-emerald-300">@usesolshield/mcp</code> {translate("API rate limits (up to 20×), and priority Telegram alerts via")}{" "}
               <code className="text-emerald-300">/linkwallet</code>.
             </p>
           </div>
@@ -171,7 +173,7 @@ export default function ShieldHubClient({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
             <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
               <div className="text-[11px] font-mono text-slate-400 uppercase">
-                Circulating Supply
+                {translate("Circulating Supply")}
               </div>
               <div className="text-lg font-mono font-bold text-white mt-1">
                 {fmtNum(supply.currentSupply)}
@@ -179,28 +181,28 @@ export default function ShieldHubClient({
             </div>
             <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
               <div className="text-[11px] font-mono text-slate-400 uppercase flex items-center gap-1">
-                <Flame className="w-3.5 h-3.5 text-orange-400" /> Permanently Burned
+                <Flame className="w-3.5 h-3.5 text-orange-400" /> {translate("Permanently Burned")}
               </div>
               <div className="text-lg font-mono font-bold text-orange-300 mt-1">
                 {supply.burnedAmount !== null
-                  ? `${fmtNum(supply.burnedAmount)} (${supply.burnedPct}%)`
+                  ? `${fmtNum(supply.burnedAmount)} (${fmtNum(supply.burnedPct)}%)`
                   : "—"}
               </div>
             </div>
             <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
               <div className="text-[11px] font-mono text-slate-400 uppercase">
-                Mint &amp; Freeze Authority
+                {translate("Mint & Freeze Authority")}
               </div>
               <div className="text-sm font-mono font-semibold text-emerald-300 mt-1.5 flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5" />
                 {supply.mintAuthorityRevoked && supply.freezeAuthorityRevoked
-                  ? "REVOKED (Immutable)"
-                  : "Checking RPC..."}
+                  ? <WalletLabel value={"REVOKED (Immutable)"} />
+                  : <WalletLabel value={"Checking RPC..."} />}
               </div>
             </div>
             <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
               <div className="text-[11px] font-mono text-slate-400 uppercase">
-                Official Solana Mint
+                {translate("Official Solana Mint")}
               </div>
               <a
                 href={`https://solscan.io/token/${DEFAULT_TOKEN_CA}`}
@@ -220,7 +222,7 @@ export default function ShieldHubClient({
               type="text"
               value={wallet}
               onChange={(e) => setWallet(e.target.value)}
-              placeholder="Paste your Solana wallet address (read-only — no signing required)..."
+              placeholder={translate("Paste your Solana wallet address (read-only — no signing required)...")}
               className="flex-1 rounded-xl border border-white/15 bg-black/45 px-4 py-3 text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
             />
             <button
@@ -233,13 +235,13 @@ export default function ShieldHubClient({
               ) : (
                 <Search className="w-4 h-4" />
               )}
-              {loading ? "Verifying On-Chain..." : "Verify $SHIELD Tier"}
+              {loading ? translate("Verifying On-Chain...") : translate("Verify $SHIELD Tier")}
             </button>
           </form>
 
           {error && (
             <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200">
-              {error}
+              <WalletLabel value={error} />
             </div>
           )}
 
@@ -248,7 +250,7 @@ export default function ShieldHubClient({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="text-xs font-mono text-emerald-300 uppercase">
-                    Verified Live On-Chain Balance
+                    {translate("Verified Live On-Chain Balance")}
                   </div>
                   <div className="text-2xl font-mono font-bold text-white mt-0.5">
                     {fmtNum(result.balanceUi)} $SHIELD
@@ -256,7 +258,7 @@ export default function ShieldHubClient({
                 </div>
                 <div className="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-right">
                   <div className="text-[10px] font-mono uppercase text-emerald-200">
-                    Active Tier
+                    {translate("Active Tier")}
                   </div>
                   <div className="text-base font-bold text-emerald-300">
                     {result.tier.label} ({result.tier.id})
@@ -267,11 +269,10 @@ export default function ShieldHubClient({
               {result.nextTier && (
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-slate-300 font-mono">
-                    <span>
-                      Progress to {result.nextTier.label} (
+                    <span><WalletLabel value={"Progress to"} />{" "}{result.nextTier.label} (
                       {fmtNum(result.nextTier.minTokens)} $SHIELD)
                     </span>
-                    <span>{result.progressToNextTierPct}%</span>
+                    <span>{fmtNum(result.progressToNextTierPct)}%</span>
                   </div>
                   <div className="h-2 rounded-full bg-white/10 overflow-hidden">
                     <div
@@ -279,32 +280,27 @@ export default function ShieldHubClient({
                       style={{ width: `${result.progressToNextTierPct}%` }}
                     />
                   </div>
-                  <p className="text-xs text-slate-400">
-                    Need {fmtNum(result.tokensToNextTier)} more $SHIELD to unlock{" "}
-                    {result.nextTier.maxWatchedWallets} watchdog slots &amp;{" "}
-                    {result.nextTier.apiRpm} req/min MCP quota.
-                  </p>
+                  <p className="text-xs text-slate-400"><WalletLabel value={"Need"} />{" "}{fmtNum(result.tokensToNextTier)}{" "}<WalletLabel value={"more $SHIELD to unlock"} />{" "}
+                    {result.nextTier.maxWatchedWallets}{" "}<WalletLabel value={"watchdog slots &"} />{" "}
+                    {result.nextTier.apiRpm}{" "}<WalletLabel value={"req/min MCP quota."} /></p>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                 <div className="rounded-lg bg-black/35 border border-white/10 p-3">
-                  <div className="text-slate-400">Watched Wallets Quota</div>
+                  <div className="text-slate-400"><WalletLabel value={"Watched Wallets Quota"} /></div>
                   <div className="text-base font-mono font-bold text-white mt-0.5">
-                    {result.tier.maxWatchedWallets} wallets
-                  </div>
+                    {result.tier.maxWatchedWallets}{" "}<WalletLabel value={"wallets"} /></div>
                 </div>
                 <div className="rounded-lg bg-black/35 border border-white/10 p-3">
-                  <div className="text-slate-400">Proof-of-Ship Watchdog</div>
+                  <div className="text-slate-400">{translate("Proof-of-Ship Watchdog")}</div>
                   <div className="text-base font-mono font-bold text-white mt-0.5">
-                    {result.tier.maxWatchedProjects} projects
-                  </div>
+                    {result.tier.maxWatchedProjects}{" "}<WalletLabel value={"projects"} /></div>
                 </div>
                 <div className="rounded-lg bg-black/35 border border-white/10 p-3">
-                  <div className="text-slate-400">MCP / API Quota</div>
+                  <div className="text-slate-400"><WalletLabel value={"MCP / API Quota"} /></div>
                   <div className="text-base font-mono font-bold text-white mt-0.5">
-                    {result.tier.apiRpm} req/min
-                  </div>
+                    {result.tier.apiRpm}{" "}<WalletLabel value={"req/min"} /></div>
                 </div>
               </div>
 
@@ -313,39 +309,28 @@ export default function ShieldHubClient({
                   <Link
                     href="/wallets"
                     className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
-                  >
-                    Open Wallet Tracker ↗
-                  </Link>
+                  ><WalletLabel value={"Open Wallet Tracker ↗"} /></Link>
                   <Link
                     href="/watchdog"
                     className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
-                  >
-                    Open Proof-of-Ship Watchdog ↗
-                  </Link>
+                  ><WalletLabel value={"Open Proof-of-Ship Watchdog ↗"} /></Link>
                   <Link
                     href="/proofs#shadow-simulator"
                     className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
-                  >
-                    Lean 4 Shadow VM ↗
-                  </Link>
+                  ><WalletLabel value={"Lean 4 Shadow VM ↗"} /></Link>
                   <Link
                     href="/wallet-incident"
                     className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 font-semibold"
-                  >
-                    EIP-7702 &amp; Relay Autopsy ↗
-                  </Link>
+                  ><WalletLabel value={"EIP-7702 & Relay Autopsy ↗"} /></Link>
                 </div>
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => void unlinkWallet()}
                   className="px-3 py-2 rounded-lg border border-white/15 bg-black/35 hover:bg-white/10 text-slate-300 font-mono text-[11px] cursor-pointer disabled:opacity-50"
-                >
-                  Unlink Wallet
-                </button>
+                ><WalletLabel value={"Unlink Wallet"} /></button>
               </div>
-              <p className="text-[11px] font-mono text-emerald-300/90">
-                ✓ Session cookie synced — your {result.tier.label} ({result.tier.id}) quotas are now automatically applied on /watchdog, /wallets, /proofs, and APIs. On Telegram, run <code>/linkwallet {result.walletAddress ?? "<solana_wallet>"}</code>.
+              <p className="text-[11px] font-mono text-emerald-300/90"><WalletLabel value={"✓ Session cookie synced — your"} />{" "}{result.tier.label} ({result.tier.id}<WalletLabel value={") quotas are now automatically applied on /watchdog, /wallets, /proofs, and APIs. On Telegram, run"} />{" "}<code>/linkwallet {result.walletAddress ?? "<solana_wallet>"}</code>.
               </p>
             </div>
           )}
@@ -370,16 +355,14 @@ export default function ShieldHubClient({
                       {t.id}
                     </span>
                     {active && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-bold">
-                        ACTIVE
-                      </span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-bold"><WalletLabel value={"ACTIVE"} /></span>
                     )}
                   </div>
                   <div>
                     <h2 className="text-lg font-bold text-white">{t.label}</h2>
                     <div className="text-sm font-mono text-slate-300 mt-0.5">
                       {t.minTokens === 0
-                        ? "0 $SHIELD (Free)"
+                        ? <WalletLabel value={"0 $SHIELD (Free)"} />
                         : `${fmtNum(t.minTokens)}+ $SHIELD`}
                     </div>
                   </div>
@@ -387,14 +370,13 @@ export default function ShieldHubClient({
                     {t.perks.map((perk) => (
                       <li key={perk} className="flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                        <span>{perk}</span>
+                        <span><WalletLabel value={perk} /></span>
                       </li>
                     ))}
                   </ul>
                 </div>
                 <div className="pt-3 border-t border-white/10 text-[11px] font-mono text-slate-400">
-                  {t.maxWatchedWallets} wallets · {t.apiRpm} req/min
-                </div>
+                  {t.maxWatchedWallets}{" "}<WalletLabel value={"wallets ·"} />{" "}{t.apiRpm}{" "}<WalletLabel value={"req/min"} /></div>
               </div>
             );
           })}
@@ -402,10 +384,7 @@ export default function ShieldHubClient({
 
         <footer className="text-xs text-slate-500 flex items-center gap-2 pt-2">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>
-            Zero custody &amp; zero lockup — tiers are verified strictly via
-            read-only Solana mainnet RPC balance queries.
-          </span>
+          <span><WalletLabel value={"Zero custody & zero lockup — tiers are verified strictly via read-only Solana mainnet RPC balance queries."} /></span>
         </footer>
       </div>
     </main>

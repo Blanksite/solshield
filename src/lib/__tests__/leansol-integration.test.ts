@@ -182,6 +182,7 @@ describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Veri
     const tgSim = resolveTelegramMessageAction(
       {
         message_id: 1,
+        date: 1,
         chat: { id: 1, type: "private" },
         text: "/sim policy-block-risk",
       },

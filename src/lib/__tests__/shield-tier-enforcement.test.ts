@@ -381,6 +381,7 @@ describe("$SHIELD Backend Tier Enforcement", () => {
       mode: "rpc-snapshot",
       cluster: "mainnet-beta",
       latencyMs: 12,
+      accountsLoaded: 0,
       execution: {
         ok: true,
         result: "Ok",

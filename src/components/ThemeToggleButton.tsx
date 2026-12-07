@@ -2,6 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { useSiteLanguage } from "./SiteLanguage";
+
+const themeText = {
+  en: ["Switch to Light Mode", "Switch to Dark Mode", "Light", "Dark"],
+  id: ["Pakai mode terang", "Pakai mode gelap", "Terang", "Gelap"],
+  nl: ["Lichte modus inschakelen", "Donkere modus inschakelen", "Licht", "Donker"],
+  fr: ["Passer au mode clair", "Passer au mode sombre", "Clair", "Sombre"],
+} as const;
 
 const THEME_STORAGE_KEY = "solshield_theme_v3";
 const THEME_EVENT = "solshield-theme-change";
@@ -15,6 +23,7 @@ export default function ThemeToggleButton({
   className = "",
   showLabel = false,
 }: ThemeToggleButtonProps) {
+  const { lang } = useSiteLanguage();
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [mounted, setMounted] = useState<boolean>(false);
 
@@ -66,7 +75,7 @@ export default function ThemeToggleButton({
     );
   };
 
-  const label = darkMode ? "Switch to Light Mode" : "Switch to Dark Mode";
+  const label = themeText[lang][darkMode ? 0 : 1];
 
   return (
     <button
@@ -90,7 +99,7 @@ export default function ThemeToggleButton({
       )}
       {showLabel && (
         <span className="hidden sm:inline">
-          {!mounted || darkMode ? "Light" : "Dark"}
+          {themeText[lang][!mounted || darkMode ? 2 : 3]}
         </span>
       )}
     </button>

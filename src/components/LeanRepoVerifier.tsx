@@ -1,5 +1,9 @@
 "use client";
 
+import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
+
+
+import { WalletLabel, useWalletLabel } from "@/components/tools/WalletLabel";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -190,6 +194,9 @@ function downloadReceiptPng(result: VerifyLeanRepoPayload) {
 }
 
 export function LeanRepoVerifier() {
+  const locale = useOptionalSiteLanguage()?.lang ?? "en";
+
+  const walletLabel = useWalletLabel();
   const [input, setInput] = useState("Blanksite/solshield");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -237,27 +244,20 @@ export function LeanRepoVerifier() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#93C5FD]">
             <Search className="w-3.5 h-3.5" />
-            <span>1-Click Solana Lean 4 Repo Verifier · Live Anti-LARP Check</span>
+            <span><WalletLabel value={"1-Click Solana Lean 4 Repo Verifier · Live Anti-LARP Check"} /></span>
           </div>
-          <h2 className="text-xl font-semibold text-white">
-            Verify Any Public GitHub Repo&apos;s Lean 4 Proofs Right Now
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-3xl">
-            Paste any public GitHub repo (or pick a Solana formal verification preset below).
-            SolShield inspects <code className="text-slate-200">lakefile</code>,{" "}
-            <code className="text-slate-200">lean-toolchain</code>, CI workflows, and{" "}
-            <code className="text-slate-200">.lean</code> modules to verify zero-sorry proofs vs{" "}
-            <code className="text-amber-300">sorry</code> / custom{" "}
-            <code className="text-rose-300">axiom</code> shortcuts — then generates a shareable receipt card.
-          </p>
+          <h2 className="text-xl font-semibold text-white"><WalletLabel value={"Verify Any Public GitHub Repo's Lean 4 Proofs Right Now"} /></h2>
+          <p className="text-xs sm:text-sm text-slate-300 max-w-3xl"><WalletLabel value={"Paste any public GitHub repo (or pick a Solana formal verification preset below). SolShield inspects"} />{" "}<code className="text-slate-200">lakefile</code>,{" "}
+            <code className="text-slate-200">lean-toolchain</code><WalletLabel value={", CI workflows, and"} />{" "}
+            <code className="text-slate-200">.lean</code>{" "}<WalletLabel value={"modules to verify zero-sorry proofs vs"} />{" "}
+            <code className="text-amber-300">sorry</code>{" "}<WalletLabel value={"/ custom"} />{" "}
+            <code className="text-rose-300">axiom</code>{" "}<WalletLabel value={"shortcuts — then generates a shareable receipt card."} /></p>
         </div>
       </div>
 
       {/* 1-Click Presets */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mr-1">
-          1-Click Presets:
-        </span>
+        <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mr-1"><WalletLabel value={"1-Click Presets:"} /></span>
         {PRESET_REPOS.map((preset) => (
           <button
             key={preset.repo}
@@ -266,8 +266,8 @@ export function LeanRepoVerifier() {
             onClick={() => void runVerify(preset.repo)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-[#080A0F] hover:border-[#2934FF]/60 hover:bg-[#2934FF]/15 text-xs font-mono text-slate-200 transition-colors disabled:opacity-50"
           >
-            <span className="font-semibold text-white">{preset.label}</span>
-            <span className="text-[10px] text-slate-400 hidden sm:inline">· {preset.tag}</span>
+            <span className="font-semibold text-white"><WalletLabel value={preset.label} /></span>
+            <span className="text-[10px] text-slate-400 hidden sm:inline">· <WalletLabel value={preset.tag} /></span>
           </button>
         ))}
       </div>
@@ -284,8 +284,8 @@ export function LeanRepoVerifier() {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="owner/repo or https://github.com/aeyakovenko/lean-svm"
-          aria-label="GitHub repository URL or owner/repo"
+          placeholder={walletLabel("owner/repo or https://github.com/aeyakovenko/lean-svm")}
+          aria-label={walletLabel("GitHub repository URL or owner/repo")}
           className="flex-1 rounded-xl border border-white/12 bg-[#06070A] px-4 py-2.5 text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2934FF]"
         />
         <button
@@ -296,12 +296,12 @@ export function LeanRepoVerifier() {
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Auditing Repo...</span>
+              <span><WalletLabel value={"Auditing Repo..."} /></span>
             </>
           ) : (
             <>
               <ShieldCheck className="w-4 h-4" />
-              <span>Verify Lean 4 Proofs</span>
+              <span><WalletLabel value={"Verify Lean 4 Proofs"} /></span>
             </>
           )}
         </button>
@@ -309,7 +309,7 @@ export function LeanRepoVerifier() {
 
       {error && (
         <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs font-mono text-rose-200">
-          {error}
+          <WalletLabel value={error} />
         </div>
       )}
 
@@ -325,7 +325,7 @@ export function LeanRepoVerifier() {
                   {meta.icon === "ok" && <CheckCircle2 className="w-3.5 h-3.5" />}
                   {meta.icon === "warn" && <AlertTriangle className="w-3.5 h-3.5" />}
                   {meta.icon === "crit" && <ShieldAlert className="w-3.5 h-3.5" />}
-                  <span>{meta.label}</span>
+                  <span><WalletLabel value={meta.label} /></span>
                 </span>
                 {result.leanAudit.toolchain && (
                   <span className="px-2.5 py-1 rounded-full border border-white/10 bg-white/[0.04] text-[11px] font-mono text-slate-300">
@@ -333,22 +333,17 @@ export function LeanRepoVerifier() {
                   </span>
                 )}
                 {result.leanAudit.hasLeanVerifyConfig && (
-                  <span className="px-2.5 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-mono text-emerald-300">
-                    lean-verify Reproducible
-                  </span>
+                  <span className="px-2.5 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-mono text-emerald-300"><WalletLabel value={"lean-verify Reproducible"} /></span>
                 )}
                 {result.leanAudit.hasCustomLeanCompiler && (
-                  <span className="px-2.5 py-1 rounded-full border border-sky-500/35 bg-sky-500/10 text-[11px] font-mono text-sky-300">
-                    Custom leanc Compiler
-                  </span>
+                  <span className="px-2.5 py-1 rounded-full border border-sky-500/35 bg-sky-500/10 text-[11px] font-mono text-sky-300"><WalletLabel value={"Custom leanc Compiler"} /></span>
                 )}
                 {(result.leanAudit.inlineProofObligationCount ?? 0) > 0 && (
                   <span className="px-2.5 py-1 rounded-full border border-indigo-400/30 bg-indigo-500/10 text-[11px] font-mono text-indigo-200">
-                    +{result.leanAudit.inlineProofObligationCount} inline bounds proofs
-                  </span>
+                    +{result.leanAudit.inlineProofObligationCount}{" "}<WalletLabel value={"inline bounds proofs"} /></span>
                 )}
                 {result.cached && (
-                  <span className="text-[10px] font-mono text-slate-500">cached receipt</span>
+                  <span className="text-[10px] font-mono text-slate-500"><WalletLabel value={"cached receipt"} /></span>
                 )}
               </div>
               <div className="flex items-center gap-2">
@@ -362,10 +357,10 @@ export function LeanRepoVerifier() {
                   <ArrowUpRight className="w-4 h-4" />
                 </a>
                 <span className="text-xs font-mono text-slate-400">
-                  ★ {result.repo.stars.toLocaleString()}
+                  ★ {result.repo.stars.toLocaleString(locale)}
                 </span>
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed">{result.leanAudit.summary}</p>
+              <p className="text-xs text-slate-300 leading-relaxed"><WalletLabel value={result.leanAudit.summary} source /></p>
             </div>
 
             {/* Share & Export actions */}
@@ -377,7 +372,7 @@ export function LeanRepoVerifier() {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-xs font-mono font-semibold text-white transition-colors"
               >
                 <Share2 className="w-3.5 h-3.5" />
-                <span>Share on X</span>
+                <span><WalletLabel value={"Share on X"} /></span>
               </a>
               <button
                 type="button"
@@ -385,13 +380,13 @@ export function LeanRepoVerifier() {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-white/30 bg-white/[0.04] text-xs font-mono text-slate-200 hover:text-white transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Receipt PNG</span>
+                <span><WalletLabel value={"Receipt PNG"} /></span>
               </button>
               <Link
                 href={`/buildcheck?target=${encodeURIComponent(result.repo.url)}`}
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-white/10 hover:border-white/25 text-xs font-mono text-[#93C5FD] hover:text-white transition-colors"
               >
-                <span>Full BuildCheck</span>
+                <span><WalletLabel value={"Full BuildCheck"} /></span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -400,13 +395,13 @@ export function LeanRepoVerifier() {
           {/* 4 Metric tiles */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono">
             <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3">
-              <div className="text-[10px] text-slate-400">PROVED THEOREMS</div>
+              <div className="text-[10px] text-slate-400"><WalletLabel value={"PROVED THEOREMS"} /></div>
               <div className="text-xl font-bold text-white tabular-nums mt-0.5">
                 {result.leanAudit.theoremCount + result.leanAudit.lemmaCount}
               </div>
             </div>
             <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3">
-              <div className="text-[10px] text-slate-400">SORRY / ADMIT</div>
+              <div className="text-[10px] text-slate-400"><WalletLabel value={"SORRY / ADMIT"} /></div>
               <div
                 className={`text-xl font-bold tabular-nums mt-0.5 ${
                   result.leanAudit.sorryCount + result.leanAudit.admitCount === 0
@@ -418,7 +413,7 @@ export function LeanRepoVerifier() {
               </div>
             </div>
             <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3">
-              <div className="text-[10px] text-slate-400">CUSTOM AXIOMS</div>
+              <div className="text-[10px] text-slate-400"><WalletLabel value={"CUSTOM AXIOMS"} /></div>
               <div
                 className={`text-xl font-bold tabular-nums mt-0.5 ${
                   result.leanAudit.customAxiomCount === 0 ? "text-emerald-300" : "text-rose-300"
@@ -428,9 +423,9 @@ export function LeanRepoVerifier() {
               </div>
             </div>
             <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3">
-              <div className="text-[10px] text-slate-400">LEAN CI / FILES</div>
+              <div className="text-[10px] text-slate-400"><WalletLabel value={"LEAN CI / FILES"} /></div>
               <div className="text-sm font-bold text-slate-200 mt-1">
-                {result.leanAudit.hasLeanCiWorkflow ? "CI Active" : "No Lean CI"} ·{" "}
+                {result.leanAudit.hasLeanCiWorkflow ? <WalletLabel value={"CI Active"} /> : <WalletLabel value={"No Lean CI"} />} ·{" "}
                 {result.leanAudit.inspectedFileCount}/{result.leanAudit.leanFileCount}
               </div>
             </div>
@@ -438,13 +433,13 @@ export function LeanRepoVerifier() {
 
           {result.leanAudit.solanaLinkage.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-              <span className="text-slate-400 mr-1">Solana Linkage:</span>
+              <span className="text-slate-400 mr-1"><WalletLabel value={"Solana Linkage:"} /></span>
               {result.leanAudit.solanaLinkage.map((tag) => (
                 <span
                   key={tag}
                   className="px-2 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[#BFD0FF]"
                 >
-                  {tag}
+                  <WalletLabel value={tag} />
                 </span>
               ))}
             </div>
@@ -452,8 +447,7 @@ export function LeanRepoVerifier() {
 
           {result.leanAudit.files.length > 0 && (
             <div className="space-y-1.5">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                Sampled .lean Proof Modules ({result.leanAudit.files.length})
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400"><WalletLabel value={"Sampled .lean Proof Modules ("} />{result.leanAudit.files.length})
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-xs">
                 {result.leanAudit.files.slice(0, 6).map((f) => (
@@ -465,8 +459,7 @@ export function LeanRepoVerifier() {
                     <span className="text-[11px] shrink-0 text-slate-400">
                       <span className="text-white font-semibold">
                         {f.theoremCount + f.lemmaCount}
-                      </span>{" "}
-                      thm ·{" "}
+                      </span>{" "}<WalletLabel value={"thm ·"} />{" "}
                       <span
                         className={
                           f.sorryCount + f.admitCount === 0 ? "text-emerald-300" : "text-amber-300"
@@ -475,7 +468,7 @@ export function LeanRepoVerifier() {
                         {f.sorryCount + f.admitCount} sorry
                       </span>
                       {f.customAxiomCount > 0 && (
-                        <span className="text-rose-300"> · {f.customAxiomCount} ax</span>
+                        <span className="text-rose-300"> · {f.customAxiomCount}{" "}<WalletLabel value={"ax"} /></span>
                       )}
                     </span>
                   </div>

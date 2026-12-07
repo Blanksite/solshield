@@ -1,5 +1,6 @@
 "use client";
 
+import { useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -13,6 +14,8 @@ import {
 } from "lucide-react";
 import type { DeployerBoardEntry } from "@/lib/buildcheck/archive-store";
 import { formatRelativeTime } from "@/lib/buildcheck/war-room-metrics";
+import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { pageCopy } from "@/lib/buildcheck/page-copy";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 interface BuildCheckDeployersClientProps {
@@ -22,6 +25,9 @@ interface BuildCheckDeployersClientProps {
 export function BuildCheckDeployersClient({
   initialItems,
 }: BuildCheckDeployersClientProps) {
+  const { bt } = useBuildText();
+  const { lang } = useSiteLanguage();
+  const copy = pageCopy[lang];
   const [items, setItems] = useState<DeployerBoardEntry[]>(initialItems);
   const [sort, setSort] = useState<"checked" | "verified" | "flagged">("checked");
   const [loading, setLoading] = useState(false);
@@ -57,11 +63,11 @@ export function BuildCheckDeployersClient({
               className="inline-flex items-center gap-1.5 text-xs font-mono text-slate-400 hover:text-white transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Audit Feed</span>
+              <span>{copy.feed}</span>
             </Link>
             <span className="text-slate-700">/</span>
             <span className="text-xs font-mono uppercase tracking-wider text-[#93C5FD]">
-              Deployers Leaderboard
+              {copy.leaderboard}
             </span>
           </div>
 
@@ -71,15 +77,16 @@ export function BuildCheckDeployersClient({
               className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 inline-flex items-center gap-1.5"
             >
               <Radio className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Pulse Radar</span>
+              <span>{copy.pulse}</span>
             </Link>
             <Link
               href="/dev-lineage"
               className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 inline-flex items-center gap-1.5"
             >
               <GitBranch className="w-3.5 h-3.5 text-[#84A7FF]" />
-              <span>Dev Lineage Tool</span>
+              <span>{copy.lineage}</span>
             </Link>
+            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>
@@ -87,22 +94,22 @@ export function BuildCheckDeployersClient({
         <header className="rounded-xl border border-white/[0.08] bg-[#0D1017] p-6 space-y-2">
           <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-[#93C5FD]">
             <Wallet className="w-4 h-4" />
-            <span>Deployer Reputation Index</span>
+            <span>{copy.index}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-white">
-            Checked Deployers &amp; Builder Track Records
+            {copy.devTitle}
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 max-w-2xl">
-            Aggregated across archived SolShield BuildCheck audits. Jump directly into funding-tree and cabal forensics via SolShield Dev Lineage.
+            {copy.devLead}
           </p>
         </header>
 
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
-              { id: "checked", label: "Most Checked" },
-              { id: "verified", label: "Most Verified Builds" },
-              { id: "flagged", label: "Most Flagged / Contradicted" },
+              { id: "checked", label: copy.mostChecked },
+              { id: "verified", label: copy.mostVerified },
+              { id: "flagged", label: copy.mostFlagged },
             ] as const
           ).map((tab) => (
             <button
@@ -115,12 +122,12 @@ export function BuildCheckDeployersClient({
                   : "bg-[#0D1017] border-white/[0.08] text-slate-400 hover:text-white"
               }`}
             >
-              {tab.label}
+              {bt(tab.label)}
             </button>
           ))}
           {loading && (
             <span className="text-[11px] font-mono text-slate-500 ml-2">
-              Refreshing...
+              {copy.refreshing}
             </span>
           )}
         </div>
@@ -129,16 +136,16 @@ export function BuildCheckDeployersClient({
           <div className="rounded-xl border border-white/[0.08] bg-[#0D1017] p-10 text-center space-y-3">
             <Wallet className="w-8 h-8 text-slate-600 mx-auto" />
             <p className="text-sm text-slate-300">
-              No deployer records indexed in the archive yet.
+              {copy.noDev}
             </p>
             <p className="text-xs text-slate-500">
-              Any token BuildCheck with on-chain deployer telemetry automatically updates this leaderboard.
+              {copy.howDev}
             </p>
             <Link
               href="/buildcheck"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white text-xs font-semibold"
             >
-              <span>Audit a Token</span>
+              <span>{copy.auditToken}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -148,13 +155,13 @@ export function BuildCheckDeployersClient({
               <thead>
                 <tr className="border-b border-white/[0.07] bg-[#090B10] font-mono text-[10px] uppercase tracking-wider text-slate-400">
                   <th className="py-3 px-4">#</th>
-                  <th className="py-3 px-4">Deployer Wallet</th>
-                  <th className="py-3 px-4">Track Record</th>
-                  <th className="py-3 px-3 text-right">Verified</th>
-                  <th className="py-3 px-3 text-right">Flagged</th>
-                  <th className="py-3 px-3 text-right">Checked</th>
-                  <th className="py-3 px-4">Latest Token</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{copy.deployerWallet}</th>
+                  <th className="py-3 px-4">{copy.record}</th>
+                  <th className="py-3 px-3 text-right">{copy.verified}</th>
+                  <th className="py-3 px-3 text-right">{copy.flagged}</th>
+                  <th className="py-3 px-3 text-right">{copy.checked}</th>
+                  <th className="py-3 px-4">{copy.latest}</th>
+                  <th className="py-3 px-4 text-right">{copy.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05]">
@@ -240,7 +247,7 @@ export function BuildCheckDeployersClient({
                           className="px-2.5 py-1 rounded-md bg-[#2934FF]/15 hover:bg-[#2934FF]/30 border border-[#2934FF]/40 text-[#BFD0FF] font-mono text-[11px] inline-flex items-center gap-1 transition-colors"
                         >
                           <GitBranch className="w-3 h-3" />
-                          <span>Trace Lineage</span>
+                          <span>{copy.trace}</span>
                         </Link>
                       </td>
                     </tr>

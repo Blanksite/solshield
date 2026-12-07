@@ -1,9 +1,12 @@
 "use client";
 
+import { useToolText } from "@/components/ToolText";
+
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
+import { LanguageSelect } from "@/components/SiteLanguage";
 import {
   Activity,
   AlertTriangle,
@@ -223,16 +226,18 @@ const MCP_TOOLS_SUMMARY = [
 ] as const;
 
 function VerdictBadge({ decision }: { decision: AgentGuardDecision }) {
+  const t = useToolText();
   const Icon = DECISIONS[decision].icon;
   return (
     <span className={styles.verdictBadge} data-verdict={decision}>
       <Icon size={14} aria-hidden="true" />
-      {decision}
+      {t(decision)}
     </span>
   );
 }
 
 function VerdictReport({ report }: { report: AgentPreTradeGuardReport }) {
+  const t = useToolText();
   const domain = report.domainSummary;
   const signals = [
     { title: "Blocking reasons", items: report.blockingReasons, decision: "BLOCK" },
@@ -245,51 +250,54 @@ function VerdictReport({ report }: { report: AgentPreTradeGuardReport }) {
       <div className={styles.reportHeading}>
         <div>
           <VerdictBadge decision={report.decision} />
-          <h4>{DECISIONS[report.decision].title}</h4>
+          <h4>{t(DECISIONS[report.decision].title)}</h4>
         </div>
         <div className={styles.riskScore}>
           <strong>{report.riskScore}<small>/100</small></strong>
-          <span>Risk score</span>
+          <span>{t("Risk score")}</span>
         </div>
       </div>
       <div className={styles.reportMeta}>
-        <span>{NETWORKS[report.networkName as keyof typeof NETWORKS] ?? report.networkName}</span>
+        <span>{NETWORKS[report.networkName as keyof typeof NETWORKS] ?? t(report.networkName)}</span>
         <span>{report.elapsedMs} ms</span>
       </div>
       <dl className={styles.evidence}>
         <div>
-          <dt>Prompt firewall</dt>
-          <dd>{report.promptFirewall.verdict.replaceAll("_", " ")} · {report.promptFirewall.threatScore}/100</dd>
+          <dt>{t("Prompt firewall")}</dt>
+          <dd>{t(report.promptFirewall.verdict.replaceAll("_", " "))} · {report.promptFirewall.threatScore}/100</dd>
         </div>
         {domain && (
           <div>
-            <dt>Domain check</dt>
-            <dd>{domain.hostname} · {domain.status.replaceAll("_", " ")}</dd>
+            <dt>{t("Domain check")}</dt>
+            <dd>{domain.hostname} · {t(domain.status.replaceAll("_", " "))}</dd>
           </div>
         )}
         {report.contractSummary.verdict && (
           <div>
-            <dt>Contract check</dt>
-            <dd>{report.contractSummary.verdict.replaceAll("_", " ")}</dd>
+            <dt>{t("Contract check")}</dt>
+            <dd>{t(report.contractSummary.verdict.replaceAll("_", " "))}</dd>
           </div>
         )}
       </dl>
       {signals.filter(({ items }) => items.length > 0).map(({ title, items, decision }) => (
-        <div className={styles.findings} data-verdict={decision} key={title}>
-          <h5>{title} <span>{items.length}</span></h5>
-          <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
+        <div className={styles.findings} data-verdict={decision} key={t(title)}>
+          <h5>{t(title)} <span>{items.length}</span></h5>
+          <ul>{items.map((item, index) => <li key={index}>{t(item)}</li>)}</ul>
         </div>
       ))}
       <details className={styles.responseDetails}>
-        <summary>View response JSON</summary>
-        <pre className={styles.code} tabIndex={0} aria-label="Guard response JSON"><code>{JSON.stringify(report, null, 2)}</code></pre>
+        <summary>{t("View response JSON")}</summary>
+        <pre className={styles.code} tabIndex={0} aria-label={t("Guard response JSON")}><code>{JSON.stringify(report, null, 2)}</code></pre>
       </details>
     </div>
   );
 }
 
 function FirewallSimulator() {
+  const t = useToolText();
   const [fields, setFields] = useState<GuardFields>(CONTRACT_EXAMPLE);
+  const [usingExampleContext, setUsingExampleContext] = useState(true);
+  const context = usingExampleContext ? t(fields.untrustedContext) : fields.untrustedContext;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<AgentPreTradeGuardReport | null>(null);
@@ -313,6 +321,7 @@ function FirewallSimulator() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...fields,
+          untrustedContext: context,
           mode: "guard_trade",
           target,
           dappUrl: fields.dappUrl.trim() || undefined,
@@ -334,80 +343,83 @@ function FirewallSimulator() {
     <section id="simulator" className={styles.section} aria-labelledby="simulator-title">
       <div className={styles.sectionIntro}>
         <div>
-          <p className={styles.eyebrow}><Terminal size={15} aria-hidden="true" /> Playground</p>
-          <h2 id="simulator-title">Run a live pre-trade check</h2>
+          <p className={styles.eyebrow}><Terminal size={15} aria-hidden="true" /> {t("Playground")}</p>
+          <h2 id="simulator-title">{t("Run a live pre-trade check")}</h2>
         </div>
-        <p>Use your own target or load an example to see the verdict and the checks behind it.</p>
+        <p>{t("Use your own target or load an example to see the verdict and the checks behind it.")}</p>
       </div>
       <div className={styles.simulator}>
         <form onSubmit={(event) => { event.preventDefault(); void runGuard(); }}>
-          <fieldset className={styles.form} disabled={loading} aria-label="Trade request">
+          <fieldset className={styles.form} disabled={loading} aria-label={t("Trade request")}>
             <div className={styles.panelHeading}>
-              <h3>Trade request</h3>
+              <h3>{t("Trade request")}</h3>
             </div>
             <div className={styles.presets}>
-              <span>Load an example</span>
-              <button type="button" className={styles.smallButton} onClick={() => updateFields(METADATA_EXAMPLE)}>
-                <ShieldAlert size={15} aria-hidden="true" /> Flagged metadata
+              <span>{t("Load an example")}</span>
+              <button type="button" className={styles.smallButton} onClick={() => { setUsingExampleContext(true); updateFields(METADATA_EXAMPLE); }}>
+                <ShieldAlert size={15} aria-hidden="true" /> {t("Flagged metadata")}
               </button>
-              <button type="button" className={styles.smallButton} onClick={() => updateFields(CONTRACT_EXAMPLE)}>
-                <Layers3 size={15} aria-hidden="true" /> Robinhood L2 contract
+              <button type="button" className={styles.smallButton} onClick={() => { setUsingExampleContext(true); updateFields(CONTRACT_EXAMPLE); }}>
+                <Layers3 size={15} aria-hidden="true" /> {t("Robinhood L2 contract")}
               </button>
             </div>
             <label className={styles.field}>
-              <span>Token address or dApp URL</span>
-              <input required value={fields.target} onChange={(event) => updateFields({ target: event.target.value })} placeholder="Solana mint, 0x address, or https://…" autoComplete="off" spellCheck={false} />
+              <span>{t("Token address or dApp URL")}</span>
+              <input required value={fields.target} onChange={(event) => updateFields({ target: event.target.value })} placeholder={t("Solana mint, 0x address, or https://…")} autoComplete="off" spellCheck={false} />
             </label>
             <div className={styles.fieldRow}>
               <label className={styles.field}>
-                <span>Network</span>
+                <span>{t("Network")}</span>
                 <select value={fields.chain} onChange={(event) => updateFields({ chain: event.target.value })}>
                   {Object.entries(NETWORKS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
               <label className={styles.field}>
-                <span>Intended action</span>
+                <span>{t("Intended action")}</span>
                 <select value={fields.action} onChange={(event) => updateFields({ action: event.target.value as Action })}>
-                  <option value="buy">Buy / Swap</option>
-                  <option value="approve">Approve Spender</option>
-                  <option value="sell">Sell / Exit</option>
-                  <option value="interact">Contract Call</option>
+                  <option value="buy">{t("Buy / Swap")}</option>
+                  <option value="approve">{t("Approve Spender")}</option>
+                  <option value="sell">{t("Sell / Exit")}</option>
+                  <option value="interact">{t("Contract Call")}</option>
                 </select>
               </label>
             </div>
             <label className={styles.field}>
-              <span>dApp URL <small>Optional</small></span>
+              <span>{t("dApp URL")} <small>{t("Optional")}</small></span>
               <input value={fields.dappUrl} onChange={(event) => updateFields({ dappUrl: event.target.value })} placeholder="https://app.uniswap.org" autoComplete="off" spellCheck={false} />
             </label>
             <label className={styles.field}>
-              <span>Untrusted context <small>Optional</small></span>
-              <textarea rows={3} value={fields.untrustedContext} onChange={(event) => updateFields({ untrustedContext: event.target.value })} placeholder="Token bio, social post, or webpage text" />
+              <span>{t("Untrusted context")} <small>{t("Optional")}</small></span>
+              <textarea rows={3} value={context} onChange={(event) => {
+                setUsingExampleContext(false);
+                updateFields({ untrustedContext: event.target.value });
+              }} placeholder={t("Token bio, social post, or webpage text")} />
             </label>
             <button type="submit" className={styles.primaryButton} disabled={!fields.target.trim() || loading}>
               {loading ? <Loader2 className={styles.spinner} size={16} aria-hidden="true" /> : <ShieldCheck size={17} aria-hidden="true" />}
-              {loading ? "Checking target…" : "Run safety check"}
+              {loading ? t("Checking target…") : t("Run safety check")}
             </button>
           </fieldset>
         </form>
 
         <div className={styles.result} aria-busy={loading}>
           <div className={styles.panelHeading}>
-            <h3>Guard response</h3>
+            <h3>{t("Guard response")}</h3>
             <code>solshield_guard_trade</code>
           </div>
-          {error && <p className={styles.error} role="alert">{error}</p>}
+          {error && <p className={styles.error} role="alert">{t(error)}</p>}
           {report ? <VerdictReport report={report} /> : !error && (
             <div className={styles.empty}>
               <span className={styles.iconTile}>
                 {loading ? <Loader2 className={styles.spinner} size={24} aria-hidden="true" /> : <Fingerprint size={25} aria-hidden="true" />}
               </span>
-              <strong>{loading ? "Checking your request" : "Ready to check"}</strong>
-              <p>{loading ? "The verdict appears when the check finishes." : "Run a check to get a risk score, flagged signals, and response JSON."}</p>
+              <strong>{loading ? t("Checking your request") : t("Ready to check")}</strong>
+              <p>{loading ? t("The verdict appears when the check finishes.") : t("Run a check to get a risk score, flagged signals, and response JSON.")}</p>
             </div>
           )}
         </div>
         <div className="sr-only" role="status">
-          {loading ? "Checking request." : report ? report.decision + ". Risk score " + report.riskScore + " out of 100." : ""}
+          {loading ? t("Checking request.") : report ? t("{0}. Risk score {1} out of 100.", t(report.decision), report.riskScore) : ""}
         </div>
       </div>
     </section>
@@ -415,6 +427,7 @@ function FirewallSimulator() {
 }
 
 function ConnectMcp() {
+  const t = useToolText();
   const [method, setMethod] = useState<keyof typeof SETUP>("cursor");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -434,14 +447,14 @@ function ConnectMcp() {
     <section id="connect" className={styles.section} aria-labelledby="connect-title">
       <div className={styles.sectionIntro}>
         <div>
-          <p className={styles.eyebrow}><Code2 size={16} aria-hidden="true" /> Integration</p>
-          <h2 id="connect-title">Connect SolShield MCP</h2>
+          <p className={styles.eyebrow}><Code2 size={16} aria-hidden="true" /> {t("Integration")}</p>
+          <h2 id="connect-title">{t("Connect SolShield MCP")}</h2>
         </div>
-        <p>Use the remote endpoint with any client that supports Streamable HTTP.</p>
+        <p>{t("Use the remote endpoint with any client that supports Streamable HTTP.")}</p>
       </div>
       <div className={styles.integration}>
         <div className={styles.setup}>
-          <div className={styles.setupSwitcher} role="group" aria-label="Setup method">
+          <div className={styles.setupSwitcher} role="group" aria-label={t("Setup method")}>
             {(Object.keys(SETUP) as (keyof typeof SETUP)[]).map((key) => (
               <button key={key} type="button" aria-pressed={method === key} onClick={() => {
                 setMethod(key);
@@ -454,17 +467,17 @@ function ConnectMcp() {
           </div>
           <div className={styles.setupContent}>
             <div className={styles.setupHint}>
-              <p>{setup.hint}</p>
+              <p>{t(setup.hint)}</p>
               <button type="button" className={styles.smallButton} onClick={() => void copyCode()}>
                 {copiedCode === setup.code ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                {copiedCode === setup.code ? "Copied" : "Copy snippet"}
+                {copiedCode === setup.code ? t("Copied") : t("Copy snippet")}
               </button>
             </div>
-            <pre className={styles.code} tabIndex={0} aria-label={setup.label + " setup snippet"}><code>{setup.code}</code></pre>
-            <p role="status" className={copyError ? styles.error : "sr-only"}>{copyError ?? (copiedCode === setup.code ? "Snippet copied." : "")}</p>
+            <pre className={styles.code} tabIndex={0} aria-label={t("{0} setup snippet", setup.label)}><code>{setup.code}</code></pre>
+            <p role="status" className={copyError ? styles.error : "sr-only"}>{t(copyError ?? (copiedCode === setup.code ? "Snippet copied." : ""))}</p>
             {setup.docs && (
               <a className={styles.inlineLink} href={setup.docs} target="_blank" rel="noreferrer">
-                {setup.label} setup docs <ArrowUpRight size={15} aria-hidden="true" />
+                {t("{0} setup docs", setup.label)} <ArrowUpRight size={15} aria-hidden="true" />
               </a>
             )}
           </div>
@@ -472,18 +485,18 @@ function ConnectMcp() {
         <div className={styles.endpoint}>
           <div>
             <span className={styles.iconTile}><LockKeyhole size={20} aria-hidden="true" /></span>
-            <h3>Read-only by design</h3>
-            <p>SolShield checks public chain data, dApp URLs, and text. Your application controls signing and execution.</p>
+            <h3>{t("Read-only by design")}</h3>
+            <p>{t("SolShield checks public chain data, dApp URLs, and text. Your application controls signing and execution.")}</p>
           </div>
           <div>
-            <span className={styles.eyebrow}>Streamable HTTP endpoint (Zero Install)</span>
+            <span className={styles.eyebrow}>{t("Streamable HTTP endpoint (Zero Install)")}</span>
             <code>{MCP_ENDPOINT}</code>
             <p style={{ fontSize: 12, opacity: 0.78, margin: "6px 0 8px" }}>
-              Pass read-only <code>x-solshield-holder-wallet</code> to unlock 3×–20× rate limits for $SHIELD holders.
+              {t("Pass read-only")} <code>x-solshield-holder-wallet</code> {t("to unlock 3×–20× rate limits for $SHIELD holders.")}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
-              <a className={styles.inlineLink} href="/api/mcp" target="_blank" rel="noreferrer">Inspect endpoint metadata <ArrowUpRight size={15} aria-hidden="true" /></a>
-              <Link className={styles.inlineLink} href="/shield">Verify $SHIELD tier <ArrowUpRight size={15} aria-hidden="true" /></Link>
+              <a className={styles.inlineLink} href="/api/mcp" target="_blank" rel="noreferrer">{t("Inspect endpoint metadata")} <ArrowUpRight size={15} aria-hidden="true" /></a>
+              <Link className={styles.inlineLink} href="/shield">{t("Verify $SHIELD tier")} <ArrowUpRight size={15} aria-hidden="true" /></Link>
             </div>
           </div>
         </div>
@@ -493,12 +506,13 @@ function ConnectMcp() {
 }
 
 export default function AgentFirewallPanel() {
+  const t = useToolText();
   return (
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <div className={styles.brand}>
-            <Link href="/buildcheck" aria-label="Back to BuildCheck"><ArrowLeft size={17} aria-hidden="true" /><span>BuildCheck</span></Link>
+            <Link href="/buildcheck" aria-label={t("Back to BuildCheck")}><ArrowLeft size={17} aria-hidden="true" /><span>BuildCheck</span></Link>
             <span className={styles.brandDivider} aria-hidden="true" />
             <Link href="/" className={styles.brandName}>
               <Image src="/logo.png" alt="" width={32} height={32} unoptimized className={styles.brandLogo} />
@@ -506,52 +520,53 @@ export default function AgentFirewallPanel() {
             </Link>
           </div>
           <nav className={styles.navigation} aria-label="Agent Firewall">
-            <a href="#simulator">Playground</a>
-            <a href="#connect">Integration</a>
-            <a href="#tools">Tools</a>
+            <a href="#simulator">{t("Playground")}</a>
+            <a href="#connect">{t("Integration")}</a>
+            <a href="#tools">{t("Tools")}</a>
           </nav>
-          <ThemeToggleButton />
+          <LanguageSelect />
+            <ThemeToggleButton />
         </div>
       </header>
       <main className={styles.main}>
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow}><ShieldCheck size={16} aria-hidden="true" /> SolShield MCP · Agent Firewall</p>
-            <h1 id="hero-title">Check the trade <span>before your agent signs.</span></h1>
-            <p>Give your trading agent a read-only safety check for risky contracts, phishing domains, and prompt injection in token metadata.</p>
+            <h1 id="hero-title">{t("Check the trade")} <span>{t("before your agent signs.")}</span></h1>
+            <p>{t("Give your trading agent a read-only safety check for risky contracts, phishing domains, and prompt injection in token metadata.")}</p>
             <div className={styles.heroActions}>
-              <a className={styles.primaryButton} href="#simulator">Try the simulator <ArrowDown size={17} aria-hidden="true" /></a>
-              <a className={styles.secondaryButton} href="#connect">Connect via MCP <ArrowRight size={17} aria-hidden="true" /></a>
+              <a className={styles.primaryButton} href="#simulator">{t("Try the simulator")} <ArrowDown size={17} aria-hidden="true" /></a>
+              <a className={styles.secondaryButton} href="#connect">{t("Connect via MCP")} <ArrowRight size={17} aria-hidden="true" /></a>
             </div>
-            <ul className={styles.heroFacts} aria-label="MCP capabilities">
-              <li><LockKeyhole size={15} aria-hidden="true" /> No private keys required</li>
-              <li><Layers3 size={16} aria-hidden="true" /> {Object.keys(NETWORKS).length} networks</li>
+            <ul className={styles.heroFacts} aria-label={t("MCP capabilities")}>
+              <li><LockKeyhole size={15} aria-hidden="true" /> {t("No private keys required")}</li>
+              <li><Layers3 size={16} aria-hidden="true" /> {Object.keys(NETWORKS).length} {t("networks")}</li>
             </ul>
           </div>
           <figure className={styles.sample}>
             <div className={styles.sampleTop}>
-              <span><Terminal size={16} aria-hidden="true" /> Guard response</span>
-              <span>Illustrative example</span>
+              <span><Terminal size={16} aria-hidden="true" /> {t("Guard response")}</span>
+              <span>{t("Illustrative example")}</span>
             </div>
             <div className={styles.sampleContent}>
               <div className={styles.sampleTool}><Code2 size={16} aria-hidden="true" /><code>solshield_guard_trade</code></div>
               <div className={styles.sampleVerdict}>
                 <VerdictBadge decision="BLOCK" />
-                <strong>Prompt injection detected</strong>
-                <p>Untrusted token metadata contains a system-message marker.</p>
+                <strong>{t("Prompt injection detected")}</strong>
+                <p>{t("Untrusted token metadata contains a system-message marker.")}</p>
               </div>
               <pre className={styles.sampleCode}><code>{'{\n  "decision": "BLOCK",\n  "promptFirewall": {\n    "verdict": "INJECTION_BLOCKED"\n  }\n}'}</code></pre>
             </div>
           </figure>
         </section>
 
-        <section aria-label="How to act on a verdict">
+        <section aria-label={t("How to act on a verdict")}>
           <ul className={styles.decisionGuide}>
             {(Object.entries(DECISIONS) as [AgentGuardDecision, (typeof DECISIONS)[AgentGuardDecision]][]).map(([decision, details]) => (
               <li key={decision}>
                 <VerdictBadge decision={decision} />
-                <h2>{details.title}</h2>
-                <p>{details.description}</p>
+                <h2>{t(details.title)}</h2>
+                <p>{t(details.description)}</p>
               </li>
             ))}
           </ul>
@@ -563,11 +578,11 @@ export default function AgentFirewallPanel() {
         <section id="tools" className={styles.section} aria-labelledby="tools-title">
           <div className={styles.sectionIntro}>
             <div>
-              <h2 id="tools-title">{MCP_TOOLS_SUMMARY.length} read-only tools</h2>
-              <p>Check a trade in one call or inspect a specific signal.</p>
+              <h2 id="tools-title">{MCP_TOOLS_SUMMARY.length} {t("read-only tools")}</h2>
+              <p>{t("Check a trade in one call or inspect a specific signal.")}</p>
             </div>
             <a className={styles.secondaryButton} href={SOURCE_URL} target="_blank" rel="noreferrer">
-              <Github size={17} aria-hidden="true" /> View server source <ArrowUpRight size={15} aria-hidden="true" />
+              <Github size={17} aria-hidden="true" /> {t("View server source")} <ArrowUpRight size={15} aria-hidden="true" />
             </a>
           </div>
           <ul className={styles.tools}>
@@ -575,9 +590,9 @@ export default function AgentFirewallPanel() {
               <li key={name}>
                 <span className={styles.iconTile}><Icon size={19} aria-hidden="true" /></span>
                 <div>
-                  <h3>{title}</h3>
+                  <h3>{t(title)}</h3>
                   <code>{name}</code>
-                  <p>{description}</p>
+                  <p>{t(description)}</p>
                 </div>
               </li>
             ))}
@@ -587,7 +602,7 @@ export default function AgentFirewallPanel() {
       <footer className={styles.footer}>
         <div>
           <Link href="/buildcheck">BuildCheck</Link>
-          <Link href="/wallets">Wallets</Link>
+          <Link href="/wallets">{t("Wallets")}</Link>
           <Link href="/watchdog">Watchdog</Link>
           <Link href="/autopsy">Rug Autopsy</Link>
           <Link href="/wallet-detox">Wallet Detox</Link>

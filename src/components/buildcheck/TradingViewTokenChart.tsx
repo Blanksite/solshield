@@ -1,5 +1,7 @@
 "use client";
 
+import { useBuildText } from "@/components/buildcheck/BuildTechnicalText";
+import { getChartNetwork } from "@/lib/buildcheck/chart-market";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickSeries,
@@ -34,6 +36,7 @@ interface TradingViewTokenChartProps {
   devTxs?: DevTxEntry[];
   chainFamily?: "solana" | "evm" | "unknown";
   networkName?: string;
+  pairUrl?: string | null;
   quoteSymbol?: string | null;
 }
 
@@ -49,16 +52,36 @@ function formatCompactPrice(val: number, isMcap: boolean): string {
   return `$${val.toFixed(8)}`;
 }
 
-export function TradingViewTokenChart({
+type Timeframe = "1m" | "5m" | "15m" | "1h";
+const noEvents: DevTxEntry[] = [];
+const noBars: CandleBar[] = [];
+interface ChartFeed {
+  tf: Timeframe;
+  bars: CandleBar[];
+  poolAddress?: string | null;
+  dexPoolAddress?: string | null;
+  dexNetwork?: string | null;
+  actualTf?: Timeframe;
+  stale?: boolean;
+}
+
+export function TradingViewTokenChart(props: TradingViewTokenChartProps) {
+  const key = [props.mintAddress, props.poolAddress, props.networkName, props.pairUrl, props.chainFamily].join("|");
+  return <MarketChart key={key} {...props} />;
+}
+
+function MarketChart({
   mintAddress,
   poolAddress,
   symbol,
   totalSupply,
-  devTxs = [],
+  devTxs = noEvents,
   chainFamily = "solana",
   networkName,
+  pairUrl,
   quoteSymbol,
 }: TradingViewTokenChartProps) {
+  const { bt, locale } = useBuildText();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -67,10 +90,15 @@ export function TradingViewTokenChart({
   const [mode, setMode] = useState<"mcap" | "price">(
     totalSupply && totalSupply > 0 ? "mcap" : "price"
   );
-  const [bars, setBars] = useState<CandleBar[]>([]);
-  const [resolvedPool, setResolvedPool] = useState<string | null>(poolAddress || null);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [feed, setFeed] = useState<ChartFeed | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const current = feed?.tf === tf ? feed : null;
+  const bars = current?.bars ?? noBars;
+  const loading = busy || !current;
+  const resolvedPool = current?.poolAddress;
+  const dexUrl = current?.dexPoolAddress && current.dexNetwork && /^[a-z0-9-]+$/.test(current.dexNetwork)
+    ? `https://dexscreener.com/${current.dexNetwork}/${encodeURIComponent(current.dexPoolAddress)}` : undefined;
   const [hoverBar, setHoverBar] = useState<CandleBar | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -85,51 +113,44 @@ export function TradingViewTokenChart({
   }, [mode, totalSupply]);
 
   useEffect(() => {
-    setResolvedPool(poolAddress || null);
-  }, [poolAddress, mintAddress]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setErrorMsg(null);
-
+    const controller = new AbortController();
+    let active = true;
+    setBusy(true);
+    setFailed(false);
+    setHoverBar(null);
     const params = new URLSearchParams({ mint: mintAddress, tf });
     if (poolAddress) params.set("pool", poolAddress);
-    if (networkName) {
-      params.set(
-        "network",
-        networkName.toLowerCase().includes("robinhood") ? "robinhood" : networkName
-      );
-    } else if (isEvmToken) {
-      params.set("network", "eth");
-    }
-
-    fetch(`/api/token-chart?${params.toString()}`, { cache: "no-store" })
-      .then((res) => res.json())
-      .then((json: { ok?: boolean; poolAddress?: string | null; bars?: CandleBar[]; error?: string; note?: string }) => {
-        if (cancelled) return;
-        if (json.poolAddress) setResolvedPool(json.poolAddress);
-        if (Array.isArray(json.bars) && json.bars.length > 0) {
-          setBars(json.bars);
-          setErrorMsg(null);
-        } else {
-          setBars([]);
-          setErrorMsg(json.error || json.note || "No pool candlestick bars returned yet.");
-        }
+    // Old reports sometimes carry a launchpad label in place of a chain name.
+    // A canonical DEX pair URL identifies the network of that archived pool.
+    const archivedChain = pairUrl?.match(/^https:\/\/(?:www\.)?dexscreener\.com\/([a-z0-9-]+)\/(?:[1-9A-HJ-NP-Za-km-z]{32,44}|0x[a-f0-9]{40,64})(?:[/?#]|$)/i)?.[1];
+    const network = !isEvmToken ? "solana" : getChartNetwork(networkName, "evm")?.dex || archivedChain || networkName;
+    if (network) params.set("network", network);
+    fetch(`/api/token-chart?${params}`, { cache: "no-store", signal: controller.signal })
+      .then(async res => {
+        if (!res.ok) throw new Error("Unavailable");
+        const json = await res.json();
+        if (!json.ok || !Array.isArray(json.bars)) throw new Error("Invalid chart feed");
+        if (!active) return;
+        setFailed(json.temporary === true);
+        const next: ChartFeed = { tf, bars: json.bars, poolAddress: json.poolAddress,
+          dexNetwork: json.dexNetwork, dexPoolAddress: json.dexPoolAddress, actualTf: json.actualTf, stale: json.stale };
+        setFeed(previous => {
+          if (previous?.tf !== tf || next.bars.length) return next;
+          if (previous.bars.length) return { ...previous, stale: true };
+          if (json.temporary === true && !next.dexPoolAddress && previous.dexPoolAddress && previous.dexNetwork) {
+            return { ...next, dexPoolAddress: previous.dexPoolAddress, dexNetwork: previous.dexNetwork };
+          }
+          return next;
+        });
       })
-      .catch((err) => {
-        if (cancelled) return;
-        setBars([]);
-        setErrorMsg(err instanceof Error ? err.message : "Failed to load TradingView feed.");
+      .catch(() => {
+        if (!active) return;
+        setFailed(true);
+        setFeed(previous => previous?.tf === tf ? { ...previous, stale: true } : { tf, bars: [] });
       })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [mintAddress, poolAddress, tf, refreshTick, networkName, isEvmToken]);
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; controller.abort(); };
+  }, [mintAddress, poolAddress, pairUrl, tf, refreshTick, networkName, isEvmToken]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -316,7 +337,7 @@ export function TradingViewTokenChart({
     };
   }, [bars, devTxs, supplyMultiplier, tf]);
 
-  const activeBar = hoverBar || (bars.length > 0 ? bars[bars.length - 1] : null);
+  const activeBar = (hoverBar && bars.includes(hoverBar) ? hoverBar : null) || (bars.length > 0 ? bars[bars.length - 1] : null);
   const isMcapMode = supplyMultiplier > 1;
   const pctChange =
     bars.length >= 2 && bars[0].open > 0
@@ -331,7 +352,7 @@ export function TradingViewTokenChart({
       {/* Compact Unified Chart Header Bar */}
       <div className="px-3.5 py-2.5 border-b border-white/[0.06] bg-[#0D1017] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          {totalSupply && totalSupply > 0 ? (
+          {bars.length > 0 && totalSupply && totalSupply > 0 ? (
             <div className="inline-flex rounded-md border border-white/10 bg-[#07090D] p-0.5">
               <button
                 type="button"
@@ -352,9 +373,7 @@ export function TradingViewTokenChart({
                     ? "bg-white/12 text-white"
                     : "text-slate-400 hover:text-white"
                 }`}
-              >
-                Price
-              </button>
+              >{bt("Price")}</button>
             </div>
           ) : null}
 
@@ -376,7 +395,7 @@ export function TradingViewTokenChart({
           </div>
 
           <span className="hidden sm:inline font-mono text-[11px] text-slate-400 pl-1">
-            {symbol || "TOKEN"}/
+            {symbol || bt("TOKEN")}/
             {quoteSymbol ||
               (isEvmToken
                 ? networkName?.toLowerCase().includes("robinhood")
@@ -388,8 +407,9 @@ export function TradingViewTokenChart({
 
         <div className="flex items-center gap-2.5 text-[11px]">
           <span className="inline-flex items-center gap-1.5 text-slate-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Live</span>
+            <span className={`w-1.5 h-1.5 rounded-full ${bars.length && !current?.stale ? "bg-emerald-400" : "bg-slate-500"}`} />
+            <span>{current?.stale && bars.length ? bt("Last available candles") : bt("Price history")}</span>
+            {bars.length > 0 && current?.actualTf && current.actualTf !== tf ? <span>({current.actualTf})</span> : null}
           </span>
           {pctChange !== null ? (
             <span
@@ -409,7 +429,7 @@ export function TradingViewTokenChart({
           <button
             type="button"
             onClick={() => setRefreshTick((t) => t + 1)}
-            title="Refresh candles"
+            title={bt("Refresh candles")}
             className="p-1.5 rounded-md border border-white/10 bg-[#07090D] text-slate-400 hover:text-white transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -449,11 +469,11 @@ export function TradingViewTokenChart({
                     </strong>
                   </span>
                   <span className="text-slate-400">
-                    Vol ${Math.round(activeBar.volume).toLocaleString("en-US")}
+                    Vol ${Math.round(activeBar.volume).toLocaleString(locale)}
                   </span>
                 </>
               ) : (
-                <span className="text-slate-400">Loading OHLCV...</span>
+                <span className="text-slate-400">{bt("Loading OHLCV...")}</span>
               )}
             </div>
 
@@ -462,47 +482,37 @@ export function TradingViewTokenChart({
                 {burnEventsCount > 0 && (
                   <span className="inline-flex items-center gap-1 text-amber-300">
                     <Flame className="w-3 h-3" />
-                    {burnEventsCount} {burnEventsCount === 1 ? "Burn" : "Burns"}
+                    {burnEventsCount} {burnEventsCount === 1 ? bt("Burn") : bt("Burns")}
                   </span>
                 )}
                 {deployEventsCount > 0 && (
-                  <span className="text-sky-300">DEV Launch</span>
+                  <span className="text-sky-300">{bt("DEV Launch")}</span>
                 )}
               </div>
             )}
           </div>
         )}
 
-        {loading && bars.length === 0 ? (
+        {loading && bars.length === 0 && !dexUrl ? (
           <div className="h-[400px] flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
             <Loader2 className="w-5 h-5 animate-spin text-[#84A7FF]" />
-            <span>Loading live TradingView OHLCV candlesticks...</span>
+            <span>{bt("Loading live TradingView OHLCV candlesticks...")}</span>
           </div>
         ) : bars.length === 0 ? (
-          <div className="h-[400px] flex flex-col items-center justify-center gap-3 px-6 text-center text-xs text-slate-400">
-            <Activity className="w-6 h-6 text-slate-500" />
-            <span>
-              {errorMsg && !errorMsg.includes("Solana")
-                ? errorMsg
-                : isEvmToken
-                ? "No indexed liquidity pool OHLCV candles available on EVM/Robinhood DEX yet."
-                : "No indexed liquidity pool OHLCV data available yet."}
-            </span>
-            {resolvedPool && (
-              <a
-                href={`https://dexscreener.com/${
-                  networkName?.toLowerCase().includes("robinhood")
-                    ? "robinhood"
-                    : isEvmToken
-                    ? "ethereum"
-                    : "solana"
-                }/${resolvedPool}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 transition-colors"
-              >
-                Open Live Chart on DexScreener ↗
-              </a>
+          <div className="flex min-h-[400px] flex-col">
+            {dexUrl ? (
+              <>
+                <iframe key={dexUrl} src={`${dexUrl}?embed=1&theme=dark&trades=0&info=0&chartLeftToolbar=0&interval=${{ "1m": "1", "5m": "5", "15m": "15", "1h": "60" }[tf]}`}
+                  title="DEX Screener" referrerPolicy="no-referrer" className="h-[400px] w-full border-0" />
+                <div className="px-4 py-2 text-right text-xs"><a href={dexUrl} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">{bt("Open Live Chart on DexScreener ↗")}</a></div>
+              </>
+            ) : (
+              <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 px-6 text-center text-xs text-slate-400">
+                <Activity className="w-6 h-6 text-slate-500" />
+                <span>{failed ? bt("Chart data is temporarily unavailable.") : bt("No indexed liquidity pool OHLCV data available yet.")}</span>
+                <a href={`https://dexscreener.com/search?q=${encodeURIComponent(mintAddress)}`} target="_blank" rel="noopener noreferrer"
+                  className="text-sky-300 hover:underline">{bt("Find Pool on DexScreener")}</a>
+              </div>
             )}
           </div>
         ) : (

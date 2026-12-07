@@ -1,5 +1,6 @@
 "use client";
 
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -20,6 +21,8 @@ import type {
   BuildCheckFeedTally,
 } from "@/lib/buildcheck/archive-store";
 import { formatRelativeTime } from "@/lib/buildcheck/war-room-metrics";
+import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { pageCopy } from "@/lib/buildcheck/page-copy";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 interface BuildCheckFeedClientProps {
@@ -38,17 +41,17 @@ const VERDICT_BADGE_STYLES: Record<string, string> = {
 };
 
 const SORT_TABS = [
-  { id: "latest", label: "Latest" },
-  { id: "asks", label: "Most Checked" },
-  { id: "highest", label: "Highest Build" },
-  { id: "critical", label: "Critical / Contradicted" },
+  { id: "latest", label: "latestScans" },
+  { id: "asks", label: "mostChecked" },
+  { id: "highest", label: "highest" },
+  { id: "critical", label: "criticalSort" },
 ] as const;
 
 const PRESETS = [
-  { id: "any", label: "Any" },
-  { id: "verified", label: "Verified / Partial Proof" },
-  { id: "fair_holders", label: "Fair Holders (65+)" },
-  { id: "hide_critical", label: "Hide Critical / Rigged" },
+  { id: "any", label: "any" },
+  { id: "verified", label: "partial" },
+  { id: "fair_holders", label: "fair" },
+  { id: "hide_critical", label: "hideCritical" },
 ] as const;
 
 export function BuildCheckFeedClient({
@@ -56,6 +59,9 @@ export function BuildCheckFeedClient({
   initialTotal,
   initialTally,
 }: BuildCheckFeedClientProps) {
+  const { bt, locale } = useBuildText();
+  const { lang } = useSiteLanguage();
+  const copy = pageCopy[lang];
   const [items, setItems] = useState<BuildCheckFeedItem[]>(initialItems);
   const [total, setTotal] = useState(initialTotal);
   const [tally, setTally] = useState<BuildCheckFeedTally>(initialTally);
@@ -135,7 +141,7 @@ export function BuildCheckFeedClient({
             </Link>
             <span className="text-slate-700">/</span>
             <span className="text-xs font-mono uppercase tracking-wider text-[#93C5FD]">
-              Public Audit Feed
+              {copy.publicFeed}
             </span>
           </div>
 
@@ -144,22 +150,23 @@ export function BuildCheckFeedClient({
               href="/buildcheck"
               className="px-3 py-1.5 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white font-semibold transition-colors"
             >
-              + New BuildCheck
+              {copy.newCheck}
             </Link>
             <Link
               href="/buildcheck/pulse"
               className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 inline-flex items-center gap-1.5 transition-colors"
             >
               <Radio className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Pulse Radar</span>
+              <span>{copy.pulse}</span>
             </Link>
             <Link
               href="/buildcheck/deployers"
               className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 inline-flex items-center gap-1.5 transition-colors"
             >
               <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
-              <span>Deployers</span>
+              <span>{copy.deployers}</span>
             </Link>
+            <LanguageSelect />
             <ThemeToggleButton />
           </nav>
         </div>
@@ -169,33 +176,33 @@ export function BuildCheckFeedClient({
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-[#93C5FD]">
               <ShieldCheck className="w-4 h-4" />
-              <span>SolShield® BuildCheck Ledger</span>
+              <span>{copy.ledger}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Public Forensic Proof Feed
+              {copy.feedTitle}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 max-w-2xl">
-              Permanent indexed audit reports across Solana, Robinhood Chain L2, EVM contracts, GitHub repos, sites, and X claims — verified with deterministic forensics and Zero-Retention Venice AI.
+              {copy.feedLead}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 font-mono text-xs shrink-0">
             <div className="px-3 py-2 rounded-lg bg-[#090B10] border border-white/[0.07]">
-              <div className="text-[10px] uppercase text-slate-500">Archived Audits</div>
+              <div className="text-[10px] uppercase text-slate-500">{copy.archived}</div>
               <div className="text-base font-bold text-white tabular-nums">
-                {tally.totalReports.toLocaleString("en-US")}
+                {tally.totalReports.toLocaleString(locale)}
               </div>
             </div>
             <div className="px-3 py-2 rounded-lg bg-[#090B10] border border-white/[0.07]">
-              <div className="text-[10px] uppercase text-slate-500">Unique Targets</div>
+              <div className="text-[10px] uppercase text-slate-500">{copy.unique}</div>
               <div className="text-base font-bold text-[#93C5FD] tabular-nums">
-                {tally.uniqueTargets.toLocaleString("en-US")}
+                {tally.uniqueTargets.toLocaleString(locale)}
               </div>
             </div>
             <div className="px-3 py-2 rounded-lg bg-[#090B10] border border-white/[0.07]">
-              <div className="text-[10px] uppercase text-slate-500">Last 24h</div>
+              <div className="text-[10px] uppercase text-slate-500">{copy.lastDay}</div>
               <div className="text-base font-bold text-emerald-400 tabular-nums">
-                {tally.last24h.toLocaleString("en-US")}
+                {tally.last24h.toLocaleString(locale)}
               </div>
             </div>
           </div>
@@ -217,7 +224,7 @@ export function BuildCheckFeedClient({
                       : "bg-[#090B10] border-white/[0.07] text-slate-400 hover:text-white"
                   }`}
                 >
-                  {tab.label}
+                  {copy[tab.label]}
                 </button>
               ))}
             </div>
@@ -229,13 +236,13 @@ export function BuildCheckFeedClient({
                 className="px-2.5 py-1.5 rounded-lg bg-[#090B10] border border-white/[0.08] text-xs font-mono text-slate-300 hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-                <span>Refresh</span>
+                <span>{copy.refresh}</span>
               </button>
               <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#090B10] p-0.5">
                 <button
                   type="button"
                   onClick={() => setView("table")}
-                  aria-label="Table view"
+                  aria-label={copy.table}
                   className={`p-1.5 rounded-md cursor-pointer ${
                     view === "table" ? "bg-[#2934FF]/30 text-white" : "text-slate-400"
                   }`}
@@ -245,7 +252,7 @@ export function BuildCheckFeedClient({
                 <button
                   type="button"
                   onClick={() => setView("cards")}
-                  aria-label="Cards view"
+                  aria-label={copy.cards}
                   className={`p-1.5 rounded-md cursor-pointer ${
                     view === "cards" ? "bg-[#2934FF]/30 text-white" : "text-slate-400"
                   }`}
@@ -264,7 +271,7 @@ export function BuildCheckFeedClient({
                 type="text"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search symbol, name, CA, repo, or dev wallet..."
+                placeholder={copy.search}
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#090B10] border border-white/[0.08] focus:border-[#2934FF]/60 outline-none text-xs text-slate-100 placeholder:text-slate-500 font-mono"
               />
             </div>
@@ -272,52 +279,52 @@ export function BuildCheckFeedClient({
             <select
               value={kind}
               onChange={(e) => setKind(e.target.value)}
-              aria-label="Filter by target type"
+              aria-label={copy.kind}
               className="px-3 py-1.5 rounded-lg bg-[#090B10] border border-white/[0.08] text-xs font-mono text-slate-200 outline-none"
             >
-              <option value="all">All Types</option>
-              <option value="token">Tokens (Solana &amp; EVM)</option>
-              <option value="github_repo">GitHub Repos</option>
-              <option value="website">Websites</option>
-              <option value="x">X Posts / Profiles</option>
+              <option value="all">{copy.allTypes}</option>
+              <option value="token">{copy.tokens}</option>
+              <option value="github_repo">{copy.repos}</option>
+              <option value="website">{copy.sites}</option>
+              <option value="x">{copy.xposts}</option>
             </select>
 
             <select
               value={chain}
               onChange={(e) => setChain(e.target.value)}
-              aria-label="Filter by chain"
+              aria-label={copy.filterChain}
               className="px-3 py-1.5 rounded-lg bg-[#090B10] border border-white/[0.08] text-xs font-mono text-slate-200 outline-none"
             >
-              <option value="all">All Chains</option>
+              <option value="all">{copy.allChains}</option>
               <option value="solana">Solana</option>
               <option value="robinhood">Robinhood Chain L2</option>
               <option value="base">Base</option>
               <option value="ethereum">Ethereum</option>
               <option value="bsc">BNB Chain</option>
               <option value="arbitrum">Arbitrum</option>
-              <option value="offchain">Off-Chain (Site / Repo / X)</option>
+              <option value="offchain">{copy.off}</option>
             </select>
 
             <select
               value={verdict}
               onChange={(e) => setVerdict(e.target.value)}
-              aria-label="Filter by verdict"
+              aria-label={copy.verdictFilter}
               className="px-3 py-1.5 rounded-lg bg-[#090B10] border border-white/[0.08] text-xs font-mono text-slate-200 outline-none"
             >
-              <option value="all">All Verdicts</option>
-              <option value="VERIFIED_BUILD">VERIFIED BUILD</option>
-              <option value="PARTIAL_PROOF">PARTIAL PROOF</option>
-              <option value="UNPROVEN_HYPE">UNPROVEN HYPE</option>
-              <option value="INSUFFICIENT_EVIDENCE">INSUFFICIENT EVIDENCE</option>
-              <option value="CLAIM_CONTRADICTED">CLAIM CONTRADICTED</option>
-              <option value="CRITICAL_RISK">CRITICAL RISK</option>
+              <option value="all">{copy.allVerdicts}</option>
+              <option value="VERIFIED_BUILD">{bt("VERIFIED BUILD")}</option>
+              <option value="PARTIAL_PROOF">{bt("PARTIAL PROOF")}</option>
+              <option value="UNPROVEN_HYPE">{bt("UNPROVEN HYPE")}</option>
+              <option value="INSUFFICIENT_EVIDENCE">{bt("INSUFFICIENT EVIDENCE")}</option>
+              <option value="CLAIM_CONTRADICTED">{bt("CLAIM CONTRADICTED")}</option>
+              <option value="CRITICAL_RISK">{bt("CRITICAL RISK")}</option>
             </select>
           </div>
 
           {/* Quick Read Presets */}
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mr-1">
-              Quick Filter:
+              {copy.quick}
             </span>
             {PRESETS.map((p) => (
               <button
@@ -330,7 +337,7 @@ export function BuildCheckFeedClient({
                     : "bg-[#090B10] border-white/[0.07] text-slate-400 hover:text-slate-200"
                 }`}
               >
-                {p.label}
+                {copy[p.label]}
               </button>
             ))}
           </div>
@@ -341,16 +348,16 @@ export function BuildCheckFeedClient({
           <div className="rounded-xl border border-white/[0.08] bg-[#0D1017] p-10 text-center space-y-3">
             <Activity className="w-8 h-8 text-slate-600 mx-auto" />
             <p className="text-sm text-slate-300 font-medium">
-              No archived audits match the current filters yet.
+              {copy.feedEmpty}
             </p>
             <p className="text-xs text-slate-500">
-              Run a BuildCheck scan on any token, GitHub repo, X post, or website to populate the permanent public ledger.
+              {copy.feedHint}
             </p>
             <Link
               href="/buildcheck"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white text-xs font-semibold"
             >
-              <span>Run First BuildCheck</span>
+              <span>{copy.first}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -359,14 +366,14 @@ export function BuildCheckFeedClient({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-white/[0.07] bg-[#090B10] font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  <th className="py-3 px-4">Target</th>
-                  <th className="py-3 px-3">Verdict</th>
-                  <th className="py-3 px-3 text-right">Build</th>
-                  <th className="py-3 px-3 text-right">Holders</th>
-                  <th className="py-3 px-3 text-right">1-Clip</th>
-                  <th className="py-3 px-4">Summary</th>
-                  <th className="py-3 px-3 text-right">Asks</th>
-                  <th className="py-3 px-4 text-right">Age</th>
+                  <th className="py-3 px-4">{copy.target}</th>
+                  <th className="py-3 px-3">{copy.verdict}</th>
+                  <th className="py-3 px-3 text-right">{bt("Build")}</th>
+                  <th className="py-3 px-3 text-right">{copy.holders}</th>
+                  <th className="py-3 px-3 text-right">{bt("1-Clip")}</th>
+                  <th className="py-3 px-4">{copy.summary}</th>
+                  <th className="py-3 px-3 text-right">{copy.asks}</th>
+                  <th className="py-3 px-4 text-right">{copy.age}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05]">
@@ -389,7 +396,7 @@ export function BuildCheckFeedClient({
                           className="group block space-y-0.5 max-w-[220px]"
                         >
                           <div className="font-semibold text-white group-hover:text-[#93C5FD] truncate flex items-center gap-1.5">
-                            <span className="truncate">{title}</span>
+                            <span className="truncate">{bt(title)}</span>
                             <span className="px-1.5 py-0.2 rounded bg-white/[0.06] text-[9px] font-mono uppercase text-slate-400 shrink-0">
                               {item.chain}
                             </span>
@@ -405,7 +412,7 @@ export function BuildCheckFeedClient({
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase border ${badgeStyle}`}
                         >
-                          {item.displayLabel}
+                          {bt(item.displayLabel)}
                         </span>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200">
@@ -436,7 +443,7 @@ export function BuildCheckFeedClient({
                           href={item.seoPath}
                           className="text-slate-300 hover:text-white line-clamp-2"
                         >
-                          {item.headline}
+                          <BuildEvidence text={item.headline} />
                         </Link>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-400">
@@ -478,7 +485,7 @@ export function BuildCheckFeedClient({
                   <div className="p-4 space-y-2.5 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-semibold text-white truncate">{title}</div>
+                        <div className="font-semibold text-white truncate">{bt(title)}</div>
                         <div className="font-mono text-[10px] uppercase text-slate-500">
                           {item.chain} · {item.targetKind.replace("_", " ")}
                         </div>
@@ -486,17 +493,15 @@ export function BuildCheckFeedClient({
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase border shrink-0 ${badgeStyle}`}
                       >
-                        {item.displayLabel}
+                        {bt(item.displayLabel)}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 line-clamp-2">{item.headline}</p>
+                    <p className="text-xs text-slate-300 line-clamp-2"><BuildEvidence text={item.headline} /></p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06] font-mono text-[11px] text-slate-400">
-                      <span>
-                        Build <strong className="text-white">{item.buildScore}</strong>
+                      <span>{bt("Build ")}<strong className="text-white">{item.buildScore}</strong>
                         {item.holderScore !== null && (
                           <>
-                            {" "}
-                            · Holders <strong className="text-white">{item.holderScore}</strong>
+                            {" "}{bt("· Holders ")}<strong className="text-white">{item.holderScore}</strong>
                           </>
                         )}
                       </span>
@@ -522,7 +527,7 @@ export function BuildCheckFeedClient({
               onClick={() => setLimit((prev) => Math.min(90, prev + 30))}
               className="px-5 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/12 text-xs font-mono text-slate-200 cursor-pointer transition-colors"
             >
-              Show more ({items.length} / {total})
+              {copy.more}{items.length} / {total})
             </button>
           </div>
         )}

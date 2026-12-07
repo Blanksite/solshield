@@ -785,6 +785,64 @@ export async function archiveBuildCheckReport(
   }
 }
 
+/**
+ * An address lookup never starts a scan or creates a database. Fetch only the
+ * newest report for each recorded network identity; legacy rows without chain
+ * evidence can share the archive's default "ethereum" index with real ETH rows.
+ */
+export async function readArchivedContractReports(
+  address: string, isEvm: boolean, deps?: ArchiveRuntimeDeps
+): Promise<BuildCheckReport[]> {
+  const kind = isEvm ? "evm_contract" : "token_ca";
+  const sql = (table: string, parameter: string, kindParam: string) => {
+    const compare = (field: string) => (isEvm ? `LOWER(${field})` : field) + " = " + parameter;
+    // Historical archives sometimes retain a resolved token that conflicts with
+    // the requested target. Filter before ranking so they cannot hide a valid report.
+    const corroboratingFields = [
+      "report_json -> 'target' ->> 'mintAddress'",
+      "report_json -> 'chain' ->> 'mintAddress'",
+      "report_json -> 'chain' -> 'tokenReport' ->> 'mintAddress'",
+      "report_json -> 'chain' -> 'evmSecurity' ->> 'address'",
+    ];
+    const matchingEvidence = corroboratingFields
+      .map(field => `(${field} IS NULL OR ${compare(field)})`).join(" AND ");
+    // The existing PostgreSQL index uses LOWER(address), including for Solana.
+    // The second predicate below retains exact, case-sensitive Solana identity.
+    const addressIndex = table === "buildcheck_reports" && !isEvm
+      ? `LOWER(address) = LOWER(${parameter}) AND ` : "";
+    return `WITH candidates AS (
+      SELECT id, ROW_NUMBER() OVER (
+        PARTITION BY chain,
+          report_json -> 'chain' -> 'evmSecurity' ->> 'chainKey',
+          report_json -> 'chain' -> 'evmSecurity' ->> 'chainId',
+          report_json -> 'chain' ->> 'networkName'
+        ORDER BY created_at DESC, id DESC) AS pos
+      FROM ${table} WHERE ${addressIndex}${compare("address")} AND target_kind = ${kindParam}
+        AND report_json -> 'target' ->> 'kind' = ${kindParam}
+        AND ${compare("COALESCE(report_json -> 'target' ->> 'contractAddress', report_json -> 'target' ->> 'mintAddress')")}
+        AND ${matchingEvidence}
+        AND LOWER(report_json ->> 'id') = id
+        AND LOWER(COALESCE(CAST(report_json ->> 'shareable' AS TEXT),'true')) NOT IN ('false','0')
+    ) SELECT t.report_json FROM ${table} t JOIN candidates c ON t.id=c.id WHERE c.pos=1`;
+  };
+  const decode = (row: Record<string, unknown>) =>
+    (typeof row.report_json === "string" ? JSON.parse(row.report_json) : row.report_json) as BuildCheckReport;
+  const pg = getPgClient(deps);
+  const remote = pg ? await pg.query(sql("buildcheck_reports", "$1", "$2"), [address, kind]) : [];
+  const file = resolveSqliteDbPath();
+  if (!file) {
+    if (!pg) throw new Error("No BuildCheck archive configured");
+    return remote.map(decode);
+  }
+  // A local development archive may not have received its first report yet.
+  if (!fs.statSync(file, { throwIfNoEntry: false })) return remote.map(decode);
+  const db = new DatabaseSync(file, {readOnly: true});
+  try {
+    const rows = db.prepare(sql("reports", "@address", "@kind")).all({address, kind});
+    return [...remote, ...rows].map(decode);
+  } finally { db.close(); }
+}
+
 export async function getArchivedBuildCheckReport(
   rawId: string,
   deps?: ArchiveRuntimeDeps

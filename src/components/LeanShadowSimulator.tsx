@@ -1,5 +1,9 @@
 "use client";
 
+import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
+
+
+import { WalletLabel, useWalletLabel } from "@/components/tools/WalletLabel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -44,9 +48,9 @@ interface EngineStatus {
   tierInfo?: LeanSimTierInfo;
 }
 
-function formatSol(lamports: number): string {
+function formatSol(lamports: number, locale = "en-US"): string {
   const sol = lamports / 1_000_000_000;
-  return `${sol.toLocaleString("en-US", {
+  return `${sol.toLocaleString(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
   })} SOL`;
@@ -315,6 +319,9 @@ function downloadSimReceiptPng(
 }
 
 export function LeanShadowSimulator() {
+  const locale = useOptionalSiteLanguage()?.lang ?? "en";
+
+  const walletLabel = useWalletLabel();
   const walletPresets = useMemo(() => getLeansolDemoPresets(), []);
   const policyPresets = useMemo(() => getPolicyGuardDemoPresets(), []);
   const allPresets = useMemo(
@@ -458,21 +465,15 @@ export function LeanShadowSimulator() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-300">
             <Cpu className="w-3.5 h-3.5" />
-            <span>Interactive Lean 4 sBPF Policy Playground &amp; Shadow VM Tester</span>
+            <span><WalletLabel value={"Interactive Lean 4 sBPF Policy Playground & Shadow VM Tester"} /></span>
           </div>
-          <h2 className="text-xl font-semibold text-white">
-            Execute Live on{" "}
+          <h2 className="text-xl font-semibold text-white"><WalletLabel value={"Execute Live on"} />{" "}
             <code className="text-emerald-300 text-lg">leansol tx v0.19.0</code>
             {" + "}
             <code className="text-[#93C5FD] text-lg">solshield_policy.so</code>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
-            Test our live <strong className="text-white">2,008-byte Lean 4 → sBPF v3 Policy Guard</strong>{" "}
-            binary directly inside <code className="text-slate-200">MidTermDev/lean-Solana-client</code>,
-            or replay any raw Base64 wire transaction / Mainnet signature to catch{" "}
-            <code className="text-rose-300">SystemProgram::Assign</code> owner hijacks and RPC
-            simulation spoofing.
-          </p>
+          <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed"><WalletLabel value={"Test our live"} />{" "}<strong className="text-white"><WalletLabel value={"2,008-byte Lean 4 → sBPF v3 Policy Guard"} /></strong>{" "}<WalletLabel value={"binary directly inside"} />{" "}<code className="text-slate-200">MidTermDev/lean-Solana-client</code><WalletLabel value={", or replay any raw Base64 wire transaction / Mainnet signature to catch"} />{" "}
+            <code className="text-rose-300">SystemProgram::Assign</code>{" "}<WalletLabel value={"owner hijacks and RPC simulation spoofing."} /></p>
         </div>
 
         {/* Live Engine Pill */}
@@ -496,10 +497,10 @@ export function LeanShadowSimulator() {
               }`}
             />
             {status === null
-              ? "Probing leansol VM..."
+              ? <WalletLabel value={"Probing leansol VM..."} />
               : status.available
-                ? `LIVE · leansol ${status.pinnedVersion}${status.policyGuardReady ? " + sBPF .so" : ""}`
-                : "leansol worker offline"}
+                ? <WalletLabel value={`LIVE · leansol ${status.pinnedVersion}${status.policyGuardReady ? " + sBPF .so" : ""}`} />
+                : <WalletLabel value="leansol worker offline" />}
           </span>
           {status?.pinnedSha256 && (
             <span className="text-[10px] text-slate-500">
@@ -526,9 +527,7 @@ export function LeanShadowSimulator() {
               ? "bg-[#2934FF]/25 border-[#2934FF]/60 text-[#BFD0FF]"
               : "bg-[#080A0F] border-white/10 text-slate-400 hover:text-white"
           }`}
-        >
-          2,008 B Policy Guard (.so) Playground (4)
-        </button>
+        ><WalletLabel value={"2,008 B Policy Guard (.so) Playground (4)"} /></button>
         <button
           type="button"
           onClick={() => {
@@ -542,9 +541,7 @@ export function LeanShadowSimulator() {
               ? "bg-emerald-500/15 border-emerald-500/45 text-emerald-200"
               : "bg-[#080A0F] border-white/10 text-slate-400 hover:text-white"
           }`}
-        >
-          Wallet Attack Presets (3)
-        </button>
+        ><WalletLabel value={"Wallet Attack Presets (3)"} /></button>
         <button
           type="button"
           onClick={() => setInputMode("custom")}
@@ -553,9 +550,7 @@ export function LeanShadowSimulator() {
               ? "bg-sky-500/15 border-sky-500/45 text-sky-200"
               : "bg-[#080A0F] border-white/10 text-slate-400 hover:text-white"
           }`}
-        >
-          Custom Tx Signature / Base64
-        </button>
+        ><WalletLabel value={"Custom Tx Signature / Base64"} /></button>
       </div>
 
       {/* Preset Cards */}
@@ -593,22 +588,19 @@ export function LeanShadowSimulator() {
                     <span
                       className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${badgeCls}`}
                     >
-                      {preset.badge}
+                      <WalletLabel value={preset.badge} />
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
-                      <Play className="w-3 h-3" />
-                      Execute Live
-                    </span>
+                      <Play className="w-3 h-3" /><WalletLabel value={"Execute Live"} /></span>
                   </div>
                   <div className="text-sm font-semibold text-white">
-                    {preset.label}
+                    <WalletLabel value={preset.label} />
                   </div>
                   <p className="text-[11px] text-slate-400 leading-relaxed">
-                    {preset.description}
+                    <WalletLabel value={preset.description} />
                   </p>
                   {preset.expectedTheorem && (
-                    <div className="pt-0.5 text-[10px] font-mono text-[#93C5FD] truncate">
-                      theorem: {preset.expectedTheorem}
+                    <div className="pt-0.5 text-[10px] font-mono text-[#93C5FD] truncate"><WalletLabel value={"theorem:"} />{" "}{preset.expectedTheorem}
                     </div>
                   )}
                 </button>
@@ -619,8 +611,8 @@ export function LeanShadowSimulator() {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#06070A] px-3.5 py-2.5 text-[11px] font-mono text-slate-400">
             <span className="truncate">
               {activePreset.usePolicyGuardProgram
-                ? `Mounting SHA-256 verified solshield_policy.so (2,008 B) · ${activePreset.txBase64.length} B Base64 tx`
-                : `Selected preset wire tx (${activePreset.txBase64.length} B Base64 · ${activePreset.sandboxAccounts.length} sandbox accounts)`}
+                ? <WalletLabel value={`Mounting SHA-256 verified solshield_policy.so (2,008 B) · ${activePreset.txBase64.length} B Base64 tx`} />
+                : <WalletLabel value={`Selected preset wire tx (${activePreset.txBase64.length} B Base64 · ${activePreset.sandboxAccounts.length} sandbox accounts)`} />}
             </span>
             <button
               type="button"
@@ -631,12 +623,12 @@ export function LeanShadowSimulator() {
               {loading ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Executing in leansol…</span>
+                  <span><WalletLabel value={"Executing in leansol…"} /></span>
                 </>
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5" />
-                  <span>Run Selected Preset</span>
+                  <span><WalletLabel value={"Run Selected Preset"} /></span>
                 </>
               )}
             </button>
@@ -649,7 +641,7 @@ export function LeanShadowSimulator() {
             rows={3}
             value={customInput}
             onChange={(e) => setCustomInput(e.target.value)}
-            placeholder="Paste a Solana Base58 transaction signature (e.g. 5xK9...) OR raw Base64 wire transaction..."
+            placeholder={walletLabel("Paste a Solana Base58 transaction signature (e.g. 5xK9...) OR raw Base64 wire transaction...")}
             className="w-full rounded-xl border border-white/15 bg-[#06070A] px-3.5 py-2.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-400/60"
           />
 
@@ -679,7 +671,7 @@ export function LeanShadowSimulator() {
                   onChange={(e) => setCompareWithRpc(e.target.checked)}
                   className="rounded border-white/20 bg-[#06070A] accent-emerald-400"
                 />
-                <span>Cross-check vs RPC simulateTransaction</span>
+                <span><WalletLabel value={"Cross-check vs RPC simulateTransaction"} /></span>
               </label>
             </div>
 
@@ -691,19 +683,18 @@ export function LeanShadowSimulator() {
               {loading ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Simulating in leansol…</span>
+                  <span><WalletLabel value={"Simulating in leansol…"} /></span>
                 </>
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5" />
-                  <span>Simulate in leansol VM</span>
+                  <span><WalletLabel value={"Simulate in leansol VM"} /></span>
                 </>
               )}
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
-            <span>
-              All 7 presets are 100% free · Custom Mainnet/Devnet replay quota:{" "}
+            <span><WalletLabel value={"All 7 presets are 100% free · Custom Mainnet/Devnet replay quota:"} />{" "}
               <strong className="text-slate-200">
                 {status?.tierInfo?.customReplayLimitPer15m ?? 5}/15m
               </strong>{" "}
@@ -712,9 +703,7 @@ export function LeanShadowSimulator() {
             <Link
               href="/shield"
               className="text-emerald-300 hover:underline"
-            >
-              Unlock up to 100/15m via $SHIELD →
-            </Link>
+            ><WalletLabel value={"Unlock up to 100/15m via $SHIELD →"} /></Link>
           </div>
         </form>
       )}
@@ -724,15 +713,13 @@ export function LeanShadowSimulator() {
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-mono text-rose-200 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
-            <span>{error}</span>
+            <span><WalletLabel value={error} /></span>
           </div>
           {tierLimitReached && (
             <Link
               href="/shield"
               className="px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-semibold hover:bg-emerald-500/30 transition-colors shrink-0"
-            >
-              Verify $SHIELD Tier →
-            </Link>
+            ><WalletLabel value={"Verify $SHIELD Tier →"} /></Link>
           )}
         </div>
       )}
@@ -742,10 +729,8 @@ export function LeanShadowSimulator() {
         <div className="rounded-xl border border-white/[0.1] bg-[#06070A] p-4 sm:p-5 space-y-4">
           {!report.available || !report.execution ? (
             <div className="text-xs font-mono text-amber-300 space-y-1">
-              <div className="font-semibold">
-                leansol VM binary unavailable in this runtime
-              </div>
-              <p className="text-slate-400">{report.reason}</p>
+              <div className="font-semibold"><WalletLabel value={"leansol VM binary unavailable in this runtime"} /></div>
+              <p className="text-slate-400"><WalletLabel value={report.reason} source /></p>
             </div>
           ) : (
             <>
@@ -762,7 +747,7 @@ export function LeanShadowSimulator() {
                     ) : (
                       <AlertTriangle className="w-3.5 h-3.5" />
                     )}
-                    <span>{badge.label}</span>
+                    <span><WalletLabel value={badge.label} /></span>
                   </span>
                 )}
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
@@ -778,7 +763,7 @@ export function LeanShadowSimulator() {
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/15 bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 transition-colors cursor-pointer"
                   >
                     <Download className="w-3 h-3" />
-                    <span>PNG Receipt</span>
+                    <span><WalletLabel value={"PNG Receipt"} /></span>
                   </button>
                   <a
                     href={buildXShareUrl(report, lastScenarioLabel)}
@@ -787,7 +772,7 @@ export function LeanShadowSimulator() {
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#2934FF]/45 bg-[#2934FF]/15 hover:bg-[#2934FF]/25 text-[#BFD0FF] transition-colors"
                   >
                     <Share2 className="w-3 h-3" />
-                    <span>Share on X</span>
+                    <span><WalletLabel value={"Share on X"} /></span>
                   </a>
                 </div>
               </div>
@@ -795,9 +780,7 @@ export function LeanShadowSimulator() {
               {/* 4 Telemetry Metrics */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono">
                 <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3">
-                  <div className="text-[10px] text-slate-400 uppercase">
-                    VM Result
-                  </div>
+                  <div className="text-[10px] text-slate-400 uppercase"><WalletLabel value={"VM Result"} /></div>
                   <div
                     className={`text-sm font-bold mt-0.5 truncate ${
                       report.execution.ok
@@ -808,33 +791,27 @@ export function LeanShadowSimulator() {
                     }`}
                     title={report.execution.result}
                   >
-                    {report.execution.result}
+                    <WalletLabel value={report.execution.result} />
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3">
-                  <div className="text-[10px] text-slate-400 uppercase">
-                    Compute Units
-                  </div>
+                  <div className="text-[10px] text-slate-400 uppercase"><WalletLabel value={"Compute Units"} /></div>
                   <div className="text-sm font-bold text-[#93C5FD] mt-0.5 tabular-nums">
                     {report.execution.computeUnits !== null
-                      ? `${report.execution.computeUnits.toLocaleString()} CUs`
+                      ? `${report.execution.computeUnits.toLocaleString(locale)} CUs`
                       : "—"}
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3">
-                  <div className="text-[10px] text-slate-400 uppercase">
-                    Tx Fee
-                  </div>
+                  <div className="text-[10px] text-slate-400 uppercase"><WalletLabel value={"Tx Fee"} /></div>
                   <div className="text-sm font-bold text-white mt-0.5 tabular-nums">
                     {report.execution.feeLamports !== null
-                      ? `${report.execution.feeLamports.toLocaleString()} L`
+                      ? `${report.execution.feeLamports.toLocaleString(locale)} L`
                       : "—"}
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3">
-                  <div className="text-[10px] text-slate-400 uppercase">
-                    Accounts Loaded
-                  </div>
+                  <div className="text-[10px] text-slate-400 uppercase"><WalletLabel value={"Accounts Loaded"} /></div>
                   <div className="text-sm font-bold text-white mt-0.5 tabular-nums">
                     {report.accountsLoaded}
                   </div>
@@ -848,11 +825,10 @@ export function LeanShadowSimulator() {
                     <ShieldCheck className="w-4 h-4 shrink-0 text-[#93C5FD]" />
                     <span className="break-all">
                       <strong>solshield_policy.so</strong> (2,008 B ·{" "}
-                      {report.policyGuard.outcome})
+                      <WalletLabel value={report.policyGuard.outcome} />)
                       {report.policyGuard.provedTheorem && (
                         <>
-                          {" "}
-                          ↔ Lean 4 theorem{" "}
+                          {" "}<WalletLabel value={"↔ Lean 4 theorem"} />{" "}
                           <code className="text-white">
                             {report.policyGuard.provedTheorem}
                           </code>
@@ -905,11 +881,11 @@ export function LeanShadowSimulator() {
                   <table className="w-full text-left font-mono text-[11px]">
                     <thead className="border-b border-white/[0.08] text-slate-400 uppercase">
                       <tr>
-                        <th className="px-3 py-2">Account</th>
-                        <th className="px-3 py-2 text-right">Before</th>
-                        <th className="px-3 py-2 text-right">After</th>
-                        <th className="px-3 py-2 text-right">Delta</th>
-                        <th className="px-3 py-2">State / Owner Mutation</th>
+                        <th className="px-3 py-2"><WalletLabel value={"Account"} /></th>
+                        <th className="px-3 py-2 text-right"><WalletLabel value={"Before"} /></th>
+                        <th className="px-3 py-2 text-right"><WalletLabel value={"After"} /></th>
+                        <th className="px-3 py-2 text-right"><WalletLabel value={"Delta"} /></th>
+                        <th className="px-3 py-2"><WalletLabel value={"State / Owner Mutation"} /></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.05] text-slate-200">
@@ -922,10 +898,10 @@ export function LeanShadowSimulator() {
                             {shortAddr(diff.address)}
                           </td>
                           <td className="px-3 py-2 text-right tabular-nums text-slate-400">
-                            {formatSol(diff.beforeLamports)}
+                            {formatSol(diff.beforeLamports, locale)}
                           </td>
                           <td className="px-3 py-2 text-right tabular-nums text-white">
-                            {formatSol(diff.afterLamports)}
+                            {formatSol(diff.afterLamports, locale)}
                           </td>
                           <td
                             className={`px-3 py-2 text-right tabular-nums font-semibold ${
@@ -937,7 +913,7 @@ export function LeanShadowSimulator() {
                             }`}
                           >
                             {diff.deltaLamports > 0 ? "+" : ""}
-                            {formatSol(diff.deltaLamports)}
+                            {formatSol(diff.deltaLamports, locale)}
                           </td>
                           <td className="px-3 py-2">
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -950,22 +926,20 @@ export function LeanShadowSimulator() {
                                       : "bg-white/[0.05] border-white/10 text-slate-300"
                                 }`}
                               >
-                                {diff.changeKind}
+                                <WalletLabel value={diff.changeKind} />
                               </span>
                               {diff.dataHex && (
                                 <span
                                   className="px-1.5 py-0.5 rounded text-[10px] border bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
                                   title={diff.dataHex}
-                                >
-                                  data ({diff.dataHex.length / 2}B)
+                                ><WalletLabel value={"data ("} />{diff.dataHex.length / 2}B)
                                 </span>
                               )}
                               {diff.newOwner && (
                                 <span
                                   className="px-1.5 py-0.5 rounded text-[10px] border bg-rose-500/20 border-rose-500/50 text-rose-200 font-semibold"
                                   title={diff.newOwner}
-                                >
-                                  OWNER → {shortAddr(diff.newOwner)}
+                                ><WalletLabel value={"OWNER →"} />{" "}{shortAddr(diff.newOwner)}
                                 </span>
                               )}
                             </div>
@@ -982,9 +956,9 @@ export function LeanShadowSimulator() {
                 <details className="rounded-lg border border-white/[0.08] bg-[#080A0F] overflow-hidden">
                   <summary className="px-3.5 py-2 cursor-pointer text-[11px] font-mono text-slate-300 hover:text-white flex items-center gap-2">
                     <Terminal className="w-3.5 h-3.5 text-emerald-300" />
-                    <span>Inspect raw leansol tx stdout trace</span>
+                    <span><WalletLabel value={"Inspect raw leansol tx stdout trace"} /></span>
                   </summary>
-                  <pre className="p-3.5 border-t border-white/[0.06] bg-[#050608] text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
+                  <pre lang="en" className="p-3.5 border-t border-white/[0.06] bg-[#050608] text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
                     {report.rawOutputPreview}
                   </pre>
                 </details>
@@ -994,10 +968,7 @@ export function LeanShadowSimulator() {
               {report.parity && report.parity.warnings.length === 0 && (
                 <div className="flex items-center gap-2 text-[11px] font-mono text-emerald-300/90">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    Zero unauthorized owner reassignments, zero unexpected account closures, and
-                    deterministic Lean 4 VM execution confirmed.
-                  </span>
+                  <span><WalletLabel value={"Zero unauthorized owner reassignments, zero unexpected account closures, and deterministic Lean 4 VM execution confirmed."} /></span>
                 </div>
               )}
             </>

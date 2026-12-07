@@ -1,3 +1,6 @@
+import { WalletLabel } from "@/components/tools/WalletLabel";
+import { LanguageSelect } from "@/components/SiteLanguage";
+import { ToolText } from "@/components/tools/ToolText";
 import fs from "node:fs";
 import path from "node:path";
 import type { Metadata } from "next";
@@ -250,7 +253,7 @@ export default function ProofsPage() {
             </Link>
             <span className="text-slate-700">/</span>
             <span className="text-xs font-mono text-[#93C5FD] uppercase tracking-wider">
-              Lean 4 Formal Proofs
+              <ToolText message={"Lean 4 Formal Proofs"} />
             </span>
           </div>
 
@@ -259,7 +262,7 @@ export default function ProofsPage() {
               href="/buildcheck"
               className="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#2934FF] text-white hover:bg-[#1E28E6] transition-colors"
             >
-              Audit a Lean 4 Repo →
+              <ToolText message={"Audit a Lean 4 Repo →"} />
             </Link>
             <a
               href="https://github.com/Blanksite/solshield/tree/main/formal"
@@ -270,6 +273,7 @@ export default function ProofsPage() {
               <span>formal/</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </a>
+            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>
@@ -281,7 +285,7 @@ export default function ProofsPage() {
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>ZERO-SORRY · ZERO CUSTOM AXIOMS</span>
+              <span><WalletLabel value={"ZERO-SORRY · ZERO CUSTOM AXIOMS"} /></span>
             </span>
             <span className="px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/10 text-slate-300">
               {toolchain}
@@ -299,49 +303,44 @@ export default function ProofsPage() {
 
           <div className="space-y-3 max-w-3xl">
             <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
-              Mathematically Proved, Not Just Audited.
+              <ToolText message={"Mathematically Proved, Not Just Audited."} />
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              SolShield formally models its Anchor Policy Vault (
-              <code className="text-xs text-[#93C5FD]">programs/solshield-policy/src/lib.rs</code>)
-              and Pre-Sign Transaction Firewall (
-              <code className="text-xs text-[#93C5FD]">src/lib/extension-verdict.ts</code>) in{" "}
-              <strong className="text-white">Lean 4</strong>. Every invariant below is
-              machine-checked directly by the Lean 4 kernel with zero{" "}
-              <code className="text-xs text-emerald-300">sorry</code> and zero custom axioms,
-              and BuildCheck V2 audits third-party Lean 4 repositories for{" "}
-              <code className="text-xs text-amber-300">sorry</code> / custom-axiom bypasses.
+              <ToolText message={"SolShield formally models its Anchor Policy Vault ("} />
+              <code className="text-xs text-[#93C5FD]">programs/solshield-policy/src/lib.rs</code><ToolText message={") and Pre-Sign Transaction Firewall ("} />
+              <code className="text-xs text-[#93C5FD]">src/lib/extension-verdict.ts</code><ToolText message={") in"} />{" "}
+              <strong className="text-white">Lean 4</strong><ToolText message={". Every invariant below is machine-checked directly by the Lean 4 kernel with zero"} />{" "}
+              <code className="text-xs text-emerald-300">sorry</code> <ToolText message={"and zero custom axioms, and BuildCheck V2 audits third-party Lean 4 repositories for"} />{" "}
+              <code className="text-xs text-amber-300">sorry</code> <ToolText message={"/ custom-axiom bypasses."} />
             </p>
           </div>
 
           {/* Live Metrics derived directly from formal/ & formal-svm/ */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
-              <div className="text-[11px] text-slate-400">PROVED THEOREMS</div>
+              <div className="text-[11px] text-slate-400"><ToolText message={"PROVED THEOREMS"} /></div>
               <div className="text-2xl font-bold text-white tabular-nums">
                 {totalTheorems}
               </div>
-              <div className="text-[11px] text-slate-500">26 public + 3 helpers</div>
+              <div className="text-[11px] text-slate-500"><WalletLabel value={"26 public + 3 helpers"} /></div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
-              <div className="text-[11px] text-slate-400">NATIVE sBPF .SO</div>
+              <div className="text-[11px] text-slate-400"><ToolText message={"NATIVE sBPF .SO"} /></div>
               <div className="text-2xl font-bold text-[#93C5FD] tabular-nums">
                 2,008 B
               </div>
               <div className="text-[11px] text-slate-500">75–96 CUs · 1.79 µs/tx JIT</div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
-              <div className="text-[11px] text-slate-400">SORRY / AXIOMS</div>
+              <div className="text-[11px] text-slate-400"><ToolText message={"SORRY / AXIOMS"} /></div>
               <div className="text-2xl font-bold text-emerald-300 tabular-nums">
                 {totalSorry} / {audit.customAxiomCount}
               </div>
-              <div className="text-[11px] text-slate-500">100% closed kernel proofs</div>
+              <div className="text-[11px] text-slate-500"><WalletLabel value={"100% closed kernel proofs"} /></div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
-              <div className="text-[11px] text-slate-400">4-VM PARITY</div>
-              <div className="text-sm font-bold text-emerald-300 pt-1">
-                48 / 48 PASS
-              </div>
+              <div className="text-[11px] text-slate-400"><ToolText message={"4-VM PARITY"} /></div>
+              <div className="text-sm font-bold text-emerald-300 pt-1"><WalletLabel value={"48 / 48 PASS"} /></div>
               <div className="text-[11px] text-slate-500">
                 LiteSVM + lean-svm-jit + leansol (0 ΔCU)
               </div>
@@ -360,10 +359,10 @@ export default function ProofsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#93C5FD]">
-                <span>aeyakovenko/lean-svm · Native Lean 4 → Solana sBPF v3</span>
+                <span><WalletLabel value={"aeyakovenko/lean-svm · Native Lean 4 → Solana sBPF v3"} /></span>
               </div>
               <h2 className="text-xl font-semibold text-white">
-                Zero Model-vs-Code Gap: Executable SolShield Policy Guard (.so)
+                <ToolText message={"Zero Model-vs-Code Gap: Executable SolShield Policy Guard (.so)"} />
               </h2>
             </div>
             <a
@@ -377,19 +376,15 @@ export default function ProofsPage() {
             </a>
           </div>
 
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl">
-            In addition to formally verifying our Anchor specification and TypeScript firewall,{" "}
-            <code className="text-[#93C5FD]">formal-svm/SolShieldSVM/PolicyGuard.lean</code> is an{" "}
-            <strong className="text-white">executable Solana program written directly in Lean 4</strong>{" "}
-            on top of <code className="text-slate-200">aeyakovenko/lean-svm</code> (pinned at commit{" "}
-            <code className="text-slate-200">1f8b057</code>). The exact same code proved below compiles
-            directly from Lean LCNF IR into a stripped <strong className="text-white">2,008-byte</strong>{" "}
-            Solana sBPF v3 ELF64 <code className="text-emerald-300">.so</code> binary (~100× smaller than
-            Anchor Rust, with 0 bytes stack frame and 0 bytes heap allocation).
-          </p>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl"><WalletLabel value={"In addition to formally verifying our Anchor specification and TypeScript firewall,"} />{" "}
+            <code className="text-[#93C5FD]">formal-svm/SolShieldSVM/PolicyGuard.lean</code>{" "}<WalletLabel value={"is an"} />{" "}
+            <strong className="text-white"><WalletLabel value={"executable Solana program written directly in Lean 4"} /></strong>{" "}<WalletLabel value={"on top of"} />{" "}<code className="text-slate-200">aeyakovenko/lean-svm</code>{" "}<WalletLabel value={"(pinned at commit"} />{" "}
+            <code className="text-slate-200">1f8b057</code><WalletLabel value={"). The exact same code proved below compiles directly from Lean LCNF IR into a stripped"} />{" "}<strong className="text-white"><WalletLabel value={"2,008-byte"} /></strong>{" "}
+            Solana sBPF v3 ELF64 <code className="text-emerald-300">.so</code>{" "}<WalletLabel value={"binary (~100× smaller than Anchor Rust, with 0 bytes stack frame and 0 bytes heap allocation)."} /></p>
 
-          <pre className="p-4 rounded-lg bg-[#06070A] border border-white/[0.08] text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
-{`[lean-svm] Compiled SolShieldSVM.PolicyGuard.entrypoint (sBPF v3)
+          <p className="text-xs text-slate-400"><WalletLabel value="Original compiler output" /></p>
+
+          <pre lang="en" className="p-4 rounded-lg bg-[#06070A] border border-white/[0.08] text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">{`[lean-svm] Compiled SolShieldSVM.PolicyGuard.entrypoint (sBPF v3)
   instructions : 209 (helpers: 0)
   .text size   : 1672 bytes   |  .rodata size : 0 bytes
   stack frame  : 0 bytes      |  heap alloc   : 0 bytes (zero-allocation)
@@ -402,7 +397,7 @@ export default function ProofsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>4-Way Differential Execution: LiteSVM vs lean-svm-jit vs leansol v0.19.0 (48/48 PASS)</span>
+                <span><WalletLabel value={"4-Way Differential Execution: LiteSVM vs lean-svm-jit vs leansol v0.19.0 (48/48 PASS)"} /></span>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <a
@@ -411,7 +406,7 @@ export default function ProofsPage() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-300 hover:text-white transition-colors"
                 >
-                  <span>CI Run #46606072168</span>
+                  <span><WalletLabel value={"CI Run #46606072168"} /></span>
                   <ArrowUpRight className="w-3 h-3" />
                 </a>
                 <a
@@ -455,48 +450,49 @@ export default function ProofsPage() {
               <table className="w-full text-left font-mono text-[11px]">
                 <thead className="border-b border-white/[0.08] text-slate-400 uppercase">
                   <tr>
-                    <th className="px-3 py-2">Solana VM Engine (x86_64 CI)</th>
-                    <th className="px-3 py-2 text-right">Latency / tx</th>
-                    <th className="px-3 py-2 text-right">Parity</th>
+                    <th className="px-3 py-2"><WalletLabel value={"Solana VM Engine (x86_64 CI)"} /></th>
+                    <th className="px-3 py-2 text-right"><WalletLabel value={"Latency / tx"} /></th>
+                    <th className="px-3 py-2 text-right"><WalletLabel value={"Parity"} /></th>
                     <th className="px-3 py-2 text-right">CUs (ΔCU)</th>
-                    <th className="px-3 py-2 text-right">Notes</th>
+                    <th className="px-3 py-2 text-right"><WalletLabel value={"Notes"} /></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05] text-slate-200">
                   <tr>
                     <td className="px-3 py-2">litesvm 0.18.x (Agave sBPF)</td>
                     <td className="px-3 py-2 text-right tabular-nums">69.54 µs</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">12/12 PASS</td>
-                    <td className="px-3 py-2 text-right tabular-nums">75 / 76 / 96 (baseline)</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300"><WalletLabel value={"12/12 PASS"} /></td>
+                    <td className="px-3 py-2 text-right tabular-nums"><WalletLabel value={"75 / 76 / 96 (baseline)"} /></td>
                     <td className="px-3 py-2 text-right text-slate-400">1.00× Rust Agave</td>
                   </tr>
                   <tr>
                     <td className="px-3 py-2 text-white font-semibold">lean-svm-jit (Eager x86-64 · rev 7ea4c09)</td>
                     <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">1.82 µs</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">12/12 PASS</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300"><WalletLabel value={"12/12 PASS"} /></td>
                     <td className="px-3 py-2 text-right tabular-nums text-emerald-300">75 / 76 / 96 (0 ΔCU)</td>
-                    <td className="px-3 py-2 text-right text-emerald-300 font-bold">38.30× vs LiteSVM</td>
+                    <td className="px-3 py-2 text-right text-emerald-300 font-bold"><WalletLabel value={"38.30× vs LiteSVM"} /></td>
                   </tr>
                   <tr>
                     <td className="px-3 py-2 text-white font-semibold">lean-svm-jit (OnTheFly Lazy JIT · rev 7ea4c09)</td>
                     <td className="px-3 py-2 text-right tabular-nums text-[#93C5FD] font-semibold">1.79 µs</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300">12/12 PASS</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300"><WalletLabel value={"12/12 PASS"} /></td>
                     <td className="px-3 py-2 text-right tabular-nums text-emerald-300">75 / 76 / 96 (0 ΔCU)</td>
-                    <td className="px-3 py-2 text-right text-[#93C5FD] font-bold">38.81× vs LiteSVM</td>
+                    <td className="px-3 py-2 text-right text-[#93C5FD] font-bold"><WalletLabel value={"38.81× vs LiteSVM"} /></td>
                   </tr>
                   <tr className="bg-emerald-500/[0.06]">
                     <td className="px-3 py-2 text-white font-semibold">MidTermDev/lean-Solana-client (leansol tx v0.19.0)</td>
                     <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">~4.1 ms/cli</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">12/12 PASS</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold"><WalletLabel value={"12/12 PASS"} /></td>
                     <td className="px-3 py-2 text-right tabular-nums text-emerald-300 font-semibold">75 / 76 / 96 (0 ΔCU)</td>
-                    <td className="px-3 py-2 text-right text-emerald-300">Pure Lean 4 VM + Ed25519</td>
+                    <td className="px-3 py-2 text-right text-emerald-300"><WalletLabel value={"Pure Lean 4 VM + Ed25519"} /></td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
-            <pre className="p-3.5 rounded-lg bg-[#080A0F] border border-white/[0.06] text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
-{`[PASS] 01. Strict sBPF v3 ELF64 Header    | .so = 2008 B (SIMD-0178/0189/0377/0500)
+            <p className="text-xs text-slate-400"><WalletLabel value="Original test output" /></p>
+
+            <pre lang="en" className="p-3.5 rounded-lg bg-[#080A0F] border border-white/[0.06] text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">{`[PASS] 01. Strict sBPF v3 ELF64 Header    | .so = 2008 B (SIMD-0178/0189/0377/0500)
 [PASS] 02. Invalid Init Bounds Rejected   | Custom(1) risk>100 & Custom(2) cap=0
 [PASS] 03. InitializePolicy (op=0)        | CUs =   75 | 64B state initialized
 [PASS] 04. Double Init Rejected           | AccountAlreadyInitialized
@@ -518,9 +514,7 @@ export default function ProofsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                  <span className="text-emerald-300 font-semibold uppercase tracking-wider">
-                    OtterSec / Solscan lean-verify Kit
-                  </span>
+                  <span className="text-emerald-300 font-semibold uppercase tracking-wider"><WalletLabel value={"OtterSec / Solscan lean-verify Kit"} /></span>
                   <a
                     href="https://github.com/Blanksite/solshield/tree/main/verify"
                     target="_blank"
@@ -531,26 +525,18 @@ export default function ProofsPage() {
                     <ArrowUpRight className="w-3 h-3" />
                   </a>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Includes <code className="text-slate-200">verify/Cargo.toml</code> +{" "}
-                  <code className="text-slate-200">verify/build.sh</code> compatible with{" "}
-                  <code className="text-emerald-300">ghcr.io/midtermdev/lean-verify:4.36.0</code>{" "}
-                  (matching SolShield&apos;s <code className="text-slate-200">lean4:v4.36.0</code>{" "}
-                  toolchain) and CI-verified byte-for-byte deterministic <code className="text-slate-200">.so</code> output.
-                </p>
+                <p className="text-xs text-slate-300 leading-relaxed"><WalletLabel value={"Includes"} />{" "}<code className="text-slate-200">verify/Cargo.toml</code> +{" "}
+                  <code className="text-slate-200">verify/build.sh</code>{" "}<WalletLabel value={"compatible with"} />{" "}
+                  <code className="text-emerald-300">ghcr.io/midtermdev/lean-verify:4.36.0</code>{" "}<WalletLabel value={"(matching SolShield's"} />{" "}<code className="text-slate-200">lean4:v4.36.0</code>{" "}<WalletLabel value={"toolchain) and CI-verified byte-for-byte deterministic"} />{" "}<code className="text-slate-200">.so</code>{" "}<WalletLabel value={"output."} /></p>
               </div>
               <div className="rounded-lg border border-white/[0.08] bg-[#0B0E15] p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                  <span className="text-[#93C5FD] font-semibold uppercase tracking-wider">
-                    Anti-RPC-Spoofing Shadow Simulator
-                  </span>
+                  <span className="text-[#93C5FD] font-semibold uppercase tracking-wider"><WalletLabel value={"Anti-RPC-Spoofing Shadow Simulator"} /></span>
                   <div className="flex items-center gap-2.5">
                     <a
                       href="#shadow-simulator"
                       className="text-emerald-300 hover:text-white font-semibold"
-                    >
-                      Try Live UI ↑
-                    </a>
+                    ><WalletLabel value={"Try Live UI ↑"} /></a>
                     <a
                       href="/api/simulate-lean"
                       target="_blank"
@@ -562,13 +548,9 @@ export default function ProofsPage() {
                     </a>
                   </div>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Linux x86-64 deployments bundle SHA-256 pinned{" "}
-                  <code className="text-slate-200">leansol v0.19.0</code> to cross-check raw
-                  Base64 Solana transactions offline against untrusted RPC{" "}
-                  <code className="text-slate-200">simulateTransaction</code> responses and flag
-                  hidden lamport/owner mutations.
-                </p>
+                <p className="text-xs text-slate-300 leading-relaxed"><WalletLabel value={"Linux x86-64 deployments bundle SHA-256 pinned"} />{" "}
+                  <code className="text-slate-200">leansol v0.19.0</code>{" "}<WalletLabel value={"to cross-check raw Base64 Solana transactions offline against untrusted RPC"} />{" "}
+                  <code className="text-slate-200">simulateTransaction</code>{" "}<WalletLabel value={"responses and flag hidden lamport/owner mutations."} /></p>
               </div>
             </div>
           </div>
@@ -587,10 +569,10 @@ export default function ProofsPage() {
                     </code>
                   </div>
                   <span className="px-2 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[10px] font-mono text-[#93C5FD] shrink-0">
-                    {th.target}
+                    <WalletLabel value={th.target} />
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">{th.guarantee}</p>
+                <p className="text-xs text-slate-300 leading-relaxed"><WalletLabel value={th.guarantee} /></p>
               </div>
             ))}
           </div>
@@ -599,9 +581,9 @@ export default function ProofsPage() {
             <details className="rounded-xl border border-white/[0.08] bg-[#080A0F] overflow-hidden">
               <summary className="px-4 py-3 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center gap-2">
                 <Code2 className="w-4 h-4 text-[#93C5FD]" />
-                <span>Inspect executable Lean 4 sBPF source: formal-svm/SolShieldSVM/PolicyGuard.lean</span>
+                <span><WalletLabel value={"Inspect executable Lean 4 sBPF source: formal-svm/SolShieldSVM/PolicyGuard.lean"} /></span>
               </summary>
-              <pre className="p-4 border-t border-white/[0.07] bg-[#06070A] text-[11px] font-mono text-slate-300 overflow-x-auto max-h-[480px]">
+              <pre lang="en" className="p-4 border-t border-white/[0.07] bg-[#06070A] text-[11px] font-mono text-slate-300 overflow-x-auto max-h-[480px]">
                 {svmPolicySource}
               </pre>
             </details>
@@ -612,9 +594,10 @@ export default function ProofsPage() {
         <section className="rounded-xl border border-white/[0.08] bg-[#0B0E15] p-5 space-y-3">
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#93C5FD]">
             <Terminal className="w-4 h-4" />
-            <span>Verify Proofs &amp; Compile the sBPF .so Binary Independently</span>
+            <span><WalletLabel value={"Verify Proofs & Compile the sBPF .so Binary Independently"} /></span>
           </div>
-          <pre className="p-4 rounded-lg bg-[#06070A] border border-white/[0.07] text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
+          <p className="text-xs text-slate-400"><WalletLabel value="Original shell commands" /></p>
+          <pre lang="en" className="p-4 rounded-lg bg-[#06070A] border border-white/[0.07] text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
 {`git clone https://github.com/Blanksite/solshield.git
 
 # 1. Verify all 20 Policy Vault + Pre-Sign Firewall model theorems (~5s)
@@ -634,26 +617,18 @@ cd ../.. && node formal-svm/leansol-diff.mjs /path/to/leansol formal-svm/build/s
 OUT=/tmp/solshield_policy_verified.so sh verify/build.sh
 sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so`}
           </pre>
-          <p className="text-xs text-slate-400">
-            The axiom audit script runs <code className="text-slate-200">#print axioms</code>{" "}
-            against all 26 public theorems (20 model + 6 executable SVM) and confirms zero{" "}
-            <code className="text-slate-200">sorryAx</code> and zero custom axioms, while{" "}
-            <code className="text-slate-200">litesvm 0.18.2</code> executes the compiled sBPF v3{" "}
-            <code className="text-slate-200">.so</code> binary end-to-end on every CI run. Note:
-            Anchor Policy PDA{" "}
-            <code className="text-slate-300">ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4</code>{" "}
-            remains explicitly scoped as <strong>Devnet Beta</strong> while BuildCheck V2, Pre-Sign
-            Tx Firewall, and MCP Agent Guard run live on Mainnet.
-          </p>
+          <p className="text-xs text-slate-400"><WalletLabel value={"The axiom audit script runs"} />{" "}<code className="text-slate-200">#print axioms</code>{" "}<WalletLabel value={"against all 26 public theorems (20 model + 6 executable SVM) and confirms zero"} />{" "}
+            <code className="text-slate-200">sorryAx</code>{" "}<WalletLabel value={"and zero custom axioms, while"} />{" "}
+            <code className="text-slate-200">litesvm 0.18.2</code>{" "}<WalletLabel value={"executes the compiled sBPF v3"} />{" "}
+            <code className="text-slate-200">.so</code>{" "}<WalletLabel value={"binary end-to-end on every CI run. Note: Anchor Policy PDA"} />{" "}
+            <code className="text-slate-300">ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4</code>{" "}<WalletLabel value={"remains explicitly scoped as"} />{" "}<strong><WalletLabel value={"Devnet Beta"} /></strong>{" "}<WalletLabel value={"while BuildCheck V2, Pre-Sign Tx Firewall, and MCP Agent Guard run live on Mainnet."} /></p>
         </section>
 
         {/* Module 1: Policy Vault */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl font-semibold text-white">
-                1. Anchor Policy Vault Invariants (12 Theorems)
-              </h2>
+              <h2 className="text-xl font-semibold text-white"><WalletLabel value={"1. Anchor Policy Vault Invariants (12 Theorems)"} /></h2>
               <p className="text-xs font-mono text-slate-400 mt-0.5">
                 formal/SolShield/PolicyVault.lean ↔ programs/solshield-policy/src/lib.rs
               </p>
@@ -664,7 +639,7 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs font-mono text-[#93C5FD] hover:text-white"
             >
-              <span>View on GitHub</span>
+              <span><ToolText message={"View on GitHub"} /></span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -683,10 +658,10 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
                     </code>
                   </div>
                   <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.07] text-[10px] font-mono text-slate-400 shrink-0">
-                    {th.target}
+                    <WalletLabel value={th.target} />
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">{th.guarantee}</p>
+                <p className="text-xs text-slate-300 leading-relaxed"><WalletLabel value={th.guarantee} /></p>
               </div>
             ))}
           </div>
@@ -695,9 +670,9 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
             <details className="rounded-xl border border-white/[0.08] bg-[#0B0E15] overflow-hidden">
               <summary className="px-4 py-3 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center gap-2">
                 <Code2 className="w-4 h-4 text-[#93C5FD]" />
-                <span>Inspect full Lean 4 source: formal/SolShield/PolicyVault.lean</span>
+                <span><WalletLabel value={"Inspect full Lean 4 source: formal/SolShield/PolicyVault.lean"} /></span>
               </summary>
-              <pre className="p-4 border-t border-white/[0.07] bg-[#06070A] text-[11px] font-mono text-slate-300 overflow-x-auto max-h-[480px]">
+              <pre lang="en" className="p-4 border-t border-white/[0.07] bg-[#06070A] text-[11px] font-mono text-slate-300 overflow-x-auto max-h-[480px]">
                 {policySource}
               </pre>
             </details>
@@ -708,9 +683,7 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl font-semibold text-white">
-                2. Pre-Sign Transaction Firewall Invariants (8 Theorems)
-              </h2>
+              <h2 className="text-xl font-semibold text-white"><WalletLabel value={"2. Pre-Sign Transaction Firewall Invariants (8 Theorems)"} /></h2>
               <p className="text-xs font-mono text-slate-400 mt-0.5">
                 formal/SolShield/Firewall.lean ↔ src/lib/extension-verdict.ts
               </p>
@@ -721,7 +694,7 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs font-mono text-[#93C5FD] hover:text-white"
             >
-              <span>View on GitHub</span>
+              <span><ToolText message={"View on GitHub"} /></span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -740,10 +713,10 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
                     </code>
                   </div>
                   <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.07] text-[10px] font-mono text-slate-400 shrink-0">
-                    {th.target}
+                    <WalletLabel value={th.target} />
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">{th.guarantee}</p>
+                <p className="text-xs text-slate-300 leading-relaxed"><WalletLabel value={th.guarantee} /></p>
               </div>
             ))}
           </div>
@@ -752,9 +725,9 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
             <details className="rounded-xl border border-white/[0.08] bg-[#0B0E15] overflow-hidden">
               <summary className="px-4 py-3 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center gap-2">
                 <Code2 className="w-4 h-4 text-[#93C5FD]" />
-                <span>Inspect full Lean 4 source: formal/SolShield/Firewall.lean</span>
+                <span><WalletLabel value={"Inspect full Lean 4 source: formal/SolShield/Firewall.lean"} /></span>
               </summary>
-              <pre className="p-4 border-t border-white/[0.07] bg-[#06070A] text-[11px] font-mono text-slate-300 overflow-x-auto max-h-[480px]">
+              <pre lang="en" className="p-4 border-t border-white/[0.07] bg-[#06070A] text-[11px] font-mono text-slate-300 overflow-x-auto max-h-[480px]">
                 {firewallSource}
               </pre>
             </details>
@@ -764,34 +737,25 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
         {/* BuildCheck V2 Lean 4 Auditor CTA */}
         <section className="rounded-2xl border border-[#2934FF]/35 bg-[#2934FF]/[0.07] p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="text-xs font-mono uppercase tracking-wider text-[#93C5FD]">
-              BuildCheck V2 · Lean 4 Proof Auditor
-            </div>
-            <h3 className="text-lg font-semibold text-white">
-              Verify Any Solana Project&apos;s &ldquo;Formally Verified in Lean 4&rdquo; Claim
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Paste any GitHub repository, token CA, or X post into BuildCheck — or mention{" "}
+            <div className="text-xs font-mono uppercase tracking-wider text-[#93C5FD]"><WalletLabel value={"BuildCheck V2 · Lean 4 Proof Auditor"} /></div>
+            <h3 className="text-lg font-semibold text-white"><WalletLabel value={"Verify Any Solana Project's “Formally Verified in Lean 4” Claim"} /></h3>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed"><WalletLabel value={"Paste any GitHub repository, token CA, or X post into BuildCheck — or mention"} />{" "}
               <code className="text-white">@usesolshield</code> /{" "}
-              <code className="text-white">@SolShieldScan</code> on X. SolShield inspects{" "}
+              <code className="text-white">@SolShieldScan</code>{" "}<WalletLabel value={"on X. SolShield inspects"} />{" "}
               <code className="text-slate-200">lakefile</code>,{" "}
-              <code className="text-slate-200">lean-toolchain</code>, and{" "}
-              <code className="text-slate-200">.lean</code> modules to separate genuine zero-sorry
-              proofs from <code className="text-amber-300">sorry</code> / custom-axiom LARPs.
-            </p>
+              <code className="text-slate-200">lean-toolchain</code><WalletLabel value={", and"} />{" "}
+              <code className="text-slate-200">.lean</code>{" "}<WalletLabel value={"modules to separate genuine zero-sorry proofs from"} />{" "}<code className="text-amber-300">sorry</code>{" "}<WalletLabel value={"/ custom-axiom LARPs."} /></p>
           </div>
           <div className="flex flex-wrap gap-2.5 shrink-0">
             <Link
               href="/buildcheck?target=https%3A%2F%2Fgithub.com%2FBlanksite%2Fsolshield"
               className="px-4 py-2.5 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-xs font-mono font-semibold text-white transition-colors"
-            >
-              Scan Blanksite/solshield →
-            </Link>
+            ><WalletLabel value={"Scan Blanksite/solshield →"} /></Link>
             <Link
               href="/buildcheck"
               className="px-4 py-2.5 rounded-lg border border-white/15 hover:border-white/30 text-xs font-mono text-slate-200 hover:text-white transition-colors"
             >
-              Open BuildCheck V2
+              <ToolText message={"Open BuildCheck V2"} />
             </Link>
           </div>
         </section>

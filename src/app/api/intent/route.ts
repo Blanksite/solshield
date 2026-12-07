@@ -1,3 +1,4 @@
+import { isSiteLanguage } from "@/lib/site-language";
 import { NextRequest } from "next/server";
 import {
   buildGuardErrorResponse,
@@ -16,6 +17,7 @@ export async function OPTIONS(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const lang = isSiteLanguage(body?.lang) ? body.lang : "en";
     const {
       prompt,
       walletAddress,
@@ -42,6 +44,7 @@ export async function POST(req: NextRequest) {
 
     const cacheKey = createCacheKeyHash(
       JSON.stringify({
+        lang,
         prompt: prompt.trim().toLowerCase(),
         walletAddress: typeof walletAddress === "string" ? walletAddress.trim() : null,
         maxAllowedRiskScore: maxAllowedRiskScore ?? null,
@@ -80,6 +83,7 @@ export async function POST(req: NextRequest) {
       },
       () =>
         compileDeFiIntentWithJupiter({
+          lang,
           prompt,
           walletAddress,
           veniceApiKey,

@@ -1,5 +1,6 @@
 "use client";
 
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React from "react";
 import {
   ShieldCheck,
@@ -30,11 +31,12 @@ export function RobinhoodAuditCard({
   tokenName,
   address,
 }: RobinhoodAuditCardProps) {
+  const { bt } = useBuildText();
   if (!robinhood && !evmSecurity) {
     return (
       <div className="p-6 rounded-xl border border-white/[0.08] bg-[#0A0D14] text-center text-slate-400">
         <HelpCircle className="w-8 h-8 mx-auto text-slate-500 mb-2" />
-        <p className="text-sm font-mono">No Robinhood or EVM contract forensics data available for this target.</p>
+        <p className="text-sm font-mono">{bt("No Robinhood or EVM contract forensics data available for this target.")}</p>
       </div>
     );
   }
@@ -58,19 +60,14 @@ export function RobinhoodAuditCard({
             </div>
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-bold uppercase tracking-wider text-red-400 bg-red-500/20 px-2.5 py-0.5 rounded border border-red-500/40">
-                  Critical Contradiction
-                </span>
-                <span className="text-xs font-mono text-red-300">
-                  Impostor Risk: {robinhood.impostorRiskScore}/100
+                <span className="font-mono text-xs font-bold uppercase tracking-wider text-red-400 bg-red-500/20 px-2.5 py-0.5 rounded border border-red-500/40">{bt("Critical Contradiction")}</span>
+                <span className="text-xs font-mono text-red-300">{bt("Impostor Risk: ")}{robinhood.impostorRiskScore}/100
                 </span>
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                Robinhood Impostor Scam Alert
-              </h3>
+              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">{bt("Robinhood Impostor Scam Alert")}</h3>
               <p className="text-xs sm:text-sm text-red-200/90 leading-relaxed">
                 {robinhood.warning ||
-                  "This token exploits Robinhood branding or falsely claims official listing. Robinhood (NASDAQ: HOOD) has not deployed a meme token on DEXs."}
+                  bt("This token exploits Robinhood branding or falsely claims official listing. Robinhood (NASDAQ: HOOD) has not deployed a meme token on DEXs.")}
               </p>
             </div>
           </div>
@@ -88,18 +85,14 @@ export function RobinhoodAuditCard({
             </div>
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-500/20 px-2.5 py-0.5 rounded border border-amber-500/40">
-                  Lookalike Warning
-                </span>
-                <span className="text-xs font-mono text-amber-300">
-                  Risk Score: {robinhood.impostorRiskScore}/100
+                <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-500/20 px-2.5 py-0.5 rounded border border-amber-500/40">{bt("Lookalike Warning")}</span>
+                <span className="text-xs font-mono text-amber-300">{bt("Risk Score: ")}{robinhood.impostorRiskScore}/100
                 </span>
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                Unverified Clone of Robinhood Asset (${tokenSymbol})
+              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">{bt("Unverified Clone of Robinhood Asset ($")}{tokenSymbol})
               </h3>
               <p className="text-xs sm:text-sm text-amber-200/90 leading-relaxed">
-                {robinhood.warning}
+                <BuildEvidence text={robinhood.warning} />
               </p>
             </div>
           </div>
@@ -117,20 +110,15 @@ export function RobinhoodAuditCard({
             </div>
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded border border-emerald-500/40">
-                  Verified Official Asset
-                </span>
+                <span className="font-mono text-xs font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded border border-emerald-500/40">{bt("Verified Official Asset")}</span>
                 {robinhood.tradingPair && (
-                  <span className="font-mono text-xs text-emerald-200 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-500/30">
-                    Pair: {robinhood.tradingPair}
+                  <span className="font-mono text-xs text-emerald-200 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-500/30">{bt("Pair: ")}{robinhood.tradingPair}
                   </span>
                 )}
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                Official Robinhood Crypto Listing
-              </h3>
+              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">{bt("Official Robinhood Crypto Listing")}</h3>
               <p className="text-xs sm:text-sm text-emerald-200/90 leading-relaxed">
-                {robinhood.summary}
+                <BuildEvidence text={robinhood.summary} />
               </p>
             </div>
           </div>
@@ -148,18 +136,14 @@ export function RobinhoodAuditCard({
             </div>
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-bold uppercase tracking-wider text-sky-300 bg-sky-500/20 px-2.5 py-0.5 rounded border border-sky-500/40">
-                  Robinhood Chain Native (L2)
-                </span>
-                <span className="font-mono text-xs text-sky-200 bg-sky-950/80 px-2 py-0.5 rounded border border-sky-500/30">
-                  Chain ID: 4663
-                </span>
+                <span className="font-mono text-xs font-bold uppercase tracking-wider text-sky-300 bg-sky-500/20 px-2.5 py-0.5 rounded border border-sky-500/40">{bt("Robinhood Chain Native (L2)")}</span>
+                <span className="font-mono text-xs text-sky-200 bg-sky-950/80 px-2 py-0.5 rounded border border-sky-500/30">{bt("Chain ID: 4663")}</span>
               </div>
               <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
                 Robinhood Chain (Arbitrum Orbit L2)
               </h3>
               <p className="text-xs sm:text-sm text-sky-200/90 leading-relaxed">
-                {robinhood.summary}
+                <BuildEvidence text={robinhood.summary} />
               </p>
             </div>
           </div>
@@ -172,18 +156,15 @@ export function RobinhoodAuditCard({
         <div className="px-4 sm:px-6 py-4 border-b border-white/[0.08] flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-white">
-              Robinhood Telemetry & Listing Matrix
-            </span>
+            <span className="font-mono text-xs font-bold uppercase tracking-wider text-white">{bt("Robinhood Telemetry & Listing Matrix")}</span>
           </div>
-          <span className="font-mono text-[11px] text-slate-400">
-            Chain: {robinhood.networkName || (robinhood.chainFamily === "evm" ? "EVM" : "Solana")}
+          <span className="font-mono text-[11px] text-slate-400">{bt("Chain: ")}{robinhood.networkName || (robinhood.chainFamily === "evm" ? "EVM" : "Solana")}
           </span>
         </div>
 
         <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
           <div className="p-3.5 rounded-lg bg-black/40 border border-white/[0.06] space-y-1">
-            <span className="text-slate-400 block text-[11px]">Robinhood Listing Status</span>
+            <span className="text-slate-400 block text-[11px]">{bt("Robinhood Listing Status")}</span>
             <span
               className={`font-bold text-sm block ${
                 isOfficial
@@ -202,28 +183,27 @@ export function RobinhoodAuditCard({
           </div>
 
           <div className="p-3.5 rounded-lg bg-black/40 border border-white/[0.06] space-y-1">
-            <span className="text-slate-400 block text-[11px]">Trading Pair on Robinhood</span>
+            <span className="text-slate-400 block text-[11px]">{bt("Trading Pair on Robinhood")}</span>
             <span className="font-bold text-sm text-white block">
-              {robinhood.tradingPair || "None (Not Tradable on RH)"}
+              {robinhood.tradingPair || bt("None (Not Tradable on RH)")}
             </span>
           </div>
 
           <div className="p-3.5 rounded-lg bg-black/40 border border-white/[0.06] space-y-1">
-            <span className="text-slate-400 block text-[11px]">Asset Classification</span>
+            <span className="text-slate-400 block text-[11px]">{bt("Asset Classification")}</span>
             <span className="text-slate-200 block capitalize">
               {robinhood.assetType.replace(/_/g, " ")}
             </span>
           </div>
 
           <div className="p-3.5 rounded-lg bg-black/40 border border-white/[0.06] space-y-1">
-            <span className="text-slate-400 block text-[11px]">Robinhood Chain L2 Physical Contract</span>
+            <span className="text-slate-400 block text-[11px]">{bt("Robinhood Chain L2 Physical Contract")}</span>
             <span className="text-slate-200 block">
               {robinhood.isRobinhoodChain ? (
                 <span className="text-sky-400 font-bold inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Deployed (Chain ID 4663)
-                </span>
+                  <CheckCircle2 className="w-3.5 h-3.5" />{bt(" Deployed (Chain ID 4663)")}</span>
               ) : (
-                <span className="text-slate-400">Not on Robinhood Chain L2</span>
+                <span className="text-slate-400">{bt("Not on Robinhood Chain L2")}</span>
               )}
             </span>
           </div>
@@ -233,18 +213,18 @@ export function RobinhoodAuditCard({
         {(robinhood.officialContract || isImpostor) && (
           <div className="px-4 sm:px-6 py-3.5 bg-black/60 border-t border-white/[0.08] text-xs font-mono space-y-2">
             <div className="flex items-center justify-between text-slate-400">
-              <span>Contract Address Verification</span>
-              <span className="text-[11px]">Strict Matching</span>
+              <span>{bt("Contract Address Verification")}</span>
+              <span className="text-[11px]">{bt("Strict Matching")}</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
               <div className="p-2.5 rounded bg-white/[0.02] border border-white/[0.06] overflow-hidden">
-                <span className="text-slate-500 block">Scanned Contract:</span>
-                <span className="text-white break-all">{address || "N/A"}</span>
+                <span className="text-slate-500 block">{bt("Scanned Contract:")}</span>
+                <span className="text-white break-all">{address || bt("N/A")}</span>
               </div>
               <div className="p-2.5 rounded bg-white/[0.02] border border-white/[0.06] overflow-hidden">
-                <span className="text-slate-500 block">Official Robinhood Contract:</span>
+                <span className="text-slate-500 block">{bt("Official Robinhood Contract:")}</span>
                 <span className="text-emerald-400 break-all">
-                  {robinhood.officialContract || "No official contract exists (Robinhood meme token is a hoax)"}
+                  {robinhood.officialContract || bt("No official contract exists (Robinhood meme token is a hoax)")}
                 </span>
               </div>
             </div>
@@ -255,7 +235,7 @@ export function RobinhoodAuditCard({
         <div className="px-4 sm:px-6 py-3 bg-[#07090E] border-t border-white/[0.06] flex items-center justify-between text-[11px] font-mono text-slate-500">
           <div className="flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Robinhood Chain RPC: rpc.mainnet.chain.robinhood.com (Chain ID 4663)</span>
+            <span>{bt("Robinhood Chain RPC: rpc.mainnet.chain.robinhood.com (Chain ID 4663)")}</span>
           </div>
           {robinhood.blockscoutUrl && (
             <a
@@ -264,7 +244,7 @@ export function RobinhoodAuditCard({
               rel="noopener noreferrer"
               className="text-sky-400 hover:text-white inline-flex items-center gap-1 transition-colors"
             >
-              <span>Block Explorer</span>
+              <span>{bt("Block Explorer")}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
           )}
@@ -286,18 +266,15 @@ export function RobinhoodAuditCard({
                       : "bg-emerald-400 shadow-[0_0_8px_#34D399]"
                 }`}
               />
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-white">
-                EVM Bytecode, Proxy &amp; Honeypot Simulator
-              </span>
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-white">{bt("EVM Bytecode, Proxy & Honeypot Simulator")}</span>
             </div>
-            <span className="font-mono text-[11px] text-slate-400">
-              Basis: {evmSecurity.verificationBasis} · {evmSecurity.bytecodeBytes}B
+            <span className="font-mono text-[11px] text-slate-400">{bt("Basis: ")}{evmSecurity.verificationBasis} · {evmSecurity.bytecodeBytes}B
             </span>
           </div>
 
           <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
             <div className="p-3 rounded-lg bg-black/40 border border-white/[0.06] space-y-1">
-              <span className="text-slate-400 block text-[11px]">Honeypot / Sellability</span>
+              <span className="text-slate-400 block text-[11px]">{bt("Honeypot / Sellability")}</span>
               <span
                 className={`font-bold text-sm block ${
                   evmSecurity.honeypotStatus === "HONEYPOT"
@@ -314,27 +291,27 @@ export function RobinhoodAuditCard({
             </div>
 
             <div className="p-3 rounded-lg bg-black/40 border border-white/[0.06] space-y-1">
-              <span className="text-slate-400 block text-[11px]">Buy / Sell Tax</span>
+              <span className="text-slate-400 block text-[11px]">{bt("Buy / Sell Tax")}</span>
               <span className="font-bold text-sm text-white block">
                 {evmSecurity.buyTaxPct !== null || evmSecurity.sellTaxPct !== null
                   ? `${evmSecurity.buyTaxPct ?? 0}% / ${evmSecurity.sellTaxPct ?? 0}%`
-                  : "Not Indexed (RPC Check)"}
+                  : bt("Not Indexed (RPC Check)")}
               </span>
             </div>
 
             <div className="p-3 rounded-lg bg-black/40 border border-white/[0.06] space-y-1">
-              <span className="text-slate-400 block text-[11px]">Proxy / Upgradeability</span>
+              <span className="text-slate-400 block text-[11px]">{bt("Proxy / Upgradeability")}</span>
               <span
                 className={`font-bold text-sm block ${
                   evmSecurity.isProxy ? "text-amber-300" : "text-emerald-400"
                 }`}
               >
-                {evmSecurity.isProxy ? `${evmSecurity.proxyType || "Proxy"}` : "Immutable (No Proxy)"}
+                {evmSecurity.isProxy ? `${evmSecurity.proxyType || "Proxy"}` : bt("Immutable (No Proxy)")}
               </span>
             </div>
 
             <div className="p-3 rounded-lg bg-black/40 border border-white/[0.06] space-y-1">
-              <span className="text-slate-400 block text-[11px]">Contract Ownership</span>
+              <span className="text-slate-400 block text-[11px]">{bt("Contract Ownership")}</span>
               <span
                 className={`font-bold text-sm block ${
                   evmSecurity.ownershipRenounced === true
@@ -345,42 +322,31 @@ export function RobinhoodAuditCard({
                 }`}
               >
                 {evmSecurity.ownershipRenounced === true
-                  ? "Renounced (0x000...)"
+                  ? bt("Renounced (0x000...)")
                   : evmSecurity.ownershipRenounced === false
-                    ? `Active (${evmSecurity.ownerAddress?.slice(0, 8)}...)`
-                    : "No Public owner()"}
+                    ? bt(`Active (${evmSecurity.ownerAddress?.slice(0, 8)}...)`)
+                    : bt("No Public owner()")}
               </span>
             </div>
           </div>
 
           <div className="px-4 sm:px-6 pb-4 flex flex-wrap items-center gap-2 text-[11px] font-mono">
-            <span className="px-2.5 py-1 rounded border border-white/10 bg-white/[0.03] text-slate-300">
-              Source: {evmSecurity.verifiedSource}
+            <span className="px-2.5 py-1 rounded border border-white/10 bg-white/[0.03] text-slate-300">{bt("Source: ")}{evmSecurity.verifiedSource}
             </span>
             {evmSecurity.capabilities.mintable && (
-              <span className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300">
-                mint() Selector
-              </span>
+              <span className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300">{bt("mint() Selector")}</span>
             )}
             {evmSecurity.capabilities.pausable && (
-              <span className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300">
-                pause() Selector
-              </span>
+              <span className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300">{bt("pause() Selector")}</span>
             )}
             {evmSecurity.capabilities.blacklistable && (
-              <span className="px-2.5 py-1 rounded border border-red-500/40 bg-red-500/10 text-red-300">
-                blacklist Selector
-              </span>
+              <span className="px-2.5 py-1 rounded border border-red-500/40 bg-red-500/10 text-red-300">{bt("blacklist Selector")}</span>
             )}
             {evmSecurity.capabilities.feeModifiable && (
-              <span className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300">
-                Modifiable Fee
-              </span>
+              <span className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300">{bt("Modifiable Fee")}</span>
             )}
             {evmSecurity.capabilities.hasSelfDestruct && (
-              <span className="px-2.5 py-1 rounded border border-red-500/50 bg-red-500/15 text-red-300">
-                SELFDESTRUCT Opcode
-              </span>
+              <span className="px-2.5 py-1 rounded border border-red-500/50 bg-red-500/15 text-red-300">{bt("SELFDESTRUCT Opcode")}</span>
             )}
           </div>
         </div>

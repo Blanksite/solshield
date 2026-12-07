@@ -15,6 +15,7 @@
 }
 .nav a { color: #c4cfe9; font-size: .9rem; }
 .nav .brand { color: #f2f4ff; font-size: 1rem; font-weight: 700; }
+.navActions { display: flex; align-items: center; gap: 16px; }
 .brand img { border-radius: 8px; }
 .hero, .form, .report { border: 1px solid #34415e; border-radius: 20px; }
 .hero {
@@ -45,7 +46,40 @@
   letter-spacing: -.058em;
   font-weight: 730;
 }
-.hero p { max-width: 35ch; color: #d1daee; line-height: 1.55; }
+.hero .intro { max-width: 36ch; color: #d1daee; line-height: 1.55; }
+.heroText { position: relative; }
+.hero h1 span { display: block; }
+.readOnly { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; color: #c8d5ec; font-size: .82rem; }
+.readOnly svg { flex-shrink: 0; }
+.heroActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.heroActions a, .heroActions button {
+  min-height: 44px; padding: 9px 14px; display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; border-radius: 9px; font-size: .9rem; line-height: 1.4; font-weight: 660;
+}
+.heroActions .heroStart { background: #f8d596; color: #211a0e; }
+.heroActions .heroStart:hover { background: #ffe4b4; }
+.heroActions button { background: #12182bea; border: 1px solid #71809d; color: #f4f6ff; }
+.heroActions button:hover:enabled { background: #273454; border-color: #a3b5d5; }
+.heroActions button:disabled { opacity: .65; }
+.walkthrough { margin-top: 20px; padding: clamp(18px, 3.5vw, 32px); border: 1px solid #43506a; background: #121824; border-radius: 18px; }
+.walkthrough h2 { margin-block: 4px 8px; font-size: clamp(1.65rem, 3vw, 2.25rem); font-weight: 710; line-height: 1.2; letter-spacing: -.035em; scroll-margin-top: 30px; }
+.walkthroughIntro { color: #c3cbdd; margin-bottom: 20px; max-width: 65ch; }
+.walkthroughMap { margin-top: 15px; }
+.walkthroughMap > summary, .exampleReturn a, .exampleReturn button { min-height: 44px; padding-block: 10px; cursor: pointer; font-size: .93rem; font-weight: 620; }
+.walkthroughMap > summary { width: fit-content; }
+.exampleReturn { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+.exampleReturn a, .exampleReturn button { text-decoration: underline; text-underline-offset: 3px; }
+:global(html:not(.dark)) .walkthrough { background: #fff; border-color: #d5d7df; }
+:global(html:not(.dark)) .walkthroughIntro { color: #494e5b; }
+.advancedChecks { margin-top: 22px; padding: 0 20px; border: 1px solid #414642; border-radius: 15px; background: #202424; scroll-margin-top: 12px; }
+.advancedChecks > summary { list-style: none; display: flex; gap: 13px; align-items: center; min-height: 82px; cursor: pointer; padding: 12px 0; }
+.advancedChecks > summary::-webkit-details-marker { display: none; }
+.advancedChecks > summary strong, .advancedChecks > summary small { display: block; }
+.advancedChecks > summary strong { font-size: 1rem; line-height: 1.45; }
+.advancedChecks > summary small { color: #bec3bc; margin-top: 3px; font-size: .83rem; }
+.advancedIcon { display: grid; place-items: center; flex-shrink: 0; padding: 9px; background: #353a35; color: #efd49b; border-radius: 9px; }
+.disclosureArrow { margin-left: auto; flex-shrink: 0; }
+.advancedChecks[open] > summary .disclosureArrow { transform: rotate(180deg); }
 .network, .badge {
   display: inline-flex;
   align-items: center;
@@ -136,12 +170,17 @@
 .page :focus-visible { outline: 2px solid #b3b9ff; outline-offset: 3px; }
 @media (max-width: 625px) {
   .page { padding-inline: 13px; }
-  .nav { min-height: 56px; }
+  .nav { min-height: 56px; flex-wrap: wrap; padding-block: 5px; gap: 2px 12px; }
+  .navActions { flex-wrap: wrap; gap: 4px 9px; margin-inline-start: auto; }
   .hero { padding: 27px 19px 20px; }
   .hero::before { inset-inline-start: 18%; background-position: 65% 35%; }
   .hero::after { background: linear-gradient(90deg, #10172a, rgba(16,23,42,.87) 50%, rgba(16,23,42,.46)), linear-gradient(0deg, #10172a, transparent 80%); }
-  .lineBreak { display: none; }
-  .hero h1 { max-width: 11ch; }
+  .hero .intro { max-width: 30ch; }
+  .hero h1 { margin: 12px 0; }
+  .readOnly { margin-top: 14px; }
+  .advancedChecks { padding: 0 12px; }
+  .advancedChecks > summary { gap: 9px; }
+  .advancedChecks > summary small { font-size: .79rem; }
   .inputRow, .row { grid-template-columns: minmax(0, 1fr); }
   .submit { min-height: 47px; }
   .summary { grid-template-columns: 1fr 1fr; gap: 7px; }
@@ -156,6 +195,9 @@
 :global(html:not(.dark)) .nav a { color: #475569; }
 :global(html:not(.dark)) .nav .brand { color: #141413; }
 :global(html:not(.dark)) .hero { color: #f1f4ff; border-color: rgba(10,10,12,0.14); }
+:global(html:not(.dark)) .advancedChecks { background: #fff; border-color: #d5d3c8; }
+:global(html:not(.dark)) .advancedChecks > summary small { color: #585950; }
+:global(html:not(.dark)) .advancedIcon { color: #715117; background: #f4ecd9; }
 :global(html:not(.dark)) .form, :global(html:not(.dark)) .report { background: #ffffff; border-color: rgba(10,10,12,0.12); color: #141413; box-shadow: 0 1px 3px rgba(10,10,12,0.05); }
 :global(html:not(.dark)) .form p, :global(html:not(.dark)) .group > p, :global(html:not(.dark)) .note, :global(html:not(.dark)) .summary dt, :global(html:not(.dark)) .row > span, :global(html:not(.dark)) .reference, :global(html:not(.dark)) .footer, :global(html:not(.dark)) .optional summary span { color: #52525b; }
 :global(html:not(.dark)) .form input, :global(html:not(.dark)) .networkField select { background: #ffffff; color: #141413; border-color: rgba(10,10,12,0.18); }

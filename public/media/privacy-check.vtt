@@ -1,0 +1,66 @@
+WEBVTT
+
+1
+00:00:00.120 --> 00:00:01.350
+What is Helius?
+
+2
+00:00:01.350 --> 00:00:04.110
+It builds infrastructure that wallets and apps use
+
+3
+00:00:04.110 --> 00:00:06.460
+to read Solana and send transactions.
+
+4
+00:00:07.120 --> 00:00:09.840
+Helius also created Privacy Rings.
+
+5
+00:00:09.840 --> 00:00:13.800
+A payment can settle on Solana while some
+of its details stay encrypted.
+
+6
+00:00:14.620 --> 00:00:17.320
+Here’s how to check before you sign.
+
+7
+00:00:17.320 --> 00:00:19.580
+Open SolShield Privacy Check,
+
+8
+00:00:19.580 --> 00:00:23.130
+paste the transaction, and select Check visibility.
+
+9
+00:00:23.620 --> 00:00:26.610
+We replayed two finalized mainnet transactions.
+
+10
+00:00:26.610 --> 00:00:29.970
+In the Default Ring transfer, both wallets were public,
+
+11
+00:00:29.970 --> 00:00:32.320
+but the asset and amount were encrypted.
+
+12
+00:00:33.120 --> 00:00:35.560
+The withdrawal told a different story.
+
+13
+00:00:35.560 --> 00:00:39.200
+Anyone could see the amount: 0.048 SOL.
+
+14
+00:00:40.120 --> 00:00:42.120
+Ask Venice to explain the result.
+
+15
+00:00:42.120 --> 00:00:45.930
+Only the operation type and your selected question are shared.
+
+16
+00:00:45.930 --> 00:00:48.480
+The transaction stays in your browser.

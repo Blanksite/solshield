@@ -1,5 +1,8 @@
 "use client";
 
+import { WalletLabel } from "@/components/tools/WalletLabel";
+import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { useToolText } from "@/components/tools/ToolText";
 import React, { useState } from "react";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
@@ -101,6 +104,7 @@ function LineageTreeNode({
   isRoot: boolean;
   ancestors?: ReadonlySet<string>;
 }) {
+  const { lang } = useSiteLanguage();
   const [expanded, setExpanded] = useState(isRoot);
   const childEdges = edges.filter((e) => e.to === node.wallet);
   const seenChildWallets = new Set<string>();
@@ -144,20 +148,18 @@ function LineageTreeNode({
 
         {node.totalDeployedTokenCount > 0 && (
           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-yellow-500/20 text-yellow-300 border border-yellow-500/30">
-            {node.totalDeployedTokenCount} token{node.totalDeployedTokenCount > 1 ? "s" : ""}
+            {node.totalDeployedTokenCount}{" "}<WalletLabel value={"token"} />{node.totalDeployedTokenCount > 1 ? "s" : ""}
           </span>
         )}
 
         {node.solBalance > 0 && (
           <span className="text-[10px] text-zinc-500">
-            {node.solBalance.toFixed(4)} SOL
+            {node.solBalance.toLocaleString(lang, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} SOL
           </span>
         )}
 
         {isRoot && (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-600/50 text-zinc-300">
-            TARGET
-          </span>
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-600/50 text-zinc-300"><WalletLabel value={"TARGET"} /></span>
         )}
 
         <span className="ml-auto text-zinc-500">
@@ -222,8 +224,8 @@ function LineageTreeNode({
               className="flex items-center gap-1 text-[10px] text-zinc-500"
             >
               <GitBranch className="w-3 h-3 text-zinc-600" />
-              <span>{e.amountSol.toFixed(4)} SOL</span>
-              <span>from {e.cexLabel || shortAddress(e.from)}</span>
+              <span>{e.amountSol.toLocaleString(lang, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} SOL</span>
+              <span><WalletLabel value={"from"} />{" "}{e.cexLabel || shortAddress(e.from)}</span>
               {e.blockTime && (
                 <span>
                   · {new Date(e.blockTime * 1000).toLocaleDateString()}
@@ -254,6 +256,8 @@ interface DevLineagePanelProps {
 export default function DevLineagePanel({
   initialAddress,
 }: DevLineagePanelProps) {
+  const translate = useToolText();
+  const { lang } = useSiteLanguage();
   const [address, setAddress] = useState(initialAddress || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -270,7 +274,7 @@ export default function DevLineagePanel({
 
     try {
       const res = await fetch(
-        `/api/dev-lineage?address=${encodeURIComponent(target.trim())}`,
+        `/api/dev-lineage?lang=${lang}&address=${encodeURIComponent(target.trim())}`,
         { credentials: "same-origin", cache: "no-store" }
       );
       const data = await res.json();
@@ -323,7 +327,7 @@ export default function DevLineagePanel({
             <Network className="w-5 h-5 text-purple-400" />
             <h1 className="text-sm font-semibold tracking-tight">
               <DecryptedText
-                text="Dev Lineage & Cabal Tree"
+                text={translate("Dev Lineage & Cabal Tree")}
                 sequential
                 speed={30}
               />
@@ -333,6 +337,7 @@ export default function DevLineagePanel({
             <span className="hidden sm:inline text-[10px] text-zinc-500 font-mono">
               SolShield® × Venice AI
             </span>
+            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>
@@ -347,10 +352,9 @@ export default function DevLineagePanel({
         >
           <div className="space-y-3">
             <p className="text-xs text-zinc-400">
-              Paste any Solana wallet address to trace its funding lineage,
-              discover deployed tokens, and detect serial rugpuller patterns.
+              {translate("Paste any Solana wallet address to trace its funding lineage, discover deployed tokens, and detect serial rugpuller patterns.")}
               <span className="text-purple-400 ml-1">
-                100% read-only. Zero data retention.
+                {translate("100% read-only. Zero data retention.")}
               </span>
             </p>
 
@@ -362,7 +366,7 @@ export default function DevLineagePanel({
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && runAnalysis()}
-                  placeholder="Solana wallet address (Base58)..."
+                  placeholder={translate("Solana wallet address (Base58)...")}
                   className="w-full pl-10 pr-4 py-2.5 bg-zinc-800/60 border border-zinc-700/50 rounded-lg text-sm font-mono text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-purple-500/40 focus:border-purple-500/40 transition-all"
                   spellCheck={false}
                 />
@@ -377,7 +381,7 @@ export default function DevLineagePanel({
                 ) : (
                   <Network className="w-4 h-4" />
                 )}
-                Trace Lineage
+                {translate("Trace Lineage")}
               </button>
             </div>
 
@@ -393,7 +397,7 @@ export default function DevLineagePanel({
                   disabled={loading}
                   className="px-2.5 py-1 text-[11px] bg-zinc-800/60 border border-zinc-700/40 rounded-md text-zinc-400 hover:text-zinc-200 hover:border-purple-500/30 transition-colors disabled:opacity-50"
                 >
-                  {s.label}
+                  <WalletLabel value={s.label} />
                 </button>
               ))}
             </div>
@@ -404,7 +408,7 @@ export default function DevLineagePanel({
         {error && (
           <div className="flex items-center gap-2 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg">
             <ShieldAlert className="w-4 h-4 text-red-400 flex-shrink-0" />
-            <p className="text-sm text-red-300">{error}</p>
+            <p className="text-sm text-red-300"><WalletLabel value={error} /></p>
           </div>
         )}
 
@@ -413,10 +417,10 @@ export default function DevLineagePanel({
           <div className="flex flex-col items-center justify-center py-16 space-y-4">
             <CobaltSphere3D className="w-20 h-20" />
             <p className="text-sm text-zinc-400 animate-pulse">
-              Tracing wallet lineage on Solana Mainnet...
+              {translate("Tracing wallet lineage on Solana Mainnet...")}
             </p>
             <p className="text-[10px] text-zinc-600">
-              Recursive RPC calls in progress — this may take 10-30 seconds
+              {translate("Recursive RPC calls in progress — this may take 10-30 seconds")}
             </p>
           </div>
         )}
@@ -428,8 +432,8 @@ export default function DevLineagePanel({
               <div className="flex items-center gap-2 px-4 py-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-200">
                 <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
                 <span>
-                  {report.rpcWarning ||
-                    "Solana RPC encountered rate limits during tracing; results may be incomplete."}
+                  <WalletLabel value={report.rpcWarning ||
+                    "Solana RPC encountered rate limits during tracing; results may be incomplete."} source />
                 </span>
               </div>
             )}
@@ -462,12 +466,11 @@ export default function DevLineagePanel({
                     <p
                       className={`text-lg font-bold ${riskLevelColor(report.riskLevel)}`}
                     >
-                      {report.verdictLabel}
+                      <WalletLabel value={report.verdictLabel} />
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-                    <span>
-                      Risk Score:{" "}
+                    <span><WalletLabel value={"Risk Score:"} />{" "}
                       <span className={`font-bold ${riskLevelColor(report.riskLevel)}`}>
                         <CountUp
                           from={0}
@@ -477,20 +480,17 @@ export default function DevLineagePanel({
                         /100
                       </span>
                     </span>
-                    <span>
-                      Wallets Traced:{" "}
+                    <span><WalletLabel value={"Wallets Traced:"} />{" "}
                       <span className="text-zinc-200 font-medium">
                         {report.totalUniqueWallets}
                       </span>
                     </span>
-                    <span>
-                      Tokens Found:{" "}
+                    <span><WalletLabel value={"Tokens Found:"} />{" "}
                       <span className="text-zinc-200 font-medium">
                         {report.totalDeployedTokens}
                       </span>
                     </span>
-                    <span>
-                      Max Depth:{" "}
+                    <span><WalletLabel value={"Max Depth:"} />{" "}
                       <span className="text-zinc-200 font-medium">
                         {report.maxDepthReached}
                       </span>
@@ -541,22 +541,19 @@ export default function DevLineagePanel({
               <div className="flex flex-wrap gap-2 mt-3">
                 {report.cabalDetected && (
                   <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">
-                    <Users className="w-3 h-3" />
-                    CABAL DETECTED
-                  </span>
+                    <Users className="w-3 h-3" /><WalletLabel value={"CABAL DETECTED"} /></span>
                 )}
                 {report.serialDeployerCount > 0 && (
                   <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-orange-500/20 text-orange-300 border border-orange-500/30">
                     <ShieldAlert className="w-3 h-3" />
-                    {report.serialDeployerCount} SERIAL DEPLOYER
-                    {report.serialDeployerCount > 1 ? "S" : ""}
+                    {report.serialDeployerCount}{" "}<WalletLabel value={"SERIAL DEPLOYER"} />{report.serialDeployerCount > 1 ? "S" : ""}
                   </span>
                 )}
                 <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] bg-zinc-800/60 text-zinc-400 border border-zinc-700/40">
                   <Shield className="w-3 h-3" />
                   {report.inferenceMode === "venice-live-api"
-                    ? "Venice AI Live"
-                    : "Deterministic Engine"}
+                    ? <WalletLabel value={"Venice AI Live"} />
+                    : <WalletLabel value={"Deterministic Engine"} />}
                 </span>
                 <span className="text-[10px] text-zinc-500 self-center">
                   {report.latencyMs}ms
@@ -571,11 +568,9 @@ export default function DevLineagePanel({
             >
               <div className="flex items-center gap-2 mb-4">
                 <GitBranch className="w-4 h-4 text-purple-400" />
-                <h2 className="text-sm font-semibold">Funding Lineage Tree</h2>
+                <h2 className="text-sm font-semibold"><WalletLabel value={"Funding Lineage Tree"} /></h2>
                 <span className="text-[10px] text-zinc-500 ml-auto">
-                  {report.totalUniqueWallets} wallets · {report.fundingEdges.length}{" "}
-                  funding edges
-                </span>
+                  {report.totalUniqueWallets}{" "}<WalletLabel value={"wallets ·"} />{" "}{report.fundingEdges.length}{" "}<WalletLabel value={"funding edges"} /></span>
               </div>
 
               {report.lineageNodes.length > 0 ? (
@@ -596,9 +591,7 @@ export default function DevLineagePanel({
                   })()}
                 </div>
               ) : (
-                <p className="text-xs text-zinc-500 text-center py-4">
-                  No lineage data found for this wallet.
-                </p>
+                <p className="text-xs text-zinc-500 text-center py-4"><WalletLabel value={"No lineage data found for this wallet."} /></p>
               )}
             </SpotlightCard>
 
@@ -612,12 +605,8 @@ export default function DevLineagePanel({
                 className="flex items-center gap-2 w-full text-left"
               >
                 <Sparkles className="w-4 h-4 text-purple-400" />
-                <h2 className="text-sm font-semibold">
-                  Venice AI Forensic Analysis
-                </h2>
-                <span className="text-[10px] text-zinc-500 ml-1">
-                  Zero Data Retention
-                </span>
+                <h2 className="text-sm font-semibold"><WalletLabel value={"Venice AI Forensic Analysis"} /></h2>
+                <span className="text-[10px] text-zinc-500 ml-1"><WalletLabel value={"Zero Data Retention"} /></span>
                 <span className="ml-auto text-zinc-500">
                   {showVenice ? (
                     <ChevronUp className="w-3 h-3" />
@@ -630,21 +619,19 @@ export default function DevLineagePanel({
               {showVenice && (
                 <div className="mt-4 space-y-3">
                   <div className="p-3 bg-zinc-800/40 rounded-lg text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
-                    {report.veniceSummary}
+                    <WalletLabel value={report.veniceSummary} sourceLang={report.summaryLanguage} source />
                   </div>
 
                   {report.veniceRecommendations.length > 0 && (
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-zinc-300">
-                        Recommendations:
-                      </p>
+                      <p className="text-[11px] font-semibold text-zinc-300"><WalletLabel value={"Recommendations:"} /></p>
                       {report.veniceRecommendations.map((rec, i) => (
                         <div
                           key={i}
                           className="flex items-start gap-2 text-[11px] text-zinc-400"
                         >
                           <CheckCircle2 className="w-3 h-3 text-purple-400 mt-0.5 flex-shrink-0" />
-                          <span>{rec}</span>
+                          <span><WalletLabel value={rec} sourceLang={report.summaryLanguage} source /></span>
                         </div>
                       ))}
                     </div>
@@ -652,7 +639,7 @@ export default function DevLineagePanel({
 
                   <div className="flex items-center gap-1 text-[10px] text-zinc-600">
                     <Shield className="w-3 h-3" />
-                    {report.privacyAttestation}
+                    <WalletLabel value={report.privacyAttestation} />
                   </div>
                 </div>
               )}
@@ -670,7 +657,7 @@ export default function DevLineagePanel({
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
-                  {copied ? "Copied!" : "Copy Report JSON"}
+                  {copied ? <WalletLabel value={"Copied!"} /> : <WalletLabel value={"Copy Report JSON"} />}
                 </button>
               </Magnet>
               <a
@@ -679,9 +666,7 @@ export default function DevLineagePanel({
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] bg-zinc-800/60 border border-zinc-700/40 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors"
               >
-                <ExternalLink className="w-3 h-3" />
-                View on Solscan
-              </a>
+                <ExternalLink className="w-3 h-3" /><WalletLabel value={"View on Solscan"} /></a>
               <Link
                 href="/wallet-detox"
                 className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] bg-zinc-800/60 border border-zinc-700/40 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors"
@@ -697,15 +682,8 @@ export default function DevLineagePanel({
         {!report && !loading && !error && (
           <div className="flex flex-col items-center justify-center py-20 space-y-4 text-center">
             <Network className="w-12 h-12 text-zinc-700" />
-            <p className="text-sm text-zinc-500">
-              Enter a wallet address above to trace its funding lineage and
-              detect serial rugpuller patterns.
-            </p>
-            <p className="text-[10px] text-zinc-600 max-w-md">
-              SolShield traces who funded the deployer, discovers every token
-              they created, and identifies cabal treasury wallets — all
-              read-only via Solana RPC with zero data retention.
-            </p>
+            <p className="text-sm text-zinc-500"><WalletLabel value={"Enter a wallet address above to trace its funding lineage and detect serial rugpuller patterns."} /></p>
+            <p className="text-[10px] text-zinc-600 max-w-md"><WalletLabel value={"SolShield traces who funded the deployer, discovers every token they created, and identifies cabal treasury wallets — all read-only via Solana RPC with zero data retention."} /></p>
           </div>
         )}
       </main>
@@ -715,7 +693,7 @@ export default function DevLineagePanel({
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-4">
           <div className="flex flex-wrap items-center justify-center gap-4 text-[10px] text-zinc-500">
             <Link href="/" className="hover:text-zinc-400 transition-colors">
-              Home
+              {translate("Home")}
             </Link>
             <Link
               href="/buildcheck"
@@ -732,13 +710,9 @@ export default function DevLineagePanel({
             <Link
               href="/privacy"
               className="hover:text-zinc-400 transition-colors"
-            >
-              Privacy
-            </Link>
+            ><WalletLabel value={"Privacy"} /></Link>
           </div>
-          <span className="text-[10px] text-zinc-700 font-mono">
-            SolShield® × Venice AI · Zero Data Retention
-          </span>
+          <span className="text-[10px] text-zinc-700 font-mono"><WalletLabel value={"SolShield® × Venice AI · Zero Data Retention"} /></span>
         </div>
       </footer>
     </div>

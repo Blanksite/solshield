@@ -2,16 +2,17 @@ import type { BuildCheckReport, ClaimVsProofRow, StakingUsage } from "./types";
 import { stakingDepositClaim, summarizeBuildCheckEvidence } from "./evidence";
 import { holderMetric, type HolderSnapshot } from "../holder-concentration";
 
-export function stakingDepositAmount(receipt: Pick<NonNullable<StakingUsage["receipt"]>, "amountRaw" | "decimals"> | undefined): string | undefined {
+export function stakingDepositAmount(receipt: Pick<NonNullable<StakingUsage["receipt"]>, "amountRaw" | "decimals"> | undefined, locale = "en-US", units: { tokens: string; base: string } = { tokens: "tokens", base: "base units" }): string | undefined {
   const raw = receipt?.amountRaw;
   if (!raw || !/^\d{1,20}$/.test(raw)) return;
   const decimals = receipt?.decimals;
-  if (typeof decimals !== "number" || !Number.isInteger(decimals) || decimals < 0 || decimals > 255) return raw + " base units";
+  if (typeof decimals !== "number" || !Number.isInteger(decimals) || decimals < 0 || decimals > 255) return BigInt(raw).toLocaleString(locale) + " " + units.base;
   const digits = raw.padStart(decimals + 1, "0");
   const split = digits.length - decimals;
-  const whole = BigInt(digits.slice(0, split)).toLocaleString("en-US");
+  const whole = BigInt(digits.slice(0, split)).toLocaleString(locale);
   const fraction = digits.slice(split).replace(/0+$/, "");
-  return (fraction ? whole + "." + fraction : whole) + " tokens";
+  const point = new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === "decimal")?.value ?? ".";
+  return (fraction ? whole + point + fraction : whole) + " " + units.tokens;
 }
 
 export function primaryClaim(report: BuildCheckReport): ClaimVsProofRow | undefined {
@@ -47,6 +48,15 @@ export function assessmentLabel(report: BuildCheckReport): "Insufficient evidenc
     row.status === "UNVERIFIED" && (row.source?.label === "Project website" || row.source?.label === "Project X post" || row.claim === "Project runtime evidence"));
   if ((coverage.browserLabel !== "Chromium" || openProductClaim) && !report.github?.exists && coverage.tokenRiskLabel !== "Critical" &&
     coverage.tokenRiskLabel !== "Caution" && !report.stakingUsage?.receipt) return "Insufficient evidence";
+}
+
+export function buildAssessment(report: BuildCheckReport) {
+  const reading = assessmentLabel(report);
+  if (reading === "Insufficient evidence") return { label: reading, tone: "slate" } as const;
+  if (reading === "Claim contradicted") return { label: reading, tone: "rose" } as const;
+  if (report.verdict === "VERIFIED_BUILD") return { label: "Verified Build", tone: "emerald" } as const;
+  if (report.verdict === "UNPROVEN_HYPE") return { label: "Build Unverified", tone: "amber" } as const;
+  return { label: "High Fabrication Risk", tone: "rose" } as const;
 }
 
 export function caSource(report: BuildCheckReport): string | undefined {

@@ -1,3 +1,4 @@
+import { languageNames, type SiteLanguage } from "./site-language";
 /**
  * Dev Lineage & Cabal Tree — Rugpuller Wallet Forensics
  *
@@ -115,6 +116,7 @@ export interface LineageNode {
 export type LineageRiskLevel = "CLEAN" | "SUSPICIOUS" | "HIGH_RISK" | "SERIAL_RUGPULLER";
 
 export interface DevLineageReport {
+  summaryLanguage?: SiteLanguage;
   targetWallet: string;
   cluster: "mainnet-beta" | "devnet";
   lineageNodes: LineageNode[];
@@ -800,14 +802,14 @@ Rules:
 - Focus on: funding chains, token deployment patterns, timing correlations, cabal structures.
 - If the lineage is clean, say so clearly and concisely.
 - Output format: 1) Executive Summary (2-3 sentences), 2) Key Findings (bullet list), 3) Recommendations (bullet list).
-- Language: English, concise, no filler.`;
+- Use concise, clear language without filler.`;
 
 export async function synthesizeLineageWithVenice(
   nodes: LineageNode[],
   edges: FundingEdge[],
   riskScore: number,
   riskLevel: LineageRiskLevel,
-  options?: { apiKey?: string; model?: string }
+  options?: { apiKey?: string; model?: string; language?: SiteLanguage }
 ): Promise<{
   summary: string;
   recommendations: string[];
@@ -858,7 +860,7 @@ export async function synthesizeLineageWithVenice(
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: LINEAGE_ANALYST_PROMPT },
+          { role: "system", content: LINEAGE_ANALYST_PROMPT + " Write the analysis and recommendations in " + languageNames[options?.language ?? "en"] + ". Preserve numbers and protocol identifiers." },
           {
             role: "user",
             content: `Analyze this wallet funding lineage tree:\n\nRisk Score: ${riskScore}/100\nRisk Level: ${riskLevel}\n\nLineage Nodes:\n${JSON.stringify(anonymizedNodes, null, 2)}\n\nFunding Edges:\n${JSON.stringify(anonymizedEdges, null, 2)}`,
@@ -990,7 +992,7 @@ export function buildDeterministicRecommendations(riskLevel: LineageRiskLevel): 
 
 export async function analyzeDevLineage(
   targetWallet: string,
-  options?: { apiKey?: string; model?: string }
+  options?: { apiKey?: string; model?: string; language?: SiteLanguage }
 ): Promise<DevLineageReport> {
   const startMs = Date.now();
   const conn = getConnection();
@@ -1040,6 +1042,7 @@ export async function analyzeDevLineage(
     veniceRecommendations: venice.recommendations,
     inferenceMode: venice.inferenceMode,
     modelUsed: venice.modelUsed,
+    summaryLanguage: venice.inferenceMode === "venice-live-api" ? options?.language ?? "en" : "en",
     privacyAttestation:
       "SolShield Dev Lineage uses Venice AI zero-retention inference. No wallet addresses are stored or logged. Addresses are anonymized before AI synthesis.",
     latencyMs: Date.now() - startMs,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React from "react";
 import { History, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import type { DexPairSummary, TokenDeepMarketStats } from "@/lib/buildcheck/types";
@@ -26,6 +27,7 @@ export function MarketTelemetryPanel({
   activeReportId,
   onSelectReportId,
 }: MarketTelemetryPanelProps) {
+  const { bt, locale } = useBuildText();
   if (!tokenMarket && !directoryEntry) return null;
 
   const pulse = computeMarketPulse({
@@ -63,9 +65,7 @@ export function MarketTelemetryPanel({
       {/* Header + Market Flow Status */}
       <div className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-400">
-            Market Telemetry
-          </span>
+          <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-400">{bt("Market Telemetry")}</span>
           <span
             className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border inline-flex items-center gap-1 ${pulseBadge.cls}`}
           >
@@ -78,14 +78,12 @@ export function MarketTelemetryPanel({
         {(pulse.pctSinceFirstAudit !== null || directoryEntry?.firstSeenAt) && (
           <div className="rounded-lg border border-white/[0.07] bg-[#090B10] px-3 py-2 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-[11px] font-mono text-slate-300">
-                Delta vs. 1st Audit
-              </div>
+              <div className="text-[11px] font-mono text-slate-300">{bt("Delta vs. 1st Audit")}</div>
               <div className="text-[10px] font-mono text-slate-500 truncate">
                 {pulse.baselineLabel ||
                   (directoryEntry?.firstSeenAt
                     ? `First indexed ${formatRelativeTime(directoryEntry.firstSeenAt)}`
-                    : "Baseline established now")}
+                    : bt("Baseline established now"))}
               </div>
             </div>
             <div
@@ -100,8 +98,8 @@ export function MarketTelemetryPanel({
               }`}
             >
               {pulse.pctSinceFirstAudit !== null
-                ? formatSignedPct(pulse.pctSinceFirstAudit)
-                : "Baseline"}
+                ? formatSignedPct(pulse.pctSinceFirstAudit, locale)
+                : bt("Baseline")}
             </div>
           </div>
         )}
@@ -121,7 +119,7 @@ export function MarketTelemetryPanel({
                   className="rounded-lg bg-white/[0.03] border border-white/[0.06] py-1.5 px-1"
                 >
                   <div className="text-[10px] font-mono uppercase text-slate-500">
-                    {w.label}
+                    {bt(w.label)}
                   </div>
                   <div
                     className={`text-xs font-mono tabular-nums font-semibold mt-0.5 ${
@@ -144,11 +142,10 @@ export function MarketTelemetryPanel({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-mono">
                   <span className="text-emerald-400 tabular-nums">
-                    {pulse.buyRatioPct}% buys ({pulse.buyRatioWindow})
+                    {pulse.buyRatioPct}{bt("% buys (")}{pulse.buyRatioWindow})
                   </span>
                   <span className="text-rose-400 tabular-nums">
-                    {100 - pulse.buyRatioPct}% sells
-                  </span>
+                    {100 - pulse.buyRatioPct}{bt("% sells")}</span>
                 </div>
                 <div className="h-1.5 rounded-full bg-rose-500/40 overflow-hidden">
                   <div
@@ -161,14 +158,12 @@ export function MarketTelemetryPanel({
 
             {(tokenMarket.buys24h !== null || tokenMarket.sells24h !== null) && (
               <div className="flex items-center justify-between text-xs font-mono pt-1">
-                <span className="text-slate-400">24h Order Count</span>
+                <span className="text-slate-400">{bt("24h Order Count")}</span>
                 <div className="flex items-center gap-3 tabular-nums">
                   <span className="text-emerald-400">
-                    {tokenMarket.buys24h?.toLocaleString() ?? "0"} buys
-                  </span>
+                    {tokenMarket.buys24h?.toLocaleString() ?? "0"}{bt(" buys")}</span>
                   <span className="text-rose-400">
-                    {tokenMarket.sells24h?.toLocaleString() ?? "0"} sells
-                  </span>
+                    {tokenMarket.sells24h?.toLocaleString() ?? "0"}{bt(" sells")}</span>
                 </div>
               </div>
             )}
@@ -185,13 +180,13 @@ export function MarketTelemetryPanel({
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <History className="w-3.5 h-3.5 text-[#84A7FF]" />
-              <span>Audit Checkpoints</span>
+              <span>{bt("Audit Checkpoints")}</span>
             </span>
             <span className="tabular-nums text-slate-500">
               {directoryEntry?.scanCount ?? checkpoints.length}{" "}
               {(directoryEntry?.scanCount ?? checkpoints.length) === 1
-                ? "scan"
-                : "scans"}
+                ? bt("scan")
+                : bt("scans")}
             </span>
           </div>
 
@@ -214,7 +209,7 @@ export function MarketTelemetryPanel({
                       </span>
                       {cp.marketCapUsd ? (
                         <span className="text-slate-500 tabular-nums">
-                          · MC {formatCompactUsd(cp.marketCapUsd)}
+                          · MC {formatCompactUsd(cp.marketCapUsd, locale)}
                         </span>
                       ) : null}
                     </div>
@@ -228,26 +223,21 @@ export function MarketTelemetryPanel({
                                 ? "text-amber-300"
                                 : "text-rose-400"
                           }
-                        >
-                          Build {cp.buildScore}/100
+                        >{bt("Build ")}{cp.buildScore}/100
                         </span>
                       )}
-                      <span>Risk {cp.riskScore}/100</span>
+                      <span>{bt("Risk ")}{cp.riskScore}/100</span>
                     </div>
                   </div>
 
                   {isCurrent ? (
-                    <span className="px-1.5 py-0.5 rounded bg-[#2934FF]/20 border border-[#2934FF]/40 text-[10px] text-[#93C5FD] shrink-0">
-                      Viewing
-                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#2934FF]/20 border border-[#2934FF]/40 text-[10px] text-[#93C5FD] shrink-0">{bt("Viewing")}</span>
                   ) : canLoad ? (
                     <button
                       type="button"
                       onClick={() => onSelectReportId?.(cp.reportId!)}
                       className="px-2 py-0.5 rounded bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] text-slate-200 cursor-pointer shrink-0 transition-colors"
-                    >
-                      Open
-                    </button>
+                    >{bt("Open")}</button>
                   ) : null}
                 </div>
               );

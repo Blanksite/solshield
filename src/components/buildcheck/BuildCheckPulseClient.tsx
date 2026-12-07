@@ -1,5 +1,6 @@
 "use client";
 
+import { useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -24,6 +25,8 @@ import type {
   PulseTokenCard,
 } from "@/lib/buildcheck/pulse-radar";
 import { formatCompactUsd } from "@/lib/buildcheck/war-room-metrics";
+import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { pageCopy } from "@/lib/buildcheck/page-copy";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 interface BuildCheckPulseClientProps {
@@ -52,26 +55,26 @@ const CHAIN_PILLS: Array<{ id: PulseChainKey; label: string }> = [
 
 const COLUMNS: Array<{
   id: PulseColumnId;
-  title: string;
-  subtitle: string;
+  title: keyof typeof pageCopy.en;
+  subtitle: keyof typeof pageCopy.en;
   accent: string;
 }> = [
   {
     id: "new",
-    title: "New Launches",
-    subtitle: "Freshly indexed pools & early pairs",
+    title: "new",
+    subtitle: "newLead",
     accent: "text-sky-300 border-sky-500/35 bg-sky-500/10",
   },
   {
     id: "final_stretch",
-    title: "Final Stretch",
-    subtitle: "Heating up · mid liquidity & momentum",
+    title: "stretch",
+    subtitle: "stretchLead",
     accent: "text-amber-300 border-amber-500/35 bg-amber-500/10",
   },
   {
     id: "migrated",
-    title: "Migrated / Deep",
-    subtitle: "Graduated DEX liquidity & sustained volume",
+    title: "migrate",
+    subtitle: "migrateLead",
     accent: "text-emerald-300 border-emerald-500/35 bg-emerald-500/10",
   },
 ];
@@ -92,6 +95,9 @@ function formatPct(val: number | null): string {
 export function BuildCheckPulseClient({
   initialSnapshot,
 }: BuildCheckPulseClientProps) {
+  const { bt, locale } = useBuildText();
+  const { lang } = useSiteLanguage();
+  const copy = pageCopy[lang];
   const [chain, setChain] = useState<PulseChainKey>(initialSnapshot.chain);
   const [snapshot, setSnapshot] = useState<PulseRadarSnapshot>(initialSnapshot);
   const [query, setQuery] = useState("");
@@ -216,7 +222,7 @@ export function BuildCheckPulseClient({
             <span className="text-slate-700">/</span>
             <span className="text-xs font-mono uppercase tracking-wider text-emerald-300 inline-flex items-center gap-1.5">
               <Radio className="w-3.5 h-3.5" />
-              <span>Pulse Launch Radar</span>
+              <span>{copy.pulseNav}</span>
             </span>
           </div>
 
@@ -226,15 +232,16 @@ export function BuildCheckPulseClient({
               className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 inline-flex items-center gap-1.5"
             >
               <Layers className="w-3.5 h-3.5 text-[#84A7FF]" />
-              <span>Audit Feed</span>
+              <span>{copy.feed}</span>
             </Link>
             <Link
               href="/buildcheck/deployers"
               className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 inline-flex items-center gap-1.5"
             >
               <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
-              <span>Deployers</span>
+              <span>{copy.deployers}</span>
             </Link>
+            <LanguageSelect />
             <ThemeToggleButton />
           </nav>
         </div>
@@ -244,10 +251,10 @@ export function BuildCheckPulseClient({
           <div className="space-y-1">
             <h1 className="text-2xl font-bold text-white flex items-center gap-2">
               <Radio className="w-5 h-5 text-emerald-400" />
-              <span>BuildCheck Pulse — Live Launch &amp; Migration Radar</span>
+              <span>{copy.pulseTitle}</span>
             </h1>
             <p className="text-xs text-slate-400">
-              Scout fresh launches, heating pairs, and graduated pools across Solana, Robinhood Chain L2, and major EVM networks — then launch a full forensic BuildCheck in one click.
+              {copy.pulseLead}
             </p>
           </div>
 
@@ -261,7 +268,7 @@ export function BuildCheckPulseClient({
                   : "bg-[#090B10] border-white/10 text-slate-400"
               }`}
             >
-              {autoRefresh ? "Live · Every 15s" : "Auto-Refresh Paused"}
+              {autoRefresh ? copy.live15 : copy.pause}
             </button>
             <button
               type="button"
@@ -269,7 +276,7 @@ export function BuildCheckPulseClient({
               className="px-3 py-1.5 rounded-lg bg-[#090B10] border border-white/10 text-slate-200 hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
+              <span>{copy.refresh}</span>
             </button>
           </div>
         </header>
@@ -288,7 +295,7 @@ export function BuildCheckPulseClient({
                     : "bg-[#0D1017] border-white/[0.08] text-slate-400 hover:text-white"
                 }`}
               >
-                {pill.label}
+                {pill.id === "all" ? copy.allChains : pill.label}
               </button>
             ))}
           </div>
@@ -300,7 +307,7 @@ export function BuildCheckPulseClient({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter ticker or CA..."
+                placeholder={copy.ticker}
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#0D1017] border border-white/[0.08] focus:border-[#2934FF]/60 outline-none text-xs font-mono text-slate-100 placeholder:text-slate-500"
               />
             </div>
@@ -313,7 +320,7 @@ export function BuildCheckPulseClient({
                   : "bg-[#0D1017] border-white/[0.08] text-slate-400 hover:text-white"
               }`}
             >
-              Hide Thin/Low Liq
+              {copy.thin}
             </button>
           </div>
         </section>
@@ -330,8 +337,8 @@ export function BuildCheckPulseClient({
               >
                 <div className="px-4 py-3 border-b border-white/[0.07] bg-[#090B10] flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold text-white">{col.title}</h2>
-                    <p className="text-[11px] text-slate-500">{col.subtitle}</p>
+                    <h2 className="text-sm font-semibold text-white">{copy[col.title]}</h2>
+                    <p className="text-[11px] text-slate-500">{copy[col.subtitle]}</p>
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums border ${col.accent}`}
@@ -343,7 +350,7 @@ export function BuildCheckPulseClient({
                 <div className="divide-y divide-white/[0.05] max-h-[75vh] overflow-y-auto">
                   {list.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-500 font-mono">
-                      No pools currently in this column for {chain}.
+                      {copy.nonePool} {chain}.
                     </div>
                   ) : (
                     list.map((card) => {
@@ -389,7 +396,7 @@ export function BuildCheckPulseClient({
 
                             <div className="text-right font-mono shrink-0">
                               <div className="text-xs font-semibold text-white tabular-nums">
-                                {formatCompactUsd(card.marketCapUsd)}
+                                {formatCompactUsd(card.marketCapUsd, locale)}
                               </div>
                               <div
                                 className={`text-[10px] tabular-nums ${
@@ -409,11 +416,9 @@ export function BuildCheckPulseClient({
 
                           {/* Metrics + Badges */}
                           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-                            <span className="px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-300 tabular-nums">
-                              Liq {formatCompactUsd(card.liquidityUsd)}
+                            <span className="px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-300 tabular-nums">{bt("Liq ")}{formatCompactUsd(card.liquidityUsd, locale)}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-300 tabular-nums">
-                              1h Vol {formatCompactUsd(card.volume1hUsd)}
+                            <span className="px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-300 tabular-nums">{bt("1h Vol ")}{formatCompactUsd(card.volume1hUsd, locale)}
                             </span>
                             {buyShare !== null && (
                               <span
@@ -425,24 +430,17 @@ export function BuildCheckPulseClient({
                                       : "text-slate-300"
                                 }`}
                               >
-                                {buyShare}% buys
-                              </span>
+                                {buyShare}{bt("% buys")}</span>
                             )}
                             {card.liqHealth === "LOW_LIQ" && (
-                              <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-300">
-                                LOW LIQ
-                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-300">{bt("LOW LIQ")}</span>
                             )}
                             {card.liqHealth === "THIN_LIQ" && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300">
-                                THIN LIQ
-                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300">{bt("THIN LIQ")}</span>
                             )}
                             {card.momentum === "PUMPING" && (
                               <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 inline-flex items-center gap-0.5">
-                                <Flame className="w-2.5 h-2.5" />
-                                PUMPING
-                              </span>
+                                <Flame className="w-2.5 h-2.5" />{bt("PUMPING")}</span>
                             )}
                           </div>
 
@@ -454,10 +452,9 @@ export function BuildCheckPulseClient({
                             >
                               <span className="inline-flex items-center gap-1 text-[#BFD0FF]">
                                 <ShieldCheck className="w-3.5 h-3.5" />
-                                <span>{card.existingAudit.displayLabel}</span>
+                                <span>{bt(card.existingAudit.displayLabel)}</span>
                               </span>
-                              <span className="text-slate-300 tabular-nums">
-                                Build {card.existingAudit.buildScore}/100 ↗
+                              <span className="text-slate-300 tabular-nums">{bt("Build ")}{card.existingAudit.buildScore}/100 ↗
                               </span>
                             </Link>
                           )}
@@ -478,11 +475,10 @@ export function BuildCheckPulseClient({
                                           : "text-emerald-300"
                                     }
                                   >
-                                    {qScan.classification} (Risk {qScan.riskScore}/100)
+                                    {qScan.classification}{bt(" (Risk ")}{qScan.riskScore}/100)
                                   </span>
-                                  <span className="text-slate-400">
-                                    Mint: {qScan.mintRevoked ? "OK" : "ACTIVE"} · Freeze:{" "}
-                                    {qScan.freezeRevoked ? "OK" : "ACTIVE"} · Top5:{" "}
+                                  <span className="text-slate-400">{bt("Mint: ")}{qScan.mintRevoked ? "OK" : bt("ACTIVE")}{bt(" · Freeze:")}{" "}
+                                    {qScan.freezeRevoked ? "OK" : bt("ACTIVE")}{bt(" · Top5:")}{" "}
                                     {qScan.top5Pct}%
                                   </span>
                                 </>
@@ -512,7 +508,7 @@ export function BuildCheckPulseClient({
                                   ) : (
                                     <Zap className="w-3 h-3 text-amber-300" />
                                   )}
-                                  <span>Fast Risk</span>
+                                  <span>{copy.fast}</span>
                                 </button>
                               )}
                             </div>
@@ -543,10 +539,10 @@ export function BuildCheckPulseClient({
           <span className="inline-flex items-center gap-1.5">
             <ShieldAlert className="w-3.5 h-3.5 text-slate-500" />
             <span>
-              Market pools sourced from {snapshot.sources.join(", ")}. Always run a full BuildCheck before interacting.
+              {copy.before} {snapshot.sources.join(", ")}{copy.after}
             </span>
           </span>
-          <span>Updated {new Date(snapshot.updatedAt).toUTCString()}</span>
+          <span>{copy.update} {new Date(snapshot.updatedAt).toLocaleString(locale, { timeZone: "UTC", timeZoneName: "short" })}</span>
         </footer>
       </div>
     </main>

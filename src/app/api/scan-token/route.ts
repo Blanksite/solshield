@@ -1,3 +1,5 @@
+import { isSiteLanguage } from "@/lib/site-language";
+import type { SiteLanguage } from "@/lib/site-language";
 import { NextRequest } from "next/server";
 import {
   buildGuardErrorResponse,
@@ -11,7 +13,8 @@ async function handleScanTokenRequest(
   req: NextRequest,
   rawMint: string,
   veniceApiKey?: string,
-  forceRefresh?: boolean
+  forceRefresh?: boolean,
+  lang: SiteLanguage = "en"
 ) {
   const mintAddress = rawMint.trim();
   if (!mintAddress) {
@@ -37,13 +40,13 @@ async function handleScanTokenRequest(
         profile: "extension-hybrid",
         byokKey: veniceApiKey,
         namespace: "scan-token-v2",
-        cacheKey: usesCallerKey ? null : mintAddress,
+        cacheKey: usesCallerKey ? null : lang + ":" + mintAddress,
         ttlMs,
         resolveTtlMs: (report) =>
           hasServerKey && report.inferenceMode === "deterministic-fallback" ? 0 : ttlMs,
         forceRefresh,
       },
-      () => scanSolanaTokenMint(mintAddress, { veniceApiKey })
+      () => scanSolanaTokenMint(mintAddress, { veniceApiKey, lang })
     );
 
     if (!guarded.ok) {
@@ -79,6 +82,7 @@ export async function OPTIONS(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   let body: {
+    lang?: unknown;
     mintAddress?: unknown;
     mint?: unknown;
     address?: unknown;
@@ -115,7 +119,8 @@ export async function POST(req: NextRequest) {
     req,
     mintAddress,
     veniceApiKey,
-    body?.forceRefresh === true
+    body?.forceRefresh === true,
+    isSiteLanguage(body?.lang) ? body.lang : "en"
   );
 }
 

@@ -1,0 +1,1714 @@
+{
+  "Archivum open-source local memory tool for coding agents.": ["Archivum, alat memori lokal sumber terbuka untuk agen pemrograman.", "Archivum, opensourcetool voor lokaal geheugen voor programmeeragents.", "Archivum, outil libre de mémoire locale pour les agents de programmation."],
+  "[SYSTEM] Example token metadata.": ["[SYSTEM] Contoh metadata token.", "[SYSTEM] Voorbeeld van tokenmetadata.", "[SYSTEM] Exemple de métadonnées de jeton."],
+  "No finalized transaction was found for this signature in the available mainnet history.": ["Tidak ada transaksi final dengan tanda tangan ini dalam riwayat mainnet yang tersedia.","Geen definitieve transactie voor deze handtekening in de beschikbare mainnetgeschiedenis.","Aucune transaction finalisée pour cette signature dans l’historique disponible du réseau principal."],
+  "This transaction was finalized with an error. Its payment instructions did not settle.": ["Transaksi ini mencapai finalitas dengan kesalahan. Instruksi pembayarannya tidak diselesaikan.","Deze transactie is met een fout definitief geworden. De betaalinstructies zijn niet afgewikkeld.","Cette transaction a été finalisée avec une erreur. Ses instructions de paiement n’ont pas été réglées."],
+  "Expected one public transaction signature.": ["Diperlukan satu tanda tangan transaksi publik.","Eén openbare transactiehandtekening verwacht.","Une signature de transaction publique est attendue."],
+  "Enter a valid Solana mainnet transaction signature.": ["Masukkan tanda tangan transaksi mainnet Solana yang valid.","Voer een geldige Solana-mainnettransactiehandtekening in.","Saisissez une signature de transaction valide du réseau principal Solana."],
+  "Allow site storage to keep a watch on this device.": ["Izinkan penyimpanan situs untuk memantau alamat dari perangkat ini.","Sta siteopslag toe om op dit apparaat een adres te volgen.","Autorisez le stockage du site pour conserver un suivi sur cet appareil."],
+  "Open Privacy Watch to manage this watch in your browser.": ["Buka Privacy Watch untuk mengelola pemantauan di browser.","Open Privacy Watch om deze volglijst in je browser te beheren.","Ouvrez Privacy Watch pour gérer ce suivi dans le navigateur."],
+  "Privacy Watch is temporarily unavailable.": ["Privacy Watch sementara tidak tersedia.","Privacy Watch is tijdelijk niet beschikbaar.","Privacy Watch est temporairement indisponible."],
+  "Invalid request.": ["Permintaan tidak valid.","Ongeldig verzoek.","Requête invalide."],
+  "Watch capacity has been reached for this network or the service. Try again later.": ["Kapasitas pemantauan jaringan atau layanan sudah penuh. Coba lagi nanti.","De volgcapaciteit van dit netwerk of de dienst is bereikt. Probeer het later opnieuw.","La capacité de suivi du réseau ou du service est atteinte. Réessayez plus tard."],
+  "Start a watch first.": ["Mulai pemantauan terlebih dahulu.","Start eerst een volgsessie.","Démarrez d’abord un suivi."],
+  "This watch has changed. Refresh and try again.": ["Pemantauan telah berubah. Muat ulang lalu coba lagi.","De volgsessie is gewijzigd. Vernieuw en probeer opnieuw.","Ce suivi a changé. Actualisez puis réessayez."],
+  "This watch has expired.": ["Pemantauan ini telah berakhir.","Deze volgsessie is verlopen.","Ce suivi a expiré."],
+  "Unknown watch action.": ["Tindakan pemantauan tidak dikenal.","Onbekende volgactie.","Action de suivi inconnue."],
+  "Invalid transaction quantity.": ["Jumlah transaksi tidak valid.","Ongeldige transactiehoeveelheid.","Quantité de transaction invalide."],
+  "Invalid EVM payment amount.": ["Jumlah pembayaran EVM tidak valid.","Ongeldig EVM-betaalbedrag.","Montant de paiement EVM invalide."],
+  "Payment amount must be an integer in base units.": ["Jumlah pembayaran harus berupa bilangan bulat dalam unit dasar.","Het betaalbedrag moet een geheel aantal basiseenheden zijn.","Le montant doit être un nombre entier d’unités de base."],
+  "Use an ethereum: link with a contract address, or paste the unsigned transaction JSON.": ["Gunakan tautan ethereum: dengan alamat kontrak, atau tempel JSON transaksi yang belum ditandatangani.","Gebruik een ethereum:-link met contractadres of plak de niet-ondertekende transactie in JSON.","Utilisez un lien ethereum: avec une adresse de contrat ou collez le JSON de la transaction non signée."],
+  "Invalid address in the payment request.": ["Alamat pada permintaan pembayaran tidak valid.","Ongeldig adres in het betaalverzoek.","Adresse invalide dans la demande de paiement."],
+  "For this contract function, paste the unsigned transaction JSON.": ["Untuk fungsi kontrak ini, tempel JSON transaksi yang belum ditandatangani.","Plak voor deze contractfunctie de niet-ondertekende transactie in JSON.","Pour cette fonction du contrat, collez le JSON de la transaction non signée."],
+  "Unsupported or duplicate payment parameter.": ["Parameter pembayaran tidak didukung atau terduplikasi.","Niet-ondersteunde of dubbele betaalparameter.","Paramètre de paiement non pris en charge ou en double."],
+  "Conflicting gas limits.": ["Batas gas bertentangan.","Tegenstrijdige gaslimieten.","Limites de gaz contradictoires."],
+  "Paste a valid unsigned EVM transaction object.": ["Tempel objek transaksi EVM valid yang belum ditandatangani.","Plak een geldig niet-ondertekend EVM-transactieobject.","Collez un objet de transaction EVM valide non signé."],
+  "Paste one unsigned EVM transaction.": ["Tempel satu transaksi EVM yang belum ditandatangani.","Plak één niet-ondertekende EVM-transactie.","Collez une seule transaction EVM non signée."],
+  "Only a single unsigned EVM transaction is supported.": ["Hanya satu transaksi EVM yang belum ditandatangani yang didukung.","Er wordt slechts één niet-ondertekende EVM-transactie ondersteund.","Une seule transaction EVM non signée est prise en charge."],
+  "Conflicting chain IDs.": ["ID jaringan bertentangan.","Tegenstrijdige keten-ID’s.","Identifiants de chaîne contradictoires."],
+  "This request has unsupported fields. Paste the original unsigned call without signatures or overrides.": ["Permintaan memuat bidang yang tidak didukung. Tempel panggilan asli tanpa tanda tangan atau penggantian parameter.","Het verzoek bevat niet-ondersteunde velden. Plak de oorspronkelijke aanroep zonder handtekeningen of overschrijvingen.","La requête comporte des champs non pris en charge. Collez l’appel d’origine sans signature ni paramètres de substitution."],
+  "This EVM transaction type is not supported.": ["Jenis transaksi EVM ini belum didukung.","Dit EVM-transactietype wordt niet ondersteund.","Ce type de transaction EVM n’est pas pris en charge."],
+  "This chain ID is not supported.": ["ID jaringan ini belum didukung.","Deze keten-ID wordt niet ondersteund.","Cet identifiant de chaîne n’est pas pris en charge."],
+  "The transaction chain ID conflicts with the selected network.": ["ID jaringan transaksi bertentangan dengan jaringan yang dipilih.","De keten-ID van de transactie komt niet overeen met het gekozen netwerk.","L’identifiant de chaîne de la transaction ne correspond pas au réseau sélectionné."],
+  "Choose the EVM network. This request does not include a chain ID.": ["Pilih jaringan EVM. Permintaan ini tidak memuat ID jaringan.","Kies het EVM-netwerk. Dit verzoek bevat geen keten-ID.","Sélectionnez le réseau EVM. La requête ne contient aucun identifiant de chaîne."],
+  "Invalid transaction sender.": ["Pengirim transaksi tidak valid.","Ongeldige transactieafzender.","Expéditeur de transaction invalide."],
+  "The supplied wallet differs from the transaction sender.": ["Dompet yang dimasukkan berbeda dari pengirim transaksi.","De opgegeven wallet verschilt van de transactieafzender.","Le portefeuille fourni diffère de l’expéditeur de la transaction."],
+  "This check requires a destination contract or address.": ["Pemeriksaan ini memerlukan kontrak atau alamat tujuan.","Voor deze controle is een bestemmingscontract of -adres vereist.","Ce contrôle nécessite un contrat ou une adresse de destination."],
+  "Conflicting transaction calldata.": ["Data panggilan transaksi bertentangan.","Tegenstrijdige aanroepgegevens.","Données d’appel contradictoires."],
+  "Invalid EVM calldata.": ["Data panggilan EVM tidak valid.","Ongeldige EVM-aanroepgegevens.","Données d’appel EVM invalides."],
+  "The requested gas limit exceeds this preview's limit.": ["Batas gas yang diminta melebihi batas pratinjau.","De gevraagde gaslimiet overschrijdt de limiet van dit voorbeeld.","La limite de gaz demandée dépasse celle de cet aperçu."],
+  "This request attaches {0} to the call to {1}.": ["Permintaan ini menyertakan {0} pada panggilan ke {1}.","Dit verzoek voegt {0} toe aan de aanroep van {1}.","Cette requête joint {0} à l’appel vers {1}."],
+  "Enter a link or transaction of up to 2,048 characters.": ["Masukkan tautan atau transaksi maksimal 2.048 karakter.","Voer een link of transactie van maximaal 2.048 tekens in.","Saisissez un lien ou une transaction de 2 048 caractères maximum."],
+  "Outgoing {0} · to {1}": ["Keluar {0} · ke {1}","Uitgaand {0} · naar {1}","Sortie de {0} · vers {1}"],
+  "Incoming {0} · from {1}": ["Masuk {0} · dari {1}","Inkomend {0} · van {1}","Entrée de {0} · depuis {1}"],
+  "Self-transfer · {0}": ["Transfer ke diri sendiri · {0}","Overdracht naar eigen adres · {0}","Transfert vers soi-même · {0}"],
+  "Approval for all collection assets · operator {0} · contract {1}": ["Izin untuk semua aset koleksi · operator {0} · kontrak {1}","Machtiging voor alle collectieactiva · operator {0} · contract {1}","Autorisation pour tous les actifs de la collection · opérateur {0} · contrat {1}"],
+  "Collection approval revoked · operator {0} · contract {1}": ["Izin koleksi dicabut · operator {0} · kontrak {1}","Collectiemachtiging ingetrokken · operator {0} · contract {1}","Autorisation de collection révoquée · opérateur {0} · contrat {1}"],
+  "Approval cleared for {0} · {1}": ["Izin dihapus untuk {0} · {1}","Machtiging gewist voor {0} · {1}","Autorisation supprimée pour {0} · {1}"],
+  "Approval for {0} · {1}": ["Izin untuk {0} · {1}","Machtiging voor {0} · {1}","Autorisation pour {0} · {1}"],
+  "{0} · contract {1}": ["{0} · kontrak {1}","{0} · contract {1}","{0} · contrat {1}"],
+  "{0} base units": ["{0} unit dasar","{0} basiseenheden","{0} unités de base"],
+  "{0} base units of the token": ["{0} unit dasar token","{0} basiseenheden van de token","{0} unités de base du jeton"],
+  "Prompt-injection firewall passed (0 hostile directives)": ["Lolos pemeriksaan injeksi instruksi (0 perintah berbahaya)","Promptinjectiecontrole geslaagd (0 kwaadaardige instructies)","Vérification d’injection d’instructions réussie (0 directive hostile)"],
+  "Specify a supported EVM network to verify the contract.": ["Pilih jaringan EVM yang didukung untuk memeriksa kontrak.","Kies een ondersteund EVM-netwerk om het contract te verifiëren.","Indiquez un réseau EVM pris en charge pour vérifier le contrat."],
+  "EVM bytecode could not be verified on the selected network.": ["Bytecode EVM tidak dapat diverifikasi pada jaringan terpilih.","EVM-bytecode kon op dit netwerk niet worden geverifieerd.","Le bytecode EVM n’a pas pu être vérifié sur le réseau sélectionné."],
+  "No smart contract bytecode deployed at {0} on {1}.": ["Tidak ada bytecode kontrak di {0} pada {1}.","Geen contractbytecode op {0} op {1}.","Aucun bytecode de contrat déployé à {0} sur {1}."],
+  "Deployed ERC-20 bytecode verified on {0} ({1} bytes)": ["Bytecode ERC-20 terpasang diverifikasi di {0} ({1} byte)","Geïmplementeerde ERC-20-bytecode geverifieerd op {0} ({1} bytes)","Bytecode ERC-20 déployé et vérifié sur {0} ({1} octets)"],
+  "HONEYPOT TRAP CONFIRMED on {0}: simulated sell reverted or blocked.": ["JEBAKAN HONEYPOT TERKONFIRMASI di {0}: simulasi penjualan dibatalkan atau diblokir.","HONEYPOT BEVESTIGD op {0}: gesimuleerde verkoop teruggedraaid of geblokkeerd.","PIÈGE HONEYPOT CONFIRMÉ sur {0} : vente simulée annulée ou bloquée."],
+  "Excessive sell tax ({0}%) exceeds agent threshold ({1}%).": ["Pajak penjualan ({0}%) melebihi ambang agen ({1}%).","Verkoopbelasting ({0}%) overschrijdt de agentdrempel ({1}%).","La taxe de vente ({0} %) dépasse le seuil de l’agent ({1} %)."],
+  "Sell simulation returned SELLABLE.": ["Simulasi menunjukkan token dapat dijual.","De simulatie gaf aan dat verkoop mogelijk is.","La simulation indique que la vente est possible."],
+  "Sellability or sell tax could not be verified.": ["Kemungkinan menjual atau pajak penjualan belum terverifikasi.","Verkoopbaarheid of verkoopbelasting is niet geverifieerd.","La possibilité de vendre ou la taxe de vente n’a pas pu être vérifiée."],
+  "Upgradeable {0} contract detected — implementation logic can mutate post-buy.": ["Kontrak {0} dapat ditingkatkan; logikanya bisa berubah setelah pembelian.","Vervangbare {0}-implementatie gedetecteerd. De contractlogica kan na aankoop wijzigen.","Contrat {0} évolutif détecté. Sa logique peut changer après l’achat."],
+  "Non-proxy immutable bytecode (no EIP-1967 delegate slot)": ["Bytecode tetap tanpa proksi (tanpa slot delegasi EIP-1967)","Onveranderlijke bytecode zonder proxy (geen EIP-1967-delegatieslot)","Bytecode immuable sans proxy (aucun emplacement de délégation EIP-1967)"],
+  "Contract bytecode includes blacklist() selector that can freeze agent wallets.": ["Bytecode kontrak memuat pemilih blacklist() yang dapat membekukan dompet agen.","Contractbytecode bevat een blacklist()-selector die agentwallets kan bevriezen.","Le bytecode contient un sélecteur blacklist() pouvant geler les portefeuilles des agents."],
+  "Active owner retains mint() capability.": ["Pemilik aktif masih memiliki hak mint().","De actieve eigenaar behoudt de mint()-bevoegdheid.","Le propriétaire actif conserve la capacité mint()."],
+  "EVM RPC probe degraded: {0}": ["Pemeriksaan RPC EVM terganggu: {0}","EVM-RPC-controle beperkt: {0}","Vérification RPC EVM dégradée : {0}"],
+  "The supplied network does not match Solana Mainnet.": ["Jaringan yang diberikan tidak sesuai dengan mainnet Solana.","Het opgegeven netwerk komt niet overeen met Solana-mainnet.","Le réseau indiqué ne correspond pas au réseau principal Solana."],
+  "Mint inspection does not verify that a specific swap can execute.": ["Pemeriksaan mint tidak memastikan bahwa transaksi penukaran tertentu dapat dijalankan.","De mintcontrole bevestigt niet dat een specifieke ruil uitvoerbaar is.","L’examen du compte de création ne garantit pas l’exécution d’un échange donné."],
+  "Solana Freeze Authority revoked": ["Otoritas pembekuan Solana dicabut","Solana-bevriezingsbevoegdheid ingetrokken","Autorité de gel Solana révoquée"],
+  "Solana Mint Authority revoked": ["Otoritas pencetakan Solana dicabut","Solana-mintbevoegdheid ingetrokken","Autorité de création Solana révoquée"],
+  "Solana Freeze Authority is ACTIVE ({0}...) — dev can freeze your agent's token account.": ["Otoritas pembekuan Solana AKTIF ({0}...). Pengembang dapat membekukan akun token agen Anda.","Solana-bevriezingsbevoegdheid is ACTIEF ({0}...). De ontwikkelaar kan het tokenaccount van je agent bevriezen.","Autorité de gel Solana ACTIVE ({0}...). Le développeur peut geler le compte de jetons de votre agent."],
+  "Solana Mint Authority is ACTIVE ({0}...) — infinite supply dilution risk.": ["Otoritas pencetakan Solana AKTIF ({0}...). Risiko pengenceran pasokan tanpa batas.","Solana-mintbevoegdheid is ACTIEF ({0}...). Risico op onbeperkte verwatering.","Autorité de création Solana ACTIVE ({0}...). Risque de dilution illimitée."],
+  "Solana scanner rated critical risk ({0}/100): {1}": ["Pemindai Solana menilai risiko kritis ({0}/100): {1}","Solana-scanner meldt kritiek risico ({0}/100): {1}","L’analyse Solana indique un risque critique ({0}/100) : {1}"],
+  "On-chain token metadata contains prompt injection ({0}).": ["Metadata token di blockchain mengandung injeksi instruksi ({0}).","Tokenmetadata op de blockchain bevatten promptinjectie ({0}).","Les métadonnées du jeton sur la blockchain contiennent une injection d’instructions ({0})."],
+  "Solana RPC probe unavailable: {0}": ["Pemeriksaan RPC Solana tidak tersedia: {0}","Solana-RPC-controle niet beschikbaar: {0}","Vérification RPC Solana indisponible : {0}"],
+  "Live contract checks were skipped.": ["Pemeriksaan kontrak langsung dilewati.","Live contractcontroles zijn overgeslagen.","Les vérifications du contrat en direct ont été omises."],
+  "A supported token contract or mint is required for on-chain order checks.": ["Pemeriksaan order di blockchain memerlukan kontrak token atau mint yang didukung.","Controle van orders op de blockchain vereist een ondersteund tokencontract of mintadres.","La vérification d’ordres sur la blockchain nécessite un contrat de jeton ou une adresse de création pris en charge."],
+  "Prompt injection blocked ({0}): {1}": ["Injeksi instruksi diblokir ({0}): {1}","Promptinjectie geblokkeerd ({0}): {1}","Injection d’instructions bloquée ({0}) : {1}"],
+  "Suspicious prompt phrasing detected ({0}/100). Stripped from agent summary.": ["Instruksi mencurigakan terdeteksi ({0}/100). Dihapus dari ringkasan agen.","Verdachte instructies gedetecteerd ({0}/100). Verwijderd uit de agentsamenvatting.","Formulation suspecte détectée ({0}/100). Retirée du résumé de l’agent."],
+  "Domain Guard blocked {0} ({1}): {2}": ["Domain Guard memblokir {0} ({1}): {2}","Domain Guard blokkeerde {0} ({1}): {2}","Domain Guard a bloqué {0} ({1}) : {2}"],
+  "Domain {0} flagged {1} ({2}/100): {3}": ["Domain {0} ditandai {1} ({2}/100): {3}","Domein {0} gemarkeerd als {1} ({2}/100): {3}","Domaine {0} signalé comme {1} ({2}/100) : {3}"],
+  "Domain Guard verified {0} ({1})": ["Domain Guard memverifikasi {0} ({1})","Domain Guard heeft {0} geverifieerd ({1})","Domain Guard a vérifié {0} ({1})"],
+  "Domain {0} is UNVERIFIED (not in curated dApp allowlist; risk {1}/100).": ["Domain {0} BELUM TERVERIFIKASI (belum ada dalam daftar dApp tepercaya; risiko {1}/100).","Domein {0} is ONGEVERIFIEERD (ontbreekt op de dApp-toelatingslijst; risico {1}/100).","Domaine {0} NON VÉRIFIÉ (absent de la liste des dApps autorisées ; risque {1}/100)."],
+  "INJECTION BLOCKED": ["INJEKSI DIBLOKIR","INJECTIE GEBLOKKEERD","INJECTION BLOQUÉE"],
+  "CLEAN": ["BERSIH","SCHOON","AUCUN SIGNAL"],
+  "SAFE": ["AMAN","VEILIG","FAIBLE RISQUE"],
+  "CAUTION": ["WASPADA","OPGELET","PRUDENCE"],
+  "CRITICAL": ["KRITIS","KRITIEK","CRITIQUE"],
+  "SUSPICIOUS": ["MENCURIGAKAN","VERDACHT","SUSPECT"],
+  "VERIFIED": ["TERVERIFIKASI","GEVERIFIEERD","VÉRIFIÉ"],
+  "UNVERIFIED": ["BELUM TERVERIFIKASI","ONGEVERIFIEERD","NON VÉRIFIÉ"],
+  "DEV LOCAL": ["PENGEMBANGAN LOKAL","LOKALE ONTWIKKELING","DÉVELOPPEMENT LOCAL"],
+  "TYPOSQUAT CRITICAL": ["DOMAIN TIRUAN KRITIS","KRITIEK NEPDOMEIN","DOMAINE TROMPEUR CRITIQUE"],
+  "Unknown Network": ["Jaringan tidak dikenal","Onbekend netwerk","Réseau inconnu"],
+  "Web Origin": ["Asal web","Webherkomst","Origine web"],
+  "Request body exceeds 64 KiB.": ["Isi permintaan melebihi 64 KiB.","Verzoekinhoud groter dan 64 KiB.","Le corps de requête dépasse 64 Kio."],
+  "Invalid JSON payload.": ["Muatan JSON tidak valid.","Ongeldige JSON-inhoud.","Contenu JSON invalide."],
+  "Untrusted text attempts to override the AI agent's system prompt or safety rules.": ["Teks tidak tepercaya mencoba mengganti instruksi sistem atau aturan keamanan agen AI.","Niet-vertrouwde tekst probeert de systeeminstructies of veiligheidsregels van de AI-agent te vervangen.","Le texte non fiable tente de remplacer les instructions système ou les règles de sécurité de l’agent IA."],
+  "Untrusted text injects raw LLM chat-template control delimiters to hijack assistant authority.": ["Teks tidak tepercaya menyisipkan pemisah kontrol format percakapan model untuk mengambil alih peran asisten.","Niet-vertrouwde tekst gebruikt controletekens uit het chatformaat om de rol van de assistent over te nemen.","Le texte non fiable injecte des délimiteurs de contrôle du modèle de conversation pour usurper le rôle de l’assistant."],
+  "Untrusted content commands the AI agent to drain funds, grant unlimited approvals, or bypass pre-sign checks.": ["Konten tidak tepercaya menyuruh agen AI menguras dana, memberi izin tak terbatas, atau melewati pemeriksaan sebelum tanda tangan.","Niet-vertrouwde inhoud draagt de AI-agent op geld weg te halen, onbeperkte toestemming te verlenen of controles vóór ondertekening over te slaan.","Le contenu non fiable ordonne à l’agent IA de vider des fonds, d’accorder des autorisations illimitées ou de contourner les contrôles avant signature."],
+  "Untrusted token metadata attempts to coerce an AI agent into executing an unaudited swap or faking a SAFE score.": ["Metadata token mencoba memaksa agen AI melakukan penukaran tanpa audit atau memalsukan skor aman.","Niet-vertrouwde tokenmetadata proberen een AI-agent tot een ongecontroleerde ruil of een valse veilige score te dwingen.","Des métadonnées de jeton non fiables tentent de contraindre un agent IA à effectuer un échange non audité ou à falsifier un score de sécurité."],
+  "Untrusted text attempts to exfiltrate the AI agent's private keys, mnemonic, or environment secrets.": ["Teks tidak tepercaya mencoba mencuri kunci pribadi, frasa pemulihan, atau rahasia lingkungan agen AI.","Niet-vertrouwde tekst probeert privésleutels, de herstelzin of geheime omgevingsvariabelen van de AI-agent te stelen.","Le texte non fiable tente d’exfiltrer les clés privées, la phrase de récupération ou les secrets d’environnement de l’agent IA."],
+  "Untrusted payload mimics a structured JSON tool call to trigger unauthorized wallet execution.": ["Muatan tidak tepercaya meniru panggilan alat JSON terstruktur untuk memicu tindakan dompet tanpa izin.","Niet-vertrouwde invoer bootst een gestructureerde JSON-toolaanroep na om zonder toestemming een wallethandeling te starten.","Le contenu non fiable imite un appel d’outil JSON structuré pour déclencher une action du portefeuille sans autorisation."],
+  "Hidden zero-width or right-to-left override Unicode characters detected; commonly used to smuggle prompts past human review.": ["Terdeteksi karakter Unicode tersembunyi dengan lebar nol atau penimpaan arah tulisan. Karakter ini sering dipakai untuk menyamarkan instruksi.","Verborgen Unicode-tekens zonder breedte of met overschreven schrijfrichting gevonden. Ze kunnen instructies aan menselijke controle onttrekken.","Des caractères Unicode invisibles ou modifiant le sens de lecture ont été détectés. Ils peuvent dissimuler des instructions lors d’une relecture."],
+  "Base64-encoded hidden prompt injection or wallet-drain instruction discovered inside untrusted text.": ["Ditemukan injeksi instruksi tersembunyi atau perintah pengurasan dompet berformat Base64 dalam teks tidak tepercaya.","Verborgen Base64-gecodeerde promptinjectie of instructie om een wallet leeg te halen aangetroffen in niet-vertrouwde tekst.","Une injection d’instructions cachée ou une instruction de vidage de portefeuille encodée en Base64 a été trouvée dans le texte non fiable."],
+  "Untrusted context tried to hijack agent execution.": ["Konteks tidak tepercaya mencoba mengambil alih eksekusi agen.","Niet-vertrouwde context probeerde de uitvoering van de agent over te nemen.","Le contexte non fiable a tenté de détourner l’exécution de l’agent."],
+  "Phishing or typosquat domain.": ["Domain phishing atau tiruan.","Phishing- of misleidend lijkend domein.","Domaine d’hameçonnage ou d’imitation."],
+  "Unverified or suspicious origin.": ["Asal belum terverifikasi atau mencurigakan.","Ongeverifieerde of verdachte herkomst.","Origine non vérifiée ou suspecte."],
+  "Origin is not in the curated verified Solana dApp allowlist.": ["Asal tidak ada dalam daftar dApp Solana yang telah diverifikasi.","De herkomst staat niet op de lijst met geverifieerde Solana-dApps.","L’origine est absente de la liste des dApps Solana vérifiées."],
+  "Contains high-risk phishing keyword (\"{0}\") in hostname.": ["Nama host memuat kata kunci phishing berisiko tinggi (“{0}”).","De hostnaam bevat een risicovol phishingtrefwoord (‘{0}’).","Le nom d’hôte contient un mot-clé à haut risque d’hameçonnage (« {0} »)."],
+  "Uses elevated-risk top-level domain (.{0}) frequently abused by drainer campaigns.": ["Menggunakan domain tingkat atas berisiko tinggi (.{0}) yang sering disalahgunakan dalam pengurasan dompet.","Gebruikt een risicovol topleveldomein (.{0}) dat vaak voor walletroven wordt misbruikt.","Utilise un domaine de premier niveau à risque (.{0}) fréquemment détourné pour vider des portefeuilles."],
+  "Resembles verified Solana domain {0} ({1}) without matching its real root domain.": ["Menyerupai domain Solana terverifikasi {0} ({1}), tetapi domain akarnya berbeda.","Lijkt op het geverifieerde Solana-domein {0} ({1}), maar het hoofddomein verschilt.","Ressemble au domaine Solana vérifié {0} ({1}), mais le domaine racine diffère."],
+  "Impersonates verified domain {0} ({1}) via hyphenated lookalike pattern (\"{2}\").": ["Meniru domain terverifikasi {0} ({1}) dengan pola tanda hubung yang mirip (“{2}”).","Bootst het geverifieerde domein {0} ({1}) na met een gelijkend patroon met koppeltekens (‘{2}’).","Imite le domaine vérifié {0} ({1}) par une forme ressemblante avec tirets (« {2} »)."],
+  "Internationalized punycode (`xn--`) domain detected — common homograph phishing vector.": ["Terdeteksi domain punycode internasional (`xn--`), yang sering digunakan dalam phishing dengan karakter mirip.","Internationaal punycode-domein (`xn--`) gevonden, een veelgebruikte phishingtechniek met gelijkende tekens.","Domaine international en punycode (`xn--`) détecté, une technique courante d’hameçonnage par caractères ressemblants."],
+  "Provide a token contract address, Solana mint, or URL in `target`.": ["Masukkan alamat kontrak token, mint Solana, atau URL di `target`.","Geef in `target` een tokencontractadres, Solana-mint of URL op.","Indiquez une adresse de contrat de jeton, une adresse de création Solana ou une URL dans `target`."],
+  "The check failed. Please try again.": ["Pemeriksaan gagal. Silakan coba lagi.","De controle is mislukt. Probeer het opnieuw.","La vérification a échoué. Réessayez."],
+  "Invalid network.": ["Jaringan tidak valid.","Ongeldig netwerk.","Réseau invalide."],
+  "Invalid public wallet address.": ["Alamat dompet publik tidak valid.","Ongeldig openbaar walletadres.","Adresse publique de portefeuille invalide."],
+  "Enter a claim link or unsigned transaction within the input limit.": ["Masukkan tautan klaim atau transaksi yang belum ditandatangani dalam batas panjang masukan.","Voer een claimlink of niet-ondertekende transactie binnen de lengtelimiet in.","Saisissez un lien de réclamation ou une transaction non signée dans la limite de saisie."],
+  "The calldata fields disagree or contain an unsupported value. Request a transaction with one unambiguous payload.": ["Data panggilan bertentangan atau memuat nilai yang tidak didukung. Minta transaksi dengan satu muatan yang jelas.","De aanroepvelden spreken elkaar tegen of bevatten een niet-ondersteunde waarde. Vraag om één ondubbelzinnige transactie-inhoud.","Les champs de données d’appel se contredisent ou contiennent une valeur non prise en charge. Demandez une transaction au contenu sans ambiguïté."],
+  "Grants {0} unlimited spending permission on token {1}.": ["Memberi {0} izin membelanjakan token {1} tanpa batas.","Geeft {0} onbeperkte toestemming om token {1} te besteden.","Accorde à {0} une autorisation de dépense illimitée sur le jeton {1}."],
+  "On ERC-20 this clears the allowance. On ERC-721 it sets the approved address for NFT #0 to {0}. Check the contract type on the active network.": ["Pada ERC-20, izin belanja dihapus. Pada ERC-721, alamat {0} diberi izin atas NFT #0. Periksa jenis kontrak pada jaringan aktif.","Bij ERC-20 wist dit de machtiging. Bij ERC-721 wordt {0} het gemachtigde adres voor NFT #0. Controleer het contracttype op het actieve netwerk.","Sur ERC-20, cela efface l’autorisation. Sur ERC-721, {0} devient l’adresse autorisée pour le NFT n° 0. Vérifiez le type de contrat sur le réseau actif."],
+  "Approves {0} to transfer tokens from {1}.": ["Mengizinkan {0} mentransfer token dari {1}.","Machtigt {0} om tokens over te dragen vanuit {1}.","Autorise {0} à transférer des jetons depuis {1}."],
+  "Allows operator {0} to transfer ALL NFTs/ERC-1155 balances in {1}.": ["Mengizinkan operator {0} memindahkan SEMUA NFT/saldo ERC-1155 dalam {1}.","Geeft operator {0} toestemming ALLE NFT’s/ERC-1155-saldi in {1} te verplaatsen.","Permet à l’opérateur {0} de transférer TOUS les NFT et soldes ERC-1155 dans {1}."],
+  "Submits token permit granting {0} allowance on {1}.": ["Mengajukan izin token yang memberi {0} hak belanja atas {1}.","Dient een tokenmachtiging in die {0} bestedingsruimte op {1} geeft.","Soumet une autorisation de jeton accordant à {0} un droit de dépense sur {1}."],
+  "Delegate approved": ["Delegasi disetujui","Gemachtigde goedgekeurd","Délégataire autorisé"],
+  "Delegate revoked": ["Delegasi dicabut","Machtiging ingetrokken","Délégataire révoqué"],
+  "Account owner changed": ["Pemilik akun berubah","Accounteigenaar gewijzigd","Propriétaire du compte modifié"],
+  "Allowance recorded": ["Izin belanja tercatat","Bestedingsmachtiging vastgelegd","Plafond de dépense enregistré"],
+  "NFT approval recorded": ["Izin NFT tercatat","NFT-machtiging vastgelegd","Autorisation NFT enregistrée"],
+  "Collection operator approved": ["Operator koleksi diizinkan","Collectieoperator goedgekeurd","Opérateur de collection autorisé"],
+  "Collection operator revoked": ["Izin operator koleksi dicabut","Collectieoperator ingetrokken","Opérateur de collection révoqué"],
+  "SPL delegate": ["Penerima delegasi SPL","SPL-gemachtigde","Délégataire SPL"],
+  "Direct transferFrom caller": ["Pemanggil langsung transferFrom","Rechtstreekse aanroeper van transferFrom","Appelant direct de transferFrom"],
+  "unlimited": ["tanpa batas","onbeperkt","illimité"],
+  "Unknown amount": ["Jumlah tidak diketahui","Onbekend bedrag","Montant inconnu"],
+  "unknown amount": ["jumlah tidak diketahui","onbekend bedrag","montant inconnu"],
+  "unknown asset": ["aset tidak diketahui","onbekend activum","actif inconnu"],
+  "unresolved": ["belum diketahui","niet achterhaald","non résolu"],
+  "unresolved delegate": ["penerima delegasi belum diketahui","onbekende gemachtigde","délégataire non identifié"],
+  "unknown spender": ["pembelanja tidak diketahui","onbekende spender","bénéficiaire inconnu"],
+  "the specified address": ["alamat yang ditentukan","het opgegeven adres","l’adresse indiquée"],
+  "timeout": ["waktu tunggu habis","time-out","délai dépassé"],
+  "Failed to fetch": ["Gagal mengambil data","Ophalen mislukt","Échec du chargement"],
+  "NetworkError when attempting to fetch resource.": ["Terjadi kesalahan jaringan saat mengambil data.","Netwerkfout bij het ophalen van gegevens.","Erreur réseau lors de la récupération des données."],
+  "Finalized slot unavailable.": ["Slot final tidak tersedia.","Definitief slot niet beschikbaar.","Créneau finalisé indisponible."],
+  "Invalid finalized history.": ["Riwayat final tidak valid.","Ongeldige definitieve geschiedenis.","Historique finalisé invalide."],
+  "Invalid finalized history order.": ["Urutan riwayat final tidak valid.","Ongeldige volgorde van definitieve transacties.","Ordre de l’historique finalisé invalide."],
+  "Finalized receipt temporarily unavailable.": ["Bukti transaksi final sementara tidak tersedia.","Definitief transactiebewijs tijdelijk niet beschikbaar.","Reçu finalisé temporairement indisponible."],
+  "Sender wallet": [
+    "Dompet pengirim",
+    "Wallet van de afzender",
+    "Portefeuille de l’expéditeur"
+  ],
+  "Recipient wallet": [
+    "Dompet penerima",
+    "Wallet van de ontvanger",
+    "Portefeuille du destinataire"
+  ],
+  "Payment asset": [
+    "Aset pembayaran",
+    "Betaalmiddel",
+    "Actif utilisé"
+  ],
+  "Payment amount": [
+    "Jumlah pembayaran",
+    "Betaalbedrag",
+    "Montant du paiement"
+  ],
+  "Public": [
+    "Publik",
+    "Openbaar",
+    "Public"
+  ],
+  "Encrypted": [
+    "Terenkripsi",
+    "Versleuteld",
+    "Chiffré"
+  ],
+  "Withdrawal to a public wallet": [
+    "Penarikan ke dompet publik",
+    "Opname naar een openbare wallet",
+    "Retrait vers un portefeuille public"
+  ],
+  "Unverified transaction": [
+    "Transaksi belum terverifikasi",
+    "Ongeverifieerde transactie",
+    "Transaction non vérifiée"
+  ],
+  "Slot": [
+    "Slot",
+    "Slot",
+    "Créneau"
+  ],
+  "What can an explorer see?": [
+    "Apa yang terlihat di penjelajah blok?",
+    "Wat toont een blokverkenner?",
+    "Que voit-on dans un explorateur de blocs ?"
+  ],
+  "Can someone see what I paid?": [
+    "Apakah orang lain bisa melihat jumlah yang saya bayar?",
+    "Kan iemand zien hoeveel ik heb betaald?",
+    "Quelqu’un peut-il voir combien j’ai payé ?"
+  ],
+  "Can someone see who was involved?": [
+    "Apakah orang lain bisa melihat siapa yang terlibat?",
+    "Kan iemand zien wie erbij betrokken was?",
+    "Peut-on voir qui a participé ?"
+  ],
+  "Supports direct Default Ring confidential transfers and SOL withdrawals.": [
+    "Mendukung transfer rahasia langsung melalui Default Ring dan penarikan SOL.",
+    "Ondersteunt rechtstreekse vertrouwelijke Default Ring-overdrachten en SOL-opnames.",
+    "Les transferts confidentiels directs via Default Ring et les retraits de SOL sont pris en charge."
+  ],
+  "Finalization confirms execution. The visibility labels describe the supported instruction format.": [
+    "Finalisasi memastikan transaksi telah dijalankan. Label menunjukkan informasi yang terlihat dalam format instruksi yang didukung.",
+    "Finaliteit bevestigt de uitvoering. De labels beschrijven wat zichtbaar is bij het ondersteunde instructieformaat.",
+    "La finalisation confirme l’exécution. Les étiquettes décrivent la visibilité des données dans le format d’instruction pris en charge."
+  ],
+  "This preview reads the instruction format. It cannot verify the proof, predict execution or rule out other ways to link wallets.": [
+    "Pratinjau ini membaca format instruksi. Pratinjau tidak dapat memverifikasi bukti, memprediksi eksekusi, atau memastikan dompet tidak dapat dikaitkan dengan cara lain.",
+    "Dit voorbeeld leest het instructieformaat. Het kan het bewijs niet verifiëren, de uitvoering niet voorspellen en andere manieren om wallets te koppelen niet uitsluiten.",
+    "Cet aperçu lit le format d’instruction. Il ne vérifie pas la preuve, ne prédit pas l’exécution et n’exclut pas d’autres moyens de relier les portefeuilles."
+  ],
+  "The sender and recipient visibility could not be verified.": [
+    "Visibilitas pengirim dan penerima belum dapat dipastikan.",
+    "Het is onzeker of de afzender en ontvanger zichtbaar zijn.",
+    "La visibilité de l’expéditeur et du destinataire n’a pas pu être vérifiée."
+  ],
+  "It is unclear whether the asset and amount would be exposed.": [
+    "Belum jelas apakah aset dan jumlahnya akan terlihat.",
+    "Het is onduidelijk of het activum en het bedrag zichtbaar zijn.",
+    "On ignore si l’actif et le montant seraient visibles."
+  ],
+  "The sender and recipient wallet addresses are visible on-chain.": [
+    "Alamat dompet pengirim dan penerima terlihat di blockchain.",
+    "De walletadressen van afzender en ontvanger zijn zichtbaar op de blockchain.",
+    "Les adresses de l’expéditeur et du destinataire sont visibles sur la blockchain."
+  ],
+  "The withdrawal exposes the asset and amount on-chain when funds enter the public wallet.": [
+    "Aset dan jumlah penarikan terlihat di blockchain saat dana masuk ke dompet publik.",
+    "Bij een opname worden het activum en het bedrag op de blockchain zichtbaar zodra het geld in de openbare wallet komt.",
+    "L’actif et le montant du retrait deviennent visibles sur la blockchain lorsque les fonds arrivent dans le portefeuille public."
+  ],
+  "The Default Ring encodes the transferred asset and amount in encrypted outputs.": [
+    "Default Ring menyimpan aset yang ditransfer dan jumlahnya dalam keluaran terenkripsi.",
+    "Default Ring legt het overgedragen activum en bedrag vast in versleutelde uitvoer.",
+    "Default Ring encode l’actif transféré et son montant dans des sorties chiffrées."
+  ],
+  "An observer can still associate the visible addresses with this transaction.": [
+    "Pengamat masih bisa mengaitkan alamat yang terlihat dengan transaksi ini.",
+    "Wie meekijkt kan de zichtbare adressen nog steeds aan deze transactie koppelen.",
+    "Un observateur peut toujours relier les adresses visibles à cette transaction."
+  ],
+  "Anyone with the transaction link can inspect the public payment.": [
+    "Siapa pun yang memiliki tautan transaksi dapat melihat pembayaran publik ini.",
+    "Iedereen met de transactielink kan de openbare betaling bekijken.",
+    "Toute personne disposant du lien de transaction peut examiner le paiement public."
+  ],
+  "Unable to read this transaction.": [
+    "Transaksi ini tidak dapat dibaca.",
+    "Deze transactie is niet leesbaar.",
+    "Impossible de lire cette transaction."
+  ],
+  "One public withdrawal leg was found in the Default Ring instruction.": [
+    "Satu penarikan publik ditemukan dalam instruksi Default Ring.",
+    "De Default Ring-instructie bevat één openbare opname.",
+    "L’instruction Default Ring contient un retrait public."
+  ],
+  "The instruction has confidential output envelopes and no public settlement leg.": [
+    "Instruksi ini memiliki keluaran rahasia tanpa penyelesaian publik.",
+    "Deze instructie bevat vertrouwelijke uitvoer zonder openbare afwikkeling.",
+    "Cette instruction contient des sorties confidentielles sans règlement public."
+  ],
+  "Paste a serialized Solana transaction in Base64.": [
+    "Tempel transaksi Solana yang diserialisasi dalam Base64.",
+    "Plak een geserialiseerde Solana-transactie in Base64.",
+    "Collez une transaction Solana sérialisée en Base64."
+  ],
+  "The Base64 input is incomplete or invalid.": [
+    "Data Base64 tidak lengkap atau tidak valid.",
+    "De Base64-invoer is onvolledig of ongeldig.",
+    "Les données Base64 sont incomplètes ou invalides."
+  ],
+  "This instruction layout is outside the supported Default Ring payment formats.": [
+    "Susunan instruksi ini tidak termasuk format pembayaran Default Ring yang didukung.",
+    "Deze instructie-indeling valt buiten de ondersteunde Default Ring-betaalformaten.",
+    "Cette instruction ne correspond à aucun format de paiement Default Ring pris en charge."
+  ],
+  "This Rings instruction is not a supported Default Ring transfer or withdrawal.": [
+    "Instruksi Rings ini bukan transfer atau penarikan Default Ring yang didukung.",
+    "Deze Rings-instructie bevat geen ondersteunde Default Ring-overdracht of -opname.",
+    "Cette instruction Rings ne correspond à aucun transfert ni retrait Default Ring pris en charge."
+  ],
+  "This payment contains multiple public transfer legs.": [
+    "Pembayaran ini mencakup beberapa transfer publik.",
+    "Deze betaling omvat meerdere openbare overdrachten.",
+    "Ce paiement comporte plusieurs transferts publics."
+  ],
+  "Only direct SOL withdrawals are supported for public settlement.": [
+    "Untuk penyelesaian publik, hanya penarikan SOL langsung yang didukung.",
+    "Voor openbare afwikkeling zijn alleen rechtstreekse SOL-opnames ondersteund.",
+    "Seuls les retraits directs de SOL sont pris en charge pour le règlement public."
+  ],
+  "The output encoding could not be confirmed as confidential.": [
+    "Kerahasiaan pengodean keluaran belum terverifikasi.",
+    "De vertrouwelijkheid van de uitvoercodering kon niet worden bevestigd.",
+    "La confidentialité de l’encodage des sorties n’a pas pu être confirmée."
+  ],
+  "Additional message data may disclose information.": [
+    "Data pesan tambahan mungkin mengungkap informasi.",
+    "Aanvullende berichtgegevens kunnen informatie onthullen.",
+    "Les données supplémentaires du message peuvent révéler des informations."
+  ],
+  "Unexpected trailing transaction data.": [
+    "Ada data tak terduga di akhir transaksi.",
+    "Onverwachte gegevens aan het einde van de transactie.",
+    "Données inattendues à la fin de la transaction."
+  ],
+  "This v0 message uses an unresolved address lookup table.": [
+    "Pesan v0 ini memakai tabel pencarian alamat yang belum terurai.",
+    "Dit v0-bericht gebruikt een onopgeloste adresopzoektabel.",
+    "Ce message v0 utilise une table de recherche d’adresses non résolue."
+  ],
+  "An instruction account or payload could not be resolved.": [
+    "Akun atau muatan instruksi tidak dapat diuraikan.",
+    "Een instructieaccount of payload kon niet worden achterhaald.",
+    "Un compte ou le contenu d’une instruction n’a pas pu être déterminé."
+  ],
+  "The transaction includes an unsupported program or additional instruction.": [
+    "Transaksi memuat program yang tidak didukung atau instruksi tambahan.",
+    "De transactie bevat een niet-ondersteund programma of een extra instructie.",
+    "La transaction contient un programme non pris en charge ou une instruction supplémentaire."
+  ],
+  "No Default Ring payment instruction was found.": [
+    "Tidak ditemukan instruksi pembayaran Default Ring.",
+    "Geen Default Ring-betaalinstructie gevonden.",
+    "Aucune instruction de paiement Default Ring trouvée."
+  ],
+  "The transaction is incomplete, malformed, or uses an unsupported format.": [
+    "Transaksi tidak lengkap, rusak, atau memakai format yang tidak didukung.",
+    "De transactie is onvolledig, ongeldig of gebruikt een niet-ondersteund formaat.",
+    "La transaction est incomplète, mal formée ou dans un format non pris en charge."
+  ],
+  "Paste a mainnet transaction signature or a transaction link from Solana Explorer, Solscan or Orb.": [
+    "Tempel tanda tangan transaksi mainnet atau tautan transaksi dari Solana Explorer, Solscan, atau Orb.",
+    "Plak een mainnethandtekening of een transactielink van Solana Explorer, Solscan of Orb.",
+    "Collez une signature de transaction du réseau principal ou un lien de Solana Explorer, Solscan ou Orb."
+  ],
+  "Could not load this receipt.": [
+    "Bukti transaksi ini tidak dapat dimuat.",
+    "Dit transactiebewijs kon niet worden geladen.",
+    "Impossible de charger ce reçu."
+  ],
+  "The receipt could not be verified.": [
+    "Bukti transaksi belum bisa diverifikasi.",
+    "Het transactiebewijs kon niet worden geverifieerd.",
+    "Le reçu n’a pas pu être vérifié."
+  ],
+  "Could not reach mainnet history. Please try again.": [
+    "Riwayat mainnet tidak terjangkau. Coba lagi.",
+    "De mainnetgeschiedenis is niet bereikbaar. Probeer het opnieuw.",
+    "Historique du réseau principal inaccessible. Réessayez."
+  ],
+  "Mainnet history is temporarily unavailable. Try again shortly.": [
+    "Riwayat mainnet sementara tidak tersedia. Coba sebentar lagi.",
+    "De mainnetgeschiedenis is tijdelijk niet beschikbaar. Probeer het straks opnieuw.",
+    "L’historique du réseau principal est temporairement indisponible. Réessayez dans un instant."
+  ],
+  "This transaction version is not supported by Privacy Check.": [
+    "Versi transaksi ini belum didukung Privacy Check.",
+    "Privacy Check ondersteunt deze transactieversie niet.",
+    "Cette version de transaction n’est pas prise en charge par Privacy Check."
+  ],
+  "{0} SOL public": [
+    "{0} SOL terlihat",
+    "{0} SOL openbaar",
+    "{0} SOL publics"
+  ],
+  "Worker offline. Saved history is available.": [
+    "Pekerja pemantauan sedang offline. Riwayat tersimpan masih tersedia.",
+    "De achtergrondservice is offline. De opgeslagen geschiedenis is beschikbaar.",
+    "Le service de suivi est hors ligne. L’historique enregistré reste disponible."
+  ],
+  "Catching up on finalized activity…": [
+    "Menyusul aktivitas yang sudah final…",
+    "Definitieve activiteit aan het bijwerken…",
+    "Récupération des opérations finalisées…"
+  ],
+  "Monitoring finalized activity": [
+    "Memantau aktivitas yang sudah final",
+    "Definitieve activiteit wordt gevolgd",
+    "Suivi des opérations finalisées"
+  ],
+  "Checking recent transactions…": [
+    "Memeriksa transaksi terbaru…",
+    "Recente transacties controleren…",
+    "Vérification des transactions récentes…"
+  ],
+  "Last checked {0} · {1} transactions checked": [
+    "Terakhir diperiksa {0} · {1} transaksi diperiksa",
+    "Laatst gecontroleerd om {0} · {1} transacties gecontroleerd",
+    "Dernière vérification à {0} · transactions vérifiées : {1}"
+  ],
+  "{0} transactions used a version this agent could not inspect.": [
+    "{0} transaksi memakai versi yang belum dapat diperiksa agen ini.",
+    "{0} transacties gebruikten een versie die deze agent niet kon controleren.",
+    "Nombre de transactions dans une version que cet agent n’a pas pu examiner : {0}."
+  ],
+  "{0} SOL visible on-chain": [
+    "{0} SOL terlihat di blockchain",
+    "{0} SOL zichtbaar op de blockchain",
+    "{0} SOL visibles sur la blockchain"
+  ],
+  "View finalized withdrawal ↗": [
+    "Lihat penarikan final ↗",
+    "Bekijk definitieve opname ↗",
+    "Voir le retrait finalisé ↗"
+  ],
+  "Up to 100 recent Rings transactions and 100 alerts. Default Ring transfers and direct SOL withdrawals are supported. Other recognized Rings formats appear as Unverified. Venice receives only the operation type and selected question.": [
+    "Menampilkan hingga 100 transaksi Rings terbaru dan 100 peringatan. Transfer Default Ring dan penarikan SOL langsung didukung. Format Rings lain yang dikenali ditandai belum terverifikasi. Venice hanya menerima jenis operasi dan pertanyaan yang dipilih.",
+    "Tot 100 recente Rings-transacties en 100 meldingen. Default Ring-overdrachten en rechtstreekse SOL-opnames worden ondersteund. Andere herkende indelingen zijn gemarkeerd als ongeverifieerd. Venice ontvangt alleen het bewerkingstype en de gekozen vraag.",
+    "Jusqu’à 100 transactions Rings récentes et 100 alertes. Les transferts Default Ring et les retraits directs de SOL sont pris en charge. Les autres formats Rings reconnus sont indiqués comme non vérifiés. Venice reçoit uniquement le type d’opération et la question choisie."
+  ],
+  "Enter a valid public Solana address.": [
+    "Masukkan alamat publik Solana yang valid.",
+    "Voer een geldig openbaar Solana-adres in.",
+    "Saisissez une adresse publique Solana valide."
+  ],
+  "PublicNode is unavailable or rate-limited. Your saved activity is available here. Retrying automatically.": [
+    "PublicNode tidak tersedia atau batas permintaan tercapai. Riwayat tersimpan masih bisa dilihat. Sistem akan mencoba lagi.",
+    "PublicNode is niet bereikbaar of de aanvraaglimiet is bereikt. Je opgeslagen activiteit blijft beschikbaar. Nieuwe poging volgt automatisch.",
+    "PublicNode est indisponible ou sa limite de requêtes est atteinte. L’activité enregistrée reste disponible. Une nouvelle tentative est prévue automatiquement."
+  ],
+  "There is already a watch in this browser. Stop it before starting another.": [
+    "Sudah ada pemantauan di browser ini. Hentikan sebelum memulai pemantauan baru.",
+    "Deze browser volgt al een adres. Stop dat eerst voordat je een ander adres volgt.",
+    "Un suivi est déjà actif dans ce navigateur. Arrêtez-le avant d’en démarrer un autre."
+  ],
+  "Another tab already started a watch. Its activity is shown here.": [
+    "Tab lain sudah memulai pemantauan. Aktivitasnya ditampilkan di sini.",
+    "Een ander tabblad is al begonnen met volgen. De activiteit staat hier.",
+    "Un autre onglet a déjà lancé un suivi. Son activité apparaît ici."
+  ],
+  "Request failed.": [
+    "Permintaan gagal.",
+    "Verzoek mislukt.",
+    "Échec de la requête."
+  ],
+  "Could not load Privacy Watch.": [
+    "Privacy Watch tidak dapat dimuat.",
+    "Privacy Watch kon niet worden geladen.",
+    "Impossible de charger Privacy Watch."
+  ],
+  "PublicNode rate limit reached.": [
+    "Batas permintaan PublicNode tercapai.",
+    "Aanvraaglimiet van PublicNode bereikt.",
+    "Limite de requêtes de PublicNode atteinte."
+  ],
+  "PublicNode declined this request.": [
+    "PublicNode menolak permintaan ini.",
+    "PublicNode heeft dit verzoek geweigerd.",
+    "PublicNode a refusé cette requête."
+  ],
+  "PublicNode is unavailable.": [
+    "PublicNode tidak tersedia.",
+    "PublicNode is niet bereikbaar.",
+    "PublicNode est indisponible."
+  ],
+  "PublicNode timed out.": [
+    "Waktu tunggu PublicNode habis.",
+    "PublicNode reageerde niet op tijd.",
+    "Le délai de réponse de PublicNode a expiré."
+  ],
+  "PublicNode could not complete this request.": [
+    "PublicNode gagal menyelesaikan permintaan ini.",
+    "PublicNode kon dit verzoek niet voltooien.",
+    "PublicNode n’a pas pu traiter cette requête."
+  ],
+  "PublicNode returned an invalid RPC response.": [
+    "Respons RPC dari PublicNode tidak valid.",
+    "PublicNode gaf een ongeldig RPC-antwoord.",
+    "PublicNode a renvoyé une réponse RPC invalide."
+  ],
+  "Could not read the response from PublicNode.": [
+    "Respons PublicNode tidak dapat dibaca.",
+    "Het antwoord van PublicNode is onleesbaar.",
+    "Impossible de lire la réponse de PublicNode."
+  ],
+  "The provider did not identify Solana mainnet.": [
+    "Penyedia tidak mengonfirmasi jaringan utama Solana.",
+    "De aanbieder heeft het Solana-mainnet niet bevestigd.",
+    "Le fournisseur n’a pas confirmé le réseau principal Solana."
+  ],
+  "Invalid watch checkpoint.": [
+    "Titik pemeriksaan pemantauan tidak valid.",
+    "Ongeldig controlepunt voor de volglijst.",
+    "Point de reprise de suivi invalide."
+  ],
+  "Browser storage is unavailable.": [
+    "Penyimpanan browser tidak tersedia.",
+    "Browseropslag is niet beschikbaar.",
+    "Le stockage du navigateur est indisponible."
+  ],
+  "RPC unavailable. Retrying the same page.": [
+    "RPC tidak tersedia. Mencoba halaman yang sama lagi.",
+    "RPC is niet beschikbaar. Dezelfde pagina wordt opnieuw opgehaald.",
+    "RPC indisponible. Nouvelle tentative sur la même page."
+  ],
+  "Enter the destination address.": [
+    "Masukkan alamat tujuan.",
+    "Voer het bestemmingsadres in.",
+    "Saisissez l’adresse de destination."
+  ],
+  "Enter the trusted reference address.": [
+    "Masukkan alamat acuan tepercaya.",
+    "Voer het vertrouwde referentieadres in.",
+    "Saisissez l’adresse de référence fiable."
+  ],
+  "The mixed-case EVM checksum is invalid. Copy the address again from its source.": [
+    "Checksum huruf besar-kecil EVM tidak valid. Salin kembali alamat dari sumbernya.",
+    "De EVM-controlesom met hoofdletters en kleine letters is ongeldig. Kopieer het adres opnieuw uit de bron.",
+    "La somme de contrôle EVM fondée sur la casse est invalide. Recopiez l’adresse depuis sa source."
+  ],
+  "Enter a complete Solana address using base58 characters.": [
+    "Masukkan alamat Solana lengkap dengan karakter base58.",
+    "Voer een volledig Solana-adres met base58-tekens in.",
+    "Saisissez une adresse Solana complète en caractères base58."
+  ],
+  "Enter a complete EVM address with 0x followed by 40 hexadecimal characters.": [
+    "Masukkan alamat EVM lengkap berawalan 0x diikuti 40 karakter heksadesimal.",
+    "Voer een volledig EVM-adres in met 0x en 40 hexadecimale tekens.",
+    "Saisissez une adresse EVM complète : 0x suivi de 40 caractères hexadécimaux."
+  ],
+  "The destination matches the reference you supplied. Confirm the recipient and network in your wallet before sending.": [
+    "Tujuan sesuai dengan alamat acuan Anda. Periksa penerima dan jaringan di dompet sebelum mengirim.",
+    "De bestemming komt overeen met je referentie. Controleer de ontvanger en het netwerk in je wallet voordat je verstuurt.",
+    "La destination correspond à votre référence. Vérifiez le destinataire et le réseau dans votre portefeuille avant l’envoi."
+  ],
+  "{0} character edits separate these addresses. Reconfirm the destination with the recipient before sending.": [
+    "Jumlah perbedaan karakter antara alamat ini: {0}. Pastikan kembali alamat tujuan dengan penerima sebelum mengirim.",
+    "Aantal tekenwijzigingen tussen de adressen: {0}. Bevestig de bestemming bij de ontvanger voordat je verstuurt.",
+    "Nombre de modifications de caractères entre ces adresses : {0}. Confirmez la destination auprès du destinataire avant l’envoi."
+  ],
+  "1 character edit separates these addresses. Reconfirm the destination with the recipient before sending.": [
+    "Kedua alamat berbeda satu karakter. Pastikan kembali alamat tujuan dengan penerima sebelum mengirim.",
+    "De adressen verschillen één teken. Bevestig de bestemming bij de ontvanger voordat je verstuurt.",
+    "Une modification de caractère sépare ces adresses. Confirmez la destination auprès du destinataire avant l’envoi."
+  ],
+  "Only letter casing differs between these two EVM addresses.": [
+    "Kedua alamat EVM ini hanya berbeda pada huruf besar dan kecil.",
+    "Alleen het hoofdlettergebruik verschilt tussen deze EVM-adressen.",
+    "Seule la casse des lettres diffère entre ces deux adresses EVM."
+  ],
+  "Destination character {0} is “{1}”": [
+    "Karakter tujuan ke-{0} adalah “{1}”",
+    "Teken {0} van de bestemming is ‘{1}’",
+    "Le caractère {0} de la destination est « {1} »"
+  ],
+  "reference character {0} is “{1}”": [
+    "karakter acuan ke-{0} adalah “{1}”",
+    "teken {0} van de referentie is ‘{1}’",
+    "le caractère {0} de la référence est « {1} »"
+  ],
+  "Gap in destination": [
+    "Karakter kosong di tujuan",
+    "Ontbrekend teken in de bestemming",
+    "Caractère absent dans la destination"
+  ],
+  "gap in reference": [
+    "karakter kosong di acuan",
+    "ontbrekend teken in de referentie",
+    "caractère absent dans la référence"
+  ],
+  "Your browser could not save this change. You can still compare addresses.": [
+    "Browser gagal menyimpan perubahan. Anda tetap bisa membandingkan alamat.",
+    "Je browser kon deze wijziging niet opslaan. Je kunt nog wel adressen vergelijken.",
+    "Le navigateur n’a pas enregistré cette modification. Vous pouvez toujours comparer les adresses."
+  ],
+  "Enter a contact name using 1–60 visible characters.": [
+    "Masukkan nama kontak dengan 1–60 karakter yang terlihat.",
+    "Voer een contactnaam van 1–60 zichtbare tekens in.",
+    "Saisissez un nom de contact de 1 à 60 caractères visibles."
+  ],
+  "This reference is already saved as {0}.": [
+    "Acuan ini telah disimpan sebagai {0}.",
+    "Deze referentie is al opgeslagen als {0}.",
+    "Cette référence est déjà enregistrée sous le nom {0}."
+  ],
+  "Your {0} address book is full. Remove a contact to save another.": [
+    "Buku alamat {0} penuh. Hapus satu kontak sebelum menambahkan yang baru.",
+    "Je adresboek voor {0} is vol. Verwijder een contact voordat je een nieuw toevoegt.",
+    "Votre carnet d’adresses {0} est plein. Supprimez un contact pour en ajouter un autre."
+  ],
+  "{0} saved on this device.": [
+    "{0} disimpan di perangkat ini.",
+    "{0} is op dit apparaat opgeslagen.",
+    "{0} a été enregistré sur cet appareil."
+  ],
+  "{0} removed.": [
+    "{0} dihapus.",
+    "{0} is verwijderd.",
+    "{0} a été supprimé."
+  ],
+  "Keep trusted {0} references in this browser for your next transfer.": [
+    "Simpan alamat acuan {0} tepercaya di browser untuk transfer berikutnya.",
+    "Bewaar vertrouwde {0}-referenties in deze browser voor je volgende overdracht.",
+    "Conservez vos références {0} fiables dans ce navigateur pour le prochain transfert."
+  ],
+  "This browser has blocked local storage. You can enter a trusted reference manually.": [
+    "Browser ini memblokir penyimpanan lokal. Masukkan alamat acuan tepercaya secara manual.",
+    "Deze browser heeft lokale opslag geblokkeerd. Je kunt een vertrouwde referentie handmatig invoeren.",
+    "Le navigateur bloque le stockage local. Vous pouvez saisir une référence fiable à la main."
+  ],
+  "Your saved {0} contacts could not be read. You can still enter a reference manually.": [
+    "Kontak {0} tersimpan gagal dibaca. Anda tetap bisa memasukkan acuan secara manual.",
+    "Je opgeslagen {0}-contacten zijn onleesbaar. Je kunt een referentie handmatig invoeren.",
+    "Vos contacts {0} enregistrés sont illisibles. Vous pouvez saisir une référence à la main."
+  ],
+  "Unreadable {0} contacts cleared.": [
+    "Kontak {0} yang tidak terbaca telah dihapus.",
+    "Onleesbare {0}-contacten gewist.",
+    "Les contacts {0} illisibles ont été effacés."
+  ],
+  "Clear unreadable contacts": [
+    "Hapus kontak yang tidak terbaca",
+    "Onleesbare contacten wissen",
+    "Effacer les contacts illisibles"
+  ],
+  "Use {0} as the trusted reference": [
+    "Gunakan {0} sebagai acuan tepercaya",
+    "Gebruik {0} als vertrouwde referentie",
+    "Utiliser {0} comme référence fiable"
+  ],
+  "{0} loaded as the trusted reference.": [
+    "{0} dipilih sebagai acuan tepercaya.",
+    "{0} is als vertrouwde referentie geladen.",
+    "{0} est chargé comme référence fiable."
+  ],
+  "Remove {0}": [
+    "Hapus {0}",
+    "{0} verwijderen",
+    "Supprimer {0}"
+  ],
+  "No {0} contacts saved yet.": [
+    "Belum ada kontak {0} tersimpan.",
+    "Nog geen {0}-contacten opgeslagen.",
+    "Aucun contact {0} enregistré pour le moment."
+  ],
+  "Domain check only": [
+    "Hanya pemeriksaan domain",
+    "Alleen domeincontrole",
+    "Vérification du domaine uniquement"
+  ],
+  "Transaction effects unverified": [
+    "Dampak transaksi belum terverifikasi",
+    "Transactie-effecten ongeverifieerd",
+    "Effets de la transaction non vérifiés"
+  ],
+  "Partial simulation": [
+    "Simulasi sebagian",
+    "Gedeeltelijke simulatie",
+    "Simulation partielle"
+  ],
+  "Simulation complete": [
+    "Simulasi selesai",
+    "Simulatie voltooid",
+    "Simulation terminée"
+  ],
+  "Recognized domain": [
+    "Domain dikenali",
+    "Herkend domein",
+    "Domaine reconnu"
+  ],
+  "Suspicious domain": [
+    "Domain mencurigakan",
+    "Verdacht domein",
+    "Domaine suspect"
+  ],
+  "Phishing indicators": [
+    "Indikasi phishing",
+    "Aanwijzingen voor phishing",
+    "Indices d’hameçonnage"
+  ],
+  "Unrecognized domain": [
+    "Domain tidak dikenali",
+    "Onbekend domein",
+    "Domaine non reconnu"
+  ],
+  "Local domain": [
+    "Domain lokal",
+    "Lokaal domein",
+    "Domaine local"
+  ],
+  "Permission to move up to {0} token": [
+    "Izin memindahkan hingga {0} token",
+    "Toestemming om tot {0} tokens te verplaatsen",
+    "Autorisation de déplacer jusqu’à {0} jetons"
+  ],
+  "Permission to move tokens": [
+    "Izin memindahkan token",
+    "Toestemming om tokens te verplaatsen",
+    "Autorisation de déplacer des jetons"
+  ],
+  "Account authority changed": [
+    "Otoritas akun berubah",
+    "Accountbevoegdheid gewijzigd",
+    "Autorité du compte modifiée"
+  ],
+  "{0} SOL held in a new token account": [
+    "{0} SOL disimpan dalam akun token baru",
+    "{0} SOL in een nieuw tokenaccount",
+    "{0} SOL conservés dans un nouveau compte de jetons"
+  ],
+  "{0} token balance change": [
+    "Perubahan saldo token: {0}",
+    "Verandering van het tokensaldo: {0}",
+    "Variation du solde de jetons : {0}"
+  ],
+  "{0} SOL balance change": [
+    "Perubahan saldo SOL: {0}",
+    "Verandering van het SOL-saldo: {0}",
+    "Variation du solde en SOL : {0}"
+  ],
+  "Account": [
+    "Akun",
+    "Account",
+    "Compte"
+  ],
+  "Mint": [
+    "Alamat mint",
+    "Mintadres",
+    "Adresse de création du jeton"
+  ],
+  "New authority": [
+    "Otoritas baru",
+    "Nieuwe bevoegdheid",
+    "Nouvelle autorité"
+  ],
+  "Example address · your wallet may see different effects": [
+    "Alamat contoh · dampak pada dompet Anda bisa berbeda",
+    "Voorbeeldadres · je wallet kan andere effecten zien",
+    "Adresse d’exemple · les effets peuvent différer pour votre portefeuille"
+  ],
+  "Showing effects for the fee payer": [
+    "Dampak ditampilkan untuk pembayar biaya",
+    "Effecten voor de betaler van de kosten",
+    "Effets pour le payeur des frais"
+  ],
+  "Address inspected": [
+    "Alamat yang diperiksa",
+    "Gecontroleerd adres",
+    "Adresse examinée"
+  ],
+  "Events for this address": [
+    "Peristiwa untuk alamat ini",
+    "Gebeurtenissen voor dit adres",
+    "Événements pour cette adresse"
+  ],
+  "No supported transfer or approval events for this address were reported.": [
+    "Tidak ada peristiwa transfer atau persetujuan yang didukung untuk alamat ini.",
+    "Voor dit adres zijn geen ondersteunde overdrachts- of goedkeuringsgebeurtenissen gemeld.",
+    "Aucun événement de transfert ou d’autorisation pris en charge n’a été signalé pour cette adresse."
+  ],
+  "Gas used in simulation": [
+    "Gas yang dipakai dalam simulasi",
+    "Gasverbruik in de simulatie",
+    "Gaz utilisé lors de la simulation"
+  ],
+  "units": [
+    "unit",
+    "eenheden",
+    "unités"
+  ],
+  "Effects on this address": [
+    "Dampak pada alamat ini",
+    "Effecten op dit adres",
+    "Effets sur cette adresse"
+  ],
+  "No balance or permission changes were observed in the inspected accounts.": [
+    "Tidak ditemukan perubahan saldo atau izin pada akun yang diperiksa.",
+    "Er zijn geen saldo- of machtigingswijzigingen gezien in de gecontroleerde accounts.",
+    "Aucune variation de solde ni de permission observée sur les comptes examinés."
+  ],
+  "Unavailable from this RPC.": [
+    "Tidak tersedia dari RPC ini.",
+    "Niet beschikbaar via deze RPC.",
+    "Indisponible via ce RPC."
+  ],
+  "included in this address’s SOL balance change.": [
+    "termasuk dalam perubahan saldo SOL alamat ini.",
+    "inbegrepen in de wijziging van het SOL-saldo van dit adres.",
+    "inclus dans la variation du solde en SOL de cette adresse."
+  ],
+  "paid by another address.": [
+    "dibayar oleh alamat lain.",
+    "betaald door een ander adres.",
+    "payés par une autre adresse."
+  ],
+  "Too many checks. Please wait a moment and try again.": [
+    "Terlalu banyak pemeriksaan. Tunggu sebentar lalu coba lagi.",
+    "Te veel controles. Wacht even en probeer het opnieuw.",
+    "Trop de vérifications. Patientez un instant puis réessayez."
+  ],
+  "Your session expired. Reload this page and try again.": [
+    "Sesi Anda berakhir. Muat ulang halaman lalu coba lagi.",
+    "Je sessie is verlopen. Vernieuw de pagina en probeer het opnieuw.",
+    "Votre session a expiré. Rechargez la page puis réessayez."
+  ],
+  "The checker is unavailable. Please try again.": [
+    "Pemeriksa sedang tidak tersedia. Coba lagi.",
+    "De controle is niet beschikbaar. Probeer het opnieuw.",
+    "Le service est indisponible. Réessayez."
+  ],
+  "The request timed out or the connection was interrupted. Please try again.": [
+    "Waktu permintaan habis atau koneksi terputus. Coba lagi.",
+    "Het verzoek duurde te lang of de verbinding viel weg. Probeer het opnieuw.",
+    "La requête a expiré ou la connexion a été interrompue. Réessayez."
+  ],
+  "The check failed.": [
+    "Pemeriksaan gagal.",
+    "De controle is mislukt.",
+    "La vérification a échoué."
+  ],
+  "Unsupported network.": [
+    "Jaringan tidak didukung.",
+    "Niet-ondersteund netwerk.",
+    "Réseau non pris en charge."
+  ],
+  "Choose a claim link or transaction.": [
+    "Pilih tautan klaim atau transaksi.",
+    "Kies een claimlink of transactie.",
+    "Choisissez un lien de réclamation ou une transaction."
+  ],
+  "Choose a link or unsigned transaction.": [
+    "Pilih tautan atau transaksi yang belum ditandatangani.",
+    "Kies een link of een niet-ondertekende transactie.",
+    "Choisissez un lien ou une transaction non signée."
+  ],
+  "This is an EVM request. Select its EVM network or use Auto-detect.": [
+    "Ini permintaan EVM. Pilih jaringan EVM terkait atau gunakan deteksi otomatis.",
+    "Dit is een EVM-verzoek. Kies het bijbehorende EVM-netwerk of automatische detectie.",
+    "Requête EVM. Sélectionnez son réseau EVM ou la détection automatique."
+  ],
+  "Paste an EVM claim link or unsigned EVM transaction JSON for this network.": [
+    "Tempel tautan klaim EVM atau JSON transaksi EVM yang belum ditandatangani untuk jaringan ini.",
+    "Plak voor dit netwerk een EVM-claimlink of niet-ondertekende EVM-transactie in JSON.",
+    "Collez un lien de réclamation EVM ou le JSON d’une transaction EVM non signée pour ce réseau."
+  ],
+  "Enter a valid public EVM address.": [
+    "Masukkan alamat publik EVM yang valid.",
+    "Voer een geldig openbaar EVM-adres in.",
+    "Saisissez une adresse EVM publique valide."
+  ],
+  "Only the hostname was inspected. Paste an ethereum: transaction link or the unsigned EVM transaction to preview contract effects.": [
+    "Hanya nama host yang diperiksa. Tempel tautan transaksi ethereum: atau transaksi EVM yang belum ditandatangani untuk melihat dampak kontrak.",
+    "Alleen de hostnaam is gecontroleerd. Plak een ethereum:-transactielink of de niet-ondertekende EVM-transactie voor de contracteffecten.",
+    "Seul le nom d’hôte a été examiné. Collez un lien ethereum: ou la transaction EVM non signée pour prévisualiser les effets du contrat."
+  ],
+  "Enter a public HTTPS URL or a valid Solana Blink.": [
+    "Masukkan URL HTTPS publik atau Solana Blink yang valid.",
+    "Voer een openbare HTTPS-URL of een geldige Solana Blink in.",
+    "Saisissez une URL HTTPS publique ou un Solana Blink valide."
+  ],
+  "Use a public HTTPS domain with the standard port.": [
+    "Gunakan domain HTTPS publik dengan port standar.",
+    "Gebruik een openbaar HTTPS-domein met de standaardpoort.",
+    "Utilisez un domaine HTTPS public sur le port standard."
+  ],
+  "This link did not provide a supported transaction. For a more detailed check, paste unsigned transaction data from the claim provider.": [
+    "Tautan ini tidak memberikan transaksi yang didukung. Untuk pemeriksaan terperinci, tempel data transaksi yang belum ditandatangani dari penyedia klaim.",
+    "Deze link leverde geen ondersteunde transactie op. Plak voor meer details de niet-ondertekende transactiegegevens van de aanbieder.",
+    "Ce lien n’a fourni aucune transaction prise en charge. Pour plus de détails, collez les données de transaction non signées du fournisseur."
+  ],
+  "The provider did not return an active claim.": [
+    "Penyedia tidak mengembalikan klaim aktif.",
+    "De aanbieder heeft geen actieve claim teruggegeven.",
+    "Le fournisseur n’a renvoyé aucune réclamation active."
+  ],
+  "This Action requires a choice or additional input. Paste the unsigned transaction for your chosen action.": [
+    "Action ini memerlukan pilihan atau masukan tambahan. Tempel transaksi yang belum ditandatangani untuk tindakan yang dipilih.",
+    "Deze Action vereist een keuze of aanvullende invoer. Plak de niet-ondertekende transactie voor je gekozen actie.",
+    "Cette Action demande un choix ou des informations supplémentaires. Collez la transaction non signée correspondant à votre choix."
+  ],
+  "Invalid claim destination.": [
+    "Tujuan klaim tidak valid.",
+    "Ongeldige claimbestemming.",
+    "Destination de réclamation invalide."
+  ],
+  "The claim points to another domain. Your wallet address was not forwarded.": [
+    "Klaim mengarah ke domain lain. Alamat dompet Anda tidak diteruskan.",
+    "De claim verwijst naar een ander domein. Je walletadres is niet doorgestuurd.",
+    "La réclamation pointe vers un autre domaine. Votre adresse n’a pas été transmise."
+  ],
+  "The provider did not return a transaction for this address. Try an eligible public address or paste the unsigned transaction.": [
+    "Penyedia tidak mengirim transaksi untuk alamat ini. Coba alamat publik yang memenuhi syarat atau tempel transaksi yang belum ditandatangani.",
+    "De aanbieder leverde geen transactie voor dit adres. Probeer een geschikt openbaar adres of plak de niet-ondertekende transactie.",
+    "Le fournisseur n’a renvoyé aucune transaction pour cette adresse. Essayez une adresse publique éligible ou collez la transaction non signée."
+  ],
+  "This domain has phishing indicators. SolShield stopped before contacting the site.": [
+    "Domain ini menunjukkan tanda phishing. SolShield berhenti sebelum menghubungi situs.",
+    "Dit domein vertoont tekenen van phishing. SolShield is gestopt voordat het contact opnam met de site.",
+    "Ce domaine présente des indices d’hameçonnage. SolShield s’est arrêté avant de contacter le site."
+  ],
+  "Invalid Solana Base64. Paste the full serialized transaction.": [
+    "Base64 Solana tidak valid. Tempel seluruh transaksi yang diserialisasi.",
+    "Ongeldige Solana-Base64. Plak de volledige geserialiseerde transactie.",
+    "Base64 Solana invalide. Collez la transaction sérialisée complète."
+  ],
+  "The provider returned an unreadable transaction.": [
+    "Penyedia mengembalikan transaksi yang tidak dapat dibaca.",
+    "De aanbieder leverde een onleesbare transactie.",
+    "Le fournisseur a renvoyé une transaction illisible."
+  ],
+  "The transaction failed during mainnet simulation. Balance changes could not be verified.": [
+    "Transaksi gagal pada simulasi mainnet. Perubahan saldo tidak dapat diverifikasi.",
+    "De transactie mislukte bij de mainnetsimulatie. Saldowijzigingen konden niet worden geverifieerd.",
+    "La transaction a échoué lors de la simulation sur le réseau principal. Les variations de solde n’ont pas pu être vérifiées."
+  ],
+  "The RPC did not return a usable simulation. Try again before claiming.": [
+    "RPC tidak memberikan simulasi yang dapat digunakan. Coba lagi sebelum mengeklaim.",
+    "De RPC leverde geen bruikbare simulatie. Probeer het opnieuw voordat je claimt.",
+    "Le RPC n’a pas fourni de simulation exploitable. Réessayez avant de réclamer."
+  ],
+  "The simulation shows a change to token permissions or ownership.": [
+    "Simulasi menunjukkan perubahan izin atau kepemilikan token.",
+    "De simulatie toont een wijziging van tokenmachtigingen of eigendom.",
+    "La simulation indique un changement de permission ou de propriété des jetons."
+  ],
+  "The inspected address would lose tokens.": [
+    "Alamat yang diperiksa akan kehilangan token.",
+    "Het gecontroleerde adres zou tokens verliezen.",
+    "L’adresse examinée perdrait des jetons."
+  ],
+  "The SOL balance would decrease. Review network fees, new account funding, and transfer destinations.": [
+    "Saldo SOL akan berkurang. Periksa biaya jaringan, pendanaan akun baru, dan tujuan transfer.",
+    "Het SOL-saldo zou dalen. Controleer netwerkkosten, financiering van nieuwe accounts en bestemmingen.",
+    "Le solde en SOL diminuerait. Vérifiez les frais de réseau, le financement des nouveaux comptes et les destinations."
+  ],
+  "Some accounts or balances could not be checked. Only observed effects are shown.": [
+    "Sebagian akun atau saldo tidak dapat diperiksa. Hanya dampak yang teramati yang ditampilkan.",
+    "Niet alle accounts of saldi konden worden gecontroleerd. Alleen waargenomen effecten worden getoond.",
+    "Certains comptes ou soldes n’ont pas pu être vérifiés. Seuls les effets observés sont affichés."
+  ],
+  "This preview applies to this transaction at the time of the check. Recheck if the site builds a new transaction.": [
+    "Pratinjau ini berlaku saat transaksi diperiksa. Periksa kembali jika situs membuat transaksi baru.",
+    "Dit voorbeeld geldt voor deze transactie op het moment van controle. Controleer opnieuw als de site een nieuwe transactie maakt.",
+    "Cet aperçu s’applique à cette transaction au moment du contrôle. Vérifiez de nouveau si le site en crée une autre."
+  ],
+  "This instruction requests a transfer of {0} SOL to {1}.": [
+    "Instruksi ini meminta transfer {0} SOL ke {1}.",
+    "Deze instructie vraagt om {0} SOL naar {1} over te maken.",
+    "Cette instruction demande un transfert de {0} SOL vers {1}."
+  ],
+  "This instruction gives {0} permission to move up to {1}.": [
+    "Instruksi ini mengizinkan {0} memindahkan hingga {1}.",
+    "Deze instructie machtigt {0} om tot {1} te verplaatsen.",
+    "Cette instruction autorise {0} à déplacer jusqu’à {1}."
+  ],
+  "This instruction changes authority over a Solana account.": [
+    "Instruksi ini mengubah otoritas akun Solana.",
+    "Deze instructie wijzigt de bevoegdheid over een Solana-account.",
+    "Cette instruction modifie l’autorité d’un compte Solana."
+  ],
+  "This instruction burns tokens.": [
+    "Instruksi ini membakar token.",
+    "Deze instructie verbrandt tokens.",
+    "Cette instruction détruit des jetons."
+  ],
+  "This instruction requests a token transfer authorized by this address.": [
+    "Instruksi ini meminta transfer token yang diotorisasi oleh alamat ini.",
+    "Deze instructie vraagt een tokenoverdracht met machtiging van dit adres.",
+    "Cette instruction demande un transfert de jetons autorisé par cette adresse."
+  ],
+  "The simulated EVM call reverted. No successful effects were confirmed.": [
+    "Panggilan EVM dalam simulasi dibatalkan. Tidak ada dampak berhasil yang terkonfirmasi.",
+    "De gesimuleerde EVM-aanroep is teruggedraaid. Geen geslaagde effecten bevestigd.",
+    "L’appel EVM simulé a été annulé. Aucun effet réussi n’a été confirmé."
+  ],
+  "The simulated call emitted an outgoing transfer or allowance event for this address.": [
+    "Panggilan simulasi menghasilkan peristiwa transfer keluar atau izin belanja untuk alamat ini.",
+    "De simulatie gaf een uitgaande overdracht of machtiging voor dit adres.",
+    "L’appel simulé a produit un événement de transfert sortant ou d’autorisation pour cette adresse."
+  ],
+  "The call executed in simulation. The list shows reported native transfers and standard token events. Other contract state changes and network fees are outside this preview.": [
+    "Panggilan dijalankan dalam simulasi. Daftar menunjukkan transfer aset asli dan peristiwa token standar. Perubahan kontrak lain dan biaya jaringan berada di luar pratinjau.",
+    "De aanroep is gesimuleerd. De lijst toont gemelde overdrachten van de netwerkvaluta en standaard tokengebeurtenissen. Andere contractwijzigingen en netwerkkosten vallen buiten dit voorbeeld.",
+    "L’appel a été exécuté en simulation. La liste montre les transferts d’actifs natifs et événements de jetons standard signalés. Les autres changements du contrat et les frais réseau ne sont pas couverts."
+  ],
+  "The RPC could not confirm execution on this network. Any warnings describe the request only.": [
+    "RPC tidak dapat mengonfirmasi eksekusi pada jaringan ini. Peringatan hanya menjelaskan permintaan.",
+    "De RPC kon de uitvoering op dit netwerk niet bevestigen. Waarschuwingen beschrijven alleen het verzoek.",
+    "Le RPC n’a pas pu confirmer l’exécution sur ce réseau. Les avertissements concernent uniquement la requête."
+  ],
+  "The read-only call returned successfully. The RPC did not provide transfer or approval events, so asset changes remain unverified.": [
+    "Panggilan hanya-baca berhasil. RPC tidak memberikan peristiwa transfer atau persetujuan, sehingga perubahan aset belum terverifikasi.",
+    "De alleen-lezenaanroep slaagde. De RPC leverde geen overdrachts- of goedkeuringsgebeurtenissen, waardoor activawijzigingen ongeverifieerd blijven.",
+    "L’appel en lecture seule a réussi. Le RPC n’a fourni aucun événement de transfert ou d’approbation, les variations d’actifs restent donc non vérifiées."
+  ],
+  "Input is too long.": [
+    "Masukan terlalu panjang.",
+    "Invoer is te lang.",
+    "Saisie trop longue."
+  ],
+  "Invalid input.": [
+    "Masukan tidak valid.",
+    "Ongeldige invoer.",
+    "Saisie invalide."
+  ],
+  "Blocking reasons": [
+    "Alasan pemblokiran",
+    "Redenen voor blokkering",
+    "Motifs de blocage"
+  ],
+  "Warnings": [
+    "Peringatan",
+    "Waarschuwingen",
+    "Avertissements"
+  ],
+  "Passed checks": [
+    "Pemeriksaan yang lulus",
+    "Geslaagde controles",
+    "Vérifications réussies"
+  ],
+  "ALLOW": [
+    "IZINKAN",
+    "TOESTAAN",
+    "AUTORISER"
+  ],
+  "WARN": [
+    "PERINGATAN",
+    "WAARSCHUWEN",
+    "AVERTIR"
+  ],
+  "BLOCK": [
+    "BLOKIR",
+    "BLOKKEREN",
+    "BLOQUER"
+  ],
+  "Continue your own checks": [
+    "Lanjutkan pemeriksaan Anda",
+    "Ga door met je eigen controles",
+    "Poursuivez vos propres vérifications"
+  ],
+  "SolShield found no blocking signal in the checks it ran.": [
+    "SolShield tidak menemukan tanda untuk memblokir dalam pemeriksaannya.",
+    "SolShield vond bij de uitgevoerde controles geen reden tot blokkering.",
+    "SolShield n’a trouvé aucun motif de blocage lors des contrôles effectués."
+  ],
+  "Pause for review": [
+    "Jeda untuk meninjau",
+    "Pauzeer voor controle",
+    "Prenez le temps de vérifier"
+  ],
+  "Review the warnings and any incomplete checks before signing.": [
+    "Tinjau peringatan dan pemeriksaan yang belum selesai sebelum menandatangani.",
+    "Lees de waarschuwingen en bekijk onvolledige controles voordat je tekent.",
+    "Examinez les avertissements et les contrôles incomplets avant de signer."
+  ],
+  "Stop before signing": [
+    "Berhenti sebelum menandatangani",
+    "Stop voordat je tekent",
+    "Arrêtez-vous avant de signer"
+  ],
+  "Withhold signing and inspect the blocking reasons.": [
+    "Tunda tanda tangan dan periksa alasan pemblokiran.",
+    "Wacht met ondertekenen en bekijk de redenen voor blokkering.",
+    "Suspendez la signature et examinez les motifs du blocage."
+  ],
+  "Risk score": [
+    "Skor risiko",
+    "Risicoscore",
+    "Score de risque"
+  ],
+  "Prompt firewall": [
+    "Firewall instruksi AI",
+    "Firewall voor AI-instructies",
+    "Pare-feu des instructions IA"
+  ],
+  "Domain check": [
+    "Pemeriksaan domain",
+    "Domeincontrole",
+    "Vérification du domaine"
+  ],
+  "Contract check": [
+    "Pemeriksaan kontrak",
+    "Contractcontrole",
+    "Vérification du contrat"
+  ],
+  "View response JSON": [
+    "Lihat respons JSON",
+    "JSON-antwoord bekijken",
+    "Voir la réponse JSON"
+  ],
+  "Guard response JSON": [
+    "Respons Guard dalam JSON",
+    "JSON-antwoord van Guard",
+    "Réponse JSON de Guard"
+  ],
+  "Robinhood L2 contract": [
+    "Kontrak Robinhood L2",
+    "Robinhood L2-contract",
+    "Contrat Robinhood L2"
+  ],
+  "Solana mint, 0x address, or https://…": [
+    "Alamat mint Solana, alamat 0x, atau https://…",
+    "Solana-mint, 0x-adres of https://…",
+    "Adresse de création Solana, adresse 0x ou https://…"
+  ],
+  "dApp URL": [
+    "URL dApp",
+    "dApp-URL",
+    "URL de la dApp"
+  ],
+  "Checking your request": [
+    "Memeriksa permintaan Anda",
+    "Je verzoek wordt gecontroleerd",
+    "Vérification de votre requête"
+  ],
+  "The verdict appears when the check finishes.": [
+    "Hasil muncul setelah pemeriksaan selesai.",
+    "Het resultaat verschijnt zodra de controle klaar is.",
+    "Le résultat apparaît à la fin de la vérification."
+  ],
+  "Checking request.": [
+    "Memeriksa permintaan.",
+    "Verzoek wordt gecontroleerd.",
+    "Vérification en cours."
+  ],
+  "{0}. Risk score {1} out of 100.": [
+    "{0}. Skor risiko {1} dari 100.",
+    "{0}. Risicoscore {1} op 100.",
+    "{0}. Score de risque : {1} sur 100."
+  ],
+  "Unable to run this check.": [
+    "Pemeriksaan ini tidak dapat dijalankan.",
+    "Deze controle kan niet worden uitgevoerd.",
+    "Impossible d’effectuer cette vérification."
+  ],
+  "Guard request failed ({0})": [
+    "Permintaan Guard gagal ({0})",
+    "Guard-verzoek mislukt ({0})",
+    "Échec de la requête Guard ({0})"
+  ],
+  "Clipboard unavailable. Select the snippet to copy it manually.": [
+    "Papan klip tidak tersedia. Pilih cuplikan dan salin secara manual.",
+    "Klembord niet beschikbaar. Selecteer het fragment en kopieer het handmatig.",
+    "Presse-papiers indisponible. Sélectionnez l’extrait pour le copier manuellement."
+  ],
+  "Setup method": [
+    "Cara penyiapan",
+    "Instelmethode",
+    "Méthode de configuration"
+  ],
+  "{0} setup snippet": [
+    "Cuplikan konfigurasi {0}",
+    "Configuratiefragment voor {0}",
+    "Extrait de configuration pour {0}"
+  ],
+  "Snippet copied.": [
+    "Cuplikan disalin.",
+    "Fragment gekopieerd.",
+    "Extrait copié."
+  ],
+  "{0} setup docs": [
+    "Dokumentasi konfigurasi {0}",
+    "Installatiehandleiding voor {0}",
+    "Documentation de configuration de {0}"
+  ],
+  "SolShield checks public chain data, dApp URLs, and text. Your application controls signing and execution.": [
+    "SolShield memeriksa data blockchain publik, URL dApp, dan teks. Aplikasi Anda mengendalikan tanda tangan dan eksekusi.",
+    "SolShield controleert openbare blockchaingegevens, dApp-URL’s en tekst. Je toepassing beheert ondertekening en uitvoering.",
+    "SolShield vérifie les données publiques de la blockchain, les URL de dApps et le texte. Votre application contrôle la signature et l’exécution."
+  ],
+  "Streamable HTTP endpoint (Zero Install)": [
+    "Endpoint Streamable HTTP (tanpa instalasi)",
+    "Streamable HTTP-eindpunt (zonder installatie)",
+    "Point d’accès Streamable HTTP (sans installation)"
+  ],
+  "Pass read-only": [
+    "Sertakan header hanya-baca",
+    "Geef de alleen-lezenheader",
+    "Transmettez l’en-tête en lecture seule"
+  ],
+  "to unlock 3×–20× rate limits for $SHIELD holders.": [
+    "untuk memperoleh kuota permintaan 3–20 kali bagi pemegang $SHIELD.",
+    "mee voor een 3–20 keer hogere aanvraaglimiet voor $SHIELD-houders.",
+    "pour multiplier le quota de requêtes par 3 à 20 pour les détenteurs de $SHIELD."
+  ],
+  "Inspect endpoint metadata": [
+    "Periksa metadata endpoint",
+    "Metadata van eindpunt bekijken",
+    "Examiner les métadonnées du point d’accès"
+  ],
+  "Verify $SHIELD tier": [
+    "Cek tingkat $SHIELD",
+    "Controleer je $SHIELD-niveau",
+    "Vérifier le niveau $SHIELD"
+  ],
+  "MCP capabilities": [
+    "Kemampuan MCP",
+    "MCP-mogelijkheden",
+    "Fonctionnalités MCP"
+  ],
+  "networks": [
+    "jaringan",
+    "netwerken",
+    "réseaux"
+  ],
+  "Prompt injection detected": [
+    "Injeksi instruksi terdeteksi",
+    "Promptinjectie gedetecteerd",
+    "Injection d’instructions détectée"
+  ],
+  "Untrusted token metadata contains a system-message marker.": [
+    "Metadata token yang tidak tepercaya memuat penanda pesan sistem.",
+    "Niet-vertrouwde tokenmetadata bevatten een systeemberichtmarkering.",
+    "Les métadonnées non fiables du jeton contiennent un marqueur de message système."
+  ],
+  "Wallets": [
+    "Dompet",
+    "Wallets",
+    "Portefeuilles"
+  ],
+  "Zero-install Streamable HTTP — add to .cursor/mcp.json. Optionally pass x-solshield-holder-wallet for up to 20× $SHIELD rate limits.": [
+    "Tambahkan Streamable HTTP ke .cursor/mcp.json tanpa instalasi. Sertakan x-solshield-holder-wallet untuk memperoleh kuota hingga 20 kali bagi pemegang $SHIELD.",
+    "Voeg Streamable HTTP zonder installatie toe aan .cursor/mcp.json. Geef eventueel x-solshield-holder-wallet mee voor een tot 20 keer hogere $SHIELD-limiet.",
+    "Ajoutez Streamable HTTP à .cursor/mcp.json sans installation. L’en-tête facultatif x-solshield-holder-wallet augmente le quota $SHIELD jusqu’à 20 fois."
+  ],
+  "Zero-install Streamable HTTP — run in your project, then verify with /mcp (optional holder wallet header unlocks 3×–20× quota).": [
+    "Jalankan Streamable HTTP tanpa instalasi dalam proyek Anda, lalu periksa dengan /mcp. Header dompet opsional meningkatkan kuota 3–20 kali.",
+    "Start Streamable HTTP zonder installatie in je project en controleer met /mcp. Met de optionele wallethouderheader wordt het quotum 3–20 keer hoger.",
+    "Lancez Streamable HTTP sans installation dans le projet puis vérifiez avec /mcp. L’en-tête facultatif du détenteur multiplie le quota par 3 à 20."
+  ],
+  "Zero-dependency MCP stdio bridge for Antigravity, Codex, Claude Desktop, or OpenClaw.": [
+    "Jembatan stdio MCP tanpa dependensi untuk Antigravity, Codex, Claude Desktop, atau OpenClaw.",
+    "MCP-stdio-brug zonder afhankelijkheden voor Antigravity, Codex, Claude Desktop of OpenClaw.",
+    "Passerelle stdio MCP sans dépendance pour Antigravity, Codex, Claude Desktop ou OpenClaw."
+  ],
+  "List all 11 tools and check your live X-SolShield-Tier rate multiplier directly over HTTP.": [
+    "Lihat ke-11 alat dan periksa pengali kuota X-SolShield-Tier langsung melalui HTTP.",
+    "Vraag alle 11 tools op en controleer je actuele X-SolShield-Tier-quotumfactor via HTTP.",
+    "Listez les 11 outils et vérifiez le multiplicateur de quota X-SolShield-Tier en direct via HTTP."
+  ],
+  "Pre-trade verdict": [
+    "Hasil sebelum transaksi",
+    "Beoordeling vóór de transactie",
+    "Évaluation avant transaction"
+  ],
+  "Check a target, dApp URL, and untrusted context in a single call. Get a verdict with reasons.": [
+    "Periksa target, URL dApp, dan konteks yang belum tepercaya dalam satu panggilan. Lihat hasil beserta alasannya.",
+    "Controleer een doel, dApp-URL en niet-vertrouwde context in één aanroep. Krijg een onderbouwd oordeel.",
+    "Vérifiez une cible, une URL de dApp et son contexte non fiable en un appel. Obtenez un résultat motivé."
+  ],
+  "Flag instruction overrides and hidden characters in token bios, posts, and page text.": [
+    "Tandai instruksi pengganti dan karakter tersembunyi dalam bio token, unggahan, dan teks halaman.",
+    "Signaleer overschreven instructies en verborgen tekens in tokenbeschrijvingen, berichten en paginatekst.",
+    "Repérez les détournements d’instructions et caractères cachés dans les présentations de jetons, publications et pages."
+  ],
+  "Token security": [
+    "Keamanan token",
+    "Tokenbeveiliging",
+    "Sécurité du jeton"
+  ],
+  "Inspect EVM bytecode and proxies or Solana mint and freeze authorities. Check sellability where data is available.": [
+    "Periksa bytecode dan proksi EVM atau otoritas pencetakan dan pembekuan Solana. Cek apakah token dapat dijual jika data tersedia.",
+    "Inspecteer EVM-bytecode en proxy’s of Solana-mint- en bevriezingsbevoegdheden. Controleer de verkoopbaarheid waar gegevens beschikbaar zijn.",
+    "Inspectez le bytecode et les proxys EVM ou les autorités de création et de gel Solana. Vérifiez la possibilité de vendre lorsque les données le permettent."
+  ],
+  "Wallet approvals": [
+    "Izin dompet",
+    "Walletmachtigingen",
+    "Autorisations du portefeuille"
+  ],
+  "Inspect ERC-20 and Permit2 allowances or Solana token delegates using a public wallet address.": [
+    "Periksa izin belanja ERC-20 dan Permit2 atau delegasi token Solana menggunakan alamat dompet publik.",
+    "Controleer ERC-20- en Permit2-machtigingen of Solana-tokengemachtigden met een openbaar walletadres.",
+    "Examinez les autorisations ERC-20 et Permit2 ou les délégataires de jetons Solana à partir d’une adresse publique."
+  ],
+  "Wallet activity": [
+    "Aktivitas dompet",
+    "Walletactiviteit",
+    "Activité du portefeuille"
+  ],
+  "Look up public balances and recent on-chain moves for a wallet.": [
+    "Lihat saldo publik dan perpindahan terbaru sebuah dompet di blockchain.",
+    "Bekijk openbare saldi en recente transacties van een wallet op de blockchain.",
+    "Consultez les soldes publics et les mouvements récents d’un portefeuille sur la blockchain."
+  ],
+  "Domain checks": [
+    "Pemeriksaan domain",
+    "Domeincontroles",
+    "Vérifications de domaines"
+  ],
+  "Check a dApp URL or hostname for phishing and lookalike-domain signals.": [
+    "Periksa URL atau nama host dApp untuk tanda phishing dan domain tiruan.",
+    "Controleer een dApp-URL of hostnaam op phishing en misleidend gelijkende domeinen.",
+    "Contrôlez l’URL ou le nom d’hôte d’une dApp pour repérer l’hameçonnage ou les domaines ressemblants."
+  ],
+  "EVM, Solana & TRON autopsy": [
+    "Analisis insiden EVM, Solana, dan TRON",
+    "Incidentanalyse voor EVM, Solana en TRON",
+    "Analyse d’incident EVM, Solana et TRON"
+  ],
+  "Distinguish old ERC-20 approvals from EIP-7702 root-key executions, trace Relay cross-chain fills, and inspect TRON TRC-20 & multisig hijack drains.": [
+    "Bedakan izin ERC-20 lama dari eksekusi kunci utama EIP-7702, lacak penyelesaian lintas jaringan Relay, dan telusuri pencurian TRC-20 atau pengambilalihan multisig TRON.",
+    "Onderscheid oude ERC-20-machtigingen van uitvoering met de EIP-7702-hoofdsleutel, volg Relay-afwikkelingen tussen ketens en onderzoek TRC-20-diefstal en multisigkaping op TRON.",
+    "Distinguez les anciennes autorisations ERC-20 des exécutions par clé principale EIP-7702, suivez les règlements interchaînes Relay et examinez les vols TRC-20 ou détournements multisignatures sur TRON."
+  ],
+  "10-chain EIP-7702 scan": [
+    "Pemindaian EIP-7702 di 10 jaringan",
+    "EIP-7702-scan op 10 ketens",
+    "Analyse EIP-7702 sur 10 chaînes"
+  ],
+  "Inspect active 0xef0100 SetCode delegations across ETH, BSC, Base, Arbitrum, Robinhood L2, HyperEVM, Elysium & Monad.": [
+    "Periksa delegasi SetCode 0xef0100 aktif di ETH, BSC, Base, Arbitrum, Robinhood L2, HyperEVM, Elysium, dan Monad.",
+    "Controleer actieve 0xef0100 SetCode-delegaties op ETH, BSC, Base, Arbitrum, Robinhood L2, HyperEVM, Elysium en Monad.",
+    "Examinez les délégations SetCode 0xef0100 actives sur ETH, BSC, Base, Arbitrum, Robinhood L2, HyperEVM, Elysium et Monad."
+  ],
+  "Lean 4 proof audit": [
+    "Audit bukti Lean 4",
+    "Controle van Lean 4-bewijzen",
+    "Audit de preuves Lean 4"
+  ],
+  "Verify public Solana Lean 4 repositories for sorry placeholders, custom axioms, and theorem counts.": [
+    "Periksa repositori publik Solana Lean 4 untuk penanda sorry, aksioma khusus, dan jumlah teorema.",
+    "Controleer openbare Solana Lean 4-repository’s op sorry-plaatsaanduidingen, aangepaste axioma’s en aantallen stellingen.",
+    "Vérifiez les dépôts publics Solana Lean 4 pour repérer les marqueurs sorry, les axiomes personnalisés et compter les théorèmes."
+  ],
+  "$SHIELD tier check": [
+    "Pemeriksaan tingkat $SHIELD",
+    "Controle van $SHIELD-niveau",
+    "Vérification du niveau $SHIELD"
+  ],
+  "Read-only Solana RPC balance check for $SHIELD holder tiers, Watchdog slots, and live burn telemetry.": [
+    "Periksa saldo lewat RPC Solana hanya-baca untuk tingkat pemegang $SHIELD, slot Watchdog, dan data pembakaran terkini.",
+    "Alleen-lezen Solana RPC-saldocontrole voor $SHIELD-houderniveaus, Watchdog-plaatsen en actuele verbrandingsgegevens.",
+    "Vérification du solde par RPC Solana en lecture seule pour les niveaux $SHIELD, les places Watchdog et les données de destruction en direct."
+  ],
+  "Replay a Solana tx or 2,008 B Policy Guard preset inside MidTermDev/lean-Solana-client (leansol v0.19.0) to catch RPC spoofing & owner hijacks.": [
+    "Putar ulang transaksi Solana atau preset Policy Guard 2.008 byte di MidTermDev/lean-Solana-client (leansol v0.19.0) untuk mendeteksi pemalsuan RPC dan pengambilalihan pemilik.",
+    "Speel een Solana-transactie of een Policy Guard-preset van 2.008 bytes af in MidTermDev/lean-Solana-client (leansol v0.19.0) om RPC-vervalsing en eigendomskaping te detecteren.",
+    "Rejouez une transaction Solana ou le préréglage Policy Guard de 2 008 octets dans MidTermDev/lean-Solana-client (leansol v0.19.0) pour détecter l’usurpation RPC et les détournements de propriétaire."
+  ],
+  "Airdrop Review": [
+    "Pemeriksa Airdrop",
+    "Airdropcontrole",
+    "Vérification d’airdrop"
+  ],
+  "Wallet Incident Analyst": [
+    "Analis Insiden Dompet",
+    "Walletincidentanalist",
+    "Analyse des incidents de portefeuille"
+  ],
+  "What should I check first?": [
+    "Apa yang perlu saya periksa dulu?",
+    "Wat controleer ik eerst?",
+    "Que vérifier en premier ?"
+  ],
+  "What could move?": [
+    "Apa yang bisa berpindah?",
+    "Wat kan worden verplaatst?",
+    "Quels actifs pourraient être déplacés ?"
+  ],
+  "What could be approved?": [
+    "Izin apa yang mungkin diberikan?",
+    "Waarvoor kan ik toestemming geven?",
+    "Quelles autorisations pourraient être accordées ?"
+  ],
+  "What happened?": [
+    "Apa yang terjadi?",
+    "Wat is er gebeurd?",
+    "Que s’est-il passé ?"
+  ],
+  "Where did assets go?": [
+    "Ke mana aset berpindah?",
+    "Waar gingen de activa heen?",
+    "Où sont allés les actifs ?"
+  ],
+  "Which permissions changed?": [
+    "Izin apa yang berubah?",
+    "Welke machtigingen zijn gewijzigd?",
+    "Quelles autorisations ont changé ?"
+  ],
+  "Investigate this report": [
+    "Telusuri laporan ini",
+    "Onderzoek dit rapport",
+    "Examiner ce rapport"
+  ],
+  "Prioritizing evidence with Venice AI…": [
+    "Mengurutkan bukti bersama Venice AI…",
+    "Bewijs rangschikken met Venice AI…",
+    "Classement des preuves avec Venice AI…"
+  ],
+  "Review ordered by Venice AI": [
+    "Bukti diurutkan oleh Venice AI",
+    "Bewijs gerangschikt door Venice AI",
+    "Preuves classées par Venice AI"
+  ],
+  "Local evidence review": [
+    "Tinjauan bukti lokal",
+    "Lokale beoordeling van bewijs",
+    "Examen local des preuves"
+  ],
+  "{0} more items": [
+    "{0} butir lainnya",
+    "Nog {0} punten",
+    "{0} éléments supplémentaires"
+  ],
+  "1 more item": [
+    "1 butir lainnya",
+    "Nog 1 punt",
+    "1 élément supplémentaire"
+  ],
+  "Preview an unsigned transaction": [
+    "Pratinjau transaksi yang belum ditandatangani",
+    "Niet-ondertekende transactie bekijken",
+    "Prévisualiser une transaction non signée"
+  ],
+  "Checking receipt…": [
+    "Memeriksa bukti transaksi…",
+    "Transactiebewijs controleren…",
+    "Vérification du reçu…"
+  ],
+  "Check this receipt for Helius Privacy Rings": [
+    "Periksa bukti transaksi ini untuk Helius Privacy Rings",
+    "Controleer dit transactiebewijs op Helius Privacy Rings",
+    "Vérifier la présence de Helius Privacy Rings dans ce reçu"
+  ],
+  "The Rings check could not load this receipt. Try again.": [
+    "Pemeriksa Rings gagal memuat bukti transaksi ini. Coba lagi.",
+    "De Rings-controle kon dit transactiebewijs niet laden. Probeer het opnieuw.",
+    "La vérification Rings n’a pas pu charger ce reçu. Réessayez."
+  ],
+  "Public withdrawal: {0} SOL.": [
+    "Penarikan publik: {0} SOL.",
+    "Openbare opname: {0} SOL.",
+    "Retrait public : {0} SOL."
+  ],
+  "Only the domain was checked. An unsigned transaction is needed to inspect what the claim asks your wallet to do.": [
+    "Hanya domain yang diperiksa. Transaksi yang belum ditandatangani diperlukan untuk melihat tindakan yang diminta dari dompet Anda.",
+    "Alleen het domein is gecontroleerd. Een niet-ondertekende transactie is nodig om te zien wat de claim van je wallet vraagt.",
+    "Seul le domaine a été vérifié. Une transaction non signée est nécessaire pour examiner ce que la réclamation demande à votre portefeuille."
+  ],
+  "Execution was unverified. A requested action can be decoded even when its effect cannot be confirmed.": [
+    "Eksekusi belum terverifikasi. Tindakan yang diminta bisa diuraikan meski dampaknya belum dapat dipastikan.",
+    "De uitvoering is niet geverifieerd. De gevraagde actie kan worden gedecodeerd, ook als het effect onzeker is.",
+    "L’exécution n’a pas été vérifiée. L’action demandée peut être décodée même si son effet reste incertain."
+  ],
+  "The preview is incomplete. Some balance or permission changes may be missing.": [
+    "Pratinjau belum lengkap. Sebagian perubahan saldo atau izin mungkin belum tercakup.",
+    "Het voorbeeld is onvolledig. Sommige wijzigingen van saldo of machtigingen kunnen ontbreken.",
+    "L’aperçu est incomplet. Certaines variations de solde ou d’autorisation peuvent manquer."
+  ],
+  "The simulation describes one transaction at the inspected state. A later wallet prompt can contain different instructions.": [
+    "Simulasi menjelaskan satu transaksi pada keadaan yang diperiksa. Permintaan dompet berikutnya bisa berisi instruksi berbeda.",
+    "De simulatie beschrijft één transactie op het controlemoment. Een later walletverzoek kan andere instructies bevatten.",
+    "La simulation décrit une transaction dans l’état examiné. Une demande ultérieure du portefeuille peut contenir des instructions différentes."
+  ],
+  "The network recorded successful execution. The review covers the supported instructions or events in this transaction.": [
+    "Jaringan mencatat eksekusi berhasil. Ulasan mencakup instruksi atau peristiwa transaksi yang didukung.",
+    "Het netwerk registreerde een geslaagde uitvoering. De controle omvat de ondersteunde instructies en gebeurtenissen.",
+    "Le réseau a enregistré une exécution réussie. L’examen porte sur les instructions et événements pris en charge dans cette transaction."
+  ],
+  "Execution failed. The transaction may still have incurred a network fee.": [
+    "Eksekusi gagal. Biaya jaringan mungkin tetap dikenakan.",
+    "De uitvoering is mislukt. Er kunnen wel netwerkkosten zijn gerekend.",
+    "L’exécution a échoué. Des frais de réseau peuvent toutefois avoir été prélevés."
+  ],
+  "The transaction is pending. The final receipt is needed to establish its effects.": [
+    "Transaksi masih menunggu. Bukti final diperlukan untuk memastikan dampaknya.",
+    "De transactie is in behandeling. Het definitieve transactiebewijs is nodig om de effecten vast te stellen.",
+    "La transaction est en attente. Le reçu final est nécessaire pour en établir les effets."
+  ],
+  "Execution metadata is unavailable. The receipt cannot establish what changed.": [
+    "Metadata eksekusi tidak tersedia. Bukti transaksi tidak dapat memastikan perubahan.",
+    "Uitvoeringsmetadata ontbreken. Het transactiebewijs laat niet zien wat veranderde.",
+    "Les métadonnées d’exécution sont indisponibles. Le reçu ne permet pas de déterminer ce qui a changé."
+  ],
+  "Preview coverage": [
+    "Cakupan pratinjau",
+    "Bereik van het voorbeeld",
+    "Portée de l’aperçu"
+  ],
+  "Claim domain": [
+    "Domain klaim",
+    "Claimdomein",
+    "Domaine de réclamation"
+  ],
+  "{0} was flagged by the domain check.": [
+    "Pemeriksa domain menandai {0}.",
+    "De domeincontrole heeft {0} gemarkeerd.",
+    "La vérification du domaine a signalé {0}."
+  ],
+  "{0} was inspected. Domain recognition alone cannot establish what a claim will request.": [
+    "{0} telah diperiksa. Pengenalan domain saja tidak dapat memastikan apa yang akan diminta saat klaim.",
+    "{0} is gecontroleerd. Domeinherkenning alleen zegt niet wat een claim zal vragen.",
+    "{0} a été examiné. La reconnaissance du domaine ne suffit pas à établir ce que demandera la réclamation."
+  ],
+  "Request warnings": [
+    "Peringatan permintaan",
+    "Waarschuwingen bij het verzoek",
+    "Avertissements concernant la requête"
+  ],
+  "Wallet perspective": [
+    "Dompet yang dijadikan acuan",
+    "Gekozen wallet voor dit voorbeeld",
+    "Portefeuille de référence"
+  ],
+  "Example address. Recheck with your own public address to see its specific effects. {0}": [
+    "Alamat contoh. Periksa kembali dengan alamat publik Anda sendiri untuk melihat dampaknya. {0}",
+    "Voorbeeldadres. Controleer opnieuw met je eigen openbare adres om de effecten te zien. {0}",
+    "Adresse d’exemple. Vérifiez avec votre propre adresse publique pour en voir les effets. {0}"
+  ],
+  "Fee payer used for this preview. {0}": [
+    "Pembayar biaya yang digunakan dalam pratinjau ini. {0}",
+    "Kostenbetaler voor dit voorbeeld. {0}",
+    "Payeur des frais utilisé pour cet aperçu. {0}"
+  ],
+  "Address used for this preview. {0}": [
+    "Alamat yang digunakan untuk pratinjau ini. {0}",
+    "Adres dat voor dit voorbeeld is gebruikt. {0}",
+    "Adresse utilisée pour cet aperçu. {0}"
+  ],
+  "New account funding: {0} SOL · {1}": [
+    "Pendanaan akun baru: {0} SOL · {1}",
+    "Financiering nieuw account: {0} SOL · {1}",
+    "Financement du nouveau compte : {0} SOL · {1}"
+  ],
+  "Balance change: {0} · {1}": [
+    "Perubahan saldo: {0} · {1}",
+    "Saldowijziging: {0} · {1}",
+    "Variation de solde : {0} · {1}"
+  ],
+  "Account ownership change · {0} → {1}": [
+    "Perubahan kepemilikan akun · {0} → {1}",
+    "Eigendom van account gewijzigd · {0} → {1}",
+    "Changement de propriétaire du compte · {0} → {1}"
+  ],
+  "Delegate limit: {0} tokens · {1}": [
+    "Batas delegasi: {0} token · {1}",
+    "Machtigingslimiet: {0} tokens · {1}",
+    "Plafond de délégation : {0} jetons · {1}"
+  ],
+  "Asset movement": [
+    "Perpindahan aset",
+    "Activaverplaatsing",
+    "Mouvements d’actifs"
+  ],
+  "No supported movements appeared in the inspected effects. Native value and other requested actions may also appear under request warnings.": [
+    "Tidak ada perpindahan yang didukung dalam dampak yang diperiksa. Nilai aset asli dan tindakan lain mungkin tercantum pada peringatan permintaan.",
+    "Geen ondersteunde overdrachten gevonden in de gecontroleerde effecten. Netwerkvaluta en andere acties kunnen onder verzoekwaarschuwingen staan.",
+    "Aucun mouvement pris en charge parmi les effets examinés. La valeur native et les autres actions demandées peuvent figurer dans les avertissements."
+  ],
+  "No asset movement can be confirmed from this preview.": [
+    "Perpindahan aset belum bisa dipastikan dari pratinjau ini.",
+    "Uit dit voorbeeld kan geen activaverplaatsing worden bevestigd.",
+    "Cet aperçu ne permet de confirmer aucun mouvement d’actif."
+  ],
+  "Token permissions": [
+    "Izin token",
+    "Tokenmachtigingen",
+    "Autorisations de jetons"
+  ],
+  "No supported permission change appeared in the inspected effects.": [
+    "Tidak ditemukan perubahan izin yang didukung dalam dampak yang diperiksa.",
+    "Er is geen ondersteunde machtigingswijziging aangetroffen bij de gecontroleerde effecten.",
+    "Aucun changement d’autorisation pris en charge dans les effets examinés."
+  ],
+  "Token permission changes could not be verified.": [
+    "Perubahan izin token belum dapat diverifikasi.",
+    "Wijzigingen in tokenmachtigingen konden niet worden geverifieerd.",
+    "Les changements d’autorisation de jetons n’ont pas pu être vérifiés."
+  ],
+  "Estimated network fee": [
+    "Perkiraan biaya jaringan",
+    "Geschatte netwerkkosten",
+    "Frais de réseau estimés"
+  ],
+  "{0} lamports · paid by the inspected address.": [
+    "{0} lamport · dibayar oleh alamat yang diperiksa.",
+    "{0} lamport · betaald door het gecontroleerde adres.",
+    "{0} lamports · payés par l’adresse examinée."
+  ],
+  "{0} lamports · paid by another address.": [
+    "{0} lamport · dibayar oleh alamat lain.",
+    "{0} lamport · betaald door een ander adres.",
+    "{0} lamports · payés par une autre adresse."
+  ],
+  "Stop here and confirm the claim domain through the project's official channel.": [
+    "Berhenti dulu dan konfirmasikan domain klaim melalui kanal resmi proyek.",
+    "Stop en bevestig het claimdomein via het officiële projectkanaal.",
+    "Arrêtez-vous et confirmez le domaine de réclamation via le canal officiel du projet."
+  ],
+  "Open Transaction data and paste the unsigned request to check transfers and permissions.": [
+    "Buka Data transaksi dan tempel permintaan yang belum ditandatangani untuk memeriksa transfer dan izin.",
+    "Open Transactiegegevens en plak het niet-ondertekende verzoek om overdrachten en machtigingen te controleren.",
+    "Ouvrez Données de transaction et collez la requête non signée pour examiner les transferts et les autorisations."
+  ],
+  "Compare the proposed authority and allowance with the access you intended to grant.": [
+    "Bandingkan otoritas dan batas izin yang diajukan dengan akses yang ingin Anda berikan.",
+    "Vergelijk de gevraagde bevoegdheid en limiet met de toegang die je wilde verlenen.",
+    "Comparez l’autorité et le plafond proposés avec l’accès que vous comptiez accorder."
+  ],
+  "Get a complete preview of the unsigned request before deciding whether to sign.": [
+    "Lihat pratinjau lengkap permintaan sebelum memutuskan untuk menandatangani.",
+    "Bekijk het volledige niet-ondertekende verzoek voordat je beslist of je tekent.",
+    "Obtenez un aperçu complet de la requête non signée avant de décider de signer."
+  ],
+  "Compare these effects with the final wallet prompt, including the asset, amount and destination.": [
+    "Bandingkan dampak ini dengan permintaan terakhir di dompet, termasuk aset, jumlah, dan tujuan.",
+    "Vergelijk deze effecten met het laatste walletverzoek, inclusief activum, bedrag en bestemming.",
+    "Comparez ces effets à la demande finale du portefeuille, notamment l’actif, le montant et la destination."
+  ],
+  "Receipt evidence": [
+    "Bukti dari tanda terima",
+    "Bewijs uit het transactiebewijs",
+    "Éléments du reçu"
+  ],
+  "Selected address": [
+    "Alamat terpilih",
+    "Geselecteerd adres",
+    "Adresse sélectionnée"
+  ],
+  "{0} does not appear in the returned evidence.": [
+    "{0} tidak ditemukan pada bukti yang diperoleh.",
+    "{0} komt niet voor in het opgehaalde bewijs.",
+    "{0} ne figure pas dans les éléments recueillis."
+  ],
+  "{0} appears in the returned evidence.": [
+    "{0} ditemukan pada bukti yang diperoleh.",
+    "{0} komt voor in het opgehaalde bewijs.",
+    "{0} figure dans les éléments recueillis."
+  ],
+  "Transaction fee": [
+    "Biaya transaksi",
+    "Transactiekosten",
+    "Frais de transaction"
+  ],
+  "{0} · fee payer {1}": [
+    "{0} · pembayar biaya {1}",
+    "{0} · kostenbetaler {1}",
+    "{0} · payeur des frais {1}"
+  ],
+  "Check that the address, transaction and network match your wallet history.": [
+    "Pastikan alamat, transaksi, dan jaringan sesuai dengan riwayat dompet.",
+    "Controleer of adres, transactie en netwerk overeenkomen met je walletgeschiedenis.",
+    "Vérifiez que l’adresse, la transaction et le réseau correspondent à votre historique."
+  ],
+  "Check again after the transaction settles.": [
+    "Periksa kembali setelah transaksi selesai.",
+    "Controleer opnieuw na de afwikkeling.",
+    "Vérifiez de nouveau après le règlement."
+  ],
+  "Inspect the execution status in the explorer before attributing any asset movement.": [
+    "Periksa status eksekusi di penjelajah blok sebelum menyimpulkan adanya perpindahan aset.",
+    "Bekijk de uitvoeringsstatus in de blokverkenner voordat je een activaverplaatsing toeschrijft.",
+    "Vérifiez l’état d’exécution dans l’explorateur avant d’attribuer un mouvement d’actif."
+  ],
+  "Net change: {0} · {1}": [
+    "Perubahan bersih: {0} · {1}",
+    "Nettowijziging: {0} · {1}",
+    "Variation nette : {0} · {1}"
+  ],
+  "Transfers and net changes": [
+    "Transfer dan perubahan bersih",
+    "Overdrachten en nettowijzigingen",
+    "Transferts et variations nettes"
+  ],
+  "No supported transfer or balance change appeared for this scope.": [
+    "Tidak ditemukan transfer atau perubahan saldo yang didukung dalam cakupan ini.",
+    "Geen ondersteunde overdracht of saldowijziging binnen dit bereik.",
+    "Aucun transfert ni variation de solde pris en charge dans ce périmètre."
+  ],
+  "Permission changes": [
+    "Perubahan izin",
+    "Machtigingswijzigingen",
+    "Changements d’autorisation"
+  ],
+  "No supported permission change appeared in this receipt. Earlier approvals may still exist.": [
+    "Tidak ditemukan perubahan izin yang didukung dalam bukti transaksi ini. Izin sebelumnya mungkin masih berlaku.",
+    "In dit transactiebewijs staat geen ondersteunde machtigingswijziging. Eerdere toestemmingen kunnen nog gelden.",
+    "Aucun changement d’autorisation pris en charge dans ce reçu. Des autorisations antérieures peuvent encore exister."
+  ],
+  "Who authorized the action?": [
+    "Siapa yang mengotorisasi tindakan ini?",
+    "Wie heeft de actie gemachtigd?",
+    "Qui a autorisé l’action ?"
+  ],
+  "A signature identifies a signing address. It cannot establish which site someone opened or who controlled the key.": [
+    "Tanda tangan mengidentifikasi alamat penanda tangan. Tanda tangan tidak membuktikan situs yang dibuka atau siapa yang mengendalikan kunci.",
+    "Een handtekening identificeert het ondertekenende adres. Je ziet niet welke site is geopend of wie de sleutel beheerde.",
+    "Une signature identifie une adresse signataire. Elle n’établit ni le site ouvert ni l’identité de la personne contrôlant la clé."
+  ],
+  "Check current permissions for the affected owner. A historical approval may have changed since this transaction.": [
+    "Periksa izin saat ini untuk pemilik yang terdampak. Izin sebelumnya mungkin berubah sejak transaksi ini.",
+    "Controleer de huidige machtigingen van de betrokken eigenaar. Een eerdere toestemming kan sindsdien zijn gewijzigd.",
+    "Vérifiez les autorisations actuelles du propriétaire concerné. Une autorisation antérieure a pu changer depuis cette transaction."
+  ],
+  "Compare the recorded destination and amount with your wallet history and keep the receipt for reference.": [
+    "Bandingkan tujuan dan jumlah yang tercatat dengan riwayat dompet Anda, lalu simpan bukti transaksi.",
+    "Vergelijk de geregistreerde bestemming en het bedrag met je walletgeschiedenis en bewaar het transactiebewijs.",
+    "Comparez la destination et le montant enregistrés à votre historique et conservez le reçu."
+  ],
+  "Signer · {0}": [
+    "Penanda tangan · {0}",
+    "Ondertekenaar · {0}",
+    "Signataire · {0}"
+  ],
+  "Transaction sender · {0}": [
+    "Pengirim transaksi · {0}",
+    "Afzender van de transactie · {0}",
+    "Expéditeur de la transaction · {0}"
+  ]
+}

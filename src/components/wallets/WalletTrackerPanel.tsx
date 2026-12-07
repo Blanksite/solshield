@@ -1,5 +1,8 @@
 "use client";
 
+import { WalletLabel, useWalletLabel } from "@/components/tools/WalletLabel";
+import { LanguageSelect } from "@/components/SiteLanguage";
+import { useToolText } from "@/components/tools/ToolText";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
@@ -105,6 +108,8 @@ interface WalletTierInfo {
 }
 
 export default function WalletTrackerPanel() {
+  const walletLabel = useWalletLabel();
+  const translate = useToolText();
   const [wallets, setWallets] = useState<TrackedWalletItem[]>([]);
   const [tierInfo, setTierInfo] = useState<WalletTierInfo | null>(null);
   const [tierLimitReached, setTierLimitReached] = useState(false);
@@ -354,13 +359,13 @@ export default function WalletTrackerPanel() {
               <div className="flex items-center gap-2 min-w-0">
                 <img
                   src="/logo.png?v=2"
-                  alt="SolShield Logo"
+                  alt={walletLabel("SolShield Logo")}
                   className="w-7 h-7 rounded-md border border-white/15 shrink-0 hidden sm:block"
                 />
                 <Eye className="w-4 h-4 text-[#84A7FF] shrink-0 sm:hidden" />
                 <span className="font-semibold tracking-tight text-sm sm:text-base whitespace-nowrap">
-                  <span className="hidden sm:inline">Wallets to Watch</span>
-                  <span className="sm:hidden">Watchlist</span>
+                  <span className="hidden sm:inline">{translate("Wallets to Watch")}</span>
+                  <span className="sm:hidden">{translate("Watchlist")}</span>
                 </span>
               </div>
               <Link
@@ -372,9 +377,7 @@ export default function WalletTrackerPanel() {
               <Link
                 href="/dev-lineage"
                 className="hidden lg:inline-flex items-center px-2.5 py-1 rounded-md text-xs text-purple-300/90 hover:text-white border border-purple-500/25 hover:border-purple-400/50 bg-purple-500/[0.06] transition-colors"
-              >
-                Dev Lineage
-              </Link>
+              ><WalletLabel value={"Dev Lineage"} /></Link>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -390,10 +393,11 @@ export default function WalletTrackerPanel() {
                   <RefreshCw className="w-3.5 h-3.5" />
                 )}
                 <span>
-                  <span className="hidden sm:inline">Refresh Live Activity</span>
-                  <span className="sm:hidden">Refresh</span>
+                  <span className="hidden sm:inline">{translate("Refresh Live Activity")}</span>
+                  <span className="sm:hidden">{translate("Refresh")}</span>
                 </span>
               </button>
+              <LanguageSelect />
               <ThemeToggleButton className="h-[38px] w-[38px]" />
             </div>
           </div>
@@ -408,10 +412,10 @@ export default function WalletTrackerPanel() {
                 <span>SOLANA · ETHEREUM · BASE · ROBINHOOD L2</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight leading-[1.15] text-white">
-                Multi-Chain Wallet Watchlist &amp; Activity Feed
+                {translate("Multi-Chain Wallet Watchlist & Activity Feed")}
               </h1>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Monitor possible Market Makers, early buyers, devs, and whale holders across EVM and Solana — inspect live buy/sell flows or push 24/7 alerts into Telegram.
+                {translate("Monitor possible Market Makers, early buyers, devs, and whale holders across EVM and Solana — inspect live buy/sell flows or push 24/7 alerts into Telegram.")}
               </p>
             </div>
 
@@ -422,7 +426,7 @@ export default function WalletTrackerPanel() {
                 className="px-3.5 min-h-[40px] rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#84A7FF]" />
-                <span>Load Sample Wallets</span>
+                <span>{translate("Load Sample Wallets")}</span>
               </button>
               <a
                 href="https://t.me/UseSolShieldBot"
@@ -431,7 +435,7 @@ export default function WalletTrackerPanel() {
                 className="px-3.5 min-h-[40px] rounded-lg border border-[#2934FF]/40 bg-[#2934FF]/12 hover:bg-[#2934FF]/22 text-xs font-medium text-[#BFD0FF] inline-flex items-center gap-1.5 transition-colors"
               >
                 <Bell className="w-3.5 h-3.5" />
-                <span>Telegram /watch Alerts</span>
+                <span>{translate("Telegram /watch Alerts")}</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
             </div>
@@ -446,7 +450,7 @@ export default function WalletTrackerPanel() {
               <div className="px-5 py-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] uppercase tracking-wider text-slate-400">
-                    Watched Wallets
+                    {translate("Watched Wallets")}
                   </span>
                   <Link
                     href="/shield"
@@ -464,7 +468,7 @@ export default function WalletTrackerPanel() {
               </div>
               <div className="px-5 py-4">
                 <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
-                  Solana Targets
+                  {translate("Solana Targets")}
                 </span>
                 <span className="mt-1 block font-mono tabular-nums text-2xl font-semibold text-[#84A7FF]">
                   <CountUp to={chainSummary.solana} durationMs={650} />
@@ -472,7 +476,7 @@ export default function WalletTrackerPanel() {
               </div>
               <div className="px-5 py-4">
                 <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
-                  EVM Targets
+                  {translate("EVM Targets")}
                 </span>
                 <span className="mt-1 block font-mono tabular-nums text-2xl font-semibold text-emerald-300">
                   <CountUp to={chainSummary.evm} durationMs={650} />
@@ -480,7 +484,7 @@ export default function WalletTrackerPanel() {
               </div>
               <div className="px-5 py-4">
                 <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
-                  New Moves Detected
+                  {translate("New Moves Detected")}
                 </span>
                 <span className="mt-1 block font-mono tabular-nums text-2xl font-semibold text-amber-300">
                   <CountUp to={chainSummary.newMoves} durationMs={650} />
@@ -497,10 +501,10 @@ export default function WalletTrackerPanel() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Plus className="w-4 h-4 text-[#84A7FF]" />
-                <span>Add Wallet to Watchlist</span>
+                <span>{translate("Add Wallet to Watchlist")}</span>
               </h2>
               <span className="text-[11px] font-mono text-slate-500">
-                Auto-detects Solana Base58 vs EVM 0x addresses
+                {translate("Auto-detects Solana Base58 vs EVM 0x addresses")}
               </span>
             </div>
 
@@ -512,7 +516,7 @@ export default function WalletTrackerPanel() {
                     type="text"
                     value={addressInput}
                     onChange={(e) => handleAddressChange(e.target.value)}
-                    placeholder="Paste Solana or EVM (0x...) wallet address"
+                    placeholder={translate("Paste Solana or EVM (0x...) wallet address")}
                     className="w-full px-3.5 py-2.5 rounded-lg bg-[#07080D] border border-white/[0.12] focus:border-[#2934FF]/75 outline-none text-xs font-mono text-white placeholder:text-slate-500"
                   />
                 </div>
@@ -521,7 +525,7 @@ export default function WalletTrackerPanel() {
                     type="text"
                     value={labelInput}
                     onChange={(e) => setLabelInput(e.target.value)}
-                    placeholder="Label (e.g. MM Bot #1)"
+                    placeholder={translate("Label (e.g. MM Bot #1)")}
                     className="w-full px-3.5 py-2.5 rounded-lg bg-[#07080D] border border-white/[0.12] focus:border-[#2934FF]/75 outline-none text-xs text-white placeholder:text-slate-500"
                   />
                 </div>
@@ -530,7 +534,7 @@ export default function WalletTrackerPanel() {
                     type="text"
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
-                    placeholder="Token CA (optional)"
+                    placeholder={translate("Token CA (optional)")}
                     className="w-full px-3.5 py-2.5 rounded-lg bg-[#07080D] border border-white/[0.1] focus:border-[#2934FF]/75 outline-none text-xs font-mono text-slate-200 placeholder:text-slate-500"
                   />
                 </div>
@@ -540,7 +544,7 @@ export default function WalletTrackerPanel() {
                     className="w-full min-h-[40px] rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add Wallet</span>
+                    <span>{translate("Add Wallet")}</span>
                   </button>
                 </div>
               </div>
@@ -548,7 +552,7 @@ export default function WalletTrackerPanel() {
               {/* Clean Segmented Chain & Role Pills */}
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-mono text-slate-500 mr-1">Chain:</span>
+                  <span className="text-[11px] font-mono text-slate-500 mr-1"><WalletLabel value={"Chain:"} /></span>
                   {Object.values(WATCH_CHAIN_META).map((meta) => {
                     const active = chainInput === meta.key;
                     return (
@@ -569,7 +573,7 @@ export default function WalletTrackerPanel() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-mono text-slate-500 mr-1">Role:</span>
+                  <span className="text-[11px] font-mono text-slate-500 mr-1"><WalletLabel value={"Role:"} /></span>
                   {TAG_PILL_OPTIONS.map((opt) => {
                     const active = tagInput === opt.id;
                     const roleMeta = getWalletRoleMeta(opt.id);
@@ -584,7 +588,7 @@ export default function WalletTrackerPanel() {
                             : "border-white/[0.08] bg-[#07080D] text-slate-400 hover:text-white hover:border-white/20"
                         }`}
                       >
-                        {opt.label}
+                        <WalletLabel value={opt.label} />
                       </button>
                     );
                   })}
@@ -594,14 +598,12 @@ export default function WalletTrackerPanel() {
 
             {formError && (
               <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
-                <span>{formError}</span>
+                <span><WalletLabel value={formError} /></span>
                 {tierLimitReached && (
                   <Link
                     href="/shield"
                     className="px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-mono font-semibold hover:bg-emerald-500/30 transition-colors shrink-0"
-                  >
-                    Verify $SHIELD Tier →
-                  </Link>
+                  ><WalletLabel value={"Verify $SHIELD Tier →"} /></Link>
                 )}
               </div>
             )}
@@ -611,8 +613,7 @@ export default function WalletTrackerPanel() {
           <section className="rounded-xl border border-white/[0.09] bg-[#0C0F16]/95 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-white/[0.07] bg-white/[0.015] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-200 mr-2">
-                  Active Watchlist Feed ({filteredWallets.length})
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-200 mr-2"><WalletLabel value={"Active Watchlist Feed ("} />{filteredWallets.length})
                 </span>
                 {(
                   [
@@ -631,7 +632,7 @@ export default function WalletTrackerPanel() {
                         : "border-white/[0.08] bg-[#07080D] text-slate-400 hover:text-white"
                     }`}
                   >
-                    {cf.label}
+                    <WalletLabel value={cf.label} />
                   </button>
                 ))}
               </div>
@@ -642,7 +643,7 @@ export default function WalletTrackerPanel() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search label, ticker, or wallet..."
+                  placeholder={translate("Search label, ticker, or wallet...")}
                   className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#07080D] border border-white/[0.09] focus:border-[#2934FF]/60 outline-none text-xs font-mono text-white placeholder:text-slate-500"
                 />
               </div>
@@ -656,13 +657,13 @@ export default function WalletTrackerPanel() {
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-white">
                     {wallets.length === 0
-                      ? "Your Multi-Chain Watchlist Is Empty"
-                      : "No watched wallets match your filter"}
+                      ? <WalletLabel value={"Your Multi-Chain Watchlist Is Empty"} />
+                      : <WalletLabel value={"No watched wallets match your filter"} />}
                   </p>
                   <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
                     {wallets.length === 0
-                      ? "Paste any Solana or EVM wallet above, load live example wallets ($ARCH + $SHIELD), or click Watch Wallet inside any BuildCheck audit."
-                      : "Clear the chain filter or search query to view all watched wallets."}
+                      ? <WalletLabel value={"Paste any Solana or EVM wallet above, load live example wallets ($ARCH + $SHIELD), or click Watch Wallet inside any BuildCheck audit."} />
+                      : <WalletLabel value={"Clear the chain filter or search query to view all watched wallets."} />}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -673,14 +674,14 @@ export default function WalletTrackerPanel() {
                       className="px-4 min-h-[38px] rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>Load Live Example Wallets</span>
+                      <span><WalletLabel value={"Load Live Example Wallets"} /></span>
                     </button>
                   )}
                   <Link
                     href="/buildcheck"
                     className="inline-flex items-center gap-1.5 px-4 min-h-[38px] rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-white"
                   >
-                    <span>Open BuildCheck Auditor</span>
+                    <span><WalletLabel value={"Open BuildCheck Auditor"} /></span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -710,7 +711,7 @@ export default function WalletTrackerPanel() {
                               <span
                                 className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${roleMeta.badgeCls}`}
                               >
-                                {roleMeta.label}
+                                <WalletLabel value={roleMeta.label} />
                               </span>
                               <span className="text-xs sm:text-sm font-medium text-white">
                                 {w.label}
@@ -719,25 +720,21 @@ export default function WalletTrackerPanel() {
                                 <Link
                                   href={`/buildcheck?target=${encodeURIComponent(w.tokenAddress || w.tokenSymbol)}`}
                                   className="px-1.5 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 hover:border-[#60A5FA]/70 font-mono text-[10px] text-[#BFD0FF] transition-colors"
-                                  title="Open token audit in BuildCheck"
+                                  title={walletLabel("Open token audit in BuildCheck")}
                                 >
                                   ${w.tokenSymbol}
                                 </Link>
                               )}
                               {isNewMove && (
-                                <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 font-mono text-[10px] text-emerald-300">
-                                  NEW ACTIVITY
-                                </span>
+                                <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 font-mono text-[10px] text-emerald-300"><WalletLabel value={"NEW ACTIVITY"} /></span>
                               )}
                               {w.chain !== "solana" &&
                                 (w.eip7702DriftDetected ? (
                                   <Link
                                     href={`/wallet-incident`}
                                     className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/50 font-mono text-[10px] font-semibold text-rose-200 hover:bg-rose-500/30 transition-colors"
-                                    title="EIP-7702 delegation bytecode changed since baseline"
-                                  >
-                                    🚨 EIP-7702 DRIFT
-                                  </Link>
+                                    title={walletLabel("EIP-7702 delegation bytecode changed since baseline")}
+                                  ><WalletLabel value={"🚨 EIP-7702 DRIFT"} /></Link>
                                 ) : snap?.eip7702?.isDelegated || w.lastEip7702Delegate ? (
                                   <Link
                                     href="/wallet-incident"
@@ -747,17 +744,13 @@ export default function WalletTrackerPanel() {
                                     7702: {snap?.eip7702?.knownDelegateName ?? `${(snap?.eip7702?.delegateAddress ?? w.lastEip7702Delegate ?? "").slice(0, 8)}…`}
                                   </Link>
                                 ) : w.eip7702Checked || snap?.eip7702?.checked ? (
-                                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 font-mono text-[10px] text-emerald-300">
-                                    7702 Guard: Clean EOA
-                                  </span>
+                                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 font-mono text-[10px] text-emerald-300"><WalletLabel value={"7702 Guard: Clean EOA"} /></span>
                                 ) : !tierInfo?.eip7702DriftAlerts ? (
                                   <Link
                                     href="/shield"
                                     className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10 font-mono text-[10px] text-slate-400 hover:text-emerald-300 hover:border-emerald-500/35 transition-colors"
-                                    title="Unlock automatic EIP-7702 delegation drift monitoring with SCOUT+ ($SHIELD)"
-                                  >
-                                    7702 Drift Monitor · SCOUT+
-                                  </Link>
+                                    title={walletLabel("Unlock automatic EIP-7702 delegation drift monitoring with SCOUT+ ($SHIELD)")}
+                                  ><WalletLabel value={"7702 Drift Monitor · SCOUT+"} /></Link>
                                 ) : null)}
                             </div>
 
@@ -769,7 +762,7 @@ export default function WalletTrackerPanel() {
                                 type="button"
                                 onClick={() => handleCopy(`addr-${w.id}`, w.address)}
                                 className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
-                                aria-label="Copy address"
+                                aria-label={walletLabel("Copy address")}
                               >
                                 {copiedKey === `addr-${w.id}` ? (
                                   <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -783,7 +776,7 @@ export default function WalletTrackerPanel() {
                                 rel="noreferrer"
                                 className="inline-flex items-center gap-1 text-[11px] font-mono text-[#84A7FF] hover:text-white"
                               >
-                                <span>Explorer</span>
+                                <span><WalletLabel value={"Explorer"} /></span>
                                 <ExternalLink className="w-3 h-3" />
                               </a>
                               {w.tokenAddress && !w.tokenSymbol && (
@@ -791,31 +784,28 @@ export default function WalletTrackerPanel() {
                                   href={`/buildcheck?target=${encodeURIComponent(w.tokenAddress)}`}
                                   className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-400 hover:text-white"
                                 >
-                                  <span>Audit Token</span>
+                                  <span><WalletLabel value={"Audit Token"} /></span>
                                   <ExternalLink className="w-3 h-3" />
                                 </Link>
                               )}
                             </div>
 
                             <p className="text-xs text-slate-400">
-                              {snap?.latestSummary ||
+                              <WalletLabel value={snap?.latestSummary ||
                                 w.lastTxSummary ||
-                                "Click Refresh Live Activity to fetch current balance and recent moves."}
+                                "Click Refresh Live Activity to fetch current balance and recent moves."} source />
                             </p>
                           </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2.5 shrink-0 pl-12 lg:pl-0">
                           <div className="text-left lg:text-right pr-2">
-                            <span className="text-[10px] uppercase tracking-wide text-slate-500 block">
-                              Native Balance
-                            </span>
+                            <span className="text-[10px] uppercase tracking-wide text-slate-500 block"><WalletLabel value={"Native Balance"} /></span>
                             <span className="font-mono tabular-nums text-xs sm:text-sm font-semibold text-white">
                               {snap?.nativeBalance || w.lastNativeBalance || "—"}
                             </span>
                             {(snap?.tokenBalancePct ?? null) !== null && (
-                              <span className="block font-mono tabular-nums text-[11px] text-emerald-300">
-                                Token {snap!.tokenBalancePct}%
+                              <span className="block font-mono tabular-nums text-[11px] text-emerald-300"><WalletLabel value={"Token"} />{" "}{snap!.tokenBalancePct}%
                               </span>
                             )}
                           </div>
@@ -832,7 +822,7 @@ export default function WalletTrackerPanel() {
                               <Bell className="w-3 h-3 text-[#84A7FF]" />
                             )}
                             <span>
-                              {copiedKey === `tg-${w.id}` ? "Copied /watch" : "TG Alert Cmd"}
+                              {copiedKey === `tg-${w.id}` ? <WalletLabel value={"Copied /watch"} /> : <WalletLabel value={"TG Alert Cmd"} />}
                             </span>
                           </button>
 
@@ -840,7 +830,7 @@ export default function WalletTrackerPanel() {
                             type="button"
                             onClick={() => void refreshLiveActivity([w])}
                             className="p-2 rounded-lg border border-white/12 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white cursor-pointer transition-colors"
-                            title="Check this wallet now"
+                            title={walletLabel("Check this wallet now")}
                           >
                             <Activity className="w-3.5 h-3.5" />
                           </button>
@@ -849,7 +839,7 @@ export default function WalletTrackerPanel() {
                             type="button"
                             onClick={() => removeLocalWatchedWallet(w.address, w.chain)}
                             className="p-2 rounded-lg border border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 cursor-pointer transition-colors"
-                            title="Remove from watchlist"
+                            title={walletLabel("Remove from watchlist")}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

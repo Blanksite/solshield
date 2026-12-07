@@ -1,0 +1,67 @@
+.root {
+  position: relative;
+  flex: 0 0 auto;
+  --lang-ink: #e4e7ee;
+  --lang-border: rgb(255 255 255 / 15%);
+  --lang-button: rgb(255 255 255 / 2%);
+  --lang-panel: #151b28;
+  --lang-hover: #27314a;
+  --lang-accent: #a4b4ff;
+}
+.trigger, .option {
+  color: var(--lang-ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.trigger {
+  gap: .375rem;
+  height: 2.25rem;
+  padding: 0 .75rem;
+  border: 1px solid var(--lang-border);
+  border-radius: .5rem;
+  background: var(--lang-button);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: border-color .15s, color .15s;
+}
+.trigger:hover, .trigger[aria-expanded="true"] { border-color: #2934ff; }
+.trigger:focus-visible { box-shadow: 0 0 0 2px #2934ff; }
+.trigger > svg:last-child { opacity: .76; }
+.trigger[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.flag { display: block; flex: none; width: 1.2rem; height: .8rem; overflow: hidden; border-radius: 2px; }
+.menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + .4rem);
+  z-index: 100;
+  min-width: 12.75rem;
+  padding: .3rem;
+  border-radius: .75rem;
+  border: 1px solid var(--lang-border);
+  background: var(--lang-panel);
+  box-shadow: 0 .65rem 1.8rem rgb(0 0 0 / 25%);
+}
+.menu[data-above] { inset: auto auto calc(100% + .4rem) 0; }
+.option {
+  width: 100%;
+  gap: .7rem;
+  min-height: 2.6rem;
+  padding: .4rem .6rem;
+  border: 0;
+  border-radius: .45rem;
+  background: transparent;
+  font: 500 .9rem/1.3 system-ui, sans-serif;
+  text-align: start;
+}
+.option:hover, .option:focus-visible, .option[aria-checked="true"] { background: var(--lang-hover); }
+.option > svg:last-child { margin-inline-start: auto; color: var(--lang-accent); }
+.trigger:focus-visible { outline: 2px solid transparent; }
+.option:focus-visible { outline: 2px solid var(--lang-accent); outline-offset: 1px; }
+:global(html[data-theme="light"]) .root {
+  --lang-ink: #141413; --lang-border: rgb(0 0 0 / 15%); --lang-button: rgb(0 0 0 / 2%);
+  --lang-panel: #fff; --lang-hover: #edf1ff; --lang-accent: #4053ac;
+}

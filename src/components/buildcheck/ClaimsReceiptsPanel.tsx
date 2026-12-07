@@ -1,5 +1,6 @@
 "use client";
 
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -22,6 +23,7 @@ import type { BuildCheckReport, ClaimStatus } from "@/lib/buildcheck/types";
 import { downloadClaimsReceiptsCardPng } from "./autopsy-card-canvas";
 import { CreatorFeePayouts } from "./CreatorFeePayouts";
 import { StakingDeepCheckPanel } from "./StakingDeepCheckPanel";
+import { ClaimInvestigationPanel } from "./ClaimInvestigationPanel";
 
 interface ClaimsReceiptsPanelProps {
   report: BuildCheckReport;
@@ -45,6 +47,7 @@ export function ClaimsReceiptsPanel({
   report,
   onMonitorProject,
 }: ClaimsReceiptsPanelProps) {
+  const { bt, locale, lang } = useBuildText();
   const [filter, setFilter] = useState<"ALL" | ClaimStatus>("ALL");
   const [copied, setCopied] = useState(false);
   const [baselineSaved, setBaselineSaved] = useState(false);
@@ -110,12 +113,8 @@ export function ClaimsReceiptsPanel({
       {/* Header + Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm sm:text-base font-semibold text-white">
-            Claims vs Receipts Tracker
-          </h3>
-          <p className="text-xs text-slate-400">
-            Follow project claims to on-chain receipts, browser observations, and source code.
-          </p>
+          <h3 className="text-sm sm:text-base font-semibold text-white">{bt("Claims vs Receipts Tracker")}</h3>
+          <p className="text-xs text-slate-400">{bt("Follow project claims to on-chain receipts, browser observations, and source code.")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -127,12 +126,12 @@ export function ClaimsReceiptsPanel({
             {baselineSaved ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Baseline Saved</span>
+                <span>{bt("Baseline Saved")}</span>
               </>
             ) : (
               <>
                 <BookmarkCheck className="w-3.5 h-3.5" />
-                <span>{savedBaseline ? "Update Promise Baseline" : "Save Promise Baseline"}</span>
+                <span>{savedBaseline ? bt("Update Promise Baseline") : bt("Save Promise Baseline")}</span>
               </>
             )}
           </button>
@@ -144,7 +143,7 @@ export function ClaimsReceiptsPanel({
               className="px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/18 text-xs font-medium text-emerald-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <History className="w-3.5 h-3.5" />
-              <span>Track on Watchdog</span>
+              <span>{bt("Track on Watchdog")}</span>
             </button>
           )}
 
@@ -156,40 +155,39 @@ export function ClaimsReceiptsPanel({
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Copied</span>
+                <span>{bt("Copied")}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                <span>Copy for X</span>
+                <span>{bt("Copy for X")}</span>
               </>
             )}
           </button>
 
           <button
             type="button"
-            onClick={() => downloadClaimsReceiptsCardPng(ledger)}
+            onClick={() => downloadClaimsReceiptsCardPng(ledger, lang)}
             className="px-3 py-1.5 rounded-lg bg-[#2934FF] hover:bg-[#3843FF] text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Receipts PNG</span>
+            <span>{bt("Receipts PNG")}</span>
           </button>
         </div>
       </div>
+
+      <ClaimInvestigationPanel report={report} />
 
       {feeRoute && (
         <section className="space-y-3 rounded-xl border border-white/10 bg-[#090C14] p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h4 className="text-sm font-semibold text-white">Pump.fun creator fee settings</h4>
-              <p className="mt-1 text-xs text-slate-400">
-                Solana · Finalized slot {feeRoute.slot.toLocaleString("en-US")}
+              <h4 className="text-sm font-semibold text-white">{bt("Pump.fun creator fee settings")}</h4>
+              <p className="mt-1 text-xs text-slate-400">{bt("Solana · Finalized slot ")}{feeRoute.slot.toLocaleString(locale)}
               </p>
             </div>
             <a className="text-xs text-sky-300 underline" target="_blank" rel="noopener noreferrer"
-              href={"https://solscan.io/account/" + encodeURIComponent(feeRoute.sharingConfig ?? feeRoute.curve)}>
-              Open on-chain account
-            </a>
+              href={"https://solscan.io/account/" + encodeURIComponent(feeRoute.sharingConfig ?? feeRoute.curve)}>{bt("Open on-chain account")}</a>
           </div>
           {feeRoute.recipients.length ? (
             <ul className="divide-y divide-white/10 border-y border-white/10">
@@ -197,17 +195,16 @@ export function ClaimsReceiptsPanel({
                 <li key={address} className="flex items-baseline justify-between gap-3 py-2.5 text-xs">
                   <a className="break-all font-mono text-sky-300 hover:underline" target="_blank" rel="noopener noreferrer"
                     href={"https://solscan.io/account/" + encodeURIComponent(address)}>{address}</a>
-                  <span className="shrink-0 tabular-nums text-slate-200">{shareBps / 100}% of the creator share</span>
+                  <span className="shrink-0 tabular-nums text-slate-200">{shareBps / 100}{bt("% of the creator share")}</span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="text-sm text-amber-200">
-              {feeRoute.status === "paused" ? "The on-chain sharing configuration is paused." : "We could not verify the configured recipients."}
+              {feeRoute.status === "paused" ? bt("The on-chain sharing configuration is paused.") : bt("We could not verify the configured recipients.")}
             </p>
           )}
-          <p className="text-xs text-slate-400">
-            These settings come from the bonding curve.{feeRoute.graduated ? " The graduated pool can have its own fee route." : ""}
+          <p className="text-xs text-slate-400">{bt("These settings come from the bonding curve.")}{feeRoute.graduated ? bt(" The graduated pool can have its own fee route.") : ""}
           </p>
           {feeRoute.history && <CreatorFeePayouts history={feeRoute.history} />}
         </section>
@@ -217,24 +214,21 @@ export function ClaimsReceiptsPanel({
       {snapshotDiff && (
         <div className="p-3.5 rounded-xl border border-sky-500/30 bg-sky-500/8 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="space-y-0.5">
-            <div className="font-semibold text-sky-200">
-              Promise Baseline Diff Detected (vs {new Date(snapshotDiff.baselineCapturedAt).toLocaleDateString()})
+            <div className="font-semibold text-sky-200">{bt("Promise Baseline Diff Detected (vs ")}{new Date(snapshotDiff.baselineCapturedAt).toLocaleDateString()})
             </div>
-            <div className="text-slate-300">
-              Score delta:{" "}
+            <div className="text-slate-300">{bt("Score delta:")}{" "}
               <span
                 className={`font-mono font-semibold ${
                   snapshotDiff.scoreDelta >= 0 ? "text-emerald-300" : "text-rose-300"
                 }`}
               >
                 {snapshotDiff.scoreDelta >= 0 ? `+${snapshotDiff.scoreDelta}%` : `${snapshotDiff.scoreDelta}%`}
-              </span>{" "}
-              · Newly Verified: <span className="font-mono">{snapshotDiff.newlyVerified}</span> · Newly Contradicted:{" "}
+              </span>{" "}{bt("· Newly Verified: ")}<span className="font-mono">{snapshotDiff.newlyVerified}</span>{bt(" · Newly Contradicted:")}{" "}
               <span className="font-mono text-rose-300">{snapshotDiff.newlyContradicted}</span>
             </div>
           </div>
           {snapshotDiff.changes.length === 0 && (
-            <span className="font-mono text-slate-400">No claim status drift</span>
+            <span className="font-mono text-slate-400">{bt("No claim status drift")}</span>
           )}
         </div>
       )}
@@ -242,7 +236,7 @@ export function ClaimsReceiptsPanel({
       {/* Scorecard Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.07] bg-[#090C14]">
-          <div className="text-[11px] text-slate-400">Receipt Integrity</div>
+          <div className="text-[11px] text-slate-400">{bt("Receipt Integrity")}</div>
           <div
             className={`text-xl font-mono font-bold tabular-nums ${
               ledger.receiptScorePct >= 75
@@ -256,19 +250,19 @@ export function ClaimsReceiptsPanel({
           </div>
         </div>
         <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.07] bg-[#090C14]">
-          <div className="text-[11px] text-slate-400">Verified</div>
+          <div className="text-[11px] text-slate-400">{bt("Verified")}</div>
           <div className="text-xl font-mono font-bold tabular-nums text-emerald-300">
             {ledger.verifiedCount}
           </div>
         </div>
         <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.07] bg-[#090C14]">
-          <div className="text-[11px] text-slate-400">Contradicted</div>
+          <div className="text-[11px] text-slate-400">{bt("Contradicted")}</div>
           <div className="text-xl font-mono font-bold tabular-nums text-rose-400">
             {ledger.contradictedCount}
           </div>
         </div>
         <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.07] bg-[#090C14]">
-          <div className="text-[11px] text-slate-400">Unverified / Mixed</div>
+          <div className="text-[11px] text-slate-400">{bt("Unverified / Mixed")}</div>
           <div className="text-xl font-mono font-bold tabular-nums text-amber-300">
             {ledger.unverifiedCount + ledger.mixedCount}
           </div>
@@ -296,7 +290,7 @@ export function ClaimsReceiptsPanel({
                 : "text-slate-400 hover:text-white bg-white/[0.03] border border-white/[0.07]"
             }`}
           >
-            {tab.label}
+            {bt(tab.label)}
           </button>
         ))}
       </div>
@@ -304,9 +298,7 @@ export function ClaimsReceiptsPanel({
       {/* Clean Hairline Claims Ledger */}
       <div className="divide-y divide-white/[0.06] border-t border-b border-white/[0.06]">
         {filteredItems.length === 0 ? (
-          <div className="py-6 text-center text-xs text-slate-500">
-            No claims in this filter bucket.
-          </div>
+          <div className="py-6 text-center text-xs text-slate-500">{bt("No claims in this filter bucket.")}</div>
         ) : (
           filteredItems.map((item) => {
             const badgeCls =
@@ -337,23 +329,20 @@ export function ClaimsReceiptsPanel({
                       className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold border inline-flex items-center gap-1 shrink-0 ${badgeCls}`}
                     >
                       <Icon className="w-3 h-3" />
-                      <span>{item.status}</span>
+                      <span>{bt(item.status)}</span>
                     </span>
                     <span className="text-sm font-medium text-white">
-                      {item.claim}
+                      <BuildEvidence text={item.claim} />
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono text-slate-500 shrink-0">
-                    Source: {item.source}{item.chain ? ` · ${item.chain}` : ""}
+                  <span className="text-[11px] font-mono text-slate-500 shrink-0">{bt("Source: ")}{bt(item.source)}{item.chain ? ` · ${item.chain}` : ""}
                   </span>
                 </div>
                 <p className="text-xs font-mono text-slate-300 leading-relaxed break-words">
-                  {item.receipt}
+                  <BuildEvidence text={item.receipt} />
                 </p>
                 {item.sourceUrl && (
-                  <a className="self-start text-xs text-sky-300 underline" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">
-                    View transaction
-                  </a>
+                  <a className="self-start text-xs text-sky-300 underline" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{bt("View transaction")}</a>
                 )}
                 {stakingClaim && item.status === stakingClaim.status && (
                   stakingClaim.id ? item.id === `receipt:${stakingClaim.id}`

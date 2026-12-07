@@ -3,9 +3,10 @@ export { decodeFinalizedReceipt, type RingReceipt } from "./rings-receipt-decode
 
 let checkedEndpoint: string | undefined;
 
-async function rpc(method: string, params: unknown[], endpoint: string) {
+async function rpc(method: string, params: unknown[], endpoint: string, signal?: AbortSignal) {
+  const deadline = AbortSignal.timeout(7000);
   const response = await fetch(endpoint, {
-    method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(7000),
+    method: "POST", cache: "no-store", redirect: "error", signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
     headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   if (!response.ok) throw new Error("Mainnet RPC unavailable.");
@@ -14,14 +15,14 @@ async function rpc(method: string, params: unknown[], endpoint: string) {
   return body;
 }
 
-export async function finalizedMainnetRpc(method: string, params: unknown[]) {
+export async function finalizedMainnetRpc(method: string, params: unknown[], signal?: AbortSignal) {
   const endpoint = process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
   if (checkedEndpoint !== endpoint) {
-    const network = await rpc("getGenesisHash", [], endpoint);
+    const network = await rpc("getGenesisHash", [], endpoint, signal);
     if (network.result !== MAINNET_GENESIS) throw new Error("Mainnet RPC could not be verified.");
     checkedEndpoint = endpoint;
   }
-  return rpc(method, params, endpoint);
+  return rpc(method, params, endpoint, signal);
 }
 
 export async function fetchFinalizedWire(signature: string) {

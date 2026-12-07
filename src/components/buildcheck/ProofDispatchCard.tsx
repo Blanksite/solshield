@@ -1,5 +1,6 @@
 "use client";
 
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -24,6 +25,7 @@ interface ProofDispatchCardProps {
 }
 
 export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
+  const { bt } = useBuildText();
   const [viewMode, setViewMode] = useState<DispatchViewMode>("dossier");
   const [copied, setCopied] = useState(false);
 
@@ -91,15 +93,13 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
       <div className="px-4 py-2.5 border-b border-white/[0.06] bg-[#090B10] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <FileText className="w-3.5 h-3.5 text-[#84A7FF] shrink-0" />
-          <span className="text-xs font-mono uppercase tracking-[0.08em] text-white font-semibold">
-            SolShield® Proof Dispatch
-          </span>
+          <span className="text-xs font-mono uppercase tracking-[0.08em] text-white font-semibold">{bt("SolShield® Proof Dispatch")}</span>
           <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono text-slate-400">
             <Radio className="w-2.5 h-2.5 text-[#84A7FF]" />
             <span>
               {report.inferenceMode === "venice-live-api"
-                ? "Venice AI Brief"
-                : "Forensic Brief"}
+                ? bt("Venice AI Brief")
+                : bt("Forensic Brief")}
             </span>
           </span>
         </div>
@@ -123,7 +123,7 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
                     : "text-slate-400 hover:text-white border border-transparent"
                 }`}
               >
-                {tab.label}
+                {bt(tab.label)}
               </button>
             ))}
           </div>
@@ -136,12 +136,12 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
             {copied ? (
               <>
                 <Check className="w-3 h-3 text-emerald-400" />
-                <span>Copied Dispatch</span>
+                <span>{bt("Copied Dispatch")}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3 h-3" />
-                <span>Copy Story</span>
+                <span>{bt("Copy Story")}</span>
               </>
             )}
           </button>
@@ -154,17 +154,15 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
           <div className="px-5 py-4 space-y-2.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-slate-400">
               <span className="text-white font-semibold">
-                {dispatch.subjectLabel} · INDEX {dispatch.indexScore}/100
+                {dispatch.subjectLabel}{bt(" · INDEX ")}{dispatch.indexScore}/100
               </span>
               <span>·</span>
-              <span>
-                BUILD {dispatch.buildScore ?? "N/A"} ({dispatch.buildLabel})
+              <span>{bt("BUILD ")}{dispatch.buildScore ?? bt("N/A")} ({bt(dispatch.buildLabel)})
               </span>
               {dispatch.postureScore !== null && (
                 <>
                   <span>·</span>
-                  <span>
-                    POSTURE {dispatch.postureScore} ({dispatch.postureLabel})
+                  <span>{bt("POSTURE ")}{dispatch.postureScore} ({bt(dispatch.postureLabel)})
                   </span>
                 </>
               )}
@@ -172,11 +170,11 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
 
             <div className={`pl-3.5 border-l-2 ${verdictRailCls} space-y-1.5`}>
               <p className="text-sm text-white font-medium leading-snug">
-                {dispatch.leadBrief}
+                <BuildEvidence text={dispatch.leadBrief} />
               </p>
               {dispatch.takeaway && dispatch.takeaway !== dispatch.leadBrief && (
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {dispatch.takeaway}
+                  <BuildEvidence text={dispatch.takeaway} />
                 </p>
               )}
             </div>
@@ -188,11 +186,9 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
               >
                 <Zap className="w-3.5 h-3.5 text-rose-300 mt-0.5 shrink-0" />
                 <div className="space-y-0.5 min-w-0">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-rose-300 font-semibold">
-                    Claim vs Proof Call-Out · Unfiltered
-                  </div>
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-rose-300 font-semibold">{bt("Claim vs Proof Call-Out · Unfiltered")}</div>
                   <p className="text-xs text-rose-100 leading-relaxed">
-                    {dispatch.contradictionCallout}
+                    <BuildEvidence text={dispatch.contradictionCallout} />
                   </p>
                 </div>
               </div>
@@ -204,7 +200,7 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
             <div className="px-5 py-3.5 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-300">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>Confirmed Evidence ({dispatch.confirmedPoints.length})</span>
+                <span>{bt("Confirmed Evidence (")}{dispatch.confirmedPoints.length})</span>
               </div>
               {dispatch.confirmedPoints.length > 0 ? (
                 <ul className="space-y-1.5">
@@ -216,21 +212,19 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
                       <span className="text-emerald-400 font-mono mt-0.5 shrink-0">
                         ✓
                       </span>
-                      <span>{pt}</span>
+                      <span><BuildEvidence text={pt} /></span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-500">
-                  No verified build claims corroborated yet in this target scope.
-                </p>
+                <p className="text-xs text-slate-500">{bt("No verified build claims corroborated yet in this target scope.")}</p>
               )}
             </div>
 
             <div className="px-5 py-3.5 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-amber-300">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>Open Gaps &amp; Watchpoints ({dispatch.openGaps.length})</span>
+                <span>{bt("Open Gaps & Watchpoints (")}{dispatch.openGaps.length})</span>
               </div>
               {dispatch.openGaps.length > 0 ? (
                 <ul className="space-y-1.5">
@@ -242,14 +236,12 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
                       <span className="text-amber-400 font-mono mt-0.5 shrink-0">
                         ◦
                       </span>
-                      <span>{gap}</span>
+                      <span><BuildEvidence text={gap} /></span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-400">
-                  No critical gaps surfaced in audited scope — continue monitoring live on-chain flows.
-                </p>
+                <p className="text-xs text-slate-400">{bt("No critical gaps surfaced in audited scope — continue monitoring live on-chain flows.")}</p>
               )}
             </div>
           </div>
@@ -259,31 +251,30 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>
                 {dispatch.chainTraceLine
-                  ? `CHAIN TRACE: ${dispatch.chainTraceLine}`
-                  : `TARGET TYPE: ${report.target.kind.replace("_", " ").toUpperCase()}`}
+                  ? bt(`CHAIN TRACE: ${dispatch.chainTraceLine}`)
+                  : bt(`TARGET TYPE: ${report.target.kind.replace("_", " ").toUpperCase()}`)}
               </span>
               {dispatch.mindshareLine && (
                 <>
                   <span className="text-slate-600">·</span>
-                  <span className="text-[#93C5FD]">
-                    X MINDSHARE: {dispatch.mindshareLine}
+                  <span className="text-[#93C5FD]">{bt("X MINDSHARE: ")}<BuildEvidence text={dispatch.mindshareLine} />
                   </span>
                 </>
               )}
             </div>
             <span className="text-slate-500 text-[10px]">
-              {dispatch.closingNote}
+              <BuildEvidence text={dispatch.closingNote} />
             </span>
           </div>
         </div>
       ) : viewMode === "social" ? (
         <div className="p-4 sm:p-5 bg-[#0A0C12] space-y-2">
           <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
-            <span>Long-Form Social / Dispatch Copy ({fullStoryText.length} chars)</span>
-            <span className="text-slate-500">Ready for X Premium / Telegram / Discord</span>
+            <span>{bt("Long-Form Social / Dispatch Copy (")}{fullStoryText.length}{bt(" chars)")}</span>
+            <span className="text-slate-500">{bt("Ready for X Premium / Telegram / Discord")}</span>
           </div>
           <pre className="whitespace-pre-wrap break-words font-mono text-xs text-slate-200 leading-relaxed rounded-lg border border-white/[0.08] bg-[#07090E] p-3.5">
-            {fullStoryText}
+            <BuildEvidence text={fullStoryText} />
           </pre>
         </div>
       ) : (
@@ -297,13 +288,13 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
               className="rounded-lg border border-white/[0.08] bg-[#07090E] p-3.5 space-y-2"
             >
               <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                <span>{item.label}</span>
+                <span>{bt(item.label)}</span>
                 <span className="tabular-nums text-emerald-400">
                   {item.body.length}/280
                 </span>
               </div>
               <pre className="whitespace-pre-wrap break-words font-mono text-xs text-slate-200 leading-relaxed">
-                {item.body}
+                <BuildEvidence text={item.body} />
               </pre>
             </div>
           ))}
