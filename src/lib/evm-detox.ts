@@ -1,3 +1,4 @@
+import { languageNames, type SiteLanguage } from "./site-language";
 /**
  * Multi-Chain EVM Approval & Permit2 Detox Engine
  *
@@ -79,6 +80,7 @@ export interface EvmDetoxAllowanceAudit {
 }
 
 export interface EvmDetoxReport {
+  summaryLanguage?: SiteLanguage;
   chainFamily: "evm";
   walletAddress: string;
   chainKey: EvmChainKey;
@@ -149,6 +151,7 @@ export interface EvmRevokeArtifact {
 }
 
 export interface AuditEvmDetoxOptions {
+  language?: SiteLanguage;
   chain?: string | number | null;
   rpcUrl?: string;
   veniceApiKey?: string;
@@ -332,6 +335,7 @@ async function synthesizeEvmDetoxWithVenice(
   },
   options: {
     apiKey?: string;
+    language?: SiteLanguage;
     model?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
@@ -415,7 +419,7 @@ async function synthesizeEvmDetoxWithVenice(
           {
             role: "system",
             content:
-              'You are SolShield EVM Security Analyst. Return strictly valid JSON {"summary": string, "actionPlan": string[]} prioritizing dangerous EOA, Permit2, and unlimited ERC-20 approvals without mentioning personal wallet addresses.',
+              'You are SolShield EVM Security Analyst. Return strictly valid JSON {"summary": string, "actionPlan": string[]} prioritizing dangerous EOA, Permit2, and unlimited ERC-20 approvals without mentioning personal wallet addresses. Write all prose in ' + languageNames[options.language ?? "en"] + '. Keep JSON keys and identifiers unchanged.',
           },
           {
             role: "user",
@@ -906,6 +910,7 @@ export async function auditEvmWalletApprovals(
     },
     {
       apiKey: options.veniceApiKey,
+      language: options.language,
       model: options.model,
       timeoutMs: options.timeoutMs,
       fetchImpl: options.fetchImpl,
@@ -958,6 +963,7 @@ export async function auditEvmWalletApprovals(
         : briefing.actionPlan,
     inferenceMode: briefing.inferenceMode,
     modelUsed: briefing.modelUsed,
+    summaryLanguage: briefing.inferenceMode === "venice-live-api" ? options.language ?? "en" : "en",
     privacyAttestation: `Zero Data Retention — read-only ${chain.name} RPC inspection; wallet addresses and allowances are never persisted.`,
     walletConnectionRequired: false,
     latencyMs: Math.max(1, Date.now() - startedAt),

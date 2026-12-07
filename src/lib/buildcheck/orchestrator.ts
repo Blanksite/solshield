@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { venueForInput } from "./launch-links";
 import { attachPrivacyReceipt } from "./privacy-claim";
+import { attachClaimInvestigations } from "./run-claim-investigation";
 import { normalizeSavedBuildVerdict, withStakingDepositClaim } from "./evidence";
 import { runLiveBrowserObservation } from "./browser-agent";
 import {
@@ -1148,6 +1149,10 @@ async function executeFreshBuildCheckInvestigation(
   finalReport.robinhood = chainReport?.robinhood || null;
   attachEscrowClaims(finalReport, escrowUsage);
 
+  await attachClaimInvestigations(finalReport, {
+    enableScanner: options.enableBrowser !== false && !privateReport,
+    timeoutMs: Math.min(9_000, 49_000 - elapsed()),
+  });
   finalReport.elapsedMs = elapsed();
 
   if (privateReport) finalReport.shareable = false;

@@ -1,5 +1,6 @@
 "use client";
 
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
@@ -73,6 +74,7 @@ export function DevHistoryPanel({
   chainKey,
   tokenAddress,
 }: DevHistoryPanelProps) {
+  const { bt } = useBuildText();
   const [watchedIds, setWatchedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -86,9 +88,7 @@ export function DevHistoryPanel({
 
   if (!devHistory.devAddress) {
     return (
-      <div className="py-8 text-center text-xs text-slate-400">
-        No verified developer/creator address found on Metaplex PDA or launchpad metadata.
-      </div>
+      <div className="py-8 text-center text-xs text-slate-400">{bt("No verified developer/creator address found on Metaplex PDA or launchpad metadata.")}</div>
     );
   }
 
@@ -109,7 +109,7 @@ export function DevHistoryPanel({
         <div className="p-4 sm:col-span-6 space-y-1.5 min-w-0">
           <div className="flex items-center gap-2 text-xs text-slate-400">
             <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
-            <span>Creator / Dev Authority</span>
+            <span>{bt("Creator / Dev Authority")}</span>
           </div>
           <div className="font-mono text-xs sm:text-sm text-white break-all">
             {devHistory.devAddress}
@@ -121,7 +121,7 @@ export function DevHistoryPanel({
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs text-[#84A7FF] hover:text-white transition-colors"
             >
-              {isEvmDev ? "Inspect on Explorer" : "Inspect on Solscan"}{" "}
+              {isEvmDev ? bt("Inspect on Explorer") : bt("Inspect on Solscan")}{" "}
               <ExternalLink className="w-3 h-3" />
             </a>
             <button
@@ -149,12 +149,12 @@ export function DevHistoryPanel({
               {isDevWatched ? (
                 <>
                   <Check className="w-3 h-3" />
-                  <span>Watching Dev</span>
+                  <span>{bt("Watching Dev")}</span>
                 </>
               ) : (
                 <>
                   <Plus className="w-3 h-3" />
-                  <span>Watch Dev Wallet</span>
+                  <span>{bt("Watch Dev Wallet")}</span>
                 </>
               )}
             </button>
@@ -164,15 +164,14 @@ export function DevHistoryPanel({
         <div className="sm:col-span-6 grid grid-cols-3 divide-x divide-white/[0.06]">
           <div className="p-4 flex flex-col justify-center">
             <span className="text-[11px] text-slate-400">
-              {isEvmDev ? "Native Balance" : "SOL Balance"}
+              {isEvmDev ? bt("Native Balance") : bt("SOL Balance")}
             </span>
             <span className="mt-1 font-mono tabular-nums text-sm font-semibold text-white">
               {devHistory.solBalance !== null ? `${devHistory.solBalance} SOL` : "—"}
             </span>
           </div>
           <div className="p-4 flex flex-col justify-center">
-            <span className="text-[11px] text-slate-400">
-              Held {symbol ? symbol.slice(0, 6) : "Token"}
+            <span className="text-[11px] text-slate-400">{bt("Held ")}{symbol ? symbol.slice(0, 6) : bt("Token")}
             </span>
             <span
               className={`mt-1 font-mono tabular-nums text-sm font-semibold ${
@@ -183,7 +182,7 @@ export function DevHistoryPanel({
             </span>
           </div>
           <div className="p-4 flex flex-col justify-center">
-            <span className="text-[11px] text-slate-400">Launches</span>
+            <span className="text-[11px] text-slate-400">{bt("Launches")}</span>
             <span className="mt-1 font-mono tabular-nums text-sm font-semibold text-white">
               {devHistory.coinsLaunchedCount}
             </span>
@@ -194,7 +193,7 @@ export function DevHistoryPanel({
       {/* Launched Coins + Activity Breakdown */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400">Creator tokens:</span>
+          <span className="text-xs text-slate-400">{bt("Creator tokens:")}</span>
           {devHistory.launchedTokens.map((tok) => (
             <a
               key={tok.mint}
@@ -212,17 +211,16 @@ export function DevHistoryPanel({
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
           {burnCount > 0 && (
             <span className="px-2 py-0.5 rounded bg-amber-500/12 border border-amber-500/30 text-amber-300">
-              {burnCount} Burn{burnCount > 1 ? "s" : ""}
+              {burnCount}{bt(" Burn")}{burnCount > 1 ? "s" : ""}
             </span>
           )}
           {deployCount > 0 && (
             <span className="px-2 py-0.5 rounded bg-sky-500/12 border border-sky-500/30 text-sky-300">
-              {deployCount} Deploy
-            </span>
+              {deployCount}{bt(" Deploy")}</span>
           )}
           {claimCount > 0 && (
             <span className="px-2 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/30 text-emerald-300">
-              {claimCount} Fee Claim{claimCount > 1 ? "s" : ""}
+              {claimCount}{bt(" Fee Claim")}{claimCount > 1 ? "s" : ""}
             </span>
           )}
         </div>
@@ -231,18 +229,13 @@ export function DevHistoryPanel({
       {/* Clean Hairline On-Chain Dev Transaction Feed */}
       <div className="rounded-xl border border-white/[0.08] bg-[#090B10] overflow-hidden">
         <div className="px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between text-xs">
-          <span className="font-medium text-slate-200">
-            Recent Dev On-Chain Transactions
-          </span>
+          <span className="font-medium text-slate-200">{bt("Recent Dev On-Chain Transactions")}</span>
           <span className="font-mono tabular-nums text-[11px] text-slate-500">
-            {devHistory.recentTxs.length} sampled
-          </span>
+            {devHistory.recentTxs.length}{bt(" sampled")}</span>
         </div>
 
         {devHistory.recentTxs.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-400">
-            No recent transactions returned by RPC for this creator address.
-          </div>
+          <div className="p-6 text-center text-xs text-slate-400">{bt("No recent transactions returned by RPC for this creator address.")}</div>
         ) : (
           <div className="divide-y divide-white/[0.06] max-h-[420px] overflow-y-auto">
             {devHistory.recentTxs.map((tx) => {
@@ -260,13 +253,11 @@ export function DevHistoryPanel({
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono text-[10px] shrink-0 ${badge.color}`}
                     >
                       {badge.icon}
-                      {badge.label}
+                      {bt(badge.label)}
                     </span>
-                    <span className="text-slate-200 truncate">{tx.summary}</span>
+                    <span className="text-slate-200 truncate"><BuildEvidence text={tx.summary} /></span>
                     {tx.err && (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 font-mono text-[10px] text-rose-300 shrink-0">
-                        FAILED
-                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 font-mono text-[10px] text-rose-300 shrink-0">{bt("FAILED")}</span>
                     )}
                   </div>
                   <div className="flex items-center gap-3 font-mono tabular-nums text-[11px] text-slate-400 shrink-0">

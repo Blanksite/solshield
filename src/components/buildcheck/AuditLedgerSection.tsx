@@ -1,5 +1,7 @@
 "use client";
 
+import { useBuildText } from "./BuildTechnicalText";
+import { ledgerCopy } from "@/lib/buildcheck/ledger-copy";
 import React, { useMemo, useState } from "react";
 import { Coins, RefreshCw, Search } from "lucide-react";
 import {
@@ -21,12 +23,7 @@ interface AuditLedgerSectionProps {
   onClearLocal: () => void;
 }
 
-const FILTER_TABS: Array<{ id: AuditLedgerFilter; label: string }> = [
-  { id: "all", label: "All Audits" },
-  { id: "verified", label: "Verified Builds" },
-  { id: "watchlist", label: "Watchlist" },
-  { id: "critical", label: "Critical Risk" },
-];
+const FILTER_TABS = ["all", "verified", "watchlist", "critical"] as const;
 
 export function AuditLedgerSection({
   tokens,
@@ -35,6 +32,8 @@ export function AuditLedgerSection({
   onRefresh,
   onClearLocal,
 }: AuditLedgerSectionProps) {
+  const { lang, locale, bt } = useBuildText();
+  const copy = ledgerCopy[lang];
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<AuditLedgerFilter>("all");
 
@@ -60,10 +59,10 @@ export function AuditLedgerSection({
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.08em] text-[#93C5FD]">
             <Coins className="w-3.5 h-3.5" />
-            <span>Verified Audit Ledger ({tokens.length})</span>
+            <span>{copy.ledger} ({tokens.length})</span>
           </div>
           <p className="text-[11px] text-slate-400">
-            Solana and EVM scans from web, X, and Telegram.
+            {copy.source}
           </p>
         </div>
 
@@ -73,14 +72,14 @@ export function AuditLedgerSection({
             onClick={onRefresh}
             className="text-[11px] font-mono text-slate-400 hover:text-white cursor-pointer transition-colors"
           >
-            Refresh
+            {copy.refresh}
           </button>
           <button
             type="button"
             onClick={onClearLocal}
             className="text-[11px] font-mono text-slate-500 hover:text-slate-300 cursor-pointer transition-colors"
           >
-            Clear Local
+            {copy.clear}
           </button>
         </div>
       </div>
@@ -89,21 +88,21 @@ export function AuditLedgerSection({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {FILTER_TABS.map((tab) => {
-            const active = filter === tab.id;
+            const active = filter === tab;
             return (
               <button
-                key={tab.id}
+                key={tab}
                 type="button"
-                onClick={() => setFilter(tab.id)}
+                onClick={() => setFilter(tab)}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors cursor-pointer border inline-flex items-center gap-1.5 ${
                   active
                     ? "bg-[#2934FF]/20 border-[#2934FF]/50 text-white"
                     : "bg-[#090B10] border-white/[0.07] text-slate-400 hover:text-slate-200 hover:border-white/15"
                 }`}
               >
-                <span>{tab.label}</span>
+                <span>{copy[tab]}</span>
                 <span className="tabular-nums text-[10px] text-slate-500">
-                  {counts[tab.id]}
+                  {counts[tab]}
                 </span>
               </button>
             );
@@ -116,7 +115,8 @@ export function AuditLedgerSection({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by ticker, project, or mint..."
+            placeholder={copy.filter}
+            aria-label={copy.filter}
             className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#090B10] border border-white/[0.08] focus:border-[#2934FF]/60 outline-none text-xs text-slate-200 placeholder:text-slate-600 font-mono"
           />
         </div>
@@ -124,7 +124,7 @@ export function AuditLedgerSection({
 
       {filteredTokens.length === 0 ? (
         <div className="rounded-lg border border-white/[0.06] bg-[#090B10] px-4 py-6 text-center text-xs font-mono text-slate-500">
-          No audited tokens match the current filter.
+          {copy.empty}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -168,7 +168,7 @@ export function AuditLedgerSection({
                         )}
                       </div>
                       <p className="text-[11px] text-slate-400 truncate">
-                        {tok.name || "Solana Token"}
+                        {tok.name || copy.token}
                       </p>
                     </div>
 
@@ -177,13 +177,13 @@ export function AuditLedgerSection({
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border ${tierBadgeCls}`}
                         >
-                          Build {tok.buildScore}
+                          {copy.score} {tok.buildScore}
                         </span>
                       ) : (
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border ${tierBadgeCls}`}
                         >
-                          Token Risk {tok.riskScore}
+                          {copy.risk} {tok.riskScore}
                         </span>
                       )}
                     </div>
@@ -191,7 +191,7 @@ export function AuditLedgerSection({
 
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-400">
                     <span>
-                      MC {formatCompactUsd(tok.marketCapUsd)}
+                      MC {formatCompactUsd(tok.marketCapUsd, locale)}
                     </span>
                     <span
                       className={
@@ -204,23 +204,23 @@ export function AuditLedgerSection({
                               : "text-slate-300"
                       }
                     >
-                      {deltaPct !== null ? `${formatSignedPct(deltaPct)} vs 1st` : "—"}
+                      {deltaPct !== null ? `${formatSignedPct(deltaPct, locale)} ${copy.base}` : "—"}
                     </span>
                   </div>
                   {tok.buildVerdict && (
                     <p className="text-[10px] font-medium text-slate-300">
-                      {tok.buildVerdict.replaceAll("_", " ")}
+                      {bt(tok.buildVerdict.replaceAll("_", " "))}
                     </p>
                   )}
                   <p className="text-[10px] text-slate-400">
-                    Token Risk · {tok.buildEvidence?.tokenRiskLabel ??
+                    {copy.risk} · {bt(tok.buildEvidence?.tokenRiskLabel ??
                       (tok.classification === "SAFE"
-                        ? tok.mintAddress.startsWith("0x") ? "Unverified" : "Low detected risk"
-                        : tok.classification)}
+                        ? tok.mintAddress.startsWith("0x") ? copy.unverified : copy.low
+                        : tok.classification))}
                   </p>
                   {tok.buildEvidence && (
                     <p className="text-[10px] text-slate-400">
-                      Evidence Coverage {tok.buildEvidence.observed}/4 · {tok.buildEvidence.browserLabel}
+                      {copy.coverage} {tok.buildEvidence.observed}/4 · {bt(tok.buildEvidence.browserLabel)}
                     </p>
                   )}
                 </button>
@@ -228,16 +228,16 @@ export function AuditLedgerSection({
                 <div className="px-3 py-1.5 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[10px] font-mono text-slate-500">
                   <span className="truncate tabular-nums">
                     {tok.mintAddress.slice(0, 5)}…{tok.mintAddress.slice(-4)} ·{" "}
-                    {tok.scanCount}x · {formatRelativeTime(tok.scannedAt)}
+                    {tok.scanCount}x · {formatRelativeTime(tok.scannedAt, Date.now(), lang)}
                   </span>
                   <button
                     type="button"
-                    title="Re-run fresh live audit"
+                    title={copy.rerun}
                     onClick={() => onRunAudit(tok.mintAddress)}
                     className="inline-flex items-center gap-1 text-slate-400 hover:text-white cursor-pointer shrink-0 transition-colors"
                   >
                     <RefreshCw className="w-2.5 h-2.5" />
-                    <span>Live</span>
+                    <span>{copy.latest}</span>
                   </button>
                 </div>
               </div>

@@ -151,6 +151,11 @@ export async function GET(req: NextRequest) {
   };
 
   const archived = await queryArchivedFeed(query);
+  if (sp.get("source") === "archive") {
+    return corsJson({
+      ok: true, items: archived.items, total: archived.total, tally: archived.tally, limit, offset,
+    }, { req, policy: "web", headers: { "Cache-Control": "no-store" } });
+  }
 
   // Merge recently scanned tokens not yet indexed in the SQLite archive so
   // fresh serverless instances still display live community scan history.

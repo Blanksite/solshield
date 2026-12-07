@@ -1,3 +1,4 @@
+import { responseLanguageInstruction, type SiteLanguage } from "./site-language";
 import { DeterministicSimulationReport } from "./solana-parser";
 
 export interface VeniceSecurityAuditResult {
@@ -8,6 +9,7 @@ export interface VeniceSecurityAuditResult {
     | "PROCEED_WITH_CAUTION"
     | "BLOCK_IMMEDIATELY";
   executiveSummary: string;
+  summaryLanguage?: SiteLanguage;
   technicalFindings: string[];
   policyGuardVerdict: {
     passesPolicy: boolean;
@@ -19,6 +21,7 @@ export interface VeniceSecurityAuditResult {
 }
 
 export interface VeniceAuditOptions {
+  lang?: SiteLanguage;
   apiKey?: string;
   model?: string;
   maxAllowedRiskScore?: number;
@@ -120,7 +123,7 @@ export async function auditTransactionWithVenice(
           messages: [
             {
               role: "system",
-              content: SOLANA_AUDITOR_SYSTEM_PROMPT,
+              content: SOLANA_AUDITOR_SYSTEM_PROMPT.replace("plain-English", "plain-language") + responseLanguageInstruction(options.lang),
             },
             {
               role: "user",
@@ -198,6 +201,7 @@ export async function auditTransactionWithVenice(
 
     return {
       riskScore: finalRiskScore,
+      summaryLanguage: typeof parsed.executiveSummary === "string" && parsed.executiveSummary.length > 0 ? options.lang ?? "en" : "en",
       classification,
       recommendedAction,
       executiveSummary:
@@ -352,6 +356,7 @@ export interface ParsedDeFiIntent {
   amount: number;
   maxSlippageBps: number;
   explanation: string;
+  explanationLanguage?: SiteLanguage;
   inferenceMode: "venice-live-api" | "deterministic-fallback";
 }
 
@@ -475,6 +480,7 @@ export async function parseDeFiIntentWithVenice(
   prompt: string,
   apiKey?: string,
   options?: {
+    lang?: SiteLanguage;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
   }
@@ -508,7 +514,7 @@ export async function parseDeFiIntentWithVenice(
             {
               role: "system",
               content:
-                'Extract Solana DeFi swap parameters from the user prompt and reply ONLY with JSON matching {"action":"SWAP","inputToken":"<SOL|USDC|USDT|JUP|BONK|JitoSOL or mint>","outputToken":"<SOL|USDC|USDT|JUP|BONK|JitoSOL or mint>","amount":<number>,"maxSlippageBps":<integer>,"explanation":"..."}. Preserve exact token requested by the user (do not default outputToken to USDC if user specified BONK, JitoSOL, JUP, etc.).',
+                'Extract Solana DeFi swap parameters from the user prompt and reply ONLY with JSON matching {"action":"SWAP","inputToken":"<SOL|USDC|USDT|JUP|BONK|JitoSOL or mint>","outputToken":"<SOL|USDC|USDT|JUP|BONK|JitoSOL or mint>","amount":<number>,"maxSlippageBps":<integer>,"explanation":"..."}. Preserve exact token requested by the user (do not default outputToken to USDC if user specified BONK, JitoSOL, JUP, etc.).' + responseLanguageInstruction(options?.lang),
             },
             { role: "user", content: prompt },
           ],
@@ -545,6 +551,7 @@ export async function parseDeFiIntentWithVenice(
         Number(parsed.maxSlippageBps) > 0
           ? Math.round(Number(parsed.maxSlippageBps))
           : fallbackIntent.maxSlippageBps,
+      explanationLanguage: parsed.explanation ? options?.lang ?? "en" : "en",
       explanation: String(parsed.explanation || fallbackIntent.explanation),
       inferenceMode: "venice-live-api",
     };

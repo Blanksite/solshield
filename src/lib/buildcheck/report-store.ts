@@ -132,6 +132,7 @@ const PUBLIC_FIELDS = [
   "authenticityScore", "verdict", "headline", "contradictionCallout", "executiveSummary",
   "inferenceMode", "modelsUsed", "inferenceUsage", "visionSummary", "privacyAttestation",
   "componentScores", "claimsVsProof", "verifiedSignals", "keyRedFlags", "browser",
+  "investigationSubjects", "claimInvestigations",
   "github", "chain", "domain", "xPost", "social", "robinhood", "stakingUsage", "escrowUsage", "contractOrigin", "claimReceipt", "coverScreenshotPath",
 ] as const satisfies ReadonlyArray<keyof BuildCheckReport>;
 

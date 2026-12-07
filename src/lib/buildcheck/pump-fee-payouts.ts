@@ -154,7 +154,7 @@ function splitPayout(ix: Instruction, opcode: string, body: Buffer, children: In
     .map(row => ({ address: row.address, destination: row.address, amountRaw: row.amount!.toString() })) };
 }
 
-function verifyFeePayouts(tx: Receipt, entry: SignatureEntry, mint: PublicKey, history: PumpCreatorFeeHistory): PumpFeePayout[] {
+export function verifyFeePayouts(tx: Receipt, entry: SignatureEntry, mint: PublicKey, history: Pick<PumpCreatorFeeHistory, "scope" | "searchedAddress">): PumpFeePayout[] {
   const groups = tx.meta?.innerInstructions;
   const message = tx.transaction?.message;
   if (tx.meta?.err !== null || tx.slot !== entry.slot || tx.transaction?.signatures?.[0] !== entry.signature ||

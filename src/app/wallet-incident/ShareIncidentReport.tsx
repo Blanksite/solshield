@@ -1,5 +1,7 @@
 "use client";
 
+import { usePanelText } from "./panel-language";
+
 import { useId, useRef, useState } from "react";
 import { ArrowUpRight, Check, Copy, LoaderCircle, Share2 } from "lucide-react";
 import type { IncidentReport } from "@/lib/wallet-incident";
@@ -28,6 +30,7 @@ export default function ShareIncidentReport(source: ShareSource) {
 }
 
 function ShareActions({ source }: { source: ShareSource }) {
+  const panelText = usePanelText();
   const [url, setUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -84,23 +87,23 @@ function ShareActions({ source }: { source: ShareSource }) {
     }
   }
 
-  return <div className={s.box} role="group" aria-label="Share report">
+  return <div className={s.box} role="group" aria-label={panelText("Share report")}>
     <div className={s.tools}>
       {url ? <>
-        <a className={s.control} ref={reportLink} href={url} target="_blank" rel="noreferrer">Open shared report <ArrowUpRight size={15} aria-hidden="true" /></a>
+        <a className={s.control} ref={reportLink} href={url} target="_blank" rel="noreferrer">{panelText("Open shared report")} <ArrowUpRight size={15} aria-hidden="true" /></a>
         <button className={s.control} type="button" onClick={copyLink}>
           {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-          {copied ? "Link copied" : "Copy link"}
+          {copied ? panelText("Link copied") : panelText("Copy link")}
         </button>
       </> : <button className={s.control} type="button" onClick={publish} disabled={saving || unavailable} aria-describedby={hintId}>
         {saving ? <LoaderCircle size={15} aria-hidden="true" className={s.spin} /> : <Share2 size={15} aria-hidden="true" />}
-        {saving ? "Saving report…" : "Share report"}
+        {saving ? panelText("Saving report…") : panelText("Share report")}
       </button>}
-      <span className={s.note} id={hintId}>{unavailable ? "Sharing is unavailable for these receipts."
-        : receiptCount ? <>Anyone with the link can see {receiptCount === 1 ? "this checked receipt" : "these " + receiptCount + " checked receipts"} and the wallet addresses in the evidence. Wallet history and follow-up branches stay in this workspace.</>
-        : "Anyone with the link can see this case and the wallet addresses in its receipts."}</span>
+      <span className={s.note} id={hintId}>{unavailable ? panelText("Sharing is unavailable for these receipts.")
+        : receiptCount ? panelText("Anyone with the link can see the selected receipts ({n}) and their wallet addresses. Wallet history and follow-up branches stay in this workspace.").replace("{n}", String(receiptCount))
+        : panelText("Anyone with the link can see this case and the wallet addresses in its receipts.")}</span>
     </div>
-    <p className={s.feedback} role="status">{message}</p>
-    {copyManually && <input className={s.link} aria-label="Report link" readOnly ref={urlInput} value={url} onFocus={e => e.currentTarget.select()} />}
+    <p className={s.feedback} role="status">{panelText(message)}</p>
+    {copyManually && <input className={s.link} aria-label={panelText("Report link")} readOnly ref={urlInput} value={url} onFocus={e => e.currentTarget.select()} />}
   </div>;
 }

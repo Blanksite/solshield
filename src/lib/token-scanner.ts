@@ -1,3 +1,4 @@
+import { responseLanguageInstruction, type SiteLanguage } from "./site-language";
 import { getRugCheckReport, indexedHolderAmount, indexedPoolAccounts, type RugCheckReport } from "./buildcheck/rugcheck-report";
 import { rankHolderAccounts, type HolderAccount, type HolderSnapshot } from "./holder-concentration";
 import { readHolderVaults } from "./holder-vaults";
@@ -197,6 +198,7 @@ export interface TokenScanReport {
   classification: "SAFE" | "CAUTION" | "CRITICAL";
   recommendedAction: "VERIFIED_SAFE" | "DYOR_CAUTION" | "HIGH_RUG_RISK";
   executiveSummary: string;
+  summaryLanguage?: SiteLanguage;
   flags: TokenRiskFlag[];
   slot: number;
   latencyMs: number;
@@ -579,7 +581,7 @@ export function analyzeMintState(params: {
  */
 export async function scanSolanaTokenMint(
   mintAddress: string,
-  options?: { veniceApiKey?: string; rpcUrl?: string; indexedReport?: Promise<RugCheckReport | null>; deterministicOnly?: boolean }
+  options?: { lang?: SiteLanguage; veniceApiKey?: string; rpcUrl?: string; indexedReport?: Promise<RugCheckReport | null>; deterministicOnly?: boolean }
 ): Promise<TokenScanReport> {
   const startedAt = Date.now();
   const trimmed = mintAddress.trim();
@@ -768,7 +770,7 @@ export async function scanSolanaTokenMint(
             {
               role: "system",
               content:
-                "You are SolShield Token Auditor running on Venice AI zero-retention inference. Summarize the on-chain risk of this Solana token in 1-2 crisp, objective sentences for traders. Mention Mint/Freeze authorities, Token-2022 hooks/fees if any, and top holder concentration. If verifiedCanonicalIssuer is provided, state clearly that it matches the official canonical mint address and any active issuer/compliance authorities are expected (not rug-pull risk).",
+                "You are SolShield Token Auditor running on Venice AI zero-retention inference. Summarize the on-chain risk of this Solana token in 1-2 crisp, objective sentences for traders. Mention Mint/Freeze authorities, Token-2022 hooks/fees if any, and top holder concentration. If verifiedCanonicalIssuer is provided, state clearly that it matches the official canonical mint address and any active issuer/compliance authorities are expected (not rug-pull risk)." + responseLanguageInstruction(options?.lang),
             },
             {
               role: "user",
@@ -802,6 +804,7 @@ export async function scanSolanaTokenMint(
         const summary = data?.choices?.[0]?.message?.content?.trim();
         if (summary) {
           report.executiveSummary = summary;
+          report.summaryLanguage = options?.lang ?? "en";
           report.inferenceMode = "venice-live-api";
           report.privacyAttestation =
             "Verified via Solana Mainnet RPC + Venice AI Zero-Retention Inference (`llama-3.3-70b`).";

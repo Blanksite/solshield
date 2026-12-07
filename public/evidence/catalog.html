@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All SolShield tools</title>
+<script src="/evidence/landing-back.js" defer></script>
+<style>
+:root { color-scheme:dark; background:#121314; color:#f1eee8; font-family:Geist,system-ui,sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; }
+.shell { max-width:1280px; margin:0 auto; padding-inline:clamp(16px,5vw,76px); }
+header { border-bottom:1px solid #363536; }
+header a { display:inline-flex; align-items:center; gap:.65em; min-height:62px; color:inherit; text-decoration:none; font-weight:530; }
+header a:hover { text-decoration:underline; text-underline-offset:4px; }
+header a:focus-visible, .library summary:focus-visible, .library select:focus-visible, .library a:focus-visible { outline:2px solid #ff9f76; outline-offset:2px; }
+.sr { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+[hidden] { display:none !important; }
+.ic { fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; }
+.tool-directory { margin-block:clamp(32px,5.2vw,75px) 36px; color:#f1eee8; }
+.directory-head { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:20px; padding-bottom:16px; border-bottom:1px solid #464544; }
+.directory-head h1 { margin:0; font:420 clamp(34px,4.6vw,66px)/1.03 Geist,system-ui,sans-serif; letter-spacing:-.04em; }
+.tool-filters { display:flex; gap:8px; flex-wrap:wrap; }
+.tool-search,.tool-filters select { border:1px solid #565554; background:#17181a; border-radius:7px; color:inherit; }
+.tool-search { display:flex; align-items:center; gap:8px; min-height:44px; padding-inline:12px; }
+.tool-search .ic { width:17px; height:17px; color:#c4c1bb; }
+.tool-search input { width:15ch; min-width:0; padding:0; border:0; outline:none; color:inherit; background:transparent; font:inherit; }
+.tool-search input::placeholder { color:#c8c5bf; opacity:1; }
+.tool-filters select { max-width:100%; height:44px; padding-inline:10px; color-scheme:dark; }
+.tool-filters select,.tool-search input { font:450 14px/1.25 Geist,system-ui,sans-serif; }
+.tool-search:focus-within,.tool-filters select:focus-visible,.tool-group a:focus-visible,.directory-related a:focus-visible,.directory-empty button:focus-visible { outline:2px solid #ff9f76; outline-offset:3px; }
+#tool-count { margin:12px 0 clamp(20px,2.4vw,35px); font-size:14px; color:#c2bdb5; font-variant-numeric:tabular-nums; }
+.directory-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(28px,3.8vw,60px) clamp(30px,6.5vw,105px); align-items:start; }
+.tool-group h2 { margin:0; padding-bottom:11px; color:#f5b18d; font:520 clamp(19px,1.9vw,27px)/1.2 Geist,system-ui,sans-serif; letter-spacing:-.025em; border-bottom:1px solid #514944; }
+.tool-group ul { list-style:none; margin:0; padding:0; }
+.tool-group li { border-bottom:1px solid #333435; }
+.tool-group a { position:relative; display:grid; gap:4px; padding:12px 24px 12px 0; color:inherit; text-decoration:none; }
+.tool-group a::after { content:'↗'; position:absolute; inset-inline-end:2px; top:12px; color:#aaa69f; }
+.tool-group a:hover strong,.directory-related a:hover { text-decoration:underline; text-underline-offset:4px; color:#ffd1b9; }
+.tool-group strong { font-size:17px; font-weight:580; letter-spacing:-.015em; line-height:1.28; }
+.tool-group a span,.directory-empty p { max-width:65ch; font-size:14px; line-height:1.42; color:#c8c4be; }
+.directory-related { display:flex; flex-wrap:wrap; gap:0 24px; margin-top:32px; padding-top:8px; border-top:1px solid #39393a; }
+.directory-related a,.directory-empty button { display:inline-flex; align-items:center; min-height:44px; color:#dedad4; font:500 14px/1.35 Geist,system-ui,sans-serif; text-underline-offset:4px; }
+.directory-empty button { padding:0; background:none; border:0; color:#ffd1b9; text-decoration:underline; cursor:pointer; }
+@media(max-width:680px) {
+  .directory-groups { grid-template-columns:1fr; gap:30px; }
+  .directory-head { display:grid; align-items:start; gap:16px; }
+  .tool-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .tool-filters select,.tool-search input { width:100%; }
+  .tool-group a { padding-block:13px; }
+  .directory-related { gap:0 16px; }
+}
+.library { margin-block:26px 80px; border-block:1px solid #464544; }
+.library summary { width:fit-content; padding:16px 3px; color:#ece8e3; cursor:pointer; }
+.library summary span { margin-left:5px; color:#c8c4be; font-size:13px; }
+.library-body { max-width:820px; padding:4px 0 24px; }
+.library label { display:grid; gap:7px; font-size:14px; color:#c8c4be; }
+.library select { width:min(100%,390px); min-height:44px; padding:8px 12px; background:#19191a; color:inherit; border:1px solid #565554; border-radius:7px; font:inherit; }
+.library video { display:block; width:100%; aspect-ratio:16/9; margin:14px 0 4px; background:#090909; }
+.library a { display:inline-flex; align-items:center; min-height:44px; color:#f2c2a5; text-underline-offset:3px; font-size:14px; }
+.library .media-status { margin:0; color:#c8c4be; font-size:14px; }
+</style>
+<link rel="stylesheet" href="/evidence/language.css">
+  <link rel="stylesheet" href="/evidence/library-pages.css">
+  <script src="/evidence/translations.js" defer></script>
+  <script src="/evidence/catalog-translations.js" defer></script>
+  <script src="/evidence/language.js" defer></script>
+  <link rel="icon" href="/evidence/solshield.png">
+<meta name="description" content="Find the SolShield tool for checking a project, reviewing a wallet request, tracing a transfer, or protecting your privacy.">
+  <link rel="canonical" href="https://sol-shield.xyz/tools">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SolShield">
+  <meta property="og:title" content="All SolShield tools">
+  <meta property="og:description" content="Find the SolShield tool for checking a project, reviewing a wallet request, tracing a transfer, or protecting your privacy.">
+  <meta property="og:url" content="https://sol-shield.xyz/tools">
+  <meta property="og:image" content="https://sol-shield.xyz/og-image.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:creator" content="@usesolshield">
+</head>
+<body>
+<header><nav class="shell" aria-label="Page navigation"><a href="/#tools" data-landing-back><span aria-hidden="true">←</span> Back to SolShield</a></nav></header>
+<main class="shell">
+<section class="tool-directory" id="more-tools" aria-labelledby="directory-title" tabindex="-1">
+    <div class="directory-head">
+      <h1 id="directory-title">All SolShield tools</h1>
+      <div class="tool-filters" hidden>
+        <label class="tool-search"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span class="sr">Search tools</span><input id="tool-search" type="search" placeholder="Search tools" autocomplete="off"></label>
+        <label><span class="sr">Filter tools by category</span><select id="tool-category"><option value="">All categories</option><option value="research">Research a project</option><option value="safety">Before you sign</option><option value="investigation">Investigate a transfer</option><option value="privacy">Check your privacy</option><option value="build">For developers and holders</option></select></label>
+      </div>
+    </div>
+    <p id="tool-count" role="status">23 tools</p>
+    <div class="directory-groups">
+      <section class="tool-group" aria-labelledby="group-research" data-category="research">
+        <h2 id="group-research">Research a project</h2>
+        <ul>
+          <li data-tool data-keywords="who’s selling staking contracts"><a href="/buildcheck"><strong>BuildCheck</strong><span>Check project claims against code, websites, and onchain activity. Use Baby mode on X for a plain-English summary.</span></a></li>
+          <li data-tool data-keywords="launch radar migration"><a href="/buildcheck/pulse"><strong>BuildCheck Pulse</strong><span>Find newly launched tokens and open a project check from the same screen.</span></a></li>
+          <li data-tool data-keywords="developer funding creator"><a href="/dev-lineage"><strong>Dev Lineage</strong><span>Trace who funded a deployer wallet.</span></a></li>
+          <li data-tool data-keywords="authority mint freeze"><a href="/studio#security-tab-token"><strong>Token Audit</strong><span>Check who can mint more tokens or freeze a Solana token account.</span></a></li>
+          <li data-tool data-keywords="snapshot owners distribution"><a href="/buildcheck/compare"><strong>Holder Snapshot Compare</strong><span>Compare holder concentration across two saved BuildCheck reports.</span></a></li>
+          <li data-tool data-keywords="monitor github"><a href="/watchdog"><strong>Proof-of-Ship Watchdog</strong><span>Follow changes to a project’s code, website, and onchain activity.</span></a></li>
+        </ul>
+      </section>
+      <section class="tool-group" aria-labelledby="group-safety" data-category="safety">
+        <h2 id="group-safety">Before you sign</h2>
+        <ul>
+          <li data-tool data-keywords="extension chrome approval"><a href="https://chromewebstore.google.com/detail/solshield-browser-guard/dkddplibjobnngcgdhiglallpgclfhih"><strong>Browser Guard</strong><span>Review a supported wallet request in Chrome before it reaches your wallet.</span></a></li>
+          <li data-tool data-keywords="pre-sign sandbox transaction firewall simulate"><a href="/studio#security-tab-payload"><strong>Tx Firewall</strong><span>Preview what a Solana transaction could move before signing it.</span></a></li>
+          <li data-tool data-keywords="destination address"><a href="/recipient-check"><strong>Recipient Check</strong><span>Check the address you’re about to send funds to.</span></a></li>
+          <li data-tool data-keywords="website phishing claim"><a href="/airdrop"><strong>Airdrop Check</strong><span>Inspect an airdrop claim link before connecting your wallet.</span></a></li>
+          <li data-tool data-keywords="allowance permissions revoke"><a href="/wallet-detox"><strong>Wallet Detox</strong><span>See which approvals are still active and choose which to revoke.</span></a></li>
+          <li data-tool data-keywords="swap quote"><a href="/studio#security-tab-intent"><strong>Intent Copilot</strong><span>Describe a swap in your own words and inspect the proposed transaction.</span></a></li>
+        </ul>
+      </section>
+      <section class="tool-group" aria-labelledby="group-investigation" data-category="investigation">
+        <h2 id="group-investigation">Investigate a transfer</h2>
+        <ul>
+          <li data-tool data-keywords="analyst drain missing funds bridge cctp"><a href="/wallet-incident"><strong>Wallet Incident</strong><span>Follow a transfer, check the receipts, and use Trace Further to follow the next hop.</span></a></li>
+          <li data-tool data-keywords="rugpull postmortem"><a href="/autopsy"><strong>Rug Autopsy</strong><span>Reconstruct what happened around a suspected token rug pull.</span></a></li>
+          <li data-tool data-keywords="watchlist"><a href="/wallets"><strong>Wallets to Watch</strong><span>Explore early buyers and the activity of wallets you’re following.</span></a></li>
+        </ul>
+      </section>
+      <section class="tool-group" aria-labelledby="group-privacy" data-category="privacy">
+        <h2 id="group-privacy">Check your privacy</h2>
+        <ul>
+          <li data-tool data-keywords="amount visible unsigned finalized"><a href="/privacy-check"><strong>Privacy Check</strong><span>See what a Privacy Rings transaction reveals before or after it lands.</span></a></li>
+          <li data-tool data-keywords="rings amount monitor"><a href="/privacy-check/watch"><strong>Privacy Watch</strong><span>Monitor finalized Rings transactions for amounts that are visible onchain.</span></a></li>
+        </ul>
+      </section>
+      <section class="tool-group" aria-labelledby="group-build" data-category="build">
+        <h2 id="group-build">For developers and holders</h2>
+        <ul>
+          <li data-tool data-keywords="model context protocol cli"><a href="/agent-firewall"><strong>SolShield MCP</strong><span>Give your AI agent read-only tools for inspecting wallets, tokens, and websites.</span></a></li>
+          <li data-tool data-keywords="vault limits policy"><a href="/studio#security-tab-vault"><strong>Policy Lab (Devnet)</strong><span>Try wallet spending rules on Solana’s test network.</span></a></li>
+          <li data-tool data-keywords="blockchain links"><a href="/studio#security-tab-blinks"><strong>Blinks Studio</strong><span>Inspect Solana Actions delivered through shareable links.</span></a></li>
+          <li data-tool data-keywords="formal verification sorry"><a href="/proofs#lean-verifier"><strong>Lean Repo Verifier</strong><span>Inspect a public GitHub repository for Lean 4 proofs and unfinished steps.</span></a></li>
+          <li data-tool data-keywords="rpc spoofing proofs"><a href="/proofs#shadow-simulator"><strong>Shadow Simulator</strong><span>Compare a Solana simulation with a second check for inconsistent results.</span></a></li>
+          <li data-tool data-keywords="token tier access"><a href="/shield"><strong>$SHIELD Holder Utility</strong><span>Check which holder tier a wallet qualifies for.</span></a></li>
+        </ul>
+      </section>
+    </div>
+    <div class="directory-empty" hidden><p>No tools match these filters.</p><button type="button" id="clear-tool-search">Show all tools</button></div>
+    <nav class="directory-related" aria-label="More ways to explore">
+      <a href="/buildcheck/feed">Audit feed ↗</a>
+      <a href="/buildcheck/deployers">Deployer leaderboard ↗</a>
+      <a href="/agents">Security agents ↗</a>
+    </nav>
+  </section>
+<details class="library">
+  <summary>Video library <span>12 demos</span></summary>
+  <div class="library-body">
+    <label for="choose-demo">Choose a walkthrough
+      <select id="choose-demo">
+        <option value="buildcheck">BuildCheck</option>
+        <option value="wallet-incident">Wallet Incident</option>
+        <option value="browser-guard">Browser Guard</option>
+        <option value="privacy-check">Privacy Check</option>
+        <option value="mcp">SolShield MCP</option>
+        <option value="buildcheck-pulse">BuildCheck Pulse</option>
+        <option value="trace-further">Trace Further</option>
+        <option value="airdrop-check">Airdrop Check</option>
+        <option value="recipient-check">Recipient Check</option>
+        <option value="buildcheck-baby">BuildCheck Baby</option>
+        <option value="privacy-review">Privacy Review Agent</option>
+        <option value="campaign-radar">Campaign Radar</option>
+      </select>
+    </label>
+    <video id="walkthrough" controls playsinline preload="metadata" aria-label="BuildCheck walkthrough"></video>
+    <p class="media-status" role="status"></p>
+    <a id="direct-video" href="/media/buildcheck.mp4">Open video file <span aria-hidden="true">↗</span></a>
+  </div>
+</details>
+</main><footer class="library-footer catalog-footer"><label class="landing-language" hidden>
+          <span>Language</span>
+          <span aria-hidden="true" data-language-code>EN</span>
+          <select aria-label="Language" autocomplete="off">
+            <option value="en" lang="en">English</option>
+            <option value="id" lang="id">Bahasa Indonesia</option>
+            <option value="nl" lang="nl">Nederlands</option>
+            <option value="fr" lang="fr">Français</option>
+          </select>
+        </label></footer>
+<script>
+
+(() => {
+  const directory = document.querySelector('.tool-directory');
+  const search = document.getElementById('tool-search');
+  const category = document.getElementById('tool-category');
+  const savedFilters = history.state?.directoryFilters;
+  if (savedFilters) {
+    search.value = savedFilters.query;
+    category.value = savedFilters.category;
+  }
+  const count = document.getElementById('tool-count');
+  const groups = Array.from(directory.querySelectorAll('.tool-group'), section => {
+    const name = section.querySelector('h2').textContent;
+    const entries = Array.from(section.querySelectorAll('[data-tool]'), item => ({
+      item,
+      keywords: [name, item.querySelector('strong').textContent, item.querySelector('a span').textContent, item.dataset.keywords].join(' ').toLowerCase()
+    }));
+    return { section, entries };
+  });
+  const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
+  function updateDirectory() {
+    const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let visible = 0;
+    for (const { section, entries } of groups) {
+      let matches = 0;
+      for (const { item, keywords } of entries) {
+        item.hidden = (category.value !== '' && category.value !== section.dataset.category) || !terms.every(term => (keywords + ' ' + item.textContent.toLowerCase() + ' ' + section.querySelector('h2').textContent.toLowerCase()).includes(term));
+        if (!item.hidden) matches++;
+      }
+      section.hidden = matches === 0;
+      visible += matches;
+    }
+    const lang = document.documentElement.lang;
+    const suffix = {en:'tools',id:'alat',nl:'tools',fr:'outils'}[lang] || 'tools';
+    const of = {en:'of',id:'dari',nl:'van',fr:'sur'}[lang] || 'of';
+    count.textContent = (terms.length || category.value ? visible + ' ' + of + ' ' : '') + total + ' ' + suffix;
+    directory.querySelector('.directory-empty').hidden = visible !== 0;
+  }
+  function applyFilters() {
+    history.replaceState({ ...history.state, directoryFilters: { query: search.value, category: category.value } }, '');
+    updateDirectory();
+  }
+  document.addEventListener('solshield:languagechange',updateDirectory);
+  search.addEventListener('input', applyFilters);
+  category.addEventListener('change', applyFilters);
+  document.getElementById('clear-tool-search').addEventListener('click', () => {
+    search.value = '';
+    category.value = '';
+    applyFilters();
+    search.focus();
+  });
+  directory.querySelector('.tool-filters').hidden = false;
+  updateDirectory();
+})();
+(() => {
+  const library = document.querySelector('.library');
+  const select = document.getElementById('choose-demo');
+  const video = document.getElementById('walkthrough');
+  const link = document.getElementById('direct-video');
+  const status = library.querySelector('.media-status');
+  const recordings = '/media/';
+  let loaded = '';
+  function selectVideo() {
+    if (loaded === select.value) return;
+    const slug = select.value;
+    const base = recordings + slug;
+    loaded = slug;
+    video.pause();
+    video.replaceChildren();
+    video.poster = base + '.webp';
+    link.href = base + '.mp4';
+    video.setAttribute('aria-labelledby','choose-demo');
+    status.textContent = slug === 'campaign-radar' ? (window.solshieldLandingCopy?.get('This recording has no captions.')?.[document.documentElement.lang] || 'This recording has no captions.') : '';
+    if (slug !== 'campaign-radar') {
+      const track = document.createElement('track');
+      track.kind = 'captions';
+      track.label = 'English';
+      track.srclang = 'en';
+      track.src = base + '.vtt';
+      video.append(track);
+    }
+    video.src = link.href;
+    video.load();
+  }
+  library.addEventListener('toggle', () => library.open ? selectVideo() : video.pause());
+  select.addEventListener('change', selectVideo);
+  video.addEventListener('error', () => {
+    status.textContent = (window.solshieldLandingCopy?.get('This recording could not play. Try opening the video file directly.')?.[document.documentElement.lang] || 'This recording could not play. Try opening the video file directly.');
+  });
+})();
+</script>
+</body>
+</html>

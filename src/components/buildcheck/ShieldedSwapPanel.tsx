@@ -1,5 +1,6 @@
 "use client";
 
+import { useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useEffect, useState } from "react";
 import {
   Clock,
@@ -47,6 +48,7 @@ export function ShieldedSwapPanel({
   robinhood,
   dexPairUrl,
 }: ShieldedSwapPanelProps) {
+  const { bt, locale } = useBuildText();
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [amountInput, setAmountInput] = useState<string>("0.25");
   const [slippageBps, setSlippageBps] = useState<number>(150);
@@ -133,20 +135,17 @@ export function ShieldedSwapPanel({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-white">
             <Layers className="w-4 h-4 text-[#84A7FF]" />
-            <span>EVM &amp; Robinhood Liquidity</span>
+            <span>{bt("EVM & Robinhood Liquidity")}</span>
           </div>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#2934FF]/15 border border-[#2934FF]/30 text-[10px] font-medium text-[#93C5FD]">
-            {networkName || (isRobinhoodNative ? "Robinhood Chain L2" : "EVM Network")}
+            {networkName || (isRobinhoodNative ? "Robinhood Chain L2" : bt("EVM Network"))}
           </span>
         </div>
 
         <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] leading-relaxed text-slate-400">
           <Info className="w-3.5 h-3.5 text-[#84A7FF] shrink-0 mt-0.5" />
-          <span>
-            Solana Jupiter instant swaps apply only to SPL tokens. For{" "}
-            <span className="text-white font-medium">{tokenLabel}</span>, trading is
-            routed through EVM DEXs or official Robinhood Crypto pairs.
-          </span>
+          <span>{bt("Solana Jupiter instant swaps apply only to SPL tokens. For")}{" "}
+            <span className="text-white font-medium">{tokenLabel}</span>{bt(", trading is routed through EVM DEXs or official Robinhood Crypto pairs.")}</span>
         </div>
 
         {/* Action Buttons */}
@@ -160,7 +159,7 @@ export function ShieldedSwapPanel({
             >
               <div className="flex items-center gap-2">
                 <Globe className="w-3.5 h-3.5" />
-                <span>Trade on Robinhood Crypto</span>
+                <span>{bt("Trade on Robinhood Crypto")}</span>
               </div>
               <span className="font-mono text-[11px] bg-[#00C805]/20 px-1.5 py-0.5 rounded">
                 {robinhood?.tradingPair || `${tokenLabel}-USD`}
@@ -175,7 +174,7 @@ export function ShieldedSwapPanel({
               rel="noreferrer"
               className="w-full py-2.5 px-3 rounded-lg border border-white/10 bg-[#080A0F] hover:border-white/20 text-slate-200 text-xs font-semibold inline-flex items-center justify-between gap-2 transition-colors"
             >
-              <span>Trade on Uniswap / DEX</span>
+              <span>{bt("Trade on Uniswap / DEX")}</span>
               <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
             </a>
           ) : (
@@ -185,7 +184,7 @@ export function ShieldedSwapPanel({
               rel="noreferrer"
               className="w-full py-2.5 px-3 rounded-lg border border-white/10 bg-[#080A0F] hover:border-white/20 text-slate-200 text-xs font-semibold inline-flex items-center justify-between gap-2 transition-colors"
             >
-              <span>Find Pool on DexScreener</span>
+              <span>{bt("Find Pool on DexScreener")}</span>
               <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
             </a>
           )}
@@ -197,7 +196,7 @@ export function ShieldedSwapPanel({
               rel="noreferrer"
               className="w-full py-2 px-3 rounded-lg border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.05] text-slate-300 text-xs inline-flex items-center justify-between gap-2 transition-colors"
             >
-              <span>Inspect on Blockscout Explorer</span>
+              <span>{bt("Inspect on Blockscout Explorer")}</span>
               <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
             </a>
           )}
@@ -205,7 +204,7 @@ export function ShieldedSwapPanel({
 
         {priceUsd && priceUsd > 0 && (
           <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 border-t border-white/[0.06] pt-2.5">
-            <span>Live USD Reference</span>
+            <span>{bt("Live USD Reference")}</span>
             <span className="text-white font-semibold tabular-nums">
               ${priceUsd < 0.01 ? priceUsd.toFixed(8) : priceUsd.toFixed(4)}
             </span>
@@ -221,12 +220,10 @@ export function ShieldedSwapPanel({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-white">
           <ShieldCheck className="w-4 h-4 text-[#84A7FF]" />
-          <span>Shielded Swap</span>
+          <span>{bt("Shielded Swap")}</span>
         </div>
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/30 text-[10px] font-medium text-amber-300">
-          <Clock className="w-3 h-3" />
-          Not Ready · Quote Only
-        </span>
+          <Clock className="w-3 h-3" />{bt("Not Ready · Quote Only")}</span>
       </div>
 
       {/* Buy / Sell Tabs */}
@@ -242,8 +239,7 @@ export function ShieldedSwapPanel({
               ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/35"
               : "text-slate-400 hover:text-white"
           }`}
-        >
-          Buy {tokenLabel}
+        >{bt("Buy ")}{tokenLabel}
         </button>
         <button
           type="button"
@@ -256,17 +252,15 @@ export function ShieldedSwapPanel({
               ? "bg-rose-500/20 text-rose-300 border border-rose-500/35"
               : "text-slate-400 hover:text-white"
           }`}
-        >
-          Sell {tokenLabel}
+        >{bt("Sell ")}{tokenLabel}
         </button>
       </div>
 
       {/* Amount Input */}
       <div className="rounded-lg border border-white/[0.08] bg-[#080A0F] p-3 space-y-2.5">
         <div className="flex items-center justify-between text-[11px] text-slate-400">
-          <span>{side === "buy" ? "Pay (SOL)" : `Sell (${tokenLabel})`}</span>
-          <span className="font-mono tabular-nums">
-            Slippage {(slippageBps / 100).toFixed(1)}%
+          <span>{side === "buy" ? bt("Pay (SOL)") : bt(`Sell (${tokenLabel})`)}</span>
+          <span className="font-mono tabular-nums">{bt("Slippage ")}{(slippageBps / 100).toFixed(1)}%
           </span>
         </div>
 
@@ -301,7 +295,7 @@ export function ShieldedSwapPanel({
 
       {/* Slippage Toggle */}
       <div className="flex items-center justify-between text-[11px] text-slate-400">
-        <span>Max slippage</span>
+        <span>{bt("Max slippage")}</span>
         <div className="flex items-center gap-1 font-mono tabular-nums">
           {[100, 150, 300, 500].map((bps) => (
             <button
@@ -323,14 +317,13 @@ export function ShieldedSwapPanel({
       {/* Live Jupiter Quote Preview */}
       <div className="p-3 rounded-lg border border-white/[0.07] bg-[#080A0F] space-y-1.5 text-xs">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-slate-400">Est. receive</span>
+          <span className="text-slate-400">{bt("Est. receive")}</span>
           {quoteLoading ? (
             <span className="inline-flex items-center gap-1.5 text-slate-400 font-mono text-[11px]">
-              <Loader2 className="w-3 h-3 animate-spin" /> quoting...
-            </span>
+              <Loader2 className="w-3 h-3 animate-spin" />{bt(" quoting...")}</span>
           ) : quote ? (
             <span className="font-mono tabular-nums font-semibold text-white">
-              {quote.outAmountUi.toLocaleString("en-US", {
+              {quote.outAmountUi.toLocaleString(locale, {
                 maximumFractionDigits: side === "buy" ? 2 : 5,
               })}{" "}
               {side === "buy" ? tokenLabel : "SOL"}
@@ -344,20 +337,17 @@ export function ShieldedSwapPanel({
 
         {quote && (
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-400">
-            <span className="truncate">
-              Route: {quote.routeLabels.join(" -> ") || "Jupiter v1"}
+            <span className="truncate">{bt("Route: ")}{quote.routeLabels.join(" -> ") || "Jupiter v1"}
             </span>
             {quote.priceImpactPct ? (
-              <span className="shrink-0">
-                Impact {(Number(quote.priceImpactPct) * 100).toFixed(2)}%
+              <span className="shrink-0">{bt("Impact ")}{(Number(quote.priceImpactPct) * 100).toFixed(2)}%
               </span>
             ) : null}
           </div>
         )}
 
         {priceUsd && side === "buy" && quote && (
-          <div className="text-[11px] font-mono tabular-nums text-slate-500">
-            Est. USD value ~ ${(quote.outAmountUi * priceUsd).toFixed(2)}
+          <div className="text-[11px] font-mono tabular-nums text-slate-500">{bt("Est. USD value ~ $")}{(quote.outAmountUi * priceUsd).toFixed(2)}
           </div>
         )}
       </div>
@@ -370,16 +360,12 @@ export function ShieldedSwapPanel({
         className="w-full py-2.5 rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-200/90 text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-not-allowed"
       >
         <Clock className="w-3.5 h-3.5" />
-        <span>Shielded Swap — Not Ready Yet</span>
+        <span>{bt("Shielded Swap — Not Ready Yet")}</span>
       </button>
 
       <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] leading-relaxed text-slate-400">
         <Info className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
-        <span>
-          Quote preview only. Direct on-chain swap execution is disabled for now while
-          SolShield pre-sign bytecode guardrails and routing protection undergo mainnet
-          hardening.
-        </span>
+        <span>{bt("Quote preview only. Direct on-chain swap execution is disabled for now while SolShield pre-sign bytecode guardrails and routing protection undergo mainnet hardening.")}</span>
       </div>
     </div>
   );

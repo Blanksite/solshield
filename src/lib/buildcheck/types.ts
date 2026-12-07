@@ -39,6 +39,7 @@ export interface InspectedApiPayload {
 }
 
 export interface BrowserResponseReceipt {
+  publicMintReport?: true;
   endpoint: string;
   method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OTHER";
   status: number;
@@ -428,6 +429,24 @@ export interface XPostIntelReport {
 
 export type ClaimStatus = "VERIFIED" | "MIXED" | "CONTRADICTED" | "UNVERIFIED";
 
+export type ClaimInvestigationKind = "scanner" | "fee-flow";
+export type InvestigationStatus = "verified" | "partial" | "unverified" | "unavailable" | "unsupported" | "contradicted";
+
+export interface InvestigationSubject {
+  kind: ClaimInvestigationKind;
+  source: "project-site" | "project-post" | "token-metadata";
+  url?: string;
+  feeSharePercent?: number;
+}
+
+export interface ClaimInvestigation {
+  claim: ClaimInvestigationKind;
+  status: InvestigationStatus;
+  summary: string;
+  checkedAt: string;
+  steps: Array<{ label: string; status: InvestigationStatus; detail: string; url?: string }>;
+}
+
 export interface ClaimVsProofRow {
   id?: string;
   claim: string;
@@ -484,6 +503,8 @@ export interface StakingUsage {
 }
 
 export interface BuildCheckReport {
+  investigationSubjects?: InvestigationSubject[];
+  claimInvestigations?: ClaimInvestigation[];
   escrowUsage?: RobinhoodEscrowUsage;
   contractOrigin?: ContractOrigin;
   claimReceipt?: { signature: string; slot: number };

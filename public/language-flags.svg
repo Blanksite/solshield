@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="en" viewBox="0 0 24 16"><path fill="#243d82" d="M0 0h24v16H0z"/><path stroke="white" stroke-width="4" d="m0 0 24 16M24 0 0 16"/><path stroke="#c33549" stroke-width="1.4" d="m0 0 24 16M24 0 0 16"/><path stroke="white" stroke-width="5.5" d="M12 0v16M0 8h24"/><path stroke="#c33549" stroke-width="3" d="M12 0v16M0 8h24"/></symbol>
+  <symbol id="id" viewBox="0 0 24 16"><path fill="white" d="M0 0h24v16H0z"/><path fill="#e33c44" d="M0 0h24v8H0z"/></symbol>
+  <symbol id="nl" viewBox="0 0 24 16"><path fill="white" d="M0 0h24v16H0z"/><path fill="#b83c49" d="M0 0h24v5.33H0z"/><path fill="#28488c" d="M0 10.67h24V16H0z"/></symbol>
+  <symbol id="fr" viewBox="0 0 24 16"><path fill="white" d="M0 0h24v16H0z"/><path fill="#23468e" d="M0 0h8v16H0z"/><path fill="#e44854" d="M16 0h8v16h-8z"/></symbol>
+</svg>

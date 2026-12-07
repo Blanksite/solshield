@@ -1,5 +1,20 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Production landing routes (static HTML; the Studio tools keep their own route).
+  async rewrites() {
+    return {
+      beforeFiles: [
+          { source: "/", destination: "/evidence/home.html" },
+          { source: "/tools", destination: "/evidence/catalog.html" },
+          { source: "/evidence/read/staking-rewards", destination: "/evidence/read/staking-rewards.html" },
+          { source: "/evidence/read/follow-a-transfer", destination: "/evidence/read/follow-a-transfer.html" },
+          { source: "/evidence/read/token-approvals", destination: "/evidence/read/token-approvals.html" },
+          { source: "/evidence/read/check-a-domain", destination: "/evidence/read/check-a-domain.html" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   reactStrictMode: true,
   serverExternalPackages: ["puppeteer-core"],
   async redirects() {

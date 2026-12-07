@@ -1,5 +1,6 @@
 "use client";
 
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useMemo, useState } from "react";
 import {
   ExternalLink,
@@ -90,6 +91,7 @@ export function MindshareArchitectureMap({
   onSelectTile: (tile: MindshareArchitectureTile) => void;
   onClearTileFilter: () => void;
 }) {
+  const { bt } = useBuildText();
   const [lens, setLens] = useState<TelemetryLensId>("topics");
   const [timeframe, setTimeframe] = useState<MindshareTimeframe>("7d");
   const [weightMode, setWeightMode] = useState<MindshareWeightMode>("relative");
@@ -159,17 +161,11 @@ export function MindshareArchitectureMap({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-xs sm:text-sm font-mono font-bold uppercase tracking-[0.06em] text-white">
-                {tickerLabel} · X (Crypto Twitter) Mindshare Architecture
-              </h4>
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[10px] font-semibold uppercase">
-                CA-Specific
-              </span>
+                {tickerLabel}{bt(" · X (Crypto Twitter) Mindshare Architecture")}</h4>
+              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[10px] font-semibold uppercase">{bt("CA-Specific")}</span>
             </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Breakdown of{" "}
-              <span className="font-mono text-slate-200">{scopedPosts.length}</span>{" "}
-              live sampled X posts discussing {tickerLabel} across sub-topics, KOLs, sentiment &amp; community channels.
-            </p>
+            <p className="text-[11px] text-slate-400 mt-0.5">{bt("Breakdown of")}{" "}
+              <span className="font-mono text-slate-200">{scopedPosts.length}</span>{" "}{bt("live sampled X posts discussing ")}{tickerLabel}{bt(" across sub-topics, KOLs, sentiment & community channels.")}</p>
           </div>
         </div>
 
@@ -182,15 +178,15 @@ export function MindshareArchitectureMap({
               data-testid="mindshare-treemap-search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter topics..."
-              aria-label="Filter mindshare topics"
+              placeholder={bt("Filter topics...")}
+              aria-label={bt("Filter mindshare topics")}
               className="pl-8 pr-7 py-1.5 rounded-lg bg-[#05070C] border border-white/12 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#5D82FF] w-40 sm:w-44 transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                aria-label="Clear topic filter"
+                aria-label={bt("Clear topic filter")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white cursor-pointer"
               >
                 <X className="w-3 h-3" />
@@ -206,12 +202,12 @@ export function MindshareArchitectureMap({
             }
             title={
               weightMode === "relative"
-                ? "Weighted by engagement + KOL reach"
-                : "Weighted purely by post count"
+                ? bt("Weighted by engagement + KOL reach")
+                : bt("Weighted purely by post count")
             }
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#05070C] border border-white/12 hover:border-white/25 text-xs text-slate-200 cursor-pointer transition-colors"
           >
-            <span>{weightMode === "relative" ? "Relative" : "Posts %"}</span>
+            <span>{weightMode === "relative" ? bt("Relative") : bt("Posts %")}</span>
             <span
               className={`w-7 h-3.5 rounded-full p-0.5 flex items-center transition-colors ${
                 weightMode === "relative"
@@ -245,7 +241,7 @@ export function MindshareArchitectureMap({
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                {tf.label}
+                {bt(tf.label)}
               </button>
             ))}
           </div>
@@ -316,7 +312,7 @@ export function MindshareArchitectureMap({
                                     : "text-sm"
                               }`}
                             >
-                              {rect.tile.title}
+                              {bt(rect.tile.title)}
                             </span>
                             <span className="shrink-0 px-1.5 py-0.5 rounded bg-black/45 border border-white/15 text-[9px] sm:text-[10px] font-mono font-semibold text-white whitespace-nowrap">
                               {rect.tile.badgeText}
@@ -324,7 +320,7 @@ export function MindshareArchitectureMap({
                           </div>
                           {!isCompact && (
                             <p className="text-[11px] text-white/80 leading-snug line-clamp-2">
-                              {rect.tile.description}
+                              <BuildEvidence text={rect.tile.description} />
                             </p>
                           )}
                         </div>
@@ -333,7 +329,7 @@ export function MindshareArchitectureMap({
                           <div className="min-w-0">
                             <span className="text-[10px] font-mono text-white/85 block truncate">
                               {rect.tile.postCount}{" "}
-                              {rect.tile.postCount === 1 ? "post" : "posts"}
+                              {rect.tile.postCount === 1 ? bt("post") : bt("posts")}
                             </span>
                             {!isTight && rect.tile.tags.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1 mt-1">
@@ -387,20 +383,20 @@ export function MindshareArchitectureMap({
                       <div className="space-y-1">
                         <div className="flex items-start justify-between gap-2">
                           <span className="text-sm font-semibold text-white leading-snug">
-                            {tile.title}
+                            {bt(tile.title)}
                           </span>
                           <span className="shrink-0 px-2 py-0.5 rounded bg-black/45 border border-white/15 text-[10px] font-mono text-white">
-                            {tile.badgeText}
+                            {bt(tile.badgeText)}
                           </span>
                         </div>
                         <p className="text-[11px] text-white/80 leading-snug">
-                          {tile.description}
+                          <BuildEvidence text={tile.description} />
                         </p>
                       </div>
 
                       <div className="flex items-end justify-between pt-2 border-t border-white/15">
                         <span className="text-[11px] font-mono text-white/85">
-                          {tile.postCount} {tile.postCount === 1 ? "post" : "posts"}
+                          {tile.postCount} {tile.postCount === 1 ? bt("post") : bt("posts")}
                         </span>
                         <span className="text-xl font-mono font-bold tabular-nums text-white">
                           {tile.sharePct.toFixed(1)}%
@@ -426,12 +422,12 @@ export function MindshareArchitectureMap({
                       }}
                     />
                     <span className="font-semibold text-white truncate">
-                      {activeTile.title}
+                      {bt(activeTile.title)}
                     </span>
                     <span className="text-slate-600">·</span>
                     <span className="font-mono text-[#93C5FD] tabular-nums">
-                      {activeTile.sharePct.toFixed(1)}% share ({activeTile.postCount}{" "}
-                      {activeTile.postCount === 1 ? "post" : "posts"})
+                      {activeTile.sharePct.toFixed(1)}{bt("% share (")}{activeTile.postCount}{" "}
+                      {activeTile.postCount === 1 ? bt("post") : bt("posts")})
                     </span>
                     {selectedTileId && (
                       <button
@@ -440,28 +436,26 @@ export function MindshareArchitectureMap({
                         className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#2934FF]/20 border border-[#5D82FF]/40 text-[11px] font-mono text-[#BFD0FF] hover:bg-[#2934FF]/35 cursor-pointer"
                       >
                         <X className="w-3 h-3" />
-                        <span>Clear block filter</span>
+                        <span>{bt("Clear block filter")}</span>
                       </button>
                     )}
                   </div>
 
                   <span className="text-[11px] text-slate-400">
                     {selectedTileId
-                      ? "Showing posts inside this block below"
-                      : "Click any block to filter X voices below"}
+                      ? bt("Showing posts inside this block below")
+                      : bt("Click any block to filter X voices below")}
                   </span>
                 </div>
               )}
             </>
           ) : (
             <div className="h-[260px] rounded-xl border border-white/[0.07] bg-[#090B10] p-6 flex flex-col items-center justify-center text-center space-y-2">
-              <div className="text-xs font-mono uppercase tracking-wider text-slate-300">
-                No X Mindshare Clusters in Current Filter
-              </div>
+              <div className="text-xs font-mono uppercase tracking-wider text-slate-300">{bt("No X Mindshare Clusters in Current Filter")}</div>
               <p className="text-xs text-slate-400 max-w-md leading-relaxed">
                 {social.posts.length === 0
-                  ? "This token is pre-discovery on X or returned 0 recent public posts in the 7-day search window."
-                  : `No sampled X posts matched "${searchQuery || timeframe}".`}
+                  ? bt("This token is pre-discovery on X or returned 0 recent public posts in the 7-day search window.")
+                  : bt(`No sampled X posts matched "${searchQuery || timeframe}".`)}
               </p>
               {(searchQuery || timeframe !== "7d") && (
                 <button
@@ -472,9 +466,7 @@ export function MindshareArchitectureMap({
                     onClearTileFilter();
                   }}
                   className="px-3 py-1.5 rounded-lg bg-[#2934FF]/20 border border-[#5D82FF]/40 text-xs font-mono text-[#BFD0FF] hover:bg-[#2934FF]/35 cursor-pointer"
-                >
-                  Reset to full 7D window
-                </button>
+                >{bt("Reset to full 7D window")}</button>
               )}
             </div>
           )}
@@ -488,11 +480,8 @@ export function MindshareArchitectureMap({
           <div className="space-y-3">
             <div className="pb-2.5 border-b border-white/[0.07]">
               <h5 className="text-xs font-mono font-bold uppercase tracking-[0.08em] text-white">
-                {tickerLabel} Social Metrics
-              </h5>
-              <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                Switch telemetry lens across sampled X discussions for this token.
-              </p>
+                {tickerLabel}{bt(" Social Metrics")}</h5>
+              <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{bt("Switch telemetry lens across sampled X discussions for this token.")}</p>
             </div>
 
             <div className="space-y-2">
@@ -515,10 +504,10 @@ export function MindshareArchitectureMap({
                   >
                     <div className="min-w-0">
                       <span className="text-xs font-semibold text-white block">
-                        {opt.title}
+                        {bt(opt.title)}
                       </span>
                       <span className="text-[11px] text-slate-400 block truncate">
-                        {opt.subtitle}
+                        {bt(opt.subtitle)}
                       </span>
                     </div>
                     <span
@@ -540,18 +529,18 @@ export function MindshareArchitectureMap({
           <div className="rounded-xl border border-white/[0.08] bg-[#090B10] p-3.5 space-y-2">
             <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-sky-300">
               <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
-              <span>Token Conviction Rating</span>
+              <span>{bt("Token Conviction Rating")}</span>
             </div>
 
             <div className="flex items-baseline justify-between text-xs">
-              <span className="text-slate-300">Bullish CT Mindshare</span>
+              <span className="text-slate-300">{bt("Bullish CT Mindshare")}</span>
               <span className="font-mono font-bold tabular-nums text-emerald-400">
                 {scopedConviction.bullishPct}%
               </span>
             </div>
 
             <div className="flex items-baseline justify-between text-xs">
-              <span className="text-slate-400">Organic Non-Shill Signal</span>
+              <span className="text-slate-400">{bt("Organic Non-Shill Signal")}</span>
               <span className="font-mono font-semibold tabular-nums text-slate-200">
                 {scopedConviction.organicPct}%
               </span>
@@ -565,7 +554,7 @@ export function MindshareArchitectureMap({
                   rel="noopener noreferrer"
                   className="text-[11px] font-mono text-[#93C5FD] hover:underline inline-flex items-center gap-1"
                 >
-                  <span>Lead Voice: @{leadVoiceHandle}</span>
+                  <span>{bt("Lead Voice: @")}{leadVoiceHandle}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>

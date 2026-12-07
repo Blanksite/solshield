@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import EntryNotice from "@/components/EntryNotice";
+import { SiteLanguageProvider } from "@/components/SiteLanguage";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,7 +10,7 @@ export const metadata: Metadata = {
   description:
     "Open-source forensic BuildCheck V2 audits, non-custodial pre-sign Solana transaction firewall, Blinks inspector, Dev Lineage, and MCP agent guard powered by zero-retention Venice AI.",
   alternates: {
-    canonical: "https://sol-shield.xyz",
+    canonical: "./",
   },
   icons: {
     icon: "/logo.png?v=2",
@@ -19,7 +21,7 @@ export const metadata: Metadata = {
     title: "SolShield® — BuildCheck Forensics & Non-Custodial Tx Firewall",
     description:
       "Forensic BuildCheck V2 audits, pre-sign bytecode firewall, Solana Blinks inspector, Dev Lineage & MCP agent guard powered by zero-retention Venice AI.",
-    url: "https://sol-shield.xyz",
+    url: "./",
     siteName: "SolShield Protocol",
     images: [
       {
@@ -66,8 +68,14 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased selection:bg-[#2934FF] selection:text-white">
-        <EntryNotice />
-        {children}
+        <SiteLanguageProvider>
+          <div className="app-return-bar" data-return-bar hidden>
+            <a data-return-to-landing href="/"><span aria-hidden="true">←</span> <span>Back to landing</span></a>
+          </div>
+          <Script src="/return-to-landing.js" strategy="afterInteractive" />
+          <EntryNotice />
+          {children}
+        </SiteLanguageProvider>
       </body>
     </html>
   );

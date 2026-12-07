@@ -1,3 +1,4 @@
+import { isSiteLanguage, languageNames } from "../../../../lib/site-language";
 import { NextRequest } from "next/server";
 import { buildGuardErrorResponse, guardApiRoute } from "../../../../lib/api-guard";
 import { JsonBodyTooLargeError, readBoundedJsonObject } from "../../../../lib/bounded-json";
@@ -134,7 +135,7 @@ export async function POST(req: NextRequest) {
   }
 
   const history = sanitizeHistory(body.history);
-  const lang = body.lang === "id" ? "id" : "en";
+  const lang = isSiteLanguage(body.lang) ? body.lang : "en";
   const apiKey = byokKey || process.env.VENICE_API_KEY?.trim() || "";
   const model =
     typeof body.veniceModel === "string" && body.veniceModel.trim()
@@ -147,9 +148,7 @@ export async function POST(req: NextRequest) {
     "Answer the user's question ONLY using facts present in the BuildCheck Report Dossier below.",
     "Cite concrete figures, scores, addresses, statuses, and evidence fields directly from the dossier.",
     "If a detail is absent or unverified in the dossier, state explicitly that it was not observed in this scan — never invent or guess.",
-    lang === "id"
-      ? "Respond clearly and concisely in Bahasa Indonesia (keep technical labels, addresses, and verdict codes in English)."
-      : "Respond clearly and concisely in English.",
+    `Respond clearly and concisely in ${languageNames[lang]}. Keep addresses, tickers, and verdict codes unchanged.`,
     "",
     "--- BUILDCHECK REPORT DOSSIER ---",
     contextDossier,
@@ -172,7 +171,7 @@ export async function POST(req: NextRequest) {
       };
 
       const sendFallback = () => {
-        const fallback = buildDeterministicChatFallback(report!, question);
+        const fallback = buildDeterministicChatFallback(report!, question, lang);
         writeLine({ d: fallback });
         writeLine({
           done: true,

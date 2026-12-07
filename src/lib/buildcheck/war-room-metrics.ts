@@ -310,16 +310,21 @@ export function computePctDelta(
   return Math.round(pct * 10) / 10;
 }
 
-export function formatSignedPct(pct: number | null | undefined): string {
+export function formatSignedPct(pct: number | null | undefined, locale = "en-US"): string {
   if (typeof pct !== "number" || !Number.isFinite(pct)) return "—";
   const rounded = Math.round(pct * 10) / 10;
+  if (locale !== "en-US") return new Intl.NumberFormat(locale, { style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(rounded / 100);
   if (rounded > 0) return `+${rounded.toFixed(1)}%`;
   if (rounded < 0) return `${rounded.toFixed(1)}%`;
   return "0.0%";
 }
 
-export function formatCompactUsd(val: number | null | undefined): string {
+export function formatCompactUsd(val: number | null | undefined, locale = "en-US"): string {
   if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+  if (locale !== "en-US") {
+    const digits = val === 0 ? 0 : Math.abs(val) >= 1 ? 2 : Math.abs(val) >= 0.0001 ? 5 : 8;
+    return new Intl.NumberFormat(locale, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", notation: Math.abs(val) >= 1000 ? "compact" : "standard", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(val);
+  }
   if (val === 0) return "$0";
   if (val >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(2)}B`;
   if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
@@ -484,12 +489,21 @@ export function filterAndSortScannedTokens<T extends AuditLedgerEntryLike>(
 
 export function formatRelativeTime(
   isoString: string | null | undefined,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  lang = "en"
 ): string {
   if (!isoString) return "—";
   const ts = Date.parse(isoString);
   if (!Number.isFinite(ts) || ts <= 0) return "—";
   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+  if (lang !== "en") {
+    const formatter = new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "short" });
+    if (diffSec < 60) return formatter.format(0, "second");
+    const units = [[2592000, "month"], [86400, "day"], [3600, "hour"], [60, "minute"]] as const;
+    for (const [seconds, unit] of units) {
+      if (diffSec >= seconds) return formatter.format(-Math.floor(diffSec / seconds), unit);
+    }
+  }
   if (diffSec < 60) return "just now";
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `${diffMin}m ago`;

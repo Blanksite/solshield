@@ -382,6 +382,23 @@ describe("BuildCheck Phases 1–4 upgrades", () => {
     });
   });
 
+  it.each([
+    ["en", "stars", "1-clip dump impact"],
+    ["id", "bintang", "satu penjualan besar"],
+    ["nl", "sterren", "één grote verkoop"],
+    ["fr", "étoiles", "vente massive"],
+  ] as const)("answers the suggested questions in %s using the original evidence", (lang, stars, impact) => {
+    const report = makeFixtureReport("bc_languages");
+    const questions = buildSuggestedQuestions(report, lang);
+    const githubQuestion = questions.find((question) => question.includes("GitHub"));
+    expect(githubQuestion).toBeDefined();
+    const repoAnswer = buildDeterministicChatFallback(report, githubQuestion!, lang);
+    expect(repoAnswer.toLowerCase()).toContain(stars);
+    expect(repoAnswer).toContain(report.github!.fullName);
+    const holdersAnswer = buildDeterministicChatFallback(report, questions[0], lang);
+    expect(holdersAnswer).toContain(impact);
+  });
+
   // --- PHASE 3 ---
   it("permanently archives reports + cover screenshots and powers /feed, /deployers, and /shot/[id]", async () => {
     const report = makeFixtureReport("bc_arch_001");

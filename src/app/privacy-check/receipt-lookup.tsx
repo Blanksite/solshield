@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolText } from "@/components/ToolText";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
 import { mainnetSignature } from "@/lib/rings-receipt-input";
@@ -12,6 +14,7 @@ const examples = [
 ];
 
 export default function ReceiptLookup({ onResult }: { onResult: (value: RingReceipt | null) => void }) {
+  const t = useToolText();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,21 +62,21 @@ export default function ReceiptLookup({ onResult }: { onResult: (value: RingRece
   }
 
   return <>
-    <h2 id="input-title">Look up a finalized transaction</h2>
-    <p className={styles.muted}>SolShield sends the public signature to its Solana mainnet RPC to retrieve the receipt.</p>
+    <h2 id="input-title">{t("Look up a finalized transaction")}</h2>
+    <p className={styles.muted}>{t("SolShield sends the public signature to its Solana mainnet RPC to retrieve the receipt.")}</p>
     <fieldset className={styles.examples}>
-      <legend>Try a mainnet receipt</legend>
+      <legend>{t("Try a mainnet receipt")}</legend>
       {examples.map(item => <button key={item.signature} type="button" onClick={() => void lookup(item.signature)}
-        aria-pressed={input === item.signature}>{item.name}</button>)}
+        aria-pressed={input === item.signature}>{t(item.name)}</button>)}
     </fieldset>
     <form onSubmit={submit}>
-      <label htmlFor="receipt-input">Transaction signature or explorer link</label>
+      <label htmlFor="receipt-input">{t("Transaction signature or explorer link")}</label>
       <input id="receipt-input" className={styles.signatureInput} value={input} maxLength={512}
-        placeholder="Paste a signature or transaction link" autoCorrect="off" autoCapitalize="none" spellCheck={false}
+        placeholder={t("Paste a signature or transaction link")} autoCorrect="off" autoCapitalize="none" spellCheck={false}
         onChange={event => reset(event.target.value)} aria-invalid={!!error} aria-describedby={error ? "receipt-error" : undefined} />
-      {error && <p id="receipt-error" role="alert" className={styles.error}>{error}</p>}
+      {error && <p id="receipt-error" role="alert" className={styles.error}>{t(error)}</p>}
       <button type="submit" disabled={busy || !input.trim()} className={styles.action}>
-        <Search size={17} /> {busy ? "Reading mainnet…" : "Look up receipt"}
+        <Search size={17} /> {busy ? t("Reading mainnet…") : t("Look up receipt")}
       </button>
     </form>
   </>;

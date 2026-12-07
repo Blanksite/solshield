@@ -1,3 +1,4 @@
+import type { SiteLanguage } from "@/lib/site-language";
 import { PublicKey } from "@solana/web3.js";
 import {
   deriveSecurityPolicyPda,
@@ -87,6 +88,7 @@ function resolveWalletAndPda(walletAddress?: string): {
  * Mainnet blockhash, and runs SolShield + Venice pre-sign policy guardrails.
  */
 export async function compileDeFiIntentWithJupiter(params: {
+  lang?: SiteLanguage;
   prompt: string;
   walletAddress?: string;
   veniceApiKey?: string;
@@ -98,7 +100,8 @@ export async function compileDeFiIntentWithJupiter(params: {
 }): Promise<CompiledIntentResult> {
   const parsedIntent = await parseDeFiIntentWithVenice(
     params.prompt,
-    params.veniceApiKey
+    params.veniceApiKey,
+    { lang: params.lang }
   );
 
   const maxDailyLamports =
@@ -207,6 +210,7 @@ export async function compileDeFiIntentWithJupiter(params: {
     };
 
     const veniceAudit = await auditTransactionWithVenice(fallbackReport, {
+      lang: params.lang,
       apiKey: params.veniceApiKey,
       maxAllowedRiskScore: maxAllowedRisk,
       maxDailyLamports,

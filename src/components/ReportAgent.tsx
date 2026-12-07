@@ -1,11 +1,15 @@
 "use client";
 
+import { translateWalletDisplay } from "@/lib/wallet-display-language";
+import { useSiteLanguage } from "@/components/SiteLanguage";
+import { useToolText } from "@/components/ToolText";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, AudioLines } from "lucide-react";
 import { agentNames, localPlan, questions, type Agent, type AgentPlan, type AgentRequest, type Brief, type Focus } from "@/lib/report-agent";
 import s from "./report-agent.module.css";
 
 function RingsCheck({ signature }: { signature: string }) {
+  const t = useToolText();
   const [state, setState] = useState({ busy: false, text: "" });
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
@@ -27,11 +31,18 @@ function RingsCheck({ signature }: { signature: string }) {
       if (!controller.signal.aborted) setState({ busy: false, text: "The Rings check could not load this receipt. Try again." });
     }
   }
-  return <div className={s.action}><button type="button" disabled={state.busy} onClick={() => void inspect()}>{state.busy ? "Checking receipt…" : "Check this receipt for Helius Privacy Rings"} <ArrowRight size={14} /></button>
-    <p role="status">{state.text}</p></div>;
+  return <div className={s.action}><button type="button" disabled={state.busy} onClick={() => void inspect()}>{t(state.busy ? "Checking receipt…" : "Check this receipt for Helius Privacy Rings")} <ArrowRight size={14} /></button>
+    <p role="status">{t(state.text)}</p></div>;
 }
 
 export default function ReportAgent({ agent, brief, signature, onPreview }: { agent: Agent; brief: Brief; signature?: string; onPreview?: () => void }) {
+  const t = useToolText();
+  const { lang } = useSiteLanguage();
+  function findingText(value: string) {
+    const translated = t(value);
+    return lang !== "en" && agent === "incident" && translated === value
+      ? translateWalletDisplay(value, lang) ?? translated : translated;
+  }
   const [focus, setFocus] = useState<Focus>("overview");
   const [answer, setAnswer] = useState<AgentPlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,17 +70,17 @@ export default function ReportAgent({ agent, brief, signature, onPreview }: { ag
   }
   const order = (answer ?? localPlan(requestFor(focus))).order;
   const findings = order.flatMap(check => brief.findings.filter(f => f.check === check));
-  return <section className={s.agent} aria-label={agentNames[agent]}>
-    <header><AudioLines size={23} aria-hidden="true" /><h3>{agentNames[agent]}</h3></header>
-    <strong className={s.next}>{brief.next}</strong>
-    <div className={s.choices} role="group" aria-label="Investigate this report">{(Object.keys(questions[agent]) as Focus[]).map(key =>
-      <button key={key} type="button" aria-pressed={focus === key} onClick={() => void investigate(key)}>{questions[agent][key]}</button>
+  return <section className={s.agent} aria-label={t(agentNames[agent])}>
+    <header><AudioLines size={23} aria-hidden="true" /><h3>{t(agentNames[agent])}</h3></header>
+    <strong className={s.next}>{t(brief.next)}</strong>
+    <div className={s.choices} role="group" aria-label={t("Investigate this report")}>{(Object.keys(questions[agent]) as Focus[]).map(key =>
+      <button key={key} type="button" aria-pressed={focus === key} onClick={() => void investigate(key)}>{t(questions[agent][key])}</button>
     )}</div>
-    <small className={s.status} role="status">{busy ? "Prioritizing evidence with Venice AI…" : answer?.source === "venice" ? "Review ordered by Venice AI" : "Local evidence review"}</small>
-    <div className={s.findings}>{findings.map(f => <div key={f.check}><h4>{f.title}</h4><p>{f.details[0]}</p>
-      {f.details.length > 1 && <details><summary>{f.details.length - 1} more {f.details.length === 2 ? "item" : "items"}</summary><ul>{f.details.slice(1).map((line, i) => <li key={i}>{line}</li>)}</ul></details>}
+    <small className={s.status} role="status">{t(busy ? "Prioritizing evidence with Venice AI…" : answer?.source === "venice" ? "Review ordered by Venice AI" : "Local evidence review")}</small>
+    <div className={s.findings}>{findings.map(f => <div key={f.check}><h4>{t(f.title)}</h4><p>{findingText(f.details[0])}</p>
+      {f.details.length > 1 && <details><summary>{f.details.length === 2 ? t("1 more item") : t("{0} more items", f.details.length - 1)}</summary><ul>{f.details.slice(1).map((line, i) => <li key={i}>{findingText(line)}</li>)}</ul></details>}
     </div>)}</div>
-    {onPreview && <div className={s.action}><button type="button" onClick={onPreview}>Preview an unsigned transaction <ArrowRight size={14}/></button></div>}
+    {onPreview && <div className={s.action}><button type="button" onClick={onPreview}>{t("Preview an unsigned transaction")} <ArrowRight size={14}/></button></div>}
     {signature && <RingsCheck signature={signature}/>}
   </section>;
 }

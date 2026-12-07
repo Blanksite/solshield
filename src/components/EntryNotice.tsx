@@ -2,17 +2,31 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useSiteLanguage } from "./SiteLanguage";
 import styles from "./entry-notice.module.css";
 
 const storageKey = "solshield_research_notice_v2";
 const legacyStorageKey = "solshield_research_notice_v1";
 const publicPages = [
-  { href: "/docs", label: "Docs" },
-  { href: "/methodology", label: "Methodology" },
-  { href: "/privacy", label: "Privacy Policy" },
+  { href: "/docs", label: "docs" },
+  { href: "/methodology", label: "method" },
+  { href: "/privacy", label: "privacy" },
 ] as const;
 
+const notice = {
+  en: { badge: "Research Notice", about: "About SolShield", docs: "Docs", method: "Methodology", privacy: "Privacy Policy", dismiss: "Got it",
+    text: "SolShield provides non-custodial forensic and pre-sign simulation tools. Automated scores and simulations can miss risks. Always verify source receipts before signing." },
+  id: { badge: "Catatan riset", about: "Tentang SolShield", docs: "Dokumentasi", method: "Metodologi", privacy: "Kebijakan privasi", dismiss: "Mengerti",
+    text: "SolShield membantu kamu menelusuri transaksi dan mencoba simulasi sebelum menandatangani. Aset tetap kamu pegang sendiri. Skor otomatis dan simulasi bisa melewatkan risiko. Selalu periksa bukti transaksi asli sebelum menandatangani." },
+  nl: { badge: "Over dit onderzoek", about: "Over SolShield", docs: "Documentatie", method: "Werkwijze", privacy: "Privacybeleid", dismiss: "Begrepen",
+    text: "Met SolShield kun je transacties onderzoeken en vooraf simuleren. Je houdt je tegoeden zelf in beheer. Automatische scores en simulaties kunnen risico’s missen. Controleer altijd de oorspronkelijke transactiegegevens voordat je ondertekent." },
+  fr: { badge: "À propos des analyses", about: "À propos de SolShield", docs: "Documentation", method: "Méthodologie", privacy: "Politique de confidentialité", dismiss: "Compris",
+    text: "SolShield vous permet d’analyser les transactions et de les simuler avant de signer. Vous gardez le contrôle de vos fonds. Les scores et les simulations peuvent passer à côté de certains risques. Vérifiez toujours les transactions d’origine avant de signer." },
+};
+
 export default function EntryNotice() {
+  const { lang } = useSiteLanguage();
+  const t = notice[lang];
   const pathname = usePathname();
   const [dismissed, setDismissed] = useState(true);
 
@@ -48,21 +62,17 @@ export default function EntryNotice() {
   return (
     <aside
       role="region"
-      aria-label="SolShield research notice"
+      aria-label={t.badge} lang={lang}
       className={styles.bar}
     >
       <div className={styles.inner}>
         <div className={styles.copy}>
-          <span className={styles.badge}>Research Notice</span>
-          <p className={styles.text}>
-            SolShield provides non-custodial forensic &amp; pre-sign simulation
-            tools. Automated scores and simulations can miss risks — always
-            verify source receipts before signing.
-          </p>
+          <span className={styles.badge}>{t.badge}</span>
+          <p className={styles.text}>{t.text}</p>
         </div>
 
         <div className={styles.actions}>
-          <nav aria-label="About SolShield" className={styles.links}>
+          <nav aria-label={t.about} className={styles.links}>
             {publicPages.map((page) => (
               <a
                 key={page.href}
@@ -70,7 +80,7 @@ export default function EntryNotice() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {page.label} <span aria-hidden="true">↗</span>
+                {t[page.label]} <span aria-hidden="true">↗</span>
               </a>
             ))}
           </nav>
@@ -79,7 +89,7 @@ export default function EntryNotice() {
             onClick={acknowledge}
             className={styles.dismiss}
           >
-            Got it
+            {t.dismiss}
           </button>
         </div>
       </div>

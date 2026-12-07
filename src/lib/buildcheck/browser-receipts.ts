@@ -1,3 +1,4 @@
+import bs58 from "bs58";
 import type {
   BrowserInteractiveProbe,
   BrowserNavigationReceipt,
@@ -8,7 +9,7 @@ const productRoutes = ["/app", "/dashboard", "/terminal", "/stake", "/staking", 
 // Keep common route names and mask path parameters, even in already public URLs.
 const routeWords = new Set(["api", "v1", "v2", "v3", "app", "dashboard", "terminal", "stake", "staking",
   "markets", "swap", "explore", "docs", "graphql", "rpc", "status", "health", "config", "stats", "tokens",
-  "pools", "positions", "trade", "trades", "pairs", "price", "prices", "balance", "balances", "info", "activity", "feed"]);
+  "pools", "positions", "trade", "trades", "pairs", "price", "prices", "balance", "balances", "info", "activity", "feed", "report"]);
 const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const;
 const requestMethod = (value: string): BrowserResponseReceipt["method"] => methods.find(method => value === method) ?? "OTHER";
 
@@ -42,7 +43,21 @@ export function selectPublicProductLink(pageUrl: string, observedLinks: string[]
   } catch { return; }
 }
 
-export function browserResponseReceipt(request: { url: string; method: string; status: number; contentType: string },
+const mintReportPath = /^\/(?:api\/)?(?:v[123]\/)?tokens\/([1-9A-HJ-NP-Za-km-z]{32,44})\/report$/;
+const mintReportTemplate = /^\/(?:api\/)?(?:v[123]\/)?tokens\/:value\/report$/;
+
+/** A template is replayable only when the browser saw an anonymous, query-free GET returning JSON. */
+export function observedPublicMintReport(receipt: BrowserResponseReceipt, pageOrigin: string): URL | undefined {
+  if (!receipt.publicMintReport || receipt.method !== "GET" || !receipt.json || receipt.origin !== "same-origin" ||
+      receipt.status < 200 || receipt.status >= 300) return;
+  try {
+    const url = new URL(receipt.endpoint);
+    if (url.protocol === "https:" && !url.port && url.origin === pageOrigin && !url.username && !url.password &&
+        !url.search && !url.hash && mintReportTemplate.test(url.pathname)) return url;
+  } catch { return; }
+}
+
+export function browserResponseReceipt(request: { url: string; method: string; status: number; contentType: string; anonymous?: boolean },
   pageUrl: string): BrowserResponseReceipt | undefined {
   const endpoint = browserReceiptUrl(request.url);
   if (!endpoint || !Number.isInteger(request.status) || request.status < 100 || request.status > 599) return;
@@ -51,7 +66,13 @@ export function browserResponseReceipt(request: { url: string; method: string; s
   const origin = url.origin === page.origin ? "same-origin"
     : url.hostname.endsWith("." + page.hostname.replace(/^www\./, "")) ? "subdomain" : "other";
   const method = requestMethod(request.method);
-  return { endpoint, method, status: request.status, json: /(?:application\/json|\+json)(?:[\s;]|$)/i.test(request.contentType), origin };
+  const json = /(?:application\/json|\+json)(?:[\s;]|$)/i.test(request.contentType);
+  const original = new URL(request.url);
+  const mint = mintReportPath.exec(original.pathname)?.[1];
+  const publicMintReport = request.anonymous === true && method === "GET" && json && origin === "same-origin" &&
+    request.status >= 200 && request.status < 300 && original.protocol === "https:" && !original.port &&
+    !original.search && !original.hash && !original.username && !original.password && mint && bs58.decode(mint).length === 32;
+  return { endpoint, method, status: request.status, json, origin, ...(publicMintReport ? { publicMintReport: true } : {}) };
 }
 
 export function publicBrowserNavigationLog(log: BrowserNavigationReceipt[] | undefined): BrowserNavigationReceipt[] | undefined {
@@ -65,8 +86,10 @@ export function publicBrowserNavigationLog(log: BrowserNavigationReceipt[] | und
       const endpoint = browserReceiptUrl(response?.endpoint);
       if (!endpoint || !Number.isInteger(response.status) || response.status < 100 || response.status > 599 ||
           !["same-origin", "subdomain", "other"].includes(response.origin)) return [];
+      const pageOrigin = new URL(target).origin;
       return [{ endpoint, status: response.status,
-        method: requestMethod(response.method), json: response.json === true, origin: response.origin }];
+        method: requestMethod(response.method), json: response.json === true, origin: response.origin,
+        ...(observedPublicMintReport(response, pageOrigin) ? { publicMintReport: true as const } : {}) }];
     }) : [];
     return [{ target, destination: browserReceiptUrl(row.destination), source: row.source,
       transport: row.transport, outcome: row.outcome,

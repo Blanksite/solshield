@@ -5,7 +5,7 @@ import type { IncidentNetwork } from "./wallet-incident";
 import patt from "../app/wallet-incident/patt-case.json";
 import { incidentPublicFetch } from "./incident-public-http";
 
-export type Lead = { network: IncidentNetwork; signature: string; origin: "provided" | "history" };
+export type Lead = { network: IncidentNetwork; signature: string; origin: "provided" | "history"; time?: number };
 export type Investigation = { post: string | null; savedCase?: string; addresses: string[]; leads: Lead[]; notes: string[]; needsNetwork: boolean };
 type HistoryItem = { network: IncidentNetwork; signature: string; time: number; other?: string };
 export const historyChainIds: Record<EvmChainKey, string> = {
@@ -168,7 +168,11 @@ export async function discoverIncident(
     }
     const score = (row: HistoryItem) => Number(result.addresses.includes(row.other ?? ""));
     const ordered = [...ranked.values()].sort((a, b) => score(b) - score(a) || b.time - a.time);
-    result.leads = ordered.map(row => ({ signature: row.signature, network: row.network, origin: "history" }));
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    result.leads = ordered.map(row => ({
+      signature: row.signature, network: row.network, origin: "history",
+      ...(Number.isSafeInteger(row.time) && row.time > 0 && row.time <= nowSeconds ? { time: row.time } : {}),
+    }));
     addNote("History samples up to 20 entries per address. " + (cutoff ? "This search covers the seven days leading up to the post." : "This search starts with the latest activity."));
     if (!ordered.length && result.savedCase && !extra) {
       for (const row of patt.transfers) {
@@ -181,7 +185,7 @@ export async function discoverIncident(
       ? "Wallet history could not be checked. A transaction hash can be verified directly."
       : "No supported transaction was found in the available sample. Add a hash to check a specific receipt.");
   }
-  if (result.leads.length > maxLeads) addNote("The first six transaction candidates are checked in this pass.");
+  if (result.leads.length > maxLeads) addNote("This search returns the first six transaction candidates.");
   result.leads = result.leads.slice(0, maxLeads);
   return result;
 }

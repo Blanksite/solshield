@@ -1,5 +1,8 @@
 "use client";
 
+import { WalletLabel } from "@/components/tools/WalletLabel";
+import { LanguageSelect } from "@/components/SiteLanguage";
+import { useToolText } from "@/components/tools/ToolText";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
@@ -15,6 +18,7 @@ import type { ScannedTokenSummary } from "@/lib/scanned-token-types";
 import { RugAutopsyPanel } from "@/components/buildcheck/RugAutopsyPanel";
 
 export default function AutopsyWorkbench() {
+  const translate = useToolText();
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +109,7 @@ export default function AutopsyWorkbench() {
             <div className="flex items-center gap-2">
               <FileWarning className="w-4 h-4 text-rose-400" />
               <span className="text-sm font-semibold text-white">
-                Rug Autopsy Generator
+                {translate("Rug Autopsy Generator")}
               </span>
             </div>
           </div>
@@ -115,9 +119,7 @@ export default function AutopsyWorkbench() {
               <Link
                 href="/wallets"
                 className="px-2.5 py-1 rounded-md text-xs text-slate-300 hover:text-white hover:bg-white/[0.05]"
-              >
-                Wallets
-              </Link>
+              ><WalletLabel value={"Wallets"} /></Link>
               <Link
                 href="/watchdog"
                 className="px-2.5 py-1 rounded-md text-xs text-slate-300 hover:text-white hover:bg-white/[0.05]"
@@ -127,16 +129,13 @@ export default function AutopsyWorkbench() {
               <Link
                 href="/proofs#shadow-simulator"
                 className="px-2.5 py-1 rounded-md text-xs text-emerald-300 hover:bg-emerald-500/10 border border-emerald-500/25"
-              >
-                Lean VM Sim
-              </Link>
+              ><WalletLabel value={"Lean VM Sim"} /></Link>
               <Link
                 href="/agent-firewall"
                 className="px-2.5 py-1 rounded-md text-xs text-sky-300 hover:bg-sky-500/10 border border-sky-500/25"
-              >
-                Agent MCP
-              </Link>
+              ><WalletLabel value={"Agent MCP"} /></Link>
             </nav>
+            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>
@@ -145,12 +144,10 @@ export default function AutopsyWorkbench() {
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
         <section className="space-y-3 max-w-3xl">
           <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-[1.15]">
-            1-Click Forensic Rug Autopsy.
+            {translate("1-Click Forensic Rug Autopsy.")}
           </h1>
           <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
-            Paste any BuildCheck report ID, Solana mint, or EVM contract to reconstruct
-            the full timeline from deployer origin and bundle entry to MM exits and
-            export an X-ready breakdown card &amp; thread.
+            {translate("Paste any BuildCheck report ID, Solana mint, or EVM contract to reconstruct the full timeline from deployer origin and bundle entry to MM exits and export an X-ready breakdown card & thread.")}
           </p>
         </section>
 
@@ -168,7 +165,7 @@ export default function AutopsyWorkbench() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Paste BuildCheck report ID (bc_...), Solana CA, or 0x EVM address..."
+                placeholder={translate("Paste BuildCheck report ID (bc_...), Solana CA, or 0x EVM address...")}
                 className="w-full h-11 pl-10 pr-4 rounded-lg bg-[#06080E] border border-white/[0.1] text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
             </div>
@@ -180,12 +177,12 @@ export default function AutopsyWorkbench() {
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Reconstructing...</span>
+                  <span>{translate("Reconstructing...")}</span>
                 </>
               ) : (
                 <>
                   <ShieldAlert className="w-4 h-4" />
-                  <span>Generate Autopsy</span>
+                  <span>{translate("Generate Autopsy")}</span>
                 </>
               )}
             </button>
@@ -194,7 +191,7 @@ export default function AutopsyWorkbench() {
           {recentScans.length > 0 && (
             <div className="space-y-2">
               <div className="text-xs text-slate-400">
-                Or open a recent SolShield audit:
+                {translate("Or open a recent SolShield audit:")}
               </div>
               <div className="flex flex-wrap gap-2">
                 {recentScans.map((tok) => {
@@ -231,7 +228,7 @@ export default function AutopsyWorkbench() {
 
           {error && (
             <div className="p-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-xs text-rose-300">
-              {error}
+              <WalletLabel value={error} />
             </div>
           )}
         </section>

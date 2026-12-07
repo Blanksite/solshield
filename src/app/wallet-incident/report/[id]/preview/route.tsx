@@ -12,7 +12,7 @@ const column = { display: "flex" as const, flexDirection: "column" as const };
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const report = await loadSharedIncidentReport((await params).id);
-  if (!report) return new Response("Report unavailable", { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (!report) return new Response("Report unavailable", { status: 404, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
   const { networks, receiptCount } = reportSummary(report);
   const featured = previewReceipt(report);
   const transfers = featured.status === "success" ? featured.transfers.slice(0, 2) : [];
@@ -68,6 +68,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       <div>sol-shield.xyz</div><div>{"Snapshot saved " + date + " UTC"}</div>
     </div>
   </div>, { width: 1200, height: 630, headers: {
-    "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff",
+    "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex",
   } });
 }

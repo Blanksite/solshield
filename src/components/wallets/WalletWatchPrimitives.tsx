@@ -1,5 +1,9 @@
 "use client";
 
+import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
+
+
+import { WalletLabel } from "@/components/tools/WalletLabel";
 import React from "react";
 import {
   ArrowDownLeft,
@@ -111,6 +115,8 @@ export function SupplyRetentionMeter({
   holdingPct: number;
   acquiredPct?: number | null;
 }) {
+  const locale = useOptionalSiteLanguage()?.lang ?? "en";
+
   const hasEntry = typeof acquiredPct === "number" && acquiredPct > 0;
   const retainedRatio = hasEntry
     ? Math.max(0, Math.min(100, Math.round((holdingPct / acquiredPct!) * 100)))
@@ -131,11 +137,11 @@ export function SupplyRetentionMeter({
     <div className="min-w-[108px] space-y-1">
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono tabular-nums text-xs sm:text-sm font-semibold text-white">
-          {holdingPct > 0 ? `${holdingPct.toFixed(2)}%` : "Exited"}
+          {holdingPct > 0 ? `${holdingPct.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : <WalletLabel value={"Exited"} />}
         </span>
         {retainedRatio !== null && (
           <span className="font-mono tabular-nums text-[10px] text-slate-400">
-            {retainedRatio > 0 ? `${retainedRatio}% kept` : `from ${acquiredPct!.toFixed(1)}%`}
+            {retainedRatio > 0 ? <WalletLabel value={`${retainedRatio}% kept`} /> : <WalletLabel value={`from ${acquiredPct!.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`} />}
           </span>
         )}
       </div>
@@ -207,20 +213,20 @@ export function WalletActivityTimeline({
   onRefreshSingle?: () => void;
   onClose?: () => void;
 }) {
+  const locale = useOptionalSiteLanguage()?.lang ?? "en";
+
   return (
     <div className="mt-2.5 rounded-xl border border-white/[0.08] bg-[#07090E] overflow-hidden">
       <div className="px-3.5 py-2 border-b border-white/[0.06] bg-white/[0.02] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3 font-mono text-slate-300">
-          <span>
-            Balance:{" "}
+          <span><WalletLabel value={"Balance:"} />{" "}
             <strong className="text-white">{snapshot.nativeBalance || "—"}</strong>
           </span>
           {snapshot.nonce !== null && (
             <span className="text-slate-400">Nonce {snapshot.nonce}</span>
           )}
           {snapshot.tokenBalancePct !== null && (
-            <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/30 text-emerald-300 text-[11px]">
-              Token {snapshot.tokenBalancePct}%
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 border border-emerald-500/30 text-emerald-300 text-[11px]"><WalletLabel value={"Token"} />{" "}{snapshot.tokenBalancePct}%
             </span>
           )}
         </div>
@@ -232,7 +238,7 @@ export function WalletActivityTimeline({
               className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-white cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" />
-              <span>Sync</span>
+              <span><WalletLabel value={"Sync"} /></span>
             </button>
           )}
           {onClose && (
@@ -240,16 +246,14 @@ export function WalletActivityTimeline({
               type="button"
               onClick={onClose}
               className="text-[11px] text-slate-500 hover:text-slate-200 cursor-pointer"
-            >
-              Close
-            </button>
+            ><WalletLabel value={"Close"} /></button>
           )}
         </div>
       </div>
 
       {snapshot.events.length === 0 ? (
         <div className="px-3.5 py-3 text-xs text-slate-400">
-          {snapshot.latestSummary || "No recent token or swap transfers in sampled window."}
+          <WalletLabel value={snapshot.latestSummary || "No recent token or swap transfers in sampled window."} source />
         </div>
       ) : (
         <div className="divide-y divide-white/[0.05]">
@@ -260,12 +264,12 @@ export function WalletActivityTimeline({
             >
               <div className="flex items-center gap-2 min-w-0">
                 {getEventIcon(ev.action)}
-                <span className="text-slate-200 truncate">{ev.summary}</span>
+                <span className="text-slate-200 truncate"><WalletLabel value={ev.summary} source /></span>
               </div>
               <div className="flex items-center gap-3 font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
                 {ev.timestamp && (
                   <span className="hidden sm:inline">
-                    {new Date(ev.timestamp).toLocaleString()}
+                    {new Date(ev.timestamp).toLocaleString(locale)}
                   </span>
                 )}
                 <a

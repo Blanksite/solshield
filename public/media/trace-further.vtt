@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.530 --> 00:00:04.455
+A bridge transaction shows funds leaving. Here’s how to see where they landed.
+
+00:00:05.030 --> 00:00:10.150
+Open Wallet Incident. Expand Single transaction lookup, then choose Base as the network.
+
+00:00:10.740 --> 00:00:13.828
+Paste your transaction hash and click Check transaction.
+
+00:00:15.890 --> 00:00:21.543
+In Trace Further, select the USDC transfer. Choose Follow funds, then run the trace.
+
+00:00:22.780 --> 00:00:29.265
+SolShield matched the Circle CCTP burn on Base to a mint of 40 USDC on Ethereum.
+
+00:00:30.200 --> 00:00:34.296
+Open the Ethereum transaction to check the mint receipt for yourself.
+
+00:00:35.890 --> 00:00:38.603
+Try Trace Further in SolShield Wallet Incident.

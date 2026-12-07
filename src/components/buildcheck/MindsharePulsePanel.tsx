@@ -1,5 +1,7 @@
 "use client";
 
+import { BuildEvidence } from "@/components/buildcheck/BuildTechnicalText";
+import { useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -169,6 +171,7 @@ export function MindsharePulsePanel({
   isScanningMindshare?: boolean;
   scanError?: string | null;
 }) {
+  const { bt } = useBuildText();
   const [filter, setFilter] = useState<DiscourseFilter>("all");
   const [showAllPosts, setShowAllPosts] = useState(false);
   const [selectedTile, setSelectedTile] = useState<{
@@ -210,20 +213,16 @@ export function MindsharePulsePanel({
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-blue-500/10 border border-blue-500/25 text-blue-300 mb-1">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping" />
-            <span>On-Demand Analysis</span>
+            <span>{bt("On-Demand Analysis")}</span>
           </div>
-          <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
-            X Mindshare &amp; KOL Discourse is On-Demand
-          </h3>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Scanning live X threads, KOL consensus, and sentiment breakdown is kept on-demand so core forensic audits (mint authorities, code, domain, and LP) stay lightning fast.
-          </p>
+          <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">{bt("X Mindshare & KOL Discourse is On-Demand")}</h3>
+          <p className="text-xs text-slate-400 leading-relaxed">{bt("Scanning live X threads, KOL consensus, and sentiment breakdown is kept on-demand so core forensic audits (mint authorities, code, domain, and LP) stay lightning fast.")}</p>
         </div>
 
         {scanError && (
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs text-left flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            <span>{scanError}</span>
+            <span><BuildEvidence text={scanError} /></span>
           </div>
         )}
 
@@ -238,12 +237,12 @@ export function MindsharePulsePanel({
               {isScanningMindshare ? (
                 <>
                   <Sparkles className="w-4 h-4 animate-spin text-[#93C5FD]" />
-                  <span>Scanning Live X Threads &amp; KOLs...</span>
+                  <span>{bt("Scanning Live X Threads & KOLs...")}</span>
                 </>
               ) : (
                 <>
                   <Radio className="w-4 h-4 text-[#93C5FD]" />
-                  <span>⚡ Scan X Mindshare &amp; KOLs Now</span>
+                  <span>{bt("⚡ Scan X Mindshare & KOLs Now")}</span>
                 </>
               )}
             </button>
@@ -275,16 +274,14 @@ export function MindsharePulsePanel({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Radio className="w-3.5 h-3.5 text-[#84A7FF]" />
-              <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">
-                X Mindshare Pulse
-              </span>
+              <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">{bt("X Mindshare Pulse")}</span>
             </div>
             <span
               className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase border ${momentumStyle(
                 social.momentum
               )}`}
             >
-              {social.momentum}
+              {bt(social.momentum)}
             </span>
           </div>
 
@@ -294,7 +291,7 @@ export function MindsharePulsePanel({
               <span className="text-sm font-normal text-slate-500">/100</span>
             </div>
             <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono text-slate-400">
-              {sourceLabel(social.source)}
+              {bt(sourceLabel(social.source))}
             </span>
           </div>
 
@@ -307,19 +304,19 @@ export function MindsharePulsePanel({
 
           <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-mono">
             <div>
-              <div className="text-slate-500 text-[10px]">POSTS</div>
+              <div className="text-slate-500 text-[10px]">{bt("POSTS")}</div>
               <div className="text-white tabular-nums font-semibold">
                 {social.totalPostsSampled}
               </div>
             </div>
             <div>
-              <div className="text-slate-500 text-[10px]">AUTHORS</div>
+              <div className="text-slate-500 text-[10px]">{bt("AUTHORS")}</div>
               <div className="text-white tabular-nums font-semibold">
                 {social.uniqueAuthors}
               </div>
             </div>
             <div>
-              <div className="text-slate-500 text-[10px]">KOLS ≥2K</div>
+              <div className="text-slate-500 text-[10px]">{bt("KOLS ≥2K")}</div>
               <div className="text-[#93C5FD] tabular-nums font-semibold">
                 {social.kolCount}
               </div>
@@ -333,40 +330,34 @@ export function MindsharePulsePanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">
                 <TrendingUp className="w-3.5 h-3.5 text-[#84A7FF]" />
-                <span>Hype vs. Build Alignment</span>
+                <span>{bt("Hype vs. Build Alignment")}</span>
               </div>
               <span
                 className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border ${qTone.badge}`}
               >
-                {social.quadrantLabel}
+                {bt(social.quadrantLabel)}
               </span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              {social.quadrantSummary}
+              <BuildEvidence text={social.quadrantSummary} />
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-3 pt-2 border-t border-white/[0.06] text-[11px] font-mono">
             <div className="min-w-0">
-              <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">
-                Impressions
-              </div>
+              <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">{bt("Impressions")}</div>
               <div className="text-white tabular-nums font-semibold">
                 {formatCompactCount(social.totalImpressions)}
               </div>
             </div>
             <div className="min-w-0">
-              <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">
-                Engaged
-              </div>
+              <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">{bt("Engaged")}</div>
               <div className="text-white tabular-nums font-semibold">
                 {formatCompactCount(social.totalEngagement)}
               </div>
             </div>
             <div className="min-w-0">
-              <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">
-                Organic
-              </div>
+              <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">{bt("Organic")}</div>
               <div
                 className={`tabular-nums font-semibold ${
                   social.organicSignalPct >= 70
@@ -388,13 +379,11 @@ export function MindsharePulsePanel({
             <>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                    Project X Handle
-                  </span>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">{bt("Project X Handle")}</span>
                   {social.officialProfile.verified && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2934FF]/18 text-[#93C5FD] border border-[#5D82FF]/35 text-[9px] font-mono uppercase">
                       <ShieldCheck className="w-2.5 h-2.5" />
-                      {social.officialProfile.verifiedType || "Verified"}
+                      {social.officialProfile.verifiedType || bt("Verified")}
                     </span>
                   )}
                 </div>
@@ -423,25 +412,19 @@ export function MindsharePulsePanel({
 
               <div className="grid grid-cols-3 gap-3 pt-2 border-t border-white/[0.06] text-[11px] font-mono">
                 <div className="min-w-0">
-                  <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">
-                    Followers
-                  </div>
+                  <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">{bt("Followers")}</div>
                   <div className="text-white font-semibold tabular-nums">
                     {formatCompactCount(social.officialProfile.followersCount)}
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">
-                    Posts
-                  </div>
+                  <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">{bt("Posts")}</div>
                   <div className="text-white font-semibold tabular-nums">
                     {formatCompactCount(social.officialProfile.tweetCount)}
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">
-                    Age
-                  </div>
+                  <div className="text-[9px] text-slate-500 uppercase tracking-wide truncate">{bt("Age")}</div>
                   <div className="text-white font-semibold tabular-nums">
                     {social.officialProfile.accountAgeDays !== null
                       ? `${social.officialProfile.accountAgeDays}d`
@@ -453,12 +436,8 @@ export function MindsharePulsePanel({
           ) : (
             <div className="h-full flex flex-col justify-between gap-2">
               <div className="space-y-1">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  Project X Handle
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  No verified official `@handle` resolved from token metadata or audited site links.
-                </p>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">{bt("Project X Handle")}</div>
+                <p className="text-xs text-slate-400 leading-relaxed">{bt("No verified official `@handle` resolved from token metadata or audited site links.")}</p>
               </div>
               {primarySearchHref && (
                 <a
@@ -467,7 +446,7 @@ export function MindsharePulsePanel({
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.07] text-[11px] font-mono text-slate-200 transition-colors"
                 >
-                  <span>Search X Directly</span>
+                  <span>{bt("Search X Directly")}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               )}
@@ -497,15 +476,13 @@ export function MindsharePulsePanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-3.5 h-3.5 text-[#84A7FF]" />
-            <span className="text-xs font-mono uppercase tracking-[0.08em] text-slate-200">
-              Sentiment Spectrum &amp; Consensus
-            </span>
+            <span className="text-xs font-mono uppercase tracking-[0.08em] text-slate-200">{bt("Sentiment Spectrum & Consensus")}</span>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums">
-            <span className="text-emerald-300">Bullish {bullishPct}%</span>
-            <span className="text-slate-300">Neutral {neutralPct}%</span>
-            <span className="text-amber-300">Skeptical {skepticalPct}%</span>
-            <span className="text-rose-300">Shill Noise {shillNoisePct}%</span>
+            <span className="text-emerald-300">{bt("Bullish ")}{bullishPct}%</span>
+            <span className="text-slate-300">{bt("Neutral ")}{neutralPct}%</span>
+            <span className="text-amber-300">{bt("Skeptical ")}{skepticalPct}%</span>
+            <span className="text-rose-300">{bt("Shill Noise ")}{shillNoisePct}%</span>
           </div>
         </div>
 
@@ -515,34 +492,34 @@ export function MindsharePulsePanel({
             <div
               className="h-full bg-emerald-400 transition-all duration-500"
               style={{ width: `${bullishPct}%` }}
-              title={`Bullish ${bullishPct}%`}
+              title={bt(`Bullish ${bullishPct}%`)}
             />
           )}
           {neutralPct > 0 && (
             <div
               className="h-full bg-slate-500 transition-all duration-500"
               style={{ width: `${neutralPct}%` }}
-              title={`Neutral ${neutralPct}%`}
+              title={bt(`Neutral ${neutralPct}%`)}
             />
           )}
           {skepticalPct > 0 && (
             <div
               className="h-full bg-amber-400 transition-all duration-500"
               style={{ width: `${skepticalPct}%` }}
-              title={`Skeptical ${skepticalPct}%`}
+              title={bt(`Skeptical ${skepticalPct}%`)}
             />
           )}
           {shillNoisePct > 0 && (
             <div
               className="h-full bg-rose-500 transition-all duration-500"
               style={{ width: `${shillNoisePct}%` }}
-              title={`Shill Noise ${shillNoisePct}%`}
+              title={bt(`Shill Noise ${shillNoisePct}%`)}
             />
           )}
         </div>
 
         <p className="text-xs sm:text-sm text-slate-200 leading-relaxed rounded-lg border border-white/[0.07] bg-[#090B10] px-4 py-3">
-          {social.consensusSummary}
+          <BuildEvidence text={social.consensusSummary} />
         </p>
 
         {/* Two-Column Bull vs Skeptic Arguments */}
@@ -551,7 +528,7 @@ export function MindsharePulsePanel({
             <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-300">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>What Supporters &amp; KOLs Highlight</span>
+                <span>{bt("What Supporters & KOLs Highlight")}</span>
               </div>
               {social.bullThemes.length > 0 ? (
                 <ul className="space-y-1.5">
@@ -563,21 +540,19 @@ export function MindsharePulsePanel({
                       <span className="text-emerald-400 font-mono mt-0.5 shrink-0">
                         +
                       </span>
-                      <span>{t}</span>
+                      <span><BuildEvidence text={t} /></span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-400">
-                  No strong positive technical/conviction themes isolated yet.
-                </p>
+                <p className="text-xs text-slate-400">{bt("No strong positive technical/conviction themes isolated yet.")}</p>
               )}
             </div>
 
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-4 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-amber-300">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                <span>What Skeptics Question</span>
+                <span>{bt("What Skeptics Question")}</span>
               </div>
               {social.skepticQuestions.length > 0 ? (
                 <ul className="space-y-1.5">
@@ -589,14 +564,12 @@ export function MindsharePulsePanel({
                       <span className="text-amber-400 font-mono mt-0.5 shrink-0">
                         ?
                       </span>
-                      <span>{q}</span>
+                      <span><BuildEvidence text={q} /></span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-400">
-                  Minimal explicit skepticism surfaced in recent sampled threads.
-                </p>
+                <p className="text-xs text-slate-400">{bt("Minimal explicit skepticism surfaced in recent sampled threads.")}</p>
               )}
             </div>
           </div>
@@ -609,11 +582,9 @@ export function MindsharePulsePanel({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.08em] text-slate-300">
               <BarChart3 className="w-3.5 h-3.5 text-[#84A7FF]" />
-              <span>Recent 7-Day X Velocity</span>
+              <span>{bt("Recent 7-Day X Velocity")}</span>
             </div>
-            <span className="text-[11px] font-mono text-slate-500">
-              Posts · Unique Authors · KOLs
-            </span>
+            <span className="text-[11px] font-mono text-slate-500">{bt("Posts · Unique Authors · KOLs")}</span>
           </div>
 
           <div className="space-y-2">
@@ -649,8 +620,7 @@ export function MindsharePulsePanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Users className="w-3.5 h-3.5 text-[#84A7FF]" />
-            <span className="text-xs font-mono uppercase tracking-[0.08em] text-slate-200">
-              Real X Voices &amp; KOL Threads ({filteredPosts.length})
+            <span className="text-xs font-mono uppercase tracking-[0.08em] text-slate-200">{bt("Real X Voices & KOL Threads (")}{filteredPosts.length})
             </span>
             {selectedTile && (
               <button
@@ -658,7 +628,7 @@ export function MindsharePulsePanel({
                 onClick={() => setSelectedTile(null)}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#2934FF]/22 border border-[#5D82FF]/45 text-[11px] font-mono text-[#BFD0FF] hover:bg-[#2934FF]/35 cursor-pointer"
               >
-                <span>Block: {selectedTile.title}</span>
+                <span>{bt("Block: ")}{bt(selectedTile.title)}</span>
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -706,7 +676,7 @@ export function MindsharePulsePanel({
                     : "bg-white/[0.03] text-slate-400 border border-white/[0.08] hover:text-white"
                 }`}
               >
-                {btn.label}
+                {bt(btn.label)}
               </button>
             ))}
           </div>
@@ -739,13 +709,13 @@ export function MindsharePulsePanel({
                       {post.authorVerified && (
                         <ShieldCheck
                           className="w-3.5 h-3.5 text-[#60A5FA] shrink-0"
-                          aria-label="Verified X Account"
+                          aria-label={bt("Verified X Account")}
                         />
                       )}
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9px] font-mono uppercase ${tier.cls}`}
                       >
-                        {tier.label}
+                        {bt(tier.label)}
                         {post.authorFollowers > 0
                           ? ` · ${formatCompactCount(post.authorFollowers)}`
                           : ""}
@@ -756,7 +726,7 @@ export function MindsharePulsePanel({
                       <span
                         className={`px-2 py-0.5 rounded border text-[10px] font-mono uppercase ${stance.cls}`}
                       >
-                        {stance.label}
+                        {bt(stance.label)}
                       </span>
                       {post.createdAt && (
                         <span className="text-[10px] font-mono text-slate-500">
@@ -769,7 +739,7 @@ export function MindsharePulsePanel({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[11px] font-mono text-[#93C5FD] hover:underline"
                       >
-                        <span>View</span>
+                        <span>{bt("View")}</span>
                         <ExternalLink className="w-2.5 h-2.5" />
                       </a>
                     </div>
@@ -781,23 +751,23 @@ export function MindsharePulsePanel({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/[0.05] text-[11px] font-mono text-slate-400">
                     <div className="flex flex-wrap items-center gap-3.5 tabular-nums">
-                      <span className="inline-flex items-center gap-1" title="Impressions">
+                      <span className="inline-flex items-center gap-1" title={bt("Impressions")}>
                         <Eye className="w-3 h-3 text-slate-500" />
                         {formatCompactCount(post.impressionCount)}
                       </span>
-                      <span className="inline-flex items-center gap-1" title="Likes">
+                      <span className="inline-flex items-center gap-1" title={bt("Likes")}>
                         <Heart className="w-3 h-3 text-slate-500" />
                         {formatCompactCount(post.likeCount)}
                       </span>
-                      <span className="inline-flex items-center gap-1" title="Reposts">
+                      <span className="inline-flex items-center gap-1" title={bt("Reposts")}>
                         <Repeat2 className="w-3 h-3 text-slate-500" />
                         {formatCompactCount(post.retweetCount)}
                       </span>
-                      <span className="inline-flex items-center gap-1" title="Replies">
+                      <span className="inline-flex items-center gap-1" title={bt("Replies")}>
                         <MessageCircle className="w-3 h-3 text-slate-500" />
                         {formatCompactCount(post.replyCount)}
                       </span>
-                      <span className="inline-flex items-center gap-1" title="Bookmarks">
+                      <span className="inline-flex items-center gap-1" title={bt("Bookmarks")}>
                         <Bookmark className="w-3 h-3 text-slate-500" />
                         {formatCompactCount(post.bookmarkCount)}
                       </span>
@@ -815,7 +785,7 @@ export function MindsharePulsePanel({
                       ))}
                       {post.stanceReason && (
                         <span className="text-[10px] text-slate-500 truncate max-w-[260px]">
-                          {post.stanceReason}
+                          <BuildEvidence text={post.stanceReason} />
                         </span>
                       )}
                     </div>
@@ -832,8 +802,8 @@ export function MindsharePulsePanel({
                   className="px-3 py-1.5 rounded-lg border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.06] text-xs font-mono text-slate-300 cursor-pointer transition-colors"
                 >
                   {showAllPosts
-                    ? "Show fewer posts"
-                    : `Show all ${filteredPosts.length} sampled posts`}
+                    ? bt("Show fewer posts")
+                    : bt(`Show all ${filteredPosts.length} sampled posts`)}
                 </button>
               </div>
             )}
@@ -843,12 +813,12 @@ export function MindsharePulsePanel({
             <MessageSquareText className="w-5 h-5 text-slate-500 mx-auto" />
             <div className="text-xs font-mono uppercase tracking-wider text-slate-300">
               {social.posts.length === 0
-                ? "Pre-Discovery / No Recent X Posts Matched"
-                : "No Posts Match Selected Filter"}
+                ? bt("Pre-Discovery / No Recent X Posts Matched")
+                : bt("No Posts Match Selected Filter")}
             </div>
             <p className="text-xs text-slate-400 max-w-xl mx-auto leading-relaxed">
               {social.errorNote ||
-                "No recent X posts matched the exact contract address, handle, repository, or disambiguated cashtag in the search window."}
+                bt("No recent X posts matched the exact contract address, handle, repository, or disambiguated cashtag in the search window.")}
             </p>
             {social.queriesUsed.length > 0 && (
               <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5">
@@ -870,7 +840,7 @@ export function MindsharePulsePanel({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#5D82FF]/35 bg-[#2934FF]/15 text-xs font-mono text-[#BFD0FF] hover:bg-[#2934FF]/25 transition-colors"
                 >
-                  <span>Verify Manually on X Search</span>
+                  <span>{bt("Verify Manually on X Search")}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>

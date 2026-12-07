@@ -1,3 +1,5 @@
+import type { SiteLanguage } from "@/lib/site-language";
+import { chatCopy } from "./chat-copy";
 import {
   claimSummary,
   holderReceipt,
@@ -228,21 +230,22 @@ export function buildReportChatContext(report: BuildCheckReport): string {
 /**
  * Generates up to 4 contextual quick-ask prompts tailored to the active report.
  */
-export function buildSuggestedQuestions(report: BuildCheckReport): string[] {
+export function buildSuggestedQuestions(report: BuildCheckReport, lang: SiteLanguage = "en"): string[] {
+  const t = chatCopy[lang];
   const prompts: string[] = [];
   if (report.contradictionCallout || report.claimsVsProof.some((c) => c.status === "CONTRADICTED")) {
-    prompts.push("Explain the main contradiction found and which evidence proves it.");
+    prompts.push(t.contraQ);
   }
   if (report.chain?.deep?.holders || report.chain?.tokenReport) {
-    prompts.push("How risky are the holders, dev wallet, and 1-clip dump impact?");
+    prompts.push(t.holderQ);
   }
   if (report.github) {
-    prompts.push("Does the GitHub repository look like genuine active engineering or a fork/rush job?");
+    prompts.push(t.repoQ);
   }
   if (report.browser?.stops?.length) {
-    prompts.push("What did the browser inspection actually observe on the live site?");
+    prompts.push(t.browserQ);
   }
-  prompts.push("What concrete evidence is still missing to upgrade this verdict?");
+  prompts.push(t.missingQ);
   return prompts.slice(0, 4);
 }
 
@@ -252,9 +255,11 @@ export function buildSuggestedQuestions(report: BuildCheckReport): string[] {
  */
 export function buildDeterministicChatFallback(
   report: BuildCheckReport,
-  question: string
+  question: string,
+  lang: SiteLanguage = "en"
 ): string {
-  const q = question.toLowerCase();
+  const t = chatCopy[lang];
+  const q = question.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
   const display = resolveDisplayVerdict(report);
   const dump = computeOneClipDumpImpact(report);
   const topClaim = primaryClaim(report);
@@ -264,56 +269,56 @@ export function buildDeterministicChatFallback(
     `**${display.label}** (${report.authenticityScore}/100) — ${report.headline}`
   );
 
-  if (/holder|dump|insider|dev|cabal|whale|sell|liq|impact/.test(q)) {
+  if (/holder|dump|insider|\bdev\b|cabal|whale|sell|liq|impact|pemegang|penjualan|houder|verkoop|detenteur|vente/.test(q)) {
     const deep = report.chain?.deep;
     if (deep) {
       parts.push(
-        `Holders scored **${deep.holders.score}/100 (${deep.holders.verdict})**: Insiders ${deep.holders.distribution.insidersPct}%, Snipers ${deep.holders.distribution.snipersPct}%, Dev ${deep.holders.distribution.devPct}%, Burned/Locked ${deep.holders.distribution.burnedOrLockedPct}%, with ${deep.holders.clusters.length} linked cluster(s).`
+        `**${t.holders} · ${deep.holders.score}/100 (${deep.holders.verdict})**\n${t.insiders} ${deep.holders.distribution.insidersPct}% · ${t.snipers} ${deep.holders.distribution.snipersPct}% · ${t.dev} ${deep.holders.distribution.devPct}% · ${t.burned} ${deep.holders.distribution.burnedOrLockedPct}% · ${t.linked} ${deep.holders.clusters.length}.`
       );
     } else if (report.chain?.tokenReport) {
-      const t = report.chain.tokenReport;
+      const token = report.chain.tokenReport;
       parts.push(
-        `Token risk is **${t.riskScore}/100 (${t.classification})**, Top 5 hold ${t.top5Pct}%, Top 10 hold ${t.top10Pct}%, Mint authority: ${t.mintAuthority ? "ACTIVE" : "revoked"}, Freeze authority: ${t.freezeAuthority ? "ACTIVE" : "revoked"}.`
+        `**${t.risk} · ${token.riskScore}/100 (${token.classification})**\nTop 5 ${token.top5Pct}% · Top 10 ${token.top10Pct}% · ${t.mintAuth}: ${token.mintAuthority ? t.active : t.revoked} · ${t.freezeAuth}: ${token.freezeAuthority ? t.active : t.revoked}.`
       );
     } else {
-      parts.push("No on-chain token holder telemetry was attached to this scan.");
+      parts.push(t.noHolders);
     }
     if (dump) {
       parts.push(
-        `Estimated **1-clip dump impact** against ${formatCompactUsd(dump.liquidityUsd)} liquidity: worst case **-${dump.worstDropPct}%** (${dump.worstLabel} at ${dump.scenarios[0].holdPct}%).`
+        `**${t.impact}** · ${t.liquidity} ${formatCompactUsd(dump.liquidityUsd)} · ${t.worst} **-${dump.worstDropPct}%** (${dump.worstLabel}, ${dump.scenarios[0].holdPct}%).`
       );
     }
-  } else if (/github|code|repo|commit|fork|open[- ]?source/.test(q)) {
+  } else if (/github|code|repo|commit|fork|open[- ]?source|depot/.test(q)) {
     if (report.github) {
       const g = report.github;
       parts.push(
         g.exists
-          ? `Repository **${g.fullName}** (${g.stars} stars, ${g.recentCommitCount} recent commits, ${g.uniqueAuthorCount} author(s), age ${g.ageDays ?? "?"}d, fork=${g.isFork}, build manifest=${g.hasPackageManifest}, tests/CI=${g.hasTestsOrCi}, burst commit ratio=${g.burstCommitRatio}).`
-          : `GitHub target **${g.fullName}** could not be verified (${g.error || "missing or unreachable"}).`
+          ? `**${g.fullName}** · ${t.stars}: ${g.stars} · ${t.commits}: ${g.recentCommitCount} · ${t.authors}: ${g.uniqueAuthorCount} · ${t.age}: ${g.ageDays ?? "?"} · Fork: ${g.isFork ? t.yes : t.no} · ${t.manifest}: ${g.hasPackageManifest ? t.yes : t.no} · Tests/CI: ${g.hasTestsOrCi ? t.yes : t.no} · ${t.burst}: ${g.burstCommitRatio}.`
+          : `${t.repoFail} · **${g.fullName}**${g.error ? ` (${g.error})` : ""}.`
       );
     } else {
-      parts.push("No public GitHub repository was verified during this scan.");
+      parts.push(t.noRepo);
     }
-  } else if (/contradict|red flag|risk|scam|larp|fake/.test(q)) {
+  } else if (/contradict|red flag|risk|scam|larp|fake|kontradik|risiko|tegenstr|risico|risque|alerte/.test(q)) {
     if (report.contradictionCallout) {
-      parts.push(`Primary contradiction: ${report.contradictionCallout}`);
+      parts.push(`${t.contradiction}: ${report.contradictionCallout}`);
     }
     if (report.keyRedFlags.length > 0) {
       parts.push(
-        `Key red flags recorded:\n${report.keyRedFlags.slice(0, 4).map((f) => `- ${f}`).join("\n")}`
+        `${t.flags}:\n${report.keyRedFlags.slice(0, 4).map((f) => `- ${f}`).join("\n")}`
       );
     } else {
-      parts.push("No critical red flags were recorded in this scan.");
+      parts.push(t.noFlags);
     }
-  } else if (/missing|upgrade|change|what.*need|browser|site/.test(q)) {
+  } else if (/missing|upgrade|change|what.*need|browser|site|kurang|ontbre|manqu|navigateur/.test(q)) {
     if (report.evidenceCoverage?.missing.length) {
       parts.push(
-        `Missing evidence sources: **${report.evidenceCoverage.missing.join(", ")}** (browser mode: ${report.evidenceCoverage.browserLabel}).`
+        `${t.missing}: **${report.evidenceCoverage.missing.join(", ")}** (${t.mode}: ${report.evidenceCoverage.browserLabel}).`
       );
     }
     if (report.browser.stops.length > 0) {
       parts.push(
-        `Browser captured ${report.browser.stops.length} stop(s) with ${report.browser.totalXhrObserved} XHR observed: ${report.browser.stops
+        `${t.stops}: ${report.browser.stops.length} · ${t.xhr}: ${report.browser.totalXhrObserved}. ${report.browser.stops
           .slice(0, 3)
           .map((s) => `${s.stepLabel} (${s.url})`)
           .join(", ")}.`
@@ -324,7 +329,7 @@ export function buildDeterministicChatFallback(
     );
     if (openClaims.length > 0) {
       parts.push(
-        `Unverified/mixed claims still open:\n${openClaims
+        `${t.open}:\n${openClaims
           .slice(0, 3)
           .map((c) => `- ${c.claim}: ${c.evidence}`)
           .join("\n")}`
@@ -332,22 +337,22 @@ export function buildDeterministicChatFallback(
     }
   } else {
     if (topClaim) {
-      parts.push(`Primary claim check: ${claimSummary(topClaim)}`);
+      parts.push(`${t.claim}: ${claimSummary(topClaim)}`);
     }
     if (report.verifiedSignals.length > 0) {
       parts.push(
-        `Verified signals:\n${report.verifiedSignals.slice(0, 3).map((s) => `- ${s}`).join("\n")}`
+        `${t.signals}:\n${report.verifiedSignals.slice(0, 3).map((s) => `- ${s}`).join("\n")}`
       );
     }
     if (report.keyRedFlags.length > 0) {
       parts.push(
-        `Watch items / red flags:\n${report.keyRedFlags.slice(0, 3).map((f) => `- ${f}`).join("\n")}`
+        `${t.flags}:\n${report.keyRedFlags.slice(0, 3).map((f) => `- ${f}`).join("\n")}`
       );
     }
   }
 
   parts.push(
-    "_Grounded deterministic response from recorded BuildCheck evidence (connect Venice AI or BYOK key for open-ended reasoning)._"
+    `_${t.footer}_`
   );
   return parts.join("\n\n");
 }

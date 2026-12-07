@@ -33,6 +33,7 @@ function services() {
     readPublished: vi.fn().mockResolvedValue(archived),
     renderStandard: vi.fn().mockResolvedValue(Buffer.from("standard")),
     renderBaby: vi.fn().mockResolvedValue(Buffer.from("baby")),
+    traceTx: vi.fn(async () => null),
   };
 }
 

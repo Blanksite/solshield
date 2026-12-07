@@ -1,3 +1,4 @@
+import { isSiteLanguage } from "@/lib/site-language";
 import { NextRequest } from "next/server";
 import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
@@ -10,6 +11,8 @@ async function handleLineageAnalysis(
   rawAddress: string,
   options: { veniceApiKey?: string }
 ) {
+  const requested = new URL(req.url).searchParams.get("lang");
+  const language = isSiteLanguage(requested) ? requested : "en";
   const address = rawAddress.trim();
   if (!address) {
     return corsJson(
@@ -37,6 +40,7 @@ async function handleLineageAnalysis(
   try {
     const report = await analyzeDevLineage(address, {
       apiKey: options.veniceApiKey,
+      language,
     });
 
     return corsJson(

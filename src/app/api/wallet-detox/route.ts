@@ -1,3 +1,4 @@
+import { isSiteLanguage } from "@/lib/site-language";
 import { NextRequest } from "next/server";
 import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
@@ -17,6 +18,8 @@ async function handleWalletDetoxAudit(
     additionalSpenders?: string[];
   }
 ) {
+  const requested = new URL(req.url).searchParams.get("lang");
+  const language = isSiteLanguage(requested) ? requested : "en";
   const address = rawAddress.trim();
   if (!address) {
     return corsJson(
@@ -47,12 +50,14 @@ async function handleWalletDetoxAudit(
       ? await auditEvmWalletApprovals(address, {
           chain: options.chain || options.cluster,
           veniceApiKey: options.veniceApiKey,
+          language,
           additionalTokens: options.additionalTokens,
           additionalSpenders: options.additionalSpenders,
         })
       : await auditWalletApprovals(address, {
           cluster: options.cluster,
           veniceApiKey: options.veniceApiKey,
+          language,
         });
 
     return corsJson(

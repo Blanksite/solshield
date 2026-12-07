@@ -1,12 +1,15 @@
 "use client";
 
+import type { SiteLanguage } from "@/lib/site-language";
+import { landingCopy } from "./landing-copy";
+
 import React from "react";
 import Link from "next/link";
 import { ArrowUp, ArrowUpRight, Key, Shield } from "lucide-react";
 import FooterWordmark from "@/components/FooterWordmark";
 
 export interface SiteFooterProps {
-  lang: "en" | "id";
+  lang: SiteLanguage;
   darkMode: boolean;
   liveSlot: number | null;
   onOpenKeyModal: () => void;
@@ -46,6 +49,7 @@ export default function SiteFooter({
   xUrl,
   xHandle,
 }: SiteFooterProps) {
+  const copy = landingCopy[lang];
   const borderClass = darkMode ? "border-white/10" : "border-black/10";
   const mutedText = darkMode ? "text-[#8E98AD]" : "text-[#575653]";
   const linkClass = darkMode
@@ -62,7 +66,7 @@ export default function SiteFooter({
 
   return (
     <footer
-      aria-label="SolShield Site Footer"
+      aria-label={copy.footerLabel}
       className={`w-full border-t transition-colors ${
         darkMode
           ? "bg-[#05070C] text-[#F4F6FA] border-white/10"
@@ -83,7 +87,7 @@ export default function SiteFooter({
                 <span className="relative inline-flex shrink-0">
                   <img
                     src="/logo.jpg"
-                    alt="SolShield Logo"
+                    alt={copy.logo}
                     className={`w-8 h-8 rounded-lg object-cover border transition-transform group-hover:scale-105 ${
                       darkMode ? "border-white/20" : "border-black/15"
                     }`}
@@ -106,7 +110,7 @@ export default function SiteFooter({
                 href="https://github.com/veniceai/builtinvenice/pull/194"
                 target="_blank"
                 rel="noreferrer"
-                title="Official Built in Venice Directory"
+                title={copy.officialDirectory}
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 border text-[10.5px] font-mono uppercase tracking-[0.08em] transition-colors whitespace-nowrap ${
                   darkMode
                     ? "bg-white/[0.04] border-white/15 text-white/80 hover:border-[#E05A2D]/70 hover:text-white"
@@ -122,16 +126,14 @@ export default function SiteFooter({
             </div>
 
             <p className={`text-[13px] leading-relaxed ${mutedText}`}>
-              {lang === "en"
-                ? "Pre-sign transaction firewall, developer forensics & autonomous MCP security guard across Solana and 7 EVM networks."
-                : "Firewall transaksi pra-sign, forensik developer & guard keamanan MCP otonom untuk Solana dan 7 jaringan EVM."}
+              {copy.footerIntro}
             </p>
           </div>
 
           {/* Right: Uniform Social & Live Utility Pills */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <span
-              title="Live Solana RPC Telemetry"
+              title={copy.liveRpc}
               className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[11px] font-mono font-medium uppercase tracking-[0.06em] whitespace-nowrap ${
                 darkMode
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
@@ -141,8 +143,8 @@ export default function SiteFooter({
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
               <span>
                 {liveSlot !== null
-                  ? `SLOT #${liveSlot.toLocaleString("en-US")}`
-                  : "RPC SYNC"}
+                  ? `SLOT #${liveSlot.toLocaleString(lang)}`
+                  : copy.rpcSync}
               </span>
             </span>
 
@@ -161,7 +163,7 @@ export default function SiteFooter({
               href="https://t.me/UseSolShieldBot"
               target="_blank"
               rel="noreferrer"
-              title="SolShield Telegram Bot"
+              title={copy.telegramBot}
               className={`inline-flex items-center gap-1 h-8 px-3 rounded-lg border text-[11.5px] font-medium transition-colors whitespace-nowrap ${pillClass}`}
             >
               <span>Telegram</span>
@@ -172,7 +174,7 @@ export default function SiteFooter({
               href="https://github.com/Blanksite/solshield"
               target="_blank"
               rel="noreferrer"
-              title="Open-Source Repository"
+              title={copy.openSourceRepo}
               className={`inline-flex items-center gap-1 h-8 px-3 rounded-lg border text-[11.5px] font-medium transition-colors whitespace-nowrap ${pillClass}`}
             >
               <span>GitHub</span>
@@ -182,20 +184,20 @@ export default function SiteFooter({
             <button
               type="button"
               onClick={onOpenKeyModal}
-              title="Configure Venice AI Zero-Retention Key"
+              title={copy.keyConfigFull}
               className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${pillClass}`}
             >
               <Key className="w-3.5 h-3.5 text-[#2934FF] shrink-0" />
-              <span>BYOK Key</span>
+              <span>{copy.keyLabel}</span>
             </button>
 
             <button
               type="button"
               onClick={scrollToTop}
-              title="Back to Top"
+              title={copy.backTop}
               className={`inline-flex items-center gap-1 h-8 px-3 rounded-lg border text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${pillClass}`}
             >
-              <span>{lang === "en" ? "Top" : "Atas"}</span>
+              <span>{copy.top}</span>
               <ArrowUp className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
@@ -208,14 +210,14 @@ export default function SiteFooter({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span>© 2026 SolShield® Protocol</span>
             <span className="opacity-35">·</span>
-            <span>MIT License</span>
+            <span>{copy.mit}</span>
             <span className="opacity-35">·</span>
-            <Link href="/docs" className={linkClass}>{lang === "en" ? "Docs" : "Dokumentasi"}</Link>
+            <Link href="/docs" className={linkClass}>{copy.docs}</Link>
             <span className="opacity-35">·</span>
-            <Link href="/methodology" className={linkClass}>{lang === "en" ? "Methodology" : "Metodologi"}</Link>
+            <Link href="/methodology" className={linkClass}>{copy.methodology}</Link>
             <span className="opacity-35">·</span>
             <Link href="/privacy" className={linkClass}>
-              {lang === "en" ? "Privacy Policy" : "Kebijakan Privasi"}
+              {copy.privacyLink}
             </Link>
             <span className="opacity-35">·</span>
             <a
@@ -240,9 +242,7 @@ export default function SiteFooter({
           <div className="inline-flex items-center gap-2 text-[11.5px] font-mono tracking-[0.03em]">
             <Shield className="w-3.5 h-3.5 text-[#2934FF] shrink-0" />
             <span>
-              {lang === "en"
-                ? "Non-Custodial · Zero-Retention Venice AI · Verify Before Signing"
-                : "Non-Kustodian · Venice AI Zero-Retention · Verifikasi Sebelum Sign"}
+              {copy.footerAssurance}
             </span>
           </div>
         </div>
@@ -253,13 +253,10 @@ export default function SiteFooter({
             className={`flex items-end justify-between gap-4 mb-4 sm:mb-5 text-[11.5px] font-mono uppercase tracking-[0.12em] ${mutedText}`}
           >
             <span>
-              <span className="text-[#2934FF]">●</span> Multi-Chain Security
-              Protocol — Est. 2026
+              <span className="text-[#2934FF]">●</span> {copy.protocolSince}
             </span>
             <span className="hidden sm:inline">
-              {lang === "en"
-                ? "Verify before you sign ↘"
-                : "Verifikasi sebelum sign ↘"}
+              {copy.verifyFirst}
             </span>
           </div>
           <FooterWordmark

@@ -1,3 +1,4 @@
+import { receiptTokenMetadata, type ReceiptToken } from "./incident-token-metadata";
 import { displayUnits } from "./airdrop-effects";
 import { parseEip7702Transaction } from "./eip7702-inspector";
 import { evmRpcCall, isValidEvmAddress, type EvmChainConfig } from "./evm-security";
@@ -39,7 +40,7 @@ interface EvmIncidentData {
   transaction: EvmIncidentTransaction;
   receipt: EvmIncidentReceipt | null;
   time: number | null;
-  decimals: ReadonlyMap<string, number>;
+  tokens: ReadonlyMap<string, ReceiptToken>;
 }
 
 export function isEvmTxHash(value: unknown): value is string {
@@ -77,11 +78,37 @@ function eventLog(value: unknown) {
   return { contract, signature, source, target, tokenId, data: log.data };
 }
 
-function tokenValue(raw: bigint, contract: string, chain: EvmChainConfig, decimals: ReadonlyMap<string, number>) {
-  const precision = decimals.get(contract);
-  const token = chain.canonicalTokens.find(entry => entry.address.toLowerCase() === contract);
-  return precision === undefined ? { amount: raw.toString(), unit: "base units" }
-    : { amount: displayUnits(raw, precision), unit: token?.symbol ?? "tokens" };
+function tokenValue(raw: bigint, contract: string, chain: EvmChainConfig, metadata: ReceiptToken = {}) {
+  const registered = chain.canonicalTokens.find(token => token.address.toLowerCase() === contract);
+  const tokenSymbol = registered?.symbol ?? metadata.symbol;
+  const tokenName = registered?.name ?? metadata.name;
+  const rawAmount = raw.toString();
+  const { decimals, currentDecimals } = metadata;
+  return {
+    rawAmount, tokenSymbol, tokenName,
+    tokenLabelSource: registered ? "registry" as const : tokenSymbol || tokenName ? "contract" as const : undefined,
+    tokenLabelBlock: metadata.currentLabel ? "latest" as const : undefined,
+    tokenMetadataBlock: decimals !== undefined ? "receipt" as const : currentDecimals !== undefined ? "latest" as const : undefined,
+    currentTokenAmount: decimals === undefined && currentDecimals !== undefined ? displayUnits(raw, currentDecimals) : undefined,
+    amount: decimals === undefined ? rawAmount : displayUnits(raw, decimals),
+    unit: decimals === undefined ? "base units" : tokenSymbol ?? "tokens",
+  };
+}
+
+export function readEvmReceiptTokens(
+  receipt: EvmIncidentReceipt | null, chain: EvmChainConfig, endpoint: string, wallet: string | null,
+  rpc: typeof evmRpcCall, deadline: number,
+) {
+  if (!receipt || quantity(receipt.status) !== 1n) return Promise.resolve(new Map<string, ReceiptToken>());
+  const logs = (Array.isArray(receipt.logs) ? receipt.logs : []).slice(0, MAX_LOGS).map(eventLog)
+    .filter((log): log is NonNullable<typeof log> => log !== null && !log.tokenId && wordPattern.test(log.data) &&
+      (log.signature === TRANSFER || log.signature === APPROVAL));
+  // Wallet-related assets have priority if a receipt mentions more than five contracts.
+  const contracts = [...new Set([
+    ...logs.filter(log => wallet && (wallet === log.source || wallet === log.target)),
+    ...logs,
+  ].map(log => log.contract))].slice(0, 5);
+  return receiptTokenMetadata(contracts, chain, endpoint, receipt, rpc, deadline);
 }
 
 function observedTransferFrom(tx: EvmIncidentTransaction, sender: string, log: NonNullable<ReturnType<typeof eventLog>>, raw: bigint) {
@@ -172,13 +199,13 @@ export function analyzeEvmIncident(hash: string, chain: EvmChainConfig, data: Ev
         const direct = observedTransferFrom(tx, sender ?? "", log, raw);
         report.transfers.push({
           instruction, asset: "token", mint: contract, source, destination,
-          ...(tokenId ? { amount: null, tokenId: raw.toString() } : tokenValue(raw, contract, chain, data.decimals)),
+          ...(tokenId ? { amount: null, tokenId: raw.toString() } : tokenValue(raw, contract, chain, data.tokens.get(contract))),
           authority: direct ? sender! : undefined, authorityType: direct ? "transfer-from" : "unknown",
         });
       } else {
         report.approvals.push({
           instruction, action: tokenId ? "nft-approval" : "allowance", account: contract, owner: source, target: destination,
-          ...(tokenId ? { tokenId: raw.toString() } : { ...tokenValue(raw, contract, chain, data.decimals), unlimited: raw === UINT256_MAX }),
+          ...(tokenId ? { tokenId: raw.toString() } : { ...tokenValue(raw, contract, chain, data.tokens.get(contract)), unlimited: raw === UINT256_MAX }),
         });
       }
     } else continue;
@@ -194,14 +221,15 @@ export function receiptRpc<T>(urls: string[], method: string, params: unknown[],
   });
 }
 
-export async function loadEvmIncident(hash: string, chain: EvmChainConfig, wallet: string | null, rpc: typeof evmRpcCall = receiptRpc) {
+export async function loadEvmReceiptBundle(
+  hash: string, chain: EvmChainConfig, rpc: typeof evmRpcCall, deadline: number, timeoutMs = 5500,
+) {
   let checkedEndpoint = false;
   let transactionFound = false;
-  const deadline = Date.now() + 23_000;
   for (const endpoint of chain.rpcUrls) {
     const urls = [endpoint];
     if (Date.now() >= deadline) break;
-    const options = () => ({ timeoutMs: Math.max(1, Math.min(5500, deadline - Date.now())) });
+    const options = () => ({ timeoutMs: Math.max(1, Math.min(timeoutMs, deadline - Date.now())) });
     const network = await rpc<string>(urls, "eth_chainId", [], options());
     if (quantity(network) !== BigInt(chain.chainId)) continue;
     checkedEndpoint = true;
@@ -213,30 +241,24 @@ export async function loadEvmIncident(hash: string, chain: EvmChainConfig, walle
     if (!tx || tx.hash?.toLowerCase() !== hash || !address(tx.from)) continue;
     transactionFound = true;
     if (tx.blockHash === null && receipt === null) {
-      return analyzeEvmIncident(hash, chain, { transaction: tx, receipt, time: null, decimals: new Map() }, wallet);
+      return { tx, receipt, time: null, endpoint, chain };
     }
     if (!receipt || receipt.transactionHash?.toLowerCase() !== hash ||
       !isEvmTxHash(receipt.blockHash) || tx.blockHash?.toLowerCase() !== receipt.blockHash.toLowerCase()) continue;
 
-    const contracts = new Set((Array.isArray(receipt.logs) ? receipt.logs : []).slice(0, MAX_LOGS)
-      .map(eventLog).filter(log => log?.signature === TRANSFER || log?.signature === APPROVAL)
-      .map(log => log?.contract));
-    const decimals = new Map<string, number>();
-    const blockPromise = rpc<{ timestamp: string }>(urls, "eth_getBlockByHash", [receipt.blockHash, false], options());
-    const relevantTokens = chain.canonicalTokens.filter(token => contracts.has(token.address.toLowerCase())).slice(0, 5);
-    await Promise.all(relevantTokens.map(async token => {
-      if (toNumber(receipt.blockNumber) === null) return;
-      const result = await rpc<string>(urls, "eth_call", [{ to: token.address, data: "0x313ce567" }, receipt.blockNumber], options());
-      const precision = toNumber(result);
-      if (result && wordPattern.test(result) && precision !== null && precision <= 36) {
-        decimals.set(token.address.toLowerCase(), precision);
-      }
-    }));
-    const block = await blockPromise;
-    return analyzeEvmIncident(hash, chain, { transaction: tx, receipt, time: toNumber(block?.timestamp), decimals }, wallet);
+    const block = await rpc<{ timestamp: string }>(urls, "eth_getBlockByHash", [receipt.blockHash, false], options());
+    return { tx, receipt, time: toNumber(block?.timestamp), endpoint, chain };
   }
 
   if (!checkedEndpoint || transactionFound) throw new Error("No RPC confirmed the transaction receipt.");
   return null;
 }
 
+export async function loadEvmIncident(hash: string, chain: EvmChainConfig, wallet: string | null, rpc: typeof evmRpcCall = receiptRpc) {
+  const deadline = Date.now() + 23_000;
+  const bundle = await loadEvmReceiptBundle(hash, chain, rpc, deadline);
+  if (!bundle) return null;
+  const { tx, receipt, time, endpoint } = bundle;
+  const tokens = await readEvmReceiptTokens(receipt, chain, endpoint, wallet, rpc, deadline);
+  return analyzeEvmIncident(hash, chain, { transaction: tx, receipt, time, tokens }, wallet);
+}

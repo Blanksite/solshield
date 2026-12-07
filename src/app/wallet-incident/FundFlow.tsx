@@ -1,15 +1,18 @@
 "use client";
 
+import { usePanelText } from "./panel-language";
+
 import { useId, useMemo, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { ArrowUpRight, GitBranch } from "lucide-react";
 import { assetKey, assetName, eventKey, flowGraph, flowTimeline, shortAddress, type FlowEvent } from "@/lib/incident-flow-graph";
-import { incidentAmount, type IncidentFlowBranch, type IncidentReport, type IncidentTransfer } from "@/lib/wallet-incident";
+import TransferAmount from "./TransferAmount";
+import { useWalletCopy } from "./WalletText";
+import type { IncidentFlowBranch, IncidentReport, IncidentTransfer } from "@/lib/wallet-incident";
 import s from "./fund-flow.module.css";
 
 const colors = ["#296ac1", "#c35929", "#7051bb", "#28374e"];
 const stageColor = (stage: number) => colors[Math.min(stage, colors.length - 1)];
-const stageTitle = (stage: number) => ["Sources", "Recipients", "Onward recipients"][stage] ?? "Hop " + stage;
 const date = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 const asset = (e: FlowEvent) => e.transfer.asset === "token" && !e.transfer.mint ? "unknown/" + eventKey(e) : assetKey(e.transfer);
 function activation(e: KeyboardEvent<SVGGElement>, select: () => void) {
@@ -34,6 +37,9 @@ async function lookup(body: Record<string, string>) {
 }
 
 export default function FundFlow({ report, transfers, example, additionalEvents, onAddReceipts }: { report: ChartReport; transfers: IncidentTransfer[]; example?: FlowEvent[]; additionalEvents?: FlowEvent[]; onAddReceipts?: (receipts: IncidentReport[]) => void }) {
+  const panelText = usePanelText();
+  const { t } = useWalletCopy();
+  const stageTitle = (stage: number) => stage < 3 ? panelText(["Sources", "Recipients", "Onward recipients"][stage]) : panelText("Step {n}").replace("{n}", String(stage));
   const [added, setAdded] = useState<FlowEvent[]>(example ?? []);
   const markerId = "flow" + useId().replace(/[^a-z0-9]/gi, "");
   const [chosenAsset, setChosenAsset] = useState("");
@@ -54,7 +60,14 @@ export default function FundFlow({ report, transfers, example, additionalEvents,
     const key = asset(e);
     const entry = assets.get(key);
     if (entry) entry.count++;
-    else assets.set(key, { label: assetName(e.transfer, report.nativeSymbol), count: 1 });
+    else {
+      const transfer = e.transfer;
+      const label = transfer.mint && (transfer.tokenSymbol || transfer.tokenName || transfer.unit === "base units")
+        ? [transfer.tokenSymbol || transfer.tokenName || t("Token"), shortAddress(transfer.mint),
+          transfer.unit === "base units" && transfer.tokenMetadataBlock !== "receipt" ? t(transfer.currentTokenAmount ? "Current estimate" : "Token amount unavailable") : null].filter(Boolean).join(" · ")
+        : assetName(transfer, report.nativeSymbol);
+      assets.set(key, { label, count: 1 });
+    }
   }
   const options = [...assets].sort((a, b) => b[1].count - a[1].count);
   const active = assets.has(chosenAsset) ? chosenAsset : options[0]?.[0];
@@ -116,25 +129,25 @@ export default function FundFlow({ report, transfers, example, additionalEvents,
 
   return <section className={s.sheet} aria-labelledby={markerId + "-title"}>
     <header className={s.heading}>
-      <div><p className={s.eyebrow}>{example ? "MAINNET EXAMPLE / STKFST TRANSFERS" : "WALLET INCIDENT / FUND FLOW"}</p><h3 id={markerId + "-title"}>How the money moved</h3></div>
+      <div>{example && <p className={s.eyebrow}>{panelText("Example · STKFST transfers")}</p>}<h3 id={markerId + "-title"}>{panelText("How the money moved")}</h3></div>
       <span className={s.network}>{report.networkLabel}</span>
     </header>
     <div className={s.toolbar}>
       <dl className={s.metrics}>
-        <div><dt>Addresses</dt><dd>{uniqueAddresses}</dd></div>
-        <div><dt>Transfers</dt><dd>{visible.length}</dd></div>
-        <div><dt>Receipts</dt><dd>{new Set(visible.map(e => e.signature)).size}</dd></div>
+        <div><dt>{panelText("Addresses")}</dt><dd>{uniqueAddresses}</dd></div>
+        <div><dt>{panelText("Transfers")}</dt><dd>{visible.length}</dd></div>
+        <div><dt>{panelText("Receipts")}</dt><dd>{new Set(visible.map(e => e.signature)).size}</dd></div>
       </dl>
-      {options.length > 0 && <label className={s.picker}>Asset
+      {options.length > 0 && <label className={s.picker}>{panelText("Asset")}
         <select value={active} onChange={e => { setChosenAsset(e.target.value); setSelection(""); setNotice(""); }}>
           {options.map(([key, entry]) => <option value={key} key={key}>{entry.label}</option>)}
         </select>
       </label>}
     </div>
     {visible.length > 0 ? <>
-      <p className={s.guide}>Select an address or path to inspect its receipts. Thicker paths carry larger amounts of the selected asset.</p>
-      <div className={s.scroll} role="region" tabIndex={0} aria-label="Scrollable fund flow chart">
-        <svg className={s.canvas} viewBox={`0 0 ${graph.width} ${graph.height}`} style={{ minWidth: Math.max(580, graph.columns.length * 138) }} role="group" aria-label="Transfer paths from left to right">
+      <p className={s.guide}>{panelText("Follow the arrows from sender to recipient. Select a line to open the transaction behind it. Thicker lines show larger amounts of the selected asset.")}</p>
+      <div className={s.scroll} role="region" tabIndex={0} aria-label={panelText("Scrollable fund flow chart")}>
+        <svg className={s.canvas} viewBox={`0 0 ${graph.width} ${graph.height}`} style={{ minWidth: Math.max(580, graph.columns.length * 138) }} role="group" aria-label={panelText("Transfer paths from left to right")}>
           <defs>{colors.map((color, i) => <marker key={color} id={markerId+i} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 Z" fill={color} /></marker>)}</defs>
           {graph.columns.map((col, index) => <g key={index}>
             <line x1={col[0]?.x} x2={col[0]?.x} y1={36} y2={graph.height - 7} className={s.guideLine} />
@@ -169,33 +182,33 @@ export default function FundFlow({ report, transfers, example, additionalEvents,
       </div>
       <div className={s.legend}>{graph.columns.map((_, i) => <span key={i}><i style={{ background: stageColor(i) }} />{stageTitle(i)}</span>)}</div>
       {timeline.length > 0 && <div className={s.timeline}>
-        <h4>Transfer activity <small>UTC · number of transfers</small></h4>
+        <h4>{panelText("Transfer activity")} <small>{panelText("UTC · number of transfers")}</small></h4>
         <div className={s.bars}>{timeline.map(bin => <div key={bin.start} className={s.bin} title={date(bin.start) + " – " + date(bin.end) + " · " + bin.count + " transfers"}>
           <span style={{ height: (bin.count / maxCount * 35) + "px" }} />{bin.count > 0 && <b>{bin.count}</b>}
         </div>)}</div>
         <div className={s.dates}><span>{date(timeline[0].start)}</span>{timeline.at(-1)!.end !== timeline[0].start && <span>{date(timeline.at(-1)!.end)}</span>}</div>
       </div>}
-      {picked && <div className={s.detail} aria-label="Selected evidence">
-        <div className={s.detailHead}><h4>{("address" in picked) ? "Address evidence" : "Path evidence"}</h4>
-          <button type="button" onClick={() => { setSelection(""); setNotice(""); }}>Clear selection</button></div>
+      {picked && <div className={s.detail} aria-label={panelText("Selected evidence")}>
+        <div className={s.detailHead}><h4>{("address" in picked) ? panelText("Address evidence") : panelText("Path evidence")}</h4>
+          <button type="button" onClick={() => { setSelection(""); setNotice(""); }}>{panelText("Clear selection")}</button></div>
         {"address" in picked && <a className={s.full} href={report.explorerBase + "/address/" + picked.address} target="_blank" rel="noreferrer">{picked.address} ↗</a>}
         <ul>{picked.events.map(e => <li key={eventKey(e)}>
-          <strong>{incidentAmount(e.transfer, report.nativeSymbol)}</strong> <span>{shortAddress(e.transfer.source)} → {shortAddress(e.transfer.destination)}</span>
-          <a href={report.explorerBase + "/tx/" + e.signature} target="_blank" rel="noreferrer">Receipt · {e.transfer.instruction} <ArrowUpRight size={13} /></a>
+          <TransferAmount transfer={e.transfer} report={report} /> <span>{shortAddress(e.transfer.source)} → {shortAddress(e.transfer.destination)}</span>
+          <a href={report.explorerBase + "/tx/" + e.signature} target="_blank" rel="noreferrer">{panelText("Receipt ·")} {e.transfer.instruction} <ArrowUpRight size={13} /></a>
           {e.time !== null && <small> · {new Date(e.time * 1000).toISOString().replace("T"," ").slice(0,19)} UTC</small>}
           {report.network === "solana" && (e.transfer.asset === "sol" || !!e.transfer.mint) && <div>{checked[eventKey(e)] ? <small>{checked[eventKey(e)]}</small> :
             <button type="button" className={s.follow} disabled={!!busy} onClick={() => follow(e)}>
-              <GitBranch size={14}/>{busy === eventKey(e) ? "Reading receipts…" : "Trace outgoing from " + shortAddress(e.transfer.destination)}</button>}</div>}
+              <GitBranch size={14}/>{busy === eventKey(e) ? panelText("Reading receipts…") : panelText("Trace outgoing from") + " " + shortAddress(e.transfer.destination)}</button>}</div>}
         </li>)}</ul>
       </div>}
-    </> : <p className={s.guide}>No supported transfers were found{report.wallet ? " for this address" : " in this receipt"}.</p>}
-    <details className={s.import}><summary>Add transactions to this chart</summary>
-      <label>Transaction hashes on {report.networkLabel}<textarea rows={2} value={input} disabled={!!busy}
-        onChange={e => setInput(e.target.value)} placeholder="Paste up to eight hashes, one per line" /></label>
-      <button type="button" disabled={!!busy || !input.trim()} onClick={addReceipts}>{busy === "import" ? "Reading receipts…" : "Add receipts"}</button>
+    </> : <p className={s.guide}>{panelText(report.wallet ? "No supported transfers were found for this address." : "No supported transfers were found in this receipt.")}</p>}
+    <details className={s.import}><summary>{panelText("Add transactions to this chart")}</summary>
+      <label>{panelText("Transaction IDs on")} {report.networkLabel}<textarea rows={2} value={input} disabled={!!busy}
+        onChange={e => setInput(e.target.value)} placeholder={panelText("Paste up to eight transaction IDs, one per line")} /></label>
+      <button type="button" disabled={!!busy || !input.trim()} onClick={addReceipts}>{busy === "import" ? panelText("Reading receipts…") : panelText("Add receipts")}</button>
     </details>
-    {notice && <p role="status" className={s.notice}>{notice}</p>}
-    <p className={s.limit}>Arrows show direction. Receipt timestamps establish the order of transfers. Shared accounts can hold funds from multiple sources.
-      {report.network === "solana" && " Each trace checks up to five recent transactions in later slots for the same asset."}</p>
+    {notice && <p role="status" className={s.notice}>{panelText(notice)}</p>}
+    <p className={s.limit}>{panelText("Arrows show direction. Receipt timestamps establish the order of transfers. Shared accounts can hold funds from multiple sources.")}
+      {report.network === "solana" && " " + panelText("Each trace checks up to five recent transactions in later slots for the same asset.")}</p>
   </section>;
 }

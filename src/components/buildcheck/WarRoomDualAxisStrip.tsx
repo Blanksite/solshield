@@ -1,5 +1,6 @@
 "use client";
 
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React from "react";
 import Link from "next/link";
 import { Flame, Layers, ShieldAlert, ShieldCheck, TrendingDown, Wallet } from "lucide-react";
@@ -58,6 +59,7 @@ function toneStyles(tone: AxisTone | DisplayVerdictTone): {
 }
 
 export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
+  const { bt, locale } = useBuildText();
   const { buildIntegrity, holderPosture, deployerRecord } =
     computeDualAxisSummary(report);
   const displayVerdict = resolveDisplayVerdict(report);
@@ -97,11 +99,10 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
             <span
               className={`px-2.5 py-0.5 rounded text-[11px] font-mono font-semibold uppercase tracking-wider border ${displayTone.pill}`}
             >
-              {displayVerdict.label}
+              {bt(displayVerdict.label)}
             </span>
             {combinedScore !== null && (
-              <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10 font-mono tabular-nums text-[11px] text-slate-200">
-                Combined{" "}
+              <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10 font-mono tabular-nums text-[11px] text-slate-200">{bt("Combined")}{" "}
                 <strong className={displayTone.text}>{combinedScore}/100</strong>
                 <span className="text-slate-500"> (50/50)</span>
               </span>
@@ -114,14 +115,13 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
               title={oneClip.scenarios
                 .map(
                   (s) =>
-                    `${s.label} (${s.holdPct}%, ${formatCompactUsd(s.sellUsd)}): -${s.dropPct}%`
+                    `${s.label} (${s.holdPct}%, ${formatCompactUsd(s.sellUsd, locale)}): -${s.dropPct}%`
                 )
                 .join(" · ")}
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-mono tabular-nums ${dumpTone.pill}`}
             >
               <TrendingDown className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                1-Clip Dump: <strong>-{oneClip.worstDropPct}%</strong>{" "}
+              <span>{bt("1-Clip Dump: ")}<strong>-{oneClip.worstDropPct}%</strong>{" "}
                 <span className="opacity-80">
                   ({oneClip.worstLabel} {oneClip.scenarios[0].holdPct}%)
                 </span>
@@ -131,17 +131,15 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed">
-          {primaryReadText}
+          <BuildEvidence text={primaryReadText} />
         </p>
 
         {oneClip && oneClip.scenarios.length > 1 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-mono text-slate-400">
-            <span className="text-slate-500 uppercase tracking-wider">
-              AMM impact vs {formatCompactUsd(oneClip.liquidityUsd)} liq:
-            </span>
+            <span className="text-slate-500 uppercase tracking-wider">{bt("AMM impact vs ")}{formatCompactUsd(oneClip.liquidityUsd, locale)}{bt(" liq:")}</span>
             {oneClip.scenarios.slice(0, 3).map((s) => (
               <span key={s.label} className="tabular-nums">
-                {s.label} ({s.holdPct}%):{" "}
+                {bt(s.label)} ({s.holdPct}%):{" "}
                 <strong
                   className={
                     s.status === "flag"
@@ -164,15 +162,13 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Layers className="w-3.5 h-3.5 text-[#84A7FF] shrink-0" />
-              <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">
-                Build Evidence Profile
-              </span>
+              <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">{bt("Build Evidence Profile")}</span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span
                 className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border ${buildTone.pill}`}
               >
-                {buildIntegrity.label}
+                {bt(buildIntegrity.label)}
               </span>
               <span className={`font-mono tabular-nums text-sm font-bold ${buildTone.text}`}>
                 {buildIntegrity.score ?? "—"}
@@ -189,14 +185,14 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
               />
             </div>
             <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
-              <span>Vaporware Risk</span>
-              <span>Mixed Evidence</span>
-              <span>Verified Build</span>
+              <span>{bt("Vaporware Risk")}</span>
+              <span>{bt("Mixed Evidence")}</span>
+              <span>{bt("Verified Build")}</span>
             </div>
           </div>
 
           <div className="text-[11px] font-mono text-slate-400">
-            {buildIntegrity.breakdown}
+            <BuildEvidence text={buildIntegrity.breakdown} />
           </div>
         </div>
 
@@ -209,18 +205,16 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
               ) : (
                 <ShieldCheck className="w-3.5 h-3.5 text-[#84A7FF] shrink-0" />
               )}
-              <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">
-                Holder &amp; Chain Hygiene
-              </span>
+              <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">{bt("Holder & Chain Hygiene")}</span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span
                 className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border ${holderTone.pill}`}
               >
-                {holderPosture.label}
+                {bt(holderPosture.label)}
               </span>
               <span className={`font-mono tabular-nums text-sm font-bold ${holderTone.text}`}>
-                {holderPosture.score !== null ? holderPosture.score : "N/A"}
+                {holderPosture.score !== null ? holderPosture.score : bt("N/A")}
                 {holderPosture.score !== null && (
                   <span className="text-[11px] font-normal text-slate-500">/100</span>
                 )}
@@ -236,14 +230,14 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
               />
             </div>
             <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
-              <span>Elevated Exposure</span>
-              <span>Watchlist</span>
-              <span>Clean Posture</span>
+              <span>{bt("Elevated Exposure")}</span>
+              <span>{bt("Watchlist")}</span>
+              <span>{bt("Clean Posture")}</span>
             </div>
           </div>
 
           <div className="text-[11px] font-mono text-slate-400">
-            {holderPosture.breakdown}
+            <BuildEvidence text={holderPosture.breakdown} />
           </div>
         </div>
       </div>
@@ -257,12 +251,12 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-slate-400">
               <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
-              <span>Deployer Track Record</span>
+              <span>{bt("Deployer Track Record")}</span>
             </span>
             <span
               className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider border ${devTone.pill}`}
             >
-              {deployerRecord.label}
+              {bt(deployerRecord.label)}
             </span>
             {deployerRecord.devAddress && (
               <>
@@ -278,9 +272,7 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
                 <Link
                   href={`/dev-lineage?wallet=${encodeURIComponent(deployerRecord.devAddress)}`}
                   className="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 font-mono text-[10px] text-slate-300 hover:text-white transition-colors"
-                >
-                  Trace Lineage ↗
-                </Link>
+                >{bt("Trace Lineage ↗")}</Link>
               </>
             )}
           </div>
@@ -289,7 +281,7 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
             <span className="text-slate-300">
               {deployerRecord.priorMintsCount}{" "}
               <span className="text-slate-500">
-                {deployerRecord.priorMintsCount === 1 ? "mint" : "mints"}
+                {deployerRecord.priorMintsCount === 1 ? bt("mint") : bt("mints")}
               </span>
             </span>
             <span
@@ -299,7 +291,7 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
             >
               {deployerRecord.alertCount}{" "}
               <span className="font-normal text-slate-500">
-                {deployerRecord.alertCount === 1 ? "alert" : "alerts"}
+                {deployerRecord.alertCount === 1 ? bt("alert") : bt("alerts")}
               </span>
             </span>
             {deployerRecord.burnsCount > 0 && (
@@ -307,7 +299,7 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
                 <Flame className="w-3 h-3" />
                 <span>
                   {deployerRecord.burnsCount}{" "}
-                  {deployerRecord.burnsCount === 1 ? "burn" : "burns"}
+                  {deployerRecord.burnsCount === 1 ? bt("burn") : bt("burns")}
                 </span>
               </span>
             )}

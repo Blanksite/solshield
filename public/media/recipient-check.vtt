@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.200 --> 00:00:04.680
+The first four characters match. So do the last four. Would you send to this address?
+
+00:00:05.550 --> 00:00:11.075
+Open Recipient Check in SolShield and choose the network. We'll use EVM for this example.
+
+00:00:11.950 --> 00:00:16.946
+Paste the address you confirmed with the recipient. Then paste the destination from your wallet.
+
+00:00:17.750 --> 00:00:23.766
+Compare the two. One character changed in the middle. Stop and confirm the address through a channel you trust.
+
+00:00:24.710 --> 00:00:31.451
+With the corrected address, you get an exact match. That tells you the addresses agree. You still need to know who controls the wallet.
+
+00:00:32.630 --> 00:00:37.131
+Try Recipient Check before your next transfer. SolShield. Built in Venice.

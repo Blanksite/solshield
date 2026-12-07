@@ -1,0 +1,31 @@
+WEBVTT
+
+00:00:00.600 --> 00:00:05.080
+Someone just sent you an airdrop link. What would it ask your wallet to do?
+
+00:00:05.300 --> 00:00:07.647
+Open Airdrop Check on SolShield.
+
+00:00:08.367 --> 00:00:11.417
+Choose Claim link, paste the link, then tap Check link.
+
+00:00:11.633 --> 00:00:16.540
+This example includes a Base chain ID, so we can leave Auto-detect on.
+
+00:00:17.233 --> 00:00:19.793
+Read the network and the simulated events.
+
+00:00:20.000 --> 00:00:25.269
+This request would let a spender move one USDC. That’s permission to spend later.
+
+00:00:25.967 --> 00:00:29.380
+A regular website may only return a domain check.
+
+00:00:29.600 --> 00:00:35.424
+If you have the unsigned transaction, paste it under Transaction data to preview its effects.
+
+00:00:36.133 --> 00:00:39.461
+You can run the check without connecting a wallet or signing.
+
+00:00:39.667 --> 00:00:42.888
+Try SolShield Airdrop Check. Built in Venice.

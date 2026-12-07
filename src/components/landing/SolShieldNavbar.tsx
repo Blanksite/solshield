@@ -1,5 +1,9 @@
 "use client";
 
+import type { SiteLanguage } from "@/lib/site-language";
+import { landingCopy } from "./landing-copy";
+import { LanguageSelect } from "@/components/SiteLanguage";
+
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -25,8 +29,7 @@ import {
 } from "lucide-react";
 
 export interface SolShieldNavbarProps {
-  lang: "en" | "id";
-  onToggleLang: () => void;
+  lang: SiteLanguage;
   darkMode: boolean;
   onToggleTheme: () => void;
   connectedWallet: string;
@@ -78,7 +81,6 @@ interface MegaMenuColumn {
 
 export default function SolShieldNavbar({
   lang,
-  onToggleLang,
   darkMode,
   onToggleTheme,
   connectedWallet,
@@ -91,6 +93,7 @@ export default function SolShieldNavbar({
   onOpenVault,
   onOpenBlinks,
 }: SolShieldNavbarProps) {
+  const copy = landingCopy[lang];
   const [productsOpen, setProductsOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
@@ -160,41 +163,33 @@ export default function SolShieldNavbar({
 
   const columns: MegaMenuColumn[] = [
     {
-      heading: lang === "en" ? "Forensics" : "Forensik",
+      heading: copy.forensics,
       items: [
         {
           label: "BuildCheck",
           desc:
-            lang === "en"
-              ? "Token, live site, repo & Claims vs Receipts"
-              : "Audit token, situs live, repo & bukti klaim",
+            copy.claims,
           icon: ShieldCheck,
           href: "/buildcheck",
         },
         {
           label: "Dev Lineage",
           desc:
-            lang === "en"
-              ? "Serial deployer & rugger cluster graph"
-              : "Grafik riwayat deployer & pola serial rug",
+            copy.serial,
           icon: GitBranch,
           href: "/dev-lineage",
         },
         {
           label: "Rug Autopsy",
           desc:
-            lang === "en"
-              ? "1-click forensic timeline & X card"
-              : "Kronologi forensik 1-klik & kartu X",
+            copy.timeline,
           icon: FileWarning,
           href: "/autopsy",
         },
         {
-          label: lang === "en" ? "Token Audit" : "Cek Token",
+          label: copy.tokenAudit,
           desc:
-            lang === "en"
-              ? "Live SPL & Token-2022 mint scanner"
-              : "Pemindai mint SPL & Token-2022 live",
+            copy.splScanner,
           icon: ScanSearch,
           onClick: () => {
             closeAll();
@@ -204,20 +199,18 @@ export default function SolShieldNavbar({
       ],
     },
     {
-      heading: lang === "en" ? "Wallet Protection" : "Proteksi Wallet",
+      heading: copy.walletProtection,
       items: [
         {
-          label: lang === "en" ? "Security Agents" : "Agent Keamanan",
-          desc: lang === "en" ? "Review a claim, investigate a receipt or monitor Rings" : "Periksa klaim, telusuri transaksi, atau pantau Rings",
+          label: copy.securityAgents,
+          desc: copy.agentsIntro,
           icon: ScanSearch,
           href: "/agents",
         },
         {
-          label: lang === "en" ? "Tx Firewall" : "Firewall Tx",
+          label: copy.txFirewall,
           desc:
-            lang === "en"
-              ? "Pre-sign Legacy & V0 bytecode sandbox"
-              : "Sandbox bytecode pra-sign Legacy & V0",
+            copy.preSign,
           icon: ShieldAlert,
           onClick: () => {
             closeAll();
@@ -226,43 +219,35 @@ export default function SolShieldNavbar({
         },
         {
           label: "Recipient Check",
-          desc: lang === "en" ? "Compare a recipient with a trusted address" : "Bandingkan alamat tujuan dengan alamat tepercaya",
+          desc: copy.compareRecipient,
           icon: ShieldCheck,
           href: "/recipient-check",
         },
         {
           label: "Wallet Detox",
           desc:
-            lang === "en"
-              ? "Revoke risky SPL & EVM/Permit2 approvals"
-              : "Cabut approval SPL & EVM/Permit2 berisiko",
+            copy.revoke,
           icon: Wallet,
           href: "/wallet-detox",
         },
         {
           label: "Wallet Incident Check",
           desc:
-            lang === "en"
-              ? "EIP-7702 & Relay cross-chain tx autopsy"
-              : "Autopsi tx EIP-7702 & bridge Relay lintas chain",
+            copy.autopsy,
           icon: ShieldAlert,
           href: "/wallet-incident",
         },
         {
           label: "Wallets to Watch",
           desc:
-            lang === "en"
-              ? "Live MM & early buyer radar"
-              : "Pantau pergerakan MM & early buyer",
+            copy.buyerRadar,
           icon: Eye,
           href: "/wallets",
         },
         {
-          label: lang === "en" ? "Vault & Blinks" : "Vault & Blinks",
+          label: copy.vaults,
           desc:
-            lang === "en"
-              ? "Anchor PDA caps & guarded Blinks"
-              : "Batas spend Anchor PDA & Blinks aman",
+            copy.vaultLimits,
           icon: Lock,
           onClick: () => {
             closeAll();
@@ -272,50 +257,40 @@ export default function SolShieldNavbar({
       ],
     },
     {
-      heading: lang === "en" ? "Autonomous Defense" : "Pertahanan Otonom",
+      heading: copy.defense,
       items: [
         {
           label: "Proof-of-Ship Watchdog",
           desc:
-            lang === "en"
-              ? "3-layer post-launch mutation alerts"
-              : "Alert mutasi 3-layer pasca-launch",
+            copy.mutation,
           icon: Radar,
           href: "/watchdog",
         },
         {
-          label: "Lean 4 Proofs",
+          label: copy.leanProofs,
           desc:
-            lang === "en"
-              ? "20 machine-checked invariants (0 sorry)"
-              : "20 theorem Lean 4 terverifikasi (0 sorry)",
+            copy.invariants,
           icon: ShieldCheck,
           href: "/proofs",
         },
         {
           label: "Agent MCP Firewall",
           desc:
-            lang === "en"
-              ? "10-tool MCP + stdio server for AI agents"
-              : "10-tool MCP + stdio server untuk AI agent",
+            copy.mcpServer,
           icon: Cpu,
           href: "/agent-firewall",
         },
         {
           label: "$SHIELD Holder Utility",
           desc:
-            lang === "en"
-              ? "Verify tier, Watchdog slots & burn stats"
-              : "Cek tier holder, kuota Watchdog & burn",
+            copy.tier,
           icon: Key,
           href: "/shield",
         },
         {
           label: "Browser Guard v0.4",
           desc:
-            lang === "en"
-              ? "Pre-sign + anti-bookmarklet & poisoning guard"
-              : "Pra-sign + anti-bookmarklet & address poisoning",
+            copy.browserSecurity,
           icon: Globe,
           href: "#browser-guard",
           onClick: () => {
@@ -325,11 +300,9 @@ export default function SolShieldNavbar({
           },
         },
         {
-          label: lang === "en" ? "Blinks Studio" : "Studio Blinks",
+          label: copy.blinksStudio,
           desc:
-            lang === "en"
-              ? "Shareable /api/actions/audit-swap links"
-              : "Link Solana Actions /api/actions/audit-swap",
+            copy.shareBlinks,
           icon: Bot,
           onClick: () => {
             closeAll();
@@ -370,7 +343,7 @@ export default function SolShieldNavbar({
             <div className="relative">
               <img
                 src="/logo.jpg"
-                alt="SolShield Logo"
+                alt={copy.logo}
                 className="w-8 h-8 rounded-lg object-cover shrink-0 border border-white/20 shadow-sm group-hover:scale-105 transition-transform"
               />
               <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[#0A0A0C]" />
@@ -385,7 +358,7 @@ export default function SolShieldNavbar({
             href="https://github.com/veniceai/builtinvenice/pull/194"
             target="_blank"
             rel="noreferrer"
-            title="Official Built in Venice Directory"
+            title={copy.officialDirectory}
             className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-mono uppercase tracking-[0.07em] border transition-colors whitespace-nowrap ${
               darkMode
                 ? "bg-white/[0.03] border-white/15 text-white/80 hover:border-[#E05A2D]/60 hover:text-white"
@@ -401,7 +374,7 @@ export default function SolShieldNavbar({
 
         {/* CENTER: Single-Row 4-Item Monochrome Navigation (Desktop) */}
         <nav
-          aria-label="Primary navigation"
+          aria-label={copy.primaryNav}
           className="hidden lg:flex items-center gap-1"
         >
           {/* 1. Products Mega-Menu Trigger */}
@@ -424,7 +397,7 @@ export default function SolShieldNavbar({
                   : navLinkCls
               }`}
             >
-              <span>{lang === "en" ? "Products" : "Produk"}</span>
+              <span>{copy.products}</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-200 ${
                   productsOpen ? "rotate-180 opacity-100" : "opacity-65"
@@ -541,7 +514,7 @@ export default function SolShieldNavbar({
                     }`}
                   >
                     <span>
-                      8 Chains · Non-Custodial · Zero-Retention Venice AI
+                      {copy.featureCoverage}
                     </span>
                     <div className="flex items-center gap-4 shrink-0">
                       <a
@@ -589,7 +562,7 @@ export default function SolShieldNavbar({
             href="/proofs"
             className={`px-3.5 py-2 rounded-lg text-[14px] font-medium tracking-[-0.01em] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] ${navLinkCls}`}
           >
-            Lean 4 Proofs
+            {copy.leanProofs}
           </Link>
 
           {/* 4. GitHub */}
@@ -610,35 +583,28 @@ export default function SolShieldNavbar({
           <button
             type="button"
             onClick={onConnectWallet}
-            title="Connect Phantom / Solflare (Read-Only)"
+            title={copy.connectTitle}
             className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] ${controlBtnCls}`}
           >
             <Wallet className="w-3.5 h-3.5 text-[#2934FF] shrink-0" />
             <span>
               {isRealWalletConnected
                 ? `${connectedWallet.slice(0, 4)}..${connectedWallet.slice(-4)}`
-                : "Connect"}
+                : copy.connect}
             </span>
           </button>
 
           {/* Language Switch */}
-          <button
-            type="button"
-            onClick={onToggleLang}
-            title="Switch Language (EN / ID)"
-            className={`hidden sm:inline-flex items-center justify-center h-9 px-2.5 rounded-lg border text-[11.5px] font-mono uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] ${controlBtnCls}`}
-          >
-            {lang.toUpperCase()}
-          </button>
+          <LanguageSelect className="hidden sm:block" />
 
           {/* Theme Toggle */}
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={
-              darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"
+              darkMode ? copy.lightTheme : copy.darkTheme
             }
-            title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            title={darkMode ? copy.lightTheme : copy.darkTheme}
             className={`inline-flex items-center justify-center h-9 w-9 rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] ${controlBtnCls}`}
           >
             {darkMode ? (
@@ -652,8 +618,8 @@ export default function SolShieldNavbar({
           <button
             type="button"
             onClick={onOpenKeyModal}
-            aria-label="Configure Venice AI Zero-Retention Key"
-            title="Configure Venice AI Key"
+            aria-label={copy.keyConfigFull}
+            title={copy.keyConfig}
             className={`hidden sm:inline-flex items-center justify-center h-9 w-9 rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] ${controlBtnCls}`}
           >
             <Key className="w-3.5 h-3.5 text-[#2934FF]" />
@@ -665,7 +631,7 @@ export default function SolShieldNavbar({
             className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#2934FF] hover:bg-[#1E27E6] text-white text-[13px] font-semibold tracking-[-0.01em] transition-colors whitespace-nowrap shadow-[0_4px_16px_rgba(41,52,255,0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF]"
           >
             <span>
-              {lang === "en" ? "Launch BuildCheck" : "Buka BuildCheck"}
+              {copy.launchCheck}
             </span>
           </Link>
 
@@ -674,7 +640,7 @@ export default function SolShieldNavbar({
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-label={mobileOpen ? copy.menuClose : copy.menuOpen}
             className={`lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] ${controlBtnCls}`}
           >
             {mobileOpen ? (
@@ -770,13 +736,7 @@ export default function SolShieldNavbar({
             }`}
           >
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onToggleLang}
-                className={`h-9 px-3 rounded-lg border text-[12px] font-mono uppercase cursor-pointer ${controlBtnCls}`}
-              >
-                Lang: {lang.toUpperCase()}
-              </button>
+              <LanguageSelect above />
               <button
                 type="button"
                 onClick={() => {
@@ -786,7 +746,7 @@ export default function SolShieldNavbar({
                 className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[12px] font-medium cursor-pointer ${controlBtnCls}`}
               >
                 <Key className="w-3.5 h-3.5 text-[#2934FF]" />
-                <span>BYOK Key</span>
+                <span>{copy.keyLabel}</span>
               </button>
             </div>
             <a

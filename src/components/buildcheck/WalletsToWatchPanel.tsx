@@ -1,5 +1,6 @@
 "use client";
 
+import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -136,6 +137,7 @@ export function WalletsToWatchPanel({
   holders,
   devAddress,
 }: WalletsToWatchPanelProps) {
+  const { bt } = useBuildText();
   const defaultChain = inferDefaultChain(
     mintAddress,
     holders.walletsToWatch?.[0]?.chainKey,
@@ -318,16 +320,13 @@ export function WalletsToWatchPanel({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Eye className="w-4 h-4 text-[#84A7FF]" />
-            <h3 className="text-sm sm:text-base font-semibold tracking-tight text-white">
-              Wallets to Watch on {symbol ? `$${symbol}` : "This Token"}
+            <h3 className="text-sm sm:text-base font-semibold tracking-tight text-white">{bt("Wallets to Watch on ")}{symbol ? `$${symbol}` : bt("This Token")}
             </h3>
             <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.1] font-mono text-[11px] text-slate-300">
               {getChainDisplayName(defaultChain)}
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-slate-400">
-            Traced from live transfers &amp; holder snapshots — spot two-way MM cycling, early launch entries, and clustered wallets before trading.
-          </p>
+          <p className="text-xs sm:text-sm text-slate-400">{bt("Traced from live transfers & holder snapshots — spot two-way MM cycling, early launch entries, and clustered wallets before trading.")}</p>
         </div>
 
         <Link
@@ -335,7 +334,7 @@ export function WalletsToWatchPanel({
           className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[40px] rounded-lg border border-[#2934FF]/50 bg-[#2934FF]/16 hover:bg-[#2934FF]/28 text-xs font-semibold text-[#D6E4FF] transition-colors shrink-0"
         >
           <Bell className="w-3.5 h-3.5" />
-          <span>Open Live Watchlist ({watchedIds.size})</span>
+          <span>{bt("Open Live Watchlist (")}{watchedIds.size})</span>
         </Link>
       </div>
 
@@ -343,7 +342,7 @@ export function WalletsToWatchPanel({
       <div className="grid grid-cols-2 sm:grid-cols-4 rounded-xl border border-white/[0.08] bg-[#090B10] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.06]">
         <div className="px-4 py-3.5 flex items-center justify-between gap-2">
           <div>
-            <span className="text-[11px] text-slate-400 block">Possible MM Wallets</span>
+            <span className="text-[11px] text-slate-400 block">{bt("Possible MM Wallets")}</span>
             <span className="mt-1 block font-mono tabular-nums text-lg font-semibold text-violet-300">
               {Math.max(counts.possible_mm, holders.possibleMmCount ?? 0)}
             </span>
@@ -352,7 +351,7 @@ export function WalletsToWatchPanel({
         </div>
         <div className="px-4 py-3.5 flex items-center justify-between gap-2">
           <div>
-            <span className="text-[11px] text-slate-400 block">Early Buyer Wallets</span>
+            <span className="text-[11px] text-slate-400 block">{bt("Early Buyer Wallets")}</span>
             <span className="mt-1 block font-mono tabular-nums text-lg font-semibold text-amber-300">
               {Math.max(counts.early_buyer, holders.earlyBuyersCount ?? 0)}
             </span>
@@ -361,7 +360,7 @@ export function WalletsToWatchPanel({
         </div>
         <div className="px-4 py-3.5 flex items-center justify-between gap-2">
           <div>
-            <span className="text-[11px] text-slate-400 block">Cabal / Dev Linked</span>
+            <span className="text-[11px] text-slate-400 block">{bt("Cabal / Dev Linked")}</span>
             <span className="mt-1 block font-mono tabular-nums text-lg font-semibold text-rose-300">
               {counts.cabal_dev}
             </span>
@@ -370,7 +369,7 @@ export function WalletsToWatchPanel({
         </div>
         <div className="px-4 py-3.5 flex items-center justify-between gap-2">
           <div>
-            <span className="text-[11px] text-slate-400 block">Top Holders Traced</span>
+            <span className="text-[11px] text-slate-400 block">{bt("Top Holders Traced")}</span>
             <span className="mt-1 block font-mono tabular-nums text-lg font-semibold text-white">
               {counts.top_holder}
             </span>
@@ -403,7 +402,7 @@ export function WalletsToWatchPanel({
                     : "bg-[#090B10] border-white/[0.08] text-slate-400 hover:text-white hover:border-white/20"
                 }`}
               >
-                {tab.label}
+                {bt(tab.label)}
               </button>
             );
           })}
@@ -416,7 +415,7 @@ export function WalletsToWatchPanel({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter wallet..."
+              placeholder={bt("Filter wallet...")}
               className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#090B10] border border-white/[0.08] focus:border-[#2934FF]/60 outline-none text-xs font-mono text-white placeholder:text-slate-500"
             />
           </div>
@@ -440,7 +439,7 @@ export function WalletsToWatchPanel({
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                {s.label}
+                {bt(s.label)}
               </button>
             ))}
           </div>
@@ -452,9 +451,7 @@ export function WalletsToWatchPanel({
         {filtered.length === 0 ? (
           <div className="p-8 text-center space-y-2">
             <Wallet className="w-6 h-6 text-slate-600 mx-auto" />
-            <p className="text-xs text-slate-400">
-              No wallets matched this filter on the current on-chain window.
-            </p>
+            <p className="text-xs text-slate-400">{bt("No wallets matched this filter on the current on-chain window.")}</p>
           </div>
         ) : (
           <div className="divide-y divide-white/[0.06]">
@@ -486,7 +483,7 @@ export function WalletsToWatchPanel({
                           <span
                             className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${roleMeta.badgeCls}`}
                           >
-                            {roleMeta.label}
+                            {bt(roleMeta.label)}
                           </span>
                           {secondarySignals && (
                             <span className="font-mono text-[11px] text-slate-300 truncate">
@@ -494,7 +491,7 @@ export function WalletsToWatchPanel({
                             </span>
                           )}
                           <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                            {entry.confidence}
+                            {bt(entry.confidence)}
                           </span>
                         </div>
 
@@ -505,9 +502,9 @@ export function WalletsToWatchPanel({
                           <button
                             type="button"
                             onClick={() => handleCopy(`addr-${entry.address}`, entry.address)}
-                            aria-label={`Copy ${entry.address}`}
+                            aria-label={bt(`Copy ${entry.address}`)}
                             className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
-                            title="Copy address"
+                            title={bt("Copy address")}
                           >
                             {copiedKey === `addr-${entry.address}` ? (
                               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -521,14 +518,14 @@ export function WalletsToWatchPanel({
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] font-mono text-[#84A7FF] hover:text-white"
                           >
-                            <span>Explorer</span>
+                            <span>{bt("Explorer")}</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                           <button
                             type="button"
                             onClick={() => handleCopy(`tg-${entry.address}`, tgCmd)}
                             className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-400 hover:text-white cursor-pointer"
-                            title={`Copy Telegram command: ${tgCmd}`}
+                            title={bt(`Copy Telegram command: ${tgCmd}`)}
                           >
                             {copiedKey === `tg-${entry.address}` ? (
                               <Check className="w-3 h-3 text-emerald-400" />
@@ -536,12 +533,12 @@ export function WalletsToWatchPanel({
                               <Bell className="w-3 h-3 text-[#84A7FF]" />
                             )}
                             <span>
-                              {copiedKey === `tg-${entry.address}` ? "Copied /watch" : "TG /watch"}
+                              {copiedKey === `tg-${entry.address}` ? bt("Copied /watch") : "TG /watch"}
                             </span>
                           </button>
                         </div>
 
-                        <p className="text-xs text-slate-400 leading-relaxed">{entry.reason}</p>
+                        <p className="text-xs text-slate-400 leading-relaxed"><BuildEvidence text={entry.reason} /></p>
                       </div>
                     </div>
 
@@ -573,7 +570,7 @@ export function WalletsToWatchPanel({
                           ) : (
                             <Activity className="w-3.5 h-3.5 text-[#84A7FF]" />
                           )}
-                          <span>{snapshot ? "Hide Feed" : "Live Activity"}</span>
+                          <span>{snapshot ? bt("Hide Feed") : bt("Live Activity")}</span>
                         </button>
 
                         <button
@@ -588,12 +585,12 @@ export function WalletsToWatchPanel({
                           {isWatched ? (
                             <>
                               <Check className="w-3.5 h-3.5" />
-                              <span>Watching</span>
+                              <span>{bt("Watching")}</span>
                             </>
                           ) : (
                             <>
                               <Plus className="w-3.5 h-3.5" />
-                              <span>Watch Wallet</span>
+                              <span>{bt("Watch Wallet")}</span>
                             </>
                           )}
                         </button>
@@ -624,14 +621,14 @@ export function WalletsToWatchPanel({
           type="text"
           value={customWallet}
           onChange={(e) => setCustomWallet(e.target.value)}
-          placeholder="Add any Solana or 0x wallet to watch on this token..."
+          placeholder={bt("Add any Solana or 0x wallet to watch on this token...")}
           className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#07080D] border border-white/[0.1] focus:border-[#2934FF]/65 outline-none text-xs font-mono text-white placeholder:text-slate-500"
         />
         <input
           type="text"
           value={customNote}
           onChange={(e) => setCustomNote(e.target.value)}
-          placeholder="Label (optional)"
+          placeholder={bt("Label (optional)")}
           className="sm:w-48 px-3 py-2 rounded-lg bg-[#07080D] border border-white/[0.1] focus:border-[#2934FF]/65 outline-none text-xs text-white placeholder:text-slate-500"
         />
         <button
@@ -639,7 +636,7 @@ export function WalletsToWatchPanel({
           className="px-4 min-h-[38px] rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Add Watch</span>
+          <span>{bt("Add Watch")}</span>
         </button>
         {customFeedback && (
           <span className="text-xs text-emerald-300 font-medium">{customFeedback}</span>

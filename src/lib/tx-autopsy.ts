@@ -24,6 +24,8 @@ import {
 } from "./eip7702-inspector";
 import {
   analyzeEvmIncident,
+  loadEvmReceiptBundle,
+  readEvmReceiptTokens,
   isEvmTxHash,
   receiptRpc,
   type EvmIncidentReceipt,
@@ -135,55 +137,8 @@ function extractRawLogs(receipt: EvmIncidentReceipt | null): RawEvmReceiptLog[] 
   });
 }
 
-async function fetchEvmTxBundle(
-  hash: string,
-  chain: EvmChainConfig,
-  timeoutMs: number
-): Promise<{
-  chain: EvmChainConfig;
-  tx: EvmIncidentTransaction;
-  receipt: EvmIncidentReceipt | null;
-  time: number | null;
-  decimals: Map<string, number>;
-} | null> {
-  for (const endpoint of chain.rpcUrls) {
-    const urls = [endpoint];
-    const opts = { timeoutMs };
-    const [tx, receipt] = await Promise.all([
-      receiptRpc<EvmIncidentTransaction>(urls, "eth_getTransactionByHash", [hash], opts),
-      receiptRpc<EvmIncidentReceipt>(urls, "eth_getTransactionReceipt", [hash], opts),
-    ]);
-    if (!tx || tx.hash?.toLowerCase() !== hash || !tx.from) continue;
-
-    let time: number | null = null;
-    if (receipt?.blockHash) {
-      const blk = await receiptRpc<{ timestamp?: string }>(
-        urls,
-        "eth_getBlockByHash",
-        [receipt.blockHash, false],
-        { timeoutMs: 3000 }
-      );
-      if (blk?.timestamp && /^0x[0-9a-f]+$/i.test(blk.timestamp)) {
-        time = Number(BigInt(blk.timestamp));
-      }
-    }
-
-    const decimals = new Map<string, number>();
-    for (const tok of chain.canonicalTokens) {
-      // Standardize canonical decimals for stablecoins if RPC skipped
-      const sym = tok.symbol.toUpperCase();
-      if (chain.key === "bsc" && (sym === "USDT" || sym === "USDC")) {
-        decimals.set(tok.address.toLowerCase(), 18);
-      } else if (sym === "USDC" || sym === "USDT" || sym === "USDG") {
-        decimals.set(tok.address.toLowerCase(), 6);
-      } else {
-        decimals.set(tok.address.toLowerCase(), 18);
-      }
-    }
-
-    return { chain, tx, receipt, time, decimals };
-  }
-  return null;
+function fetchEvmTxBundle(hash: string, chain: EvmChainConfig, timeoutMs: number) {
+  return loadEvmReceiptBundle(hash, chain, receiptRpc, Date.now() + timeoutMs * 3, timeoutMs);
 }
 
 function classifyEvmAutopsy(params: {
@@ -577,12 +532,13 @@ export async function runUniversalTxAutopsy(
 
     if (!bundle) return null;
 
-    const { chain, tx, receipt, time, decimals } = bundle;
+    const { chain, tx, receipt, time, endpoint } = bundle;
     const walletHint = options.wallet?.trim().toLowerCase() || null;
+    const tokens = await readEvmReceiptTokens(receipt, chain, endpoint, walletHint, receiptRpc, Date.now() + 7000);
     const incident = analyzeEvmIncident(
       normalizedHash,
       chain,
-      { transaction: tx, receipt, time, decimals },
+      { transaction: tx, receipt, time, tokens },
       walletHint
     );
 

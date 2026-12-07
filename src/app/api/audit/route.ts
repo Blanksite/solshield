@@ -1,3 +1,4 @@
+import { isSiteLanguage } from "@/lib/site-language";
 import { NextRequest } from "next/server";
 import {
   buildGuardErrorResponse,
@@ -87,6 +88,7 @@ export async function OPTIONS(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const lang = isSiteLanguage(body?.lang) ? body.lang : "en";
     const {
       base64Transaction,
       blinkUrl,
@@ -199,6 +201,7 @@ export async function POST(req: NextRequest) {
 
     const cacheKey = createCacheKeyHash(
       JSON.stringify({
+        lang,
         base64Transaction: cleanBase64 || null,
         blinkUrl: cleanBlinkUrl || null,
         walletAddress: typeof walletAddress === "string" ? walletAddress.trim() : null,
@@ -275,6 +278,7 @@ export async function POST(req: NextRequest) {
         const [veniceAudit, liveSolana, rpcSimulation, leanShadowVerification] =
           await Promise.all([
             auditTransactionWithVenice(report, {
+              lang,
               apiKey: veniceApiKey,
               model: veniceModel,
               maxAllowedRiskScore:

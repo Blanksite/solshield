@@ -5,6 +5,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
 
   return [
+    ...["/tools","/studio","/evidence/read/staking-rewards","/evidence/read/follow-a-transfer","/evidence/read/token-approvals","/evidence/read/check-a-domain"].map(path => ({ url: baseUrl + path })),
     {
       url: baseUrl,
       lastModified,
@@ -58,6 +59,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified,
       changeFrequency: "weekly",
       priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/wallet-incident`,
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 0.9,
     },
     {
       url: `${baseUrl}/docs`,

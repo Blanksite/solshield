@@ -13,6 +13,13 @@ export interface IncidentTransfer {
   mint: string | null;
   amount: string | null;
   unit?: string;
+  rawAmount?: string;
+  tokenName?: string;
+  tokenSymbol?: string;
+  tokenLabelSource?: "registry" | "contract";
+  tokenLabelBlock?: "latest";
+  tokenMetadataBlock?: "receipt" | "latest";
+  currentTokenAmount?: string;
   tokenId?: string;
   source: string;
   destination: string;

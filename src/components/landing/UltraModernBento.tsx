@@ -1,5 +1,8 @@
 "use client";
 
+import type { SiteLanguage } from "@/lib/site-language";
+import { landingCopy } from "./landing-copy";
+
 import Link from "next/link";
 import {
   ArrowRight,
@@ -17,7 +20,7 @@ import {
 import styles from "./SecuritySuite.module.css";
 
 export interface UltraModernBentoProps {
-  lang: "en" | "id";
+  lang: SiteLanguage;
   darkMode: boolean;
   onOpenTxFirewall: () => void;
 }
@@ -32,32 +35,28 @@ const utilityLinks = [
   {
     href: "/wallet-detox",
     title: "Wallet Detox",
-    en: "Review and revoke risky approvals.",
-    id: "Cek dan cabut approval berisiko.",
+    descriptionKey: "walletDetoxDesc" as const,
     icon: Wallet,
     tone: styles.utilityBlue,
   },
   {
     href: "/wallet-incident",
     title: "Wallet Incident Check",
-    en: "Trace what moved in a Solana or EVM transaction.",
-    id: "Lacak perpindahan aset di transaksi Solana atau EVM.",
+    descriptionKey: "incidentDesc" as const,
     icon: ShieldAlert,
     tone: styles.utilityViolet,
   },
   {
     href: "/watchdog",
     title: "Proof-of-Ship Watchdog",
-    en: "Monitor changes on-chain, on the web, and on GitHub.",
-    id: "Pantau perubahan on-chain, situs web, dan GitHub.",
+    descriptionKey: "watchdogDesc" as const,
     icon: Radar,
     tone: styles.utilityGreen,
   },
   {
     href: "/wallets",
     title: "Wallets to Watch",
-    en: "Follow early buyers and wallet activity.",
-    id: "Pantau pembeli awal dan aktivitas wallet.",
+    descriptionKey: "earlyBuyers" as const,
     icon: ScanLine,
     tone: styles.utilityViolet,
   },
@@ -68,7 +67,7 @@ export default function UltraModernBento({
   darkMode,
   onOpenTxFirewall,
 }: UltraModernBentoProps) {
-  const en = lang === "en";
+  const copy = landingCopy[lang];
 
   return (
     <section
@@ -78,9 +77,9 @@ export default function UltraModernBento({
       <div className="mx-auto max-w-[1440px] px-5 py-14 sm:px-8 sm:py-20 xl:px-12">
         <header className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
           <div>
-            <p className={styles.eyebrow}>{en ? "SolShield security suite" : "Rangkaian keamanan SolShield"}</p>
+            <p className={styles.eyebrow}>{copy.suite}</p>
             <h2 id="security-suite-heading" className={styles.sectionTitle}>
-              {en ? "Every attack surface. One engine." : "Satu mesin untuk berbagai risiko."}
+              {copy.suiteTitle}
             </h2>
           </div>
 
@@ -99,40 +98,38 @@ export default function UltraModernBento({
             <div className="flex flex-wrap items-start justify-between gap-4">
               <span className={styles.featureIcon}><ScanLine aria-hidden="true" size={23} /></span>
               <Link className={styles.primaryAction} href="/buildcheck">
-                {en ? "Open BuildCheck" : "Buka BuildCheck"}
+                {copy.openCheck}
                 <ArrowUpRight aria-hidden="true" size={16} />
               </Link>
             </div>
 
             <div className="mt-4">
-              <h3 className={styles.cardTitle}>BuildCheck &amp; Dev Forensics</h3>
+              <h3 className={styles.cardTitle}>{copy.devForensics}</h3>
               <p className={styles.cardDescription}>
-                {en
-                  ? "Check a project’s claims against its code, on-chain activity, and live website."
-                  : "Bandingkan klaim proyek dengan kode, aktivitas on-chain, dan situsnya."}
+                {copy.compareClaims}
               </p>
             </div>
 
             <div className={styles.preview + " " + "mt-5"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={styles.previewTitle}>{en ? "Evidence sources" : "Sumber bukti"}</span>
+                <span className={styles.previewTitle}>{copy.evidence}</span>
                 <span className={styles.routePill}>
                   <GitBranch aria-hidden="true" size={13} />
-                  {en ? "Deployer trace" : "Jejak deployer"}
+                  {copy.deployerTrace}
                 </span>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 {evidenceSources.map(({ title, source, icon: Icon }) => (
                   <div key={title} className={styles.evidenceCell}>
                     <Icon aria-hidden="true" size={17} />
-                    <span className={styles.evidenceTitle}>{title}</span>
+                    <span className={styles.evidenceTitle}>{title === "Chain" ? copy.dataChain : title === "Code" ? copy.dataCode : title}</span>
                     <span className={styles.evidenceSource}>{source}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <nav aria-label={en ? "BuildCheck tools" : "Alat BuildCheck"} className="mt-auto flex flex-wrap gap-x-5 gap-y-1 pt-4">
+            <nav aria-label={copy.tools} className="mt-auto flex flex-wrap gap-x-5 gap-y-1 pt-4">
               <Link href="/dev-lineage" className={styles.inlineAction}>Dev Lineage <ArrowUpRight aria-hidden="true" size={14} /></Link>
               <Link href="/autopsy" className={styles.inlineAction}>Rug Autopsy <ArrowUpRight aria-hidden="true" size={14} /></Link>
               <button type="button" onClick={onOpenTxFirewall} className={styles.inlineAction}>
@@ -145,22 +142,20 @@ export default function UltraModernBento({
             <div className="flex flex-wrap items-start justify-between gap-4">
               <span className={styles.featureIcon}><Terminal aria-hidden="true" size={22} /></span>
               <span className={styles.secondaryAction}>
-                {en ? "Open MCP" : "Buka MCP"} <ArrowUpRight aria-hidden="true" size={16} />
+                {copy.openMcp} <ArrowUpRight aria-hidden="true" size={16} />
               </span>
             </div>
 
             <div className="mt-4">
               <h3 className={styles.cardTitle}>SolShield MCP</h3>
               <p className={styles.cardDescription}>
-                {en
-                  ? "Give trading agents a read-only security check before they sign."
-                  : "Beri trading agent pemeriksaan keamanan read-only sebelum sign."}
+                {copy.tradingAgents}
               </p>
             </div>
 
             <div className={styles.preview + " " + "mt-5"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={styles.previewTitle}>{en ? "Example tool call" : "Contoh pemanggilan tool"}</span>
+                <span className={styles.previewTitle}>{copy.toolCall}</span>
                 <code className={styles.routePill}>/api/mcp</code>
               </div>
               <div className={styles.commandLine}>
@@ -170,8 +165,8 @@ export default function UltraModernBento({
               <div className={styles.blockResult}>
                 <ShieldAlert aria-hidden="true" size={17} />
                 <span className="min-w-0">
-                  <strong>{en ? "Blocked" : "Diblokir"}</strong>
-                  <small>{en ? "Prompt injection and a lookalike domain" : "Prompt injection dan domain tiruan"}</small>
+                  <strong>{copy.blocked}</strong>
+                  <small>{copy.injection}</small>
                 </span>
               </div>
             </div>
@@ -183,12 +178,12 @@ export default function UltraModernBento({
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {utilityLinks.map(({ href, title, en: english, id, icon: Icon, tone }) => (
+          {utilityLinks.map(({ href, title, descriptionKey, icon: Icon, tone }) => (
             <Link href={href} className={styles.utility} key={href}>
               <span className={styles.utilityIcon + " " + tone}><Icon aria-hidden="true" size={20} /></span>
               <span className="min-w-0">
                 <strong className={styles.utilityTitle}>{title}</strong>
-                <span className={styles.utilityDescription}>{en ? english : id}</span>
+                <span className={styles.utilityDescription}>{copy[descriptionKey]}</span>
               </span>
               <ArrowUpRight className={styles.utilityArrow} aria-hidden="true" size={17} />
             </Link>

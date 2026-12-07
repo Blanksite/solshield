@@ -1,3 +1,5 @@
+import { buildTechnicalText } from "../../lib/buildcheck/technical-copy";
+import type { SiteLanguage } from "../../lib/site-language";
 import type { ClaimsReceiptsLedger } from "@/lib/buildcheck/claims-receipts";
 import type { RugAutopsyReport } from "@/lib/buildcheck/rug-autopsy";
 
@@ -48,7 +50,7 @@ function triggerPngDownload(canvas: HTMLCanvasElement, filename: string) {
 /**
  * Generates and downloads a 1200x675 PNG card summarizing Claims vs Receipts for X.
  */
-export function downloadClaimsReceiptsCardPng(ledger: ClaimsReceiptsLedger): void {
+export function downloadClaimsReceiptsCardPng(ledger: ClaimsReceiptsLedger, lang: SiteLanguage = "en"): void {
   const W = 1200;
   const H = 675;
   const canvas = document.createElement("canvas");
@@ -89,7 +91,7 @@ export function downloadClaimsReceiptsCardPng(ledger: ClaimsReceiptsLedger): voi
   // Header
   ctx.fillStyle = "#93C5FD";
   ctx.font = "700 13px 'JetBrains Mono', monospace";
-  ctx.fillText("SOLSHIELD® // CLAIMS VS RECEIPTS LEDGER", 48, 46);
+  ctx.fillText(buildTechnicalText(lang, "SOLSHIELD® // CLAIMS VS RECEIPTS LEDGER"), 48, 46);
 
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "800 36px 'Inter', system-ui, sans-serif";
@@ -111,7 +113,7 @@ export function downloadClaimsReceiptsCardPng(ledger: ClaimsReceiptsLedger): voi
 
   ctx.fillStyle = "#94A3B8";
   ctx.font = "700 11px 'JetBrains Mono', monospace";
-  ctx.fillText("RECEIPT INTEGRITY", 960, 58);
+  ctx.fillText(buildTechnicalText(lang, "RECEIPT INTEGRITY"), 960, 58);
 
   ctx.fillStyle = scoreColor;
   ctx.font = "800 32px 'JetBrains Mono', monospace";
@@ -135,7 +137,7 @@ export function downloadClaimsReceiptsCardPng(ledger: ClaimsReceiptsLedger): voi
 
     ctx.fillStyle = "#94A3B8";
     ctx.font = "700 11px 'JetBrains Mono', monospace";
-    ctx.fillText(c.label, cx + 18, 150);
+    ctx.fillText(buildTechnicalText(lang, c.label), cx + 18, 150);
 
     ctx.fillStyle = c.color;
     ctx.font = "800 24px 'JetBrains Mono', monospace";
@@ -170,7 +172,7 @@ export function downloadClaimsReceiptsCardPng(ledger: ClaimsReceiptsLedger): voi
 
     ctx.fillStyle = badgeColor;
     ctx.font = "700 11px 'JetBrains Mono', monospace";
-    ctx.fillText(row.status, 76, ry + 36);
+    ctx.fillText(buildTechnicalText(lang, row.status), 76, ry + 36);
 
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "700 15px 'Inter', system-ui, sans-serif";
@@ -198,7 +200,7 @@ export function downloadClaimsReceiptsCardPng(ledger: ClaimsReceiptsLedger): voi
 /**
  * Generates and downloads a 1200x675 PNG card summarizing the Rug Autopsy Timeline for X.
  */
-export function downloadRugAutopsyCardPng(autopsy: RugAutopsyReport): void {
+export function downloadRugAutopsyCardPng(autopsy: RugAutopsyReport, lang: SiteLanguage = "en"): void {
   const W = 1200;
   const H = 675;
   const canvas = document.createElement("canvas");
@@ -261,7 +263,7 @@ export function downloadRugAutopsyCardPng(autopsy: RugAutopsyReport): void {
 
   ctx.fillStyle = "#94A3B8";
   ctx.font = "700 11px 'JetBrains Mono', monospace";
-  ctx.fillText("TRUST INDEX", 978, 58);
+  ctx.fillText(buildTechnicalText(lang, "TRUST INDEX"), 978, 58);
 
   ctx.fillStyle = accent;
   ctx.font = "800 34px 'JetBrains Mono', monospace";
@@ -286,7 +288,7 @@ export function downloadRugAutopsyCardPng(autopsy: RugAutopsyReport): void {
 
     ctx.fillStyle = "#94A3B8";
     ctx.font = "700 10.5px 'JetBrains Mono', monospace";
-    ctx.fillText(m.k, mx + 14, 160);
+    ctx.fillText(buildTechnicalText(lang, m.k), mx + 14, 160);
 
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "700 18px 'JetBrains Mono', monospace";
@@ -317,7 +319,7 @@ export function downloadRugAutopsyCardPng(autopsy: RugAutopsyReport): void {
     ctx.fill();
     ctx.fillStyle = evColor;
     ctx.font = "700 11px 'JetBrains Mono', monospace";
-    ctx.fillText(ev.stage, 75, ty + 36);
+    ctx.fillText(buildTechnicalText(lang, ev.stage), 75, ty + 36);
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "700 15px 'Inter', system-ui, sans-serif";
