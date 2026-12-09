@@ -8,6 +8,7 @@
  */
 
 import { DEFAULT_TOKEN_CA, validateSolanaMintAddress } from "./token-config";
+import { resolveOwnerSingleMintBalance } from "./solana-token-lookup";
 
 export const SHIELD_INITIAL_SUPPLY = 1_000_000_000;
 export const HOLDER_WALLET_HEADER = "x-solshield-holder-wallet";
@@ -424,48 +425,16 @@ export async function fetchHolderShieldBalanceUi(
 ): Promise<{ balanceUi: number; balanceRaw: string; rpcOk: boolean }> {
   const fetchImpl = options?.fetchImpl ?? fetch;
   const mint = options?.mint ?? DEFAULT_TOKEN_CA;
-  const tokenAccounts = await solanaRpcPost<{
-    value?: Array<{
-      account?: {
-        data?: {
-          parsed?: {
-            info?: {
-              tokenAmount?: {
-                amount?: string;
-                uiAmount?: number;
-                uiAmountString?: string;
-              };
-            };
-          };
-        };
-      };
-    }>;
-  }>(
-    "getTokenAccountsByOwner",
-    [walletAddress, { mint }, { encoding: "jsonParsed" }],
-    fetchImpl
-  );
-
-  if (tokenAccounts === null) {
-    return { balanceUi: 0, balanceRaw: "0", rpcOk: false };
-  }
-
-  let totalRaw = 0n;
-  let totalUi = 0;
-  for (const acct of tokenAccounts.value ?? []) {
-    const amt = acct.account?.data?.parsed?.info?.tokenAmount;
-    if (amt?.amount && /^\d+$/.test(amt.amount)) {
-      totalRaw += BigInt(amt.amount);
-    }
-    const uiNum = Number(amt?.uiAmountString ?? amt?.uiAmount ?? 0);
-    if (Number.isFinite(uiNum) && uiNum > 0) {
-      totalUi += uiNum;
-    }
-  }
+  const resolved = await resolveOwnerSingleMintBalance({
+    owner: walletAddress,
+    mint,
+    rpcCall: <T>(method: string, params: unknown[]) =>
+      solanaRpcPost<T>(method, params, fetchImpl),
+  });
   return {
-    balanceUi: Number(totalUi.toFixed(6)),
-    balanceRaw: totalRaw.toString(),
-    rpcOk: true,
+    balanceUi: resolved.balanceUi,
+    balanceRaw: resolved.balanceRaw,
+    rpcOk: resolved.rpcOk,
   };
 }
 

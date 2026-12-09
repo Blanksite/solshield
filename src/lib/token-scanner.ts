@@ -18,6 +18,7 @@ import {
 } from "@solana/spl-token";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
 import { readToken2022Controls } from "./token-2022-controls";
+import { fetchDasTokenAccounts, resolveDasRpcUrl } from "./solana-token-lookup";
 
 const SOLANA_MAINNET_RPC =
   process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
@@ -676,13 +677,43 @@ export async function scanSolanaTokenMint(
   let source: HolderSnapshot["source"] = "rpc";
   let holderSlot: number | null = largest?.context.slot ?? null;
   let supplyAtObservation: HolderSnapshot["supplyAtObservation"];
-  if (largest?.value.length) {
-    const keys = largest.value.map(entry => entry.address);
+  let holderKeys: PublicKey[] = largest?.value.length
+    ? largest.value.map(entry => entry.address)
+    : [];
+
+  if (!holderKeys.length) {
+    const dasUrl = resolveDasRpcUrl(rpcUrl);
+    if (dasUrl) {
+      const dasHolders = await fetchDasTokenAccounts({
+        rpcUrl: dasUrl,
+        mint: trimmed,
+        limit: 20,
+      });
+      if (dasHolders?.length) {
+        const sorted = dasHolders
+          .filter(h => typeof h.address === "string")
+          .sort((a, b) => Number(b.amount ?? 0) - Number(a.amount ?? 0))
+          .slice(0, 20);
+        for (const h of sorted) {
+          try {
+            holderKeys.push(new PublicKey(h.address!));
+          } catch {
+            // Skip invalid DAS address entries.
+          }
+        }
+      }
+    }
+  }
+
+  if (holderKeys.length) {
     // Read balances, owners and the supply denominator from one bank.
     const bank = await Promise.race([
-      connection.getMultipleAccountsInfoAndContext([mintPubkey, ...keys], {
-        commitment: "confirmed", minContextSlot: largest.context.slot,
-      }),
+      connection.getMultipleAccountsInfoAndContext(
+        [mintPubkey, ...holderKeys],
+        largest?.context.slot
+          ? { commitment: "confirmed", minContextSlot: largest.context.slot }
+          : { commitment: "confirmed" }
+      ),
       new Promise<null>(resolve => setTimeout(() => resolve(null), 3000)),
     ]).catch(() => null);
     // An account can close or change program between the two requests. Keep
@@ -690,7 +721,7 @@ export async function scanSolanaTokenMint(
     if (bank?.value[0]) {
       try {
         const bankMint = unpackMint(mintPubkey, bank.value[0], programId);
-        rows = keys.map((key, i) => {
+        rows = holderKeys.map((key, i) => {
           const account = unpackAccount(key, bank.value[i + 1], programId);
           if (!account.mint.equals(mintPubkey)) throw new Error("Holder mint changed");
           return {
@@ -705,7 +736,7 @@ export async function scanSolanaTokenMint(
         rows = [];
       }
     }
-    if (!rows.length) {
+    if (!rows.length && largest?.value.length) {
       rows = largest.value.map(entry => ({
         address: entry.address.toBase58(),
         uiAmount: Number(entry.amount) / 10 ** unpackedMint.decimals,

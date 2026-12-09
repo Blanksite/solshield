@@ -24,6 +24,7 @@ import {
 } from "./token-scanner";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
 import { readToken2022Controls } from "./token-2022-controls";
+import { fetchDasTokenAccounts, resolveDasRpcUrl } from "./solana-token-lookup";
 
 const FALLBACK_MAINNET_RPC_URL = "https://solana-rpc.publicnode.com";
 const METAPLEX_METADATA_PROGRAM_ID = new PublicKey(
@@ -559,6 +560,48 @@ async function enrichToken2022AndMetadata(
   return Array.from(unverifiedMints);
 }
 
+async function fetchDasWalletTokenAccounts(
+  connection: Connection,
+  owner: PublicKey,
+  dasRpcUrl: string
+): Promise<ParsedTokenAccountInput[] | null> {
+  const entries = await fetchDasTokenAccounts({
+    rpcUrl: dasRpcUrl,
+    owner: owner.toBase58(),
+    limit: 1000,
+  });
+  if (!entries) return null;
+  const pubkeys: PublicKey[] = [];
+  for (const entry of entries) {
+    if (!entry.address) continue;
+    try {
+      pubkeys.push(new PublicKey(entry.address));
+    } catch {
+      // Ignore malformed entry addresses.
+    }
+  }
+  const splRows: Array<{ pubkey: PublicKey; account: { data: unknown } }> = [];
+  const t22Rows: Array<{ pubkey: PublicKey; account: { data: unknown } }> = [];
+  for (let i = 0; i < pubkeys.length; i += 100) {
+    const chunk = pubkeys.slice(i, i + 100);
+    const parsed = await connection.getMultipleParsedAccounts(chunk, {
+      commitment: "confirmed",
+    });
+    parsed.value.forEach((acct, idx) => {
+      if (!acct) return;
+      if (acct.owner.equals(TOKEN_PROGRAM_ID)) {
+        splRows.push({ pubkey: chunk[idx], account: acct });
+      } else if (acct.owner.equals(TOKEN_2022_PROGRAM_ID)) {
+        t22Rows.push({ pubkey: chunk[idx], account: acct });
+      }
+    });
+  }
+  return [
+    ...extractParsedTokenAccountInputs(splRows, TOKEN_PROGRAM_ID, false),
+    ...extractParsedTokenAccountInputs(t22Rows, TOKEN_2022_PROGRAM_ID, true),
+  ];
+}
+
 async function fetchLiveWalletSnapshot(
   owner: PublicKey,
   cluster: DetoxCluster,
@@ -575,33 +618,45 @@ async function fetchLiveWalletSnapshot(
   for (const rpcUrl of candidates) {
     try {
       const connection = new Connection(rpcUrl, "confirmed");
-      const [slot, solLamports, splResp, token2022Resp] = await Promise.all([
-        connection.getSlot("confirmed"),
-        connection.getBalance(owner, "confirmed"),
-        connection.getParsedTokenAccountsByOwner(
-          owner,
-          { programId: TOKEN_PROGRAM_ID },
-          "confirmed"
-        ),
-        connection.getParsedTokenAccountsByOwner(
-          owner,
-          { programId: TOKEN_2022_PROGRAM_ID },
-          "confirmed"
-        ),
-      ]);
+      let allAccounts: ParsedTokenAccountInput[] | null = null;
+      let slot = 0;
+      let solLamports = 0;
 
-      const splInputs = extractParsedTokenAccountInputs(
-        splResp.value,
-        TOKEN_PROGRAM_ID,
-        false
-      );
-      const token2022Inputs = extractParsedTokenAccountInputs(
-        token2022Resp.value,
-        TOKEN_2022_PROGRAM_ID,
-        true
-      );
+      try {
+        const [fetchedSlot, fetchedLamports, splResp, token2022Resp] = await Promise.all([
+          connection.getSlot("confirmed"),
+          connection.getBalance(owner, "confirmed"),
+          connection.getParsedTokenAccountsByOwner(
+            owner,
+            { programId: TOKEN_PROGRAM_ID },
+            "confirmed"
+          ),
+          connection.getParsedTokenAccountsByOwner(
+            owner,
+            { programId: TOKEN_2022_PROGRAM_ID },
+            "confirmed"
+          ),
+        ]);
+        slot = fetchedSlot;
+        solLamports = fetchedLamports;
+        allAccounts = [
+          ...extractParsedTokenAccountInputs(splResp.value, TOKEN_PROGRAM_ID, false),
+          ...extractParsedTokenAccountInputs(token2022Resp.value, TOKEN_2022_PROGRAM_ID, true),
+        ];
+      } catch (scanErr) {
+        const dasUrl = cluster === "mainnet" ? resolveDasRpcUrl(rpcUrl) : null;
+        if (!dasUrl) throw scanErr;
+        const [fetchedSlot, fetchedLamports, dasAccounts] = await Promise.all([
+          connection.getSlot("confirmed"),
+          connection.getBalance(owner, "confirmed"),
+          fetchDasWalletTokenAccounts(connection, owner, dasUrl),
+        ]);
+        if (!dasAccounts) throw scanErr;
+        slot = fetchedSlot;
+        solLamports = fetchedLamports;
+        allAccounts = dasAccounts;
+      }
 
-      const allAccounts = [...splInputs, ...token2022Inputs];
       const unverifiedToken2022Mints = await enrichToken2022AndMetadata(connection, allAccounts);
 
       return {

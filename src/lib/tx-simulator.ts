@@ -1,6 +1,6 @@
 import { readClaimEffects, type ClaimEffects } from "./airdrop-effects";
-import { Transaction, VersionedTransaction } from "@solana/web3.js";
 import { KNOWN_SOLANA_PROGRAMS } from "./solana-parser";
+import { base64ToBytes, decodeSolanaTransaction } from "./solana-tx-codec";
 import { scanSolanaTokenMint, TokenScanReport } from "./token-scanner";
 
 const MAINNET_RPC_URLS = [
@@ -63,62 +63,35 @@ export interface RpcTxSimulationReport {
   claimEffects?: ClaimEffects;
 }
 
-function decodeBase64Bytes(base64: string): Uint8Array {
-  const cleaned = base64.trim();
-  if (typeof globalThis.atob === "function") {
-    const binary = globalThis.atob(cleaned);
-    const out = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      out[i] = binary.charCodeAt(i);
-    }
-    return out;
-  }
-  return Uint8Array.from(Buffer.from(cleaned, "base64"));
-}
-
 /**
- * Extracts unique writable / signer account addresses and feePayer from a serialized Solana tx.
+ * Extracts unique writable / signer account addresses and feePayer from a serialized Solana tx
+ * (Legacy, v0, and Agave v4.5.0 txv1).
  */
 export function extractCandidateSimulationAddresses(base64Payload: string): {
   feePayer: string | null;
   addresses: string[];
   limited?: boolean;
 } {
-  const bytes = decodeBase64Bytes(base64Payload);
+  const bytes = base64ToBytes(base64Payload);
   const seen = new Set<string>();
   let feePayer: string | null = null;
   let hasLookupTables = false;
 
   try {
-    const legacy = Transaction.from(bytes);
-    if (legacy.feePayer) {
-      feePayer = legacy.feePayer.toBase58();
+    const decoded = decodeSolanaTransaction(bytes);
+    hasLookupTables = decoded.hasAddressTableLookups;
+    const keys = decoded.staticAccounts;
+    if (keys[0]) {
+      feePayer = keys[0];
       seen.add(feePayer);
     }
-    for (const ix of legacy.instructions) {
-      for (const k of ix.keys) {
-        if (k.isWritable || k.isSigner) {
-          seen.add(k.pubkey.toBase58());
-        }
+    keys.forEach((key, idx) => {
+      if (decoded.isAccountWritable(idx) || decoded.isAccountSigner(idx)) {
+        seen.add(key);
       }
-    }
+    });
   } catch {
-    try {
-      const v0 = VersionedTransaction.deserialize(bytes);
-      hasLookupTables = v0.message.addressTableLookups.length > 0;
-      const keys = v0.message.staticAccountKeys;
-      if (keys[0]) {
-        feePayer = keys[0].toBase58();
-        seen.add(feePayer);
-      }
-      keys.forEach((key, idx) => {
-        if (v0.message.isAccountWritable(idx) || v0.message.isAccountSigner(idx)) {
-          seen.add(key.toBase58());
-        }
-      });
-    } catch {
-      return { feePayer: null, addresses: [] };
-    }
+    return { feePayer: null, addresses: [] };
   }
 
   return {
@@ -274,6 +247,31 @@ export function computeSimulationDiffs(params: {
   };
 }
 
+/**
+ * Normalizes Solana / Agave v4.5.0 JSON-RPC simulation & message errors
+ * (`failed to deserialize transaction`, `base64 encoded data too large`,
+ * `invalid transaction message`, `-32016 MinContextSlotNotReached`).
+ */
+export function normalizeSolanaRpcErrorMessage(
+  rawMessage: string | undefined | null,
+  code?: number
+): string {
+  const trimmed = (rawMessage || "").trim();
+  if (/base64 encoded (?:data|transaction) too large/i.test(trimmed)) {
+    return `Transaction payload exceeds RPC size limit (${trimmed}).`;
+  }
+  if (/failed to deserialize transaction|sanitize accounts offsets/i.test(trimmed)) {
+    return `Malformed serialized transaction bytes (${trimmed}).`;
+  }
+  if (/^invalid transaction message\b/i.test(trimmed)) {
+    return `Invalid or malformed Solana transaction message (${trimmed}).`;
+  }
+  if (code === -32016 || /min context slot not reached/i.test(trimmed)) {
+    return `RPC node has not reached required context slot (${trimmed || "-32016"}).`;
+  }
+  return trimmed || "RPC returned error";
+}
+
 async function rpcJsonCall<T>(
   rpcUrl: string,
   method: string,
@@ -295,7 +293,9 @@ async function rpcJsonCall<T>(
     }
     const payload = await res.json();
     if (payload.error) {
-      throw new Error(payload.error.message || "RPC returned error");
+      throw new Error(
+        normalizeSolanaRpcErrorMessage(payload.error.message, payload.error.code)
+      );
     }
     return payload.result as T;
   } finally {

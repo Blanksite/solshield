@@ -2,6 +2,7 @@ import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { ERC20_UNLIMITED_THRESHOLD, PERMIT2_UNLIMITED_THRESHOLD, fetchLiveEvmSnapshot } from "../evm-detox";
 import { EVM_CHAINS, type EvmChainKey, evmRpcCall, isValidEvmAddress, padAddress32, PERMIT2_SINGLETON } from "../evm-security";
 import { finalizedMainnetRpc } from "../rings-receipt";
+import { fetchDasTokenAccounts, resolveDasRpcUrl } from "../solana-token-lookup";
 import { formatShortAddress, validateSolanaMintAddress } from "../token-config";
 import { getVerifiedCanonicalAsset } from "../token-scanner";
 import { U64_UNLIMITED_THRESHOLD } from "../wallet-detox";
@@ -43,9 +44,13 @@ function solPermission(account: ParsedAccount, address: string, expectedOwner: s
 }
 
 async function solBaseline(owner: string, minimum: bigint, services: typeof io) {
+  let scanFailed = false;
   const batches = await Promise.all(programs.map(async program => {
     const response = await services.sol("getTokenAccountsByOwner", [owner, {programId: program}, {encoding: "jsonParsed", commitment: "finalized"}]);
-    if (response?.error || !Array.isArray(response?.result?.value)) throw unreadable();
+    if (response?.error || !Array.isArray(response?.result?.value)) {
+      scanFailed = true;
+      return null;
+    }
     const found: Permission[] = [];
     for (const row of response.result.value) {
       if (!solAddress(row?.pubkey) || row?.account?.owner !== program || row.account.data?.parsed?.info?.owner !== owner) throw unreadable();
@@ -54,7 +59,27 @@ async function solBaseline(owner: string, minimum: bigint, services: typeof io) 
     }
     return found;
   }));
-  return batches.flat();
+  if (!scanFailed) return batches.flat() as Permission[];
+
+  // Agave v4.5.0 deprecates rpc_accounts_scan; fall back to DAS + getMultipleAccounts if configured.
+  const dasUrl = resolveDasRpcUrl();
+  const dasAccounts = dasUrl ? await fetchDasTokenAccounts({ rpcUrl: dasUrl, owner }) : null;
+  if (!dasAccounts) throw unreadable();
+  const addrs = dasAccounts.map(item => item.address).filter(solAddress);
+  const found: Permission[] = [];
+  for (let i = 0; i < addrs.length; i += 100) {
+    const chunk = addrs.slice(i, i + 100);
+    const res = await services.sol("getMultipleAccounts", [chunk, {encoding: "jsonParsed", commitment: "finalized"}]);
+    const rows = res?.result?.value;
+    if (res?.error || !Array.isArray(rows) || rows.length !== chunk.length) throw unreadable();
+    for (let ix = 0; ix < rows.length; ix++) {
+      if (!rows[ix]) continue;
+      if (!solAddress(rows[ix]?.owner)) throw unreadable();
+      const active = solPermission(rows[ix], chunk[ix], owner, minimum);
+      if (active) found.push(active);
+    }
+  }
+  return found;
 }
 
 async function solRecheck(owner: string, baseline: readonly Permission[], minimum: bigint, services: typeof io) {
