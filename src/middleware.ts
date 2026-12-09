@@ -11,7 +11,12 @@ export const config = {
   matcher: [
     "/",
     "/buildcheck",
+    "/studio",
+    "/token-audit",
+    "/tx-firewall",
+    "/vault",
     "/wallet-detox",
+    "/wallet-detox/monitor",
     "/wallet-incident",
     "/airdrop",
     "/privacy-check",

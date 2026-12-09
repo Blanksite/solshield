@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Fingerprint, Radio, ScanLine } from "lucide-react";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
-import { LanguageSelect, Translated } from "@/components/SiteLanguage";
+import { Translated } from "@/components/SiteLanguage";
 import s from "./agents.module.css";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ const agents = [
 ];
 export default function AgentsPage() {
   return <main className={s.page}><div className={s.shell}>
-    <nav className={s.nav}><Link href="/"><img src="/logo.jpg" alt="" width="30" height="30"/> SolShield</Link><div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><Link href="/"><ArrowLeft size={15}/> <Translated en="Home" id="Beranda" nl="Start" fr="Accueil" /></Link><LanguageSelect /><ThemeToggleButton /></div></nav>
+    <nav className={s.nav}><Link href="/"><img src="/logo.jpg" alt="" width="30" height="30"/> SolShield</Link><div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><Link href="/"><ArrowLeft size={15}/> <Translated en="Home" id="Beranda" nl="Start" fr="Accueil" /></Link><ThemeToggleButton /></div></nav>
     <header className={s.hero}><div><h1><Translated en="Security agents" id="Asisten keamanan" nl="Beveiligingsassistenten" fr="Assistants de sécurité" /></h1>
       <p><Translated en="Check a claim before signing and trace a transaction after it settles." id="Periksa klaim sebelum menandatangani dan telusuri dana setelah transaksi selesai." nl="Controleer een claim voordat je ondertekent en volg het geld zodra een transactie is afgerond." fr="Vérifiez une demande avant de signer et suivez les fonds une fois la transaction confirmée." /></p></div></header>
     <div className={s.grid}>{agents.map(({ title, icon: Icon, network, description, action, href }) => <article key={href} className={s.card}>

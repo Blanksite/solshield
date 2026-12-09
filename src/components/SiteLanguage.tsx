@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, ChevronDown } from "lucide-react";
-import { isSiteLanguage, languageNames, type SiteLanguage } from "@/lib/site-language";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, createElement, type ReactNode } from "react";
+import Script from "next/script";
+import { isSiteLanguage, type SiteLanguage } from "@/lib/site-language";
 import styles from "./site-language.module.css";
 import { localizePageTitle } from "@/lib/page-titles";
 
@@ -25,7 +25,6 @@ function rememberLanguage(lang: SiteLanguage) {
   } catch { /* The tab still has its in-memory preference. */ }
 }
 
-const selectLabels = { en: "Language", id: "Bahasa", nl: "Taal", fr: "Langue" };
 const LanguageContext = createContext<{ lang: SiteLanguage; setLang: (lang: SiteLanguage) => void } | null>(null);
 
 export function SiteLanguageProvider({ children }: { children: ReactNode }) {
@@ -90,63 +89,23 @@ export function useSiteLanguage() {
   return value;
 }
 
-const languages = Object.keys(languageNames) as SiteLanguage[];
-
-function Flag({ code }: { code: SiteLanguage }) {
-  return <svg aria-hidden="true" className={styles.flag} viewBox="0 0 24 16">
-    <use href={"/language-flags.svg#" + code} />
-  </svg>;
-}
-
-export function LanguageSelect({ className = "", above = false }: { className?: string; above?: boolean }) {
+export function SiteUtilityFooter() {
   const { lang, setLang } = useSiteLanguage();
-  const [open, setOpen] = useState(false);
-  const menuId = useId();
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const options = useRef<(HTMLButtonElement | null)[]>([]);
-  const current = languages.indexOf(lang);
+  const menu = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!open) return;
-    options.current[current]?.focus({ preventScroll: true });
-    function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open, current]);
-
-  function closeMenu() {
-    trigger.current?.focus({ preventScroll: true });
-    setOpen(false);
-  }
-  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const last = languages.length - 1;
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeMenu(); return; }
-    const firstLetter = event.key.length === 1 && /^[a-z]$/i.test(event.key)
-      ? languages.findIndex(code => languageNames[code][0].toLowerCase() === event.key.toLowerCase()) : -1;
-    const position = event.key === "ArrowDown" ? (index + 1) % languages.length :
-      event.key === "ArrowUp" ? (index + last) % languages.length :
-      event.key === "Home" ? 0 : event.key === "End" ? last : firstLetter;
-    if (position >= 0) { event.preventDefault(); options.current[position]?.focus(); }
-  }
-  return <div ref={root} className={`${styles.root} ${className}`} onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-  }}>
-    <button type="button" ref={trigger} className={styles.trigger} aria-label={`${selectLabels[lang]} · ${languageNames[lang]}`}
-      aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen(!open)}
-      onKeyDown={event => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); } }}>
-      <Flag code={lang} /><span>{lang.toUpperCase()}</span><ChevronDown size={13} aria-hidden="true" />
-    </button>
-    {open && <div id={menuId} role="menu" aria-label={selectLabels[lang]} className={styles.menu} data-above={above || undefined}>
-      {languages.map((code, i) => <button type="button" key={code} role="menuitemradio" aria-checked={code === lang}
-        className={styles.option} tabIndex={-1} ref={node => { options.current[i] = node; }} onKeyDown={event => navigate(event, i)}
-        onClick={() => { setLang(code); closeMenu(); }}>
-        <Flag code={code} /><span lang={code}>{languageNames[code]}</span>
-        {code === lang && <Check size={15} aria-hidden="true" />}
-      </button>)}
-    </div>}
-  </div>;
+    const element = menu.current;
+    const select = (event: Event) => {
+      const code = (event as CustomEvent<unknown>).detail;
+      if (isSiteLanguage(code)) setLang(code);
+    };
+    element?.addEventListener("languagepick", select);
+    return () => element?.removeEventListener("languagepick", select);
+  }, [setLang]);
+  return <footer className={styles.footer}>
+    <a href="/" className={styles.brand}><img src="/logo.png" width="24" height="24" alt="" />SolShield</a>
+    {createElement("solshield-language-menu", { ref: menu, value: lang })}
+    <Script src="/language-menu.js" strategy="afterInteractive" />
+  </footer>;
 }
 
 export function Translated(copy: Record<SiteLanguage, string>) {

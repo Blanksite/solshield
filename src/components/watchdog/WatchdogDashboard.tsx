@@ -4,7 +4,6 @@ import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
 
 
 import { WalletLabel, useWalletLabel } from "@/components/tools/WalletLabel";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/tools/ToolText";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -263,7 +262,6 @@ export default function WatchdogDashboard() {
               />
               <span>{translate("Re-Probe All")}</span>
             </button>
-            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>

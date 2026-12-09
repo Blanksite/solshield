@@ -1,5 +1,4 @@
 import { WalletLabel } from "@/components/tools/WalletLabel";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { ToolText } from "@/components/tools/ToolText";
 import fs from "node:fs";
 import path from "node:path";
@@ -273,7 +272,6 @@ export default function ProofsPage() {
               <span>formal/</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </a>
-            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>

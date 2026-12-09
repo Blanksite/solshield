@@ -14,6 +14,7 @@ import {
   RemoteAuditSnapshot,
 } from "../../src/lib/extension-verdict";
 import { analyzeBase64Transaction } from "../../src/lib/solana-parser";
+import { createSolTransferReviewCode } from "../../src/lib/solana-transfer-review";
 import {
   DEFAULT_SETTINGS,
   InterceptRequestPayload,
@@ -457,6 +458,9 @@ async function auditFromTab(
         signInInput: payload.signInInput,
         signMessageBytesBase64: payload.signMessageBytesBase64,
         signMessageFormat: payload.signMessageFormat,
+        solTransferReviewCode: payload.base64Transactions?.length === 1 && verdict.localReports.length === 1
+          ? createSolTransferReviewCode(payload.base64Transactions[0], verdict.localReports[0].instructions)
+          : null,
       }, verdict);
     if (!audit.bypass) {
       await appendHistory({

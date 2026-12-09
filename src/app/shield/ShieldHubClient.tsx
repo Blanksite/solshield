@@ -4,7 +4,6 @@ import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
 
 
 import { WalletLabel } from "@/components/tools/WalletLabel";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/tools/ToolText";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -143,7 +142,6 @@ export default function ShieldHubClient({
             >
               <ArrowLeft className="w-3.5 h-3.5" /> {translate("Home")}
             </Link>
-            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </header>

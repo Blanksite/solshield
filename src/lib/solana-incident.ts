@@ -6,6 +6,10 @@ import { displayUnits } from "./airdrop-effects";
 import { SOLANA_MAINNET_RPC_URL } from "./anchor-vault";
 import { solAmount } from "./wallet-incident";
 import type { IncidentApproval, IncidentReport, IncidentTransfer } from "./wallet-incident";
+import { VersionedTransaction } from "@solana/web3.js";
+import { analyzeBase64Transaction } from "./solana-parser";
+import { getSingleSolTransfer, solanaMessageHash } from "./solana-transfer-review";
+import type { FinalizedSolTransferReview } from "./solana-review-comparison";
 
 const classicToken = TOKEN_PROGRAM_ID.toBase58();
 const token2022 = TOKEN_2022_PROGRAM_ID.toBase58();
@@ -17,7 +21,7 @@ export function validBase58(value: string, bytes: 32 | 64) {
   return bs58.decode(value).length === bytes;
 }
 
-export async function loadIncidentTransaction(signature: string) {
+async function loadFinalizedTransaction<T>(read: (connection: Connection) => Promise<T | null>, matches: (tx: T) => boolean) {
   const endpoints = new Set([SOLANA_MAINNET_RPC_URL, "https://solana-rpc.publicnode.com"]);
   let returnedNull = false;
   for (const endpoint of endpoints) {
@@ -26,12 +30,9 @@ export async function loadIncidentTransaction(signature: string) {
         disableRetryOnRateLimit: true,
         fetch: (input, init) => fetch(input, { ...init, cache: "no-store", signal: AbortSignal.timeout(6500) }),
       });
-      const transaction = await connection.getParsedTransaction(signature, {
-        commitment: "finalized",
-        maxSupportedTransactionVersion: 1,
-      });
+      const transaction = await read(connection);
       if (transaction) {
-        if (transaction.transaction.signatures[0] !== signature) continue;
+        if (!matches(transaction)) continue;
         return transaction;
       }
       returnedNull = true;
@@ -41,6 +42,35 @@ export async function loadIncidentTransaction(signature: string) {
   }
   if (returnedNull) return null;
   throw new Error("No Solana RPC returned transaction data.");
+}
+
+export function loadIncidentTransaction(signature: string) {
+  return loadFinalizedTransaction(
+    connection => connection.getParsedTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 1 }),
+    transaction => transaction.transaction.signatures[0] === signature,
+  );
+}
+
+export async function loadFinalizedSolTransferReview(signature: string): Promise<FinalizedSolTransferReview | null> {
+  const record = await loadFinalizedTransaction(
+    connection => connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 }),
+    transaction => transaction.transaction.signatures[0] === signature,
+  );
+  if (!record) return null;
+  const { message, signatures } = record.transaction;
+  const status = !record.meta ? "metadata-unavailable" : record.meta.err !== null ? "failed" : "success";
+  let transfer = null;
+  if (status === "success") {
+    const transaction = new VersionedTransaction(message, signatures.map(value => bs58.decode(value)));
+    const raw = Buffer.from(transaction.serialize()).toString("base64");
+    transfer = getSingleSolTransfer(analyzeBase64Transaction(raw).instructions);
+  }
+  return {
+    status,
+    messageHash: solanaMessageHash(message.serialize()),
+    transfer,
+    fee: record.meta ? solAmount(record.meta.fee) : null,
+  };
 }
 
 type Instruction = ParsedTransactionWithMeta["transaction"]["message"]["instructions"][number];

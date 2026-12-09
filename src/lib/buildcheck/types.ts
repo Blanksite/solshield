@@ -390,6 +390,7 @@ export interface RobinhoodVerificationReport {
 
 export interface ChainTokenIntelReport {
   mintAddress: string;
+  accountOwner?: string;
   tokenReport: TokenScanReport | null;
   dexPair: DexPairSummary | null;
   accountRecentTxCount: number | null;

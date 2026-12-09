@@ -2,8 +2,7 @@
   const key = "solshield_site_language";
   const languages = ["en", "id", "nl", "fr"];
   const copy = window.solshieldLandingCopy;
-  const selector = document.querySelector(".landing-language select");
-  const label = document.querySelector("[data-language-code]");
+  const selectors = document.querySelectorAll("solshield-language-menu");
   const attributes = ["aria-label", "title", "alt", "placeholder"];
   const originals = new WeakMap();
   const reverse = new Map();
@@ -65,7 +64,7 @@
     localizeElement(root);
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (node.nodeType === Node.ELEMENT_NODE && node.matches("script, style, svg, canvas, code, .landing-language option")) {
+        if (node.nodeType === Node.ELEMENT_NODE && node.matches("script, style, svg, canvas, code, solshield-language-menu")) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -82,15 +81,14 @@
     if (!languages.includes(next)) return;
     language = next;
     document.documentElement.lang = next;
-    selector.value = next;
-    label.textContent = next.toUpperCase();
+    for (const selector of selectors) selector.setAttribute("value", next);
     localizeTree(document.querySelector("title"));
     localizeTree(document.body);
     document.dispatchEvent(new CustomEvent("solshield:languagechange", { detail: next }));
   }
 
-  selector.addEventListener("change", () => {
-    const next = selector.value;
+  document.addEventListener("languagepick", event => {
+    const next = event.detail;
     if (!languages.includes(next)) return;
     storeLocal(next);
     try {
@@ -107,10 +105,6 @@
   function refreshPreference() {
     const next = preference();
     if (languages.includes(next) && next !== language) apply(next);
-    // Back can restore the browser's saved form values after pageshow, even
-    // when the app has already supplied a newer language for this page.
-    selector.value = language;
-    label.textContent = language.toUpperCase();
   }
   window.addEventListener("storage", event => {
     if (event.key !== key || !languages.includes(event.newValue)) return;
@@ -120,7 +114,6 @@
   window.addEventListener("popstate", () => requestAnimationFrame(refreshPreference));
   const initial = preference();
   apply(languages.includes(initial) ? initial : "en");
-  selector.closest("label").hidden = false;
 
   // These controls receive fresh English status messages from the input and wallet.
   const updates = new MutationObserver(changes => {

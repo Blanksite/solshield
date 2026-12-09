@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import EntryNotice from "@/components/EntryNotice";
-import { SiteLanguageProvider } from "@/components/SiteLanguage";
+import { SiteLanguageProvider, SiteUtilityFooter } from "@/components/SiteLanguage";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -69,12 +68,9 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased selection:bg-[#2934FF] selection:text-white">
         <SiteLanguageProvider>
-          <div className="app-return-bar" data-return-bar hidden>
-            <a data-return-to-landing href="/"><span aria-hidden="true">←</span> <span>Back to landing</span></a>
-          </div>
-          <Script src="/return-to-landing.js" strategy="afterInteractive" />
           <EntryNotice />
           {children}
+          <SiteUtilityFooter />
         </SiteLanguageProvider>
       </body>
     </html>

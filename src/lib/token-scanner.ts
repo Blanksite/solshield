@@ -11,14 +11,13 @@ import {
   getDefaultAccountState,
   getExtensionTypes,
   getPausableConfig,
-  getPermanentDelegate,
   getTokenMetadata,
   getTransferFeeConfig,
-  getTransferHook,
   unpackMint,
   unpackAccount,
 } from "@solana/spl-token";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
+import { readToken2022Controls } from "./token-2022-controls";
 
 const SOLANA_MAINNET_RPC =
   process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
@@ -169,6 +168,12 @@ export function getVerifiedCanonicalAsset(
   mintAddress: string
 ): VerifiedCanonicalAsset | null {
   return VERIFIED_CANONICAL_MINTS[mintAddress.trim()] ?? null;
+}
+
+export class NonMintAccountError extends Error {
+  constructor(readonly address: string, readonly owner: string) {
+    super(`Address ${address} is owned by ${owner}, not an SPL Token or Token-2022 Mint account. Paste a Token CA rather than a personal wallet.`);
+  }
 }
 
 export interface TokenScanReport {
@@ -374,13 +379,8 @@ export function analyzeMintState(params: {
       extensions.push(EXTENSION_LABELS[ext] || `Extension(${ext})`);
     }
 
-    const permDelegate = getPermanentDelegate(mint);
-    if (
-      permDelegate &&
-      permDelegate.delegate &&
-      !permDelegate.delegate.equals(PublicKey.default)
-    ) {
-      permanentDelegate = permDelegate.delegate.toBase58();
+    ({ permanentDelegate, transferHookProgramId } = readToken2022Controls(mint));
+    if (permanentDelegate) {
       pushCustodyAwareFlag({
         code: "TOKEN_2022_PERMANENT_DELEGATE",
         custodialTitle: `Regulated Token-2022 Permanent Delegate (${verifiedAsset?.issuer})`,
@@ -392,13 +392,7 @@ export function analyzeMintState(params: {
       });
     }
 
-    const hook = getTransferHook(mint);
-    if (
-      hook &&
-      hook.programId &&
-      !hook.programId.equals(PublicKey.default)
-    ) {
-      transferHookProgramId = hook.programId.toBase58();
+    if (transferHookProgramId) {
       pushCustodyAwareFlag({
         code: "TOKEN_2022_TRANSFER_HOOK",
         custodialTitle: `Verified Compliance TransferHook (${verifiedAsset?.issuer})`,
@@ -646,9 +640,7 @@ export async function scanSolanaTokenMint(
   const spl2022 = TOKEN_2022_PROGRAM_ID.toBase58();
 
   if (ownerStr !== splStandard && ownerStr !== spl2022) {
-    throw new Error(
-      `Address ${trimmed} is owned by ${ownerStr}, not an SPL Token or Token-2022 Mint account. Paste a Token CA rather than a personal wallet.`
-    );
+    throw new NonMintAccountError(trimmed, ownerStr);
   }
 
   const programId = ownerStr === spl2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;

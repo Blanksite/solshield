@@ -1,0 +1,146 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
+import type { Delivery } from "./store";
+import { DEFAULT_REMINDER, sameReminder } from "./preferences";
+
+export class MailError extends Error {
+  constructor(readonly rejected: boolean) { super("Email delivery is unavailable."); }
+}
+export interface MonitorMail { to: string; subject: string; text: string; html?: string; key: string }
+const logoId = "solshield-wallet-detox-logo";
+
+function appOrigin(origin?: string) {
+  // A request Host header must never determine links sent by our verified sender.
+  const configured = process.env.SOLSHIELD_DETOX_PUBLIC_ORIGIN;
+  const url = new URL(configured || (process.env.SOLSHIELD_DETOX_MAIL_MODE === "preview" ? origin || "http://localhost:3000" : "https://sol-shield.xyz"));
+  if (url.username || url.password || url.search || url.hash || url.pathname !== "/" ||
+      (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(url.hostname)))) {
+    throw new MailError(true);
+  }
+  return url.origin;
+}
+
+export async function deliverMonitorMail(mail: MonitorMail, fetcher: typeof fetch = fetch): Promise<string | undefined> {
+  const mode = process.env.SOLSHIELD_DETOX_MAIL_MODE;
+  if (mode === "preview" && process.env.NODE_ENV !== "production") {
+    const dir = process.env.SOLSHIELD_DETOX_MAIL_DIR;
+    if (!dir || !isAbsolute(dir) || dir.startsWith("\\\\") || dir.startsWith("//")) throw new MailError(true);
+    const publicTree = /(?:^|[\\/])(?:public|\.next)(?:[\\/]|$)/i;
+    if (publicTree.test(dir)) throw new MailError(true);
+    await mkdir(dir,{ recursive:true, mode:0o700 });
+    if (publicTree.test(await realpath(dir))) throw new MailError(true);
+    const name = createHash("sha256").update(mail.key).digest("hex") + ".json";
+    // An idempotent, operator-only local mailbox. No external network calls.
+    try { await writeFile(join(dir,name),JSON.stringify(mail,null,2),{flag:"wx",mode:0o600}); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+    return;
+  }
+  const apiKey = process.env.RESEND_API_KEY, from = process.env.SOLSHIELD_DETOX_MAIL_FROM;
+  if (mode !== "resend" || !apiKey || !from || /[\r\n]/.test(from)) throw new MailError(true);
+  const attachments = mail.html?.includes(`src="cid:${logoId}"`) ? [{
+    filename: "solshield-logo.png",
+    content_type: "image/png",
+    content_id: logoId,
+    content: await readFile(join(process.cwd(), "public", "logo.png"), "base64"),
+  }] : undefined;
+  const response = await fetcher("https://api.resend.com/emails",{
+    method:"POST",redirect:"error",signal:AbortSignal.timeout(12_000),
+    headers:{Authorization:"Bearer " + apiKey,"Content-Type":"application/json","Idempotency-Key":mail.key},
+    body:JSON.stringify({from,to:[mail.to],subject:mail.subject,text:mail.text,html:mail.html,attachments}),
+  });
+  if (!response.ok) throw new MailError(response.status >= 400 && response.status < 500 && ![408,409].includes(response.status));
+  const body = await response.json();
+  if (typeof body.id !== "string" || !body.id) throw new MailError(false);
+  return body.id;
+}
+
+export function sendVerificationEmail(email: string, token: string, origin?: string) {
+  const link = appOrigin(origin) + "/wallet-detox/monitor?verify=" + encodeURIComponent(token);
+  const subject = "Confirm your SolShield Wallet Detox reminder";
+  const intro = "Confirm your email to receive a summary if any monitored permissions are still active at their scheduled review.";
+  const expiry = "Open this page and select Confirm email. This link expires in 24 hours.";
+  const footer = "If you did not request this reminder, no action is needed.";
+  return deliverMonitorMail({to:email,subject,
+    text:[intro + " " + expiry, link, footer].join("\n\n"),
+    html: renderMail(`<h1 style="font-size:26px;line-height:1.2">${subject}</h1>
+    <p>${intro} ${expiry}</p>
+    <p><a href="${escapeHtml(link)}" style="color:#2843bb">Open Wallet Detox to confirm</a></p>
+    <p>${footer}</p>`),
+    key:"detox-verify/" + createHash("sha256").update(token).digest("hex")});
+}
+type SummaryRow = { wallet: string; network: string; count: number; schedule?: string };
+
+function escapeHtml(text: string) {
+  return text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+function quantity(n: number, singular: string) {
+  return `${n} ${singular}${n === 1 ? "" : "s"}`;
+}
+
+function renderMail(body: string) {
+  return `<!doctype html><html lang="en"><body style="margin:0;background:#f3f5fa;color:#19223a;font:16px/1.5 Arial,sans-serif">
+    <div style="max-width:520px;margin:24px auto;padding:24px;background:#fff;border:1px solid #dfe4ed;border-radius:12px">
+    <table role="presentation" cellpadding="0" cellspacing="0">
+    <tr><td style="padding-right:12px"><img src="cid:${logoId}" width="56" height="56" alt="" style="display:block;border-radius:12px"></td>
+    <td style="font-size:16px;font-weight:bold;color:#19223a">SolShield<br><span style="font-size:13px;color:#3852b7">Wallet Detox</span></td></tr>
+    </table>
+    ${body}</div></body></html>`;
+}
+
+// Wallet nicknames and token metadata may contain arbitrary links. Only include the
+// validated network and shortened public address in email. Verification stays in the app.
+function renderSummary(rows: SummaryRow[], walletCount: number, checkedAt: number, page: string, unsubscribe?: string, custom = false) {
+  const total = rows.reduce((n, row) => n + row.count, 0);
+  const heading = `${quantity(total, "permission")} still active ${custom ? "at the scheduled review" : "after 30 days"}`;
+  const date = new Date(checkedAt).toISOString().slice(0, 10);
+  const context = `Checked ${quantity(walletCount, "monitored wallet")} on ${date} (UTC). These permissions were present at the first check and still active at the ${custom ? "scheduled" : "30-day"} review.`;
+  const sampleNote = "Local test using sample wallets. You have not been subscribed to reminders.";
+  const action = unsubscribe ? "Review permissions" : "Open local Wallet Detox";
+  const lines = rows.map(row => `${row.network} · ${row.wallet} · ${quantity(row.count, "active permission")}${row.schedule ? ` · ${row.schedule}` : ""}`);
+  const text = [
+    ...(unsubscribe ? [] : [sampleNote]), heading, context, lines.join("\n"),
+    action + ": " + page, ...(unsubscribe ? ["Stop reminders: " + unsubscribe] : []),
+  ].join("\n\n");
+  const htmlRows = rows.map(row => `<tr><td style="padding:12px 0;border-bottom:1px solid #dfe4ed"><b>${escapeHtml(row.network)}</b><br>${escapeHtml(row.wallet)}${row.schedule ? `<br>${escapeHtml(row.schedule)}` : ""}</td><td style="text-align:right;border-bottom:1px solid #dfe4ed">${quantity(row.count, "active permission")}</td></tr>`).join("");
+  const html = renderMail(`
+    ${unsubscribe ? "" : `<p>${sampleNote}</p>`}<h1 style="font-size:26px;line-height:1.2">${heading}</h1>
+    <p>${context}</p><table width="100%" cellpadding="0" cellspacing="0" aria-label="Permissions per wallet">${htmlRows}</table>
+    <p><a href="${escapeHtml(page)}" style="color:#2843bb">${action}</a></p>
+    ${unsubscribe ? `<p style="font-size:13px"><a href="${escapeHtml(unsubscribe)}">Stop reminders</a></p>` : ""}`);
+  return { text, html };
+}
+
+export function digestMail(delivery: Delivery, origin?: string): MonitorMail {
+  const page = appOrigin(origin) + "/wallet-detox/monitor";
+  const batch = delivery.batch;
+  // An already queued default digest must render identically when retrying delivery.
+  const custom = batch.lines.some(line => line.reminder && !sameReminder(line.reminder, DEFAULT_REMINDER));
+  const rows = batch.lines.filter(line => line.activeCount > 0).map(line => {
+    const { interval, unit, scope } = line.reminder ?? DEFAULT_REMINDER;
+    return {
+      wallet: line.address.slice(0, 7) + "…" + line.address.slice(-5),
+      network: line.network, count: line.activeCount,
+      schedule: custom ? `${quantity(interval, unit.slice(0, -1))} · ${scope === "unlimited" ? "Unlimited approvals" : "All approvals"}` : undefined,
+    };
+  });
+  return {
+    to: delivery.email, subject: custom ? "Your SolShield wallet permission review" : "Your 30-day SolShield wallet permission review",
+    key: "detox-digest/" + batch.id,
+    ...renderSummary(rows, batch.lines.length, batch.checkedAt, page, page + "?unsubscribe=" + encodeURIComponent(delivery.unsubscribeToken), custom),
+  };
+}
+
+export function sampleDigestMail(recipient: string, date: string, localOrigin: string): MonitorMail {
+  const url = new URL(localOrigin);
+  if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.origin !== localOrigin) {
+    throw new Error("A local Wallet Detox origin is required for the test.");
+  }
+  const rows = [{ network: "Base", wallet: "Sample wallet A", count: 2 }, { network: "Solana", wallet: "Sample wallet B", count: 1 }];
+  return {
+    to: recipient, subject: "[Test] Your 30-day SolShield wallet permission review",
+    key: "detox-sample/branded/" + createHash("sha256").update(date + "/" + recipient.toLowerCase()).digest("hex"),
+    ...renderSummary(rows, rows.length, Date.parse(date + "T00:00:00Z"), url.origin + "/wallet-detox/monitor"),
+  };
+}

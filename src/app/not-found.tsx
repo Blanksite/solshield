@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { LanguageSelect, Translated } from "@/components/SiteLanguage";
+import { Translated } from "@/components/SiteLanguage";
 
 export default function NotFound() {
   return <main className="mx-auto max-w-4xl px-5">
     <header className="flex h-16 items-center justify-between">
       <Link href="/" className="inline-flex items-center gap-2 font-semibold"><img src="/logo.png" width="30" height="30" alt="" />SolShield</Link>
-      <LanguageSelect />
     </header>
     <section className="py-20">
       <p className="font-mono text-sm">404</p>

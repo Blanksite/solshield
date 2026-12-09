@@ -2,7 +2,7 @@ import { getRugCheckReport } from "./rugcheck-report";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { evaluateDomainSafety, normalizeHostname } from "../domain-guard";
 import { inspectEvmContractSecurity, type EvmChainKey } from "../evm-security";
-import { scanSolanaTokenMint } from "../token-scanner";
+import { NonMintAccountError, scanSolanaTokenMint } from "../token-scanner";
 import {
   decodeHtmlEntities,
   extractEntitiesFromText,
@@ -1423,6 +1423,8 @@ export async function collectChainTokenIntel(
     robinhood: robinhoodReport,
     chainFamily: "solana",
     networkName: "Solana Mainnet",
+    ...(tokenRes.status === "rejected" && tokenRes.reason instanceof NonMintAccountError &&
+      tokenRes.reason.address === mintAddress ? { accountOwner: tokenRes.reason.owner } : {}),
     error: errorMsg,
   };
 }

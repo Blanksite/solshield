@@ -1,5 +1,4 @@
 import { WalletLabel, WalletNumber, WalletUtcTime } from "@/components/tools/WalletLabel";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { ToolText } from "@/components/tools/ToolText";
 import { WalletText } from "../../WalletText";
 import { cache } from "react";
@@ -116,7 +115,6 @@ export default async function SharedIncidentPage({ params }: Props) {
     <header className={s.nav}><Link className={s.brand} href="/"><img src="/logo.png" height={33} width={33} alt="" /> SolShield</Link>
       <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 8 }}>
         <Link href="/wallet-incident"><ArrowLeft size={15} aria-hidden="true" /> <ToolText message={"Check another wallet"} /></Link>
-        <LanguageSelect />
         <ThemeToggleButton />
       </div></header>
     <article>

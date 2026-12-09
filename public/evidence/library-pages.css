@@ -1,7 +1,4 @@
 .library-footer { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; }
-.library-footer .landing-language { color:#424452; }
-.library-footer .landing-language [data-language-code] { color:#17234e; }
-.library-footer .landing-language:focus-within { outline-color:#3449bf; }
 .catalog-footer { width:min(100% - 40px, 1100px); padding:16px 0 32px; margin:auto; }
 .mobile-walkthrough { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,200px); align-items:center; gap:30px; margin:32px 0; padding:20px 0; border-block:1px solid #dad7d0; }
 .mobile-walkthrough video { display:block; width:100%; height:auto; aspect-ratio:390/874; border-radius:10px; background:#151827; }

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
+import { isDetoxRevokeHash, isDetoxRevokeNetwork, readDetoxRevokeReceipts } from "@/lib/detox-revoke-status";
 import {
   buildEvmRevokeTransactions,
   type EvmRevokeTargetSpec,
@@ -10,6 +11,24 @@ import {
   buildBatchSplDelegateRevokeTransaction,
   normalizeDetoxCluster,
 } from "@/lib/wallet-detox";
+
+export async function GET(req: NextRequest) {
+  const network = req.nextUrl.searchParams.get("network") ?? "";
+  const hashes = [...new Set(req.nextUrl.searchParams.getAll("tx"))];
+  if (!isDetoxRevokeNetwork(network) || !hashes.length || hashes.length > 12 ||
+      hashes.some(hash => !isDetoxRevokeHash(network, hash))) {
+    return corsJson({ ok: false, error: "Invalid chain or transaction hash." },
+      { status: 400, req, policy: "web" });
+  }
+
+  const guard = await guardApiRoute(req, { profile: "web-tool", kind: "read", consumeDailyBudget: false });
+  if (!guard.ok) return buildGuardErrorResponse(guard);
+
+  const receipts = await readDetoxRevokeReceipts(network, hashes);
+  return corsJson({ ok: true, receipts }, {
+    req, policy: "web", headers: { ...guard.rateHeaders, "Cache-Control": "no-store" },
+  });
+}
 
 export async function OPTIONS(req: NextRequest) {
   return corsOptionsResponse(req, "web");

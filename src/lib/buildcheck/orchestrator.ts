@@ -21,6 +21,7 @@ import {
 } from "./input-parser";
 import { TOKEN_EXPLORER_URL_RE } from "../firewall-input";
 import { collectStakingUsage } from "./staking-usage";
+import { collectStakingRewardClaim } from "./staking-reward-claim";
 import { collectRobinhoodEscrow, attachEscrowClaims } from "./robinhood-escrow";
 import type {
   BrowserRunSummary,
@@ -1120,11 +1121,13 @@ async function executeFreshBuildCheckInvestigation(
       finalReport.contractOrigin = { address: mint, location: "project post", postId: xPostReport.tweetId ?? undefined };
     }
   }
-  if (stakingUsage) {
-    finalReport.stakingUsage = stakingUsage;
-    finalReport.claimsVsProof = withStakingDepositClaim(finalReport).claimsVsProof;
-  }
-  await attachPrivacyReceipt(finalReport);
+  if (stakingUsage) finalReport.stakingUsage = stakingUsage;
+  const [rewardClaim] = await Promise.all([
+    collectStakingRewardClaim(finalReport, Math.min(6_000, 49_000 - elapsed())),
+    attachPrivacyReceipt(finalReport),
+  ]);
+  if (rewardClaim) finalReport.claimsVsProof = [rewardClaim, ...finalReport.claimsVsProof.filter(row => row.id !== rewardClaim.id)];
+  if (stakingUsage) finalReport.claimsVsProof = withStakingDepositClaim(finalReport).claimsVsProof;
 
   if (socialReport) {
     const dualAxis = computeDualAxisSummary(finalReport);

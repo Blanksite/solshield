@@ -64,7 +64,7 @@ export interface InterceptRequestPayload {
 
 export type ReviewDetails = Pick<InterceptRequestPayload,
   "walletName" | "walletMethod" | "signInInput" | "signMessageBytesBase64" | "signMessageFormat"
->;
+> & { solTransferReviewCode?: string | null };
 
 export interface InterceptDecisionResponse {
   requestId: string;

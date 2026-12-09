@@ -1,7 +1,6 @@
 "use client";
 
 import { WalletLabel, useWalletLabel } from "@/components/tools/WalletLabel";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/tools/ToolText";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -397,7 +396,6 @@ export default function WalletTrackerPanel() {
                   <span className="sm:hidden">{translate("Refresh")}</span>
                 </span>
               </button>
-              <LanguageSelect />
               <ThemeToggleButton className="h-[38px] w-[38px]" />
             </div>
           </div>

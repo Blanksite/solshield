@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { Keypair, Transaction } from "@solana/web3.js";
+import { describe, expect, it, vi } from "vitest";
+import { Connection, Keypair, Transaction } from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
@@ -77,6 +77,51 @@ describe("Zero-Retention Wallet Health & Approval Detox", () => {
     expect(report.cleanAccounts[1].isCanonicalAsset).toBe(true);
     expect(report.cleanAccounts[1].symbol).toBe("PYUSD");
     expect(report.solBalance).toBe(2.5);
+  });
+
+  it("does not mark a Token-2022 mint clean when the RPC cannot read its controls", async () => {
+    const owner = Keypair.generate().publicKey.toBase58();
+    const mint = Keypair.generate().publicKey.toBase58();
+    const context = { slot: 123 };
+    const slot = vi.spyOn(Connection.prototype, "getSlot").mockResolvedValue(context.slot);
+    const balance = vi.spyOn(Connection.prototype, "getBalance").mockResolvedValue(0);
+    const accounts = vi.spyOn(Connection.prototype, "getParsedTokenAccountsByOwner")
+      .mockImplementation(async (_owner, filter) => ({
+        context,
+        value: "programId" in filter && filter.programId.equals(TOKEN_2022_PROGRAM_ID) ? [{
+          pubkey: Keypair.generate().publicKey,
+          account: {
+            owner: TOKEN_2022_PROGRAM_ID, executable: false, lamports: 1,
+            data: {
+              program: "spl-token-2022", space: 165,
+              parsed: { type: "account", info: { mint, owner, state: "initialized",
+                tokenAmount: { amount: "1000000", decimals: 6, uiAmount: 1 },
+              } },
+            },
+          },
+        }] : [],
+      }));
+    const metadata = vi.spyOn(Connection.prototype, "getMultipleAccountsInfo")
+      .mockResolvedValue([null])
+      .mockRejectedValueOnce(new Error("Mint RPC unavailable"));
+
+    try {
+      const report = await auditWalletApprovals(owner);
+      expect(report).toMatchObject({
+        scanComplete: false,
+        unverifiedToken2022MintCount: 1,
+        healthScore: null,
+        riskScore: null,
+        classification: "CAUTION",
+        verdictLabel: "Scan incomplete",
+        cleanAccounts: [],
+      });
+    } finally {
+      slot.mockRestore();
+      balance.mockRestore();
+      accounts.mockRestore();
+      metadata.mockRestore();
+    }
   });
 
   it("detects unlimited SPL delegates and unverified Token-2022 permanent delegates/hooks", () => {

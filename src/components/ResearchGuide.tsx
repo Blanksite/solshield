@@ -2,7 +2,7 @@ import { ToolText } from "@/components/ToolText";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
-import { LanguageSelect, Translated } from "@/components/SiteLanguage";
+import { Translated } from "@/components/SiteLanguage";
 import styles from "./research-guide.module.css";
 
 export type GuideSection = { id: string; title: ReactNode; body: ReactNode };
@@ -25,7 +25,6 @@ export default function ResearchGuide({ current, title, intro, sections }: Props
             <span id="research-guide-nav" className="sr-only"><Translated en="Research guides" id="Panduan riset" nl="Onderzoeksgidsen" fr="Guides de recherche" /></span>
             <Link href="/docs" aria-current={inDocs ? "page" : undefined}><ToolText text={"Docs"} /></Link>
             <Link href="/methodology" aria-current={inDocs ? undefined : "page"}><ToolText text={"Methodology"} /></Link>
-            <LanguageSelect />
             <ThemeToggleButton />
           </nav>
         </header>

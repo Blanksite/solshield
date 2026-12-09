@@ -1,0 +1,47 @@
+@font-face{font-family:Footer Jakarta;src:url("./footer-jakarta.woff2") format("woff2");font-weight:600;font-display:swap}
+.signature-footer{width:100%;max-width:none;margin:0;padding:0;background:#05070c;color:#e2e4e8;border-top:1px solid #292c33}
+.signature-inner{max-width:1440px;margin-inline:auto;padding:clamp(32px,4vw,52px) clamp(20px,3.4vw,48px) clamp(32px,3vw,44px)}
+.footer-directory{
+  display:grid;grid-template-columns:minmax(210px,.85fr) minmax(0,1.7fr);
+  gap:clamp(42px,7vw,120px);align-items:start;padding-block:4px clamp(22px,3vw,42px);
+}
+.footer-identity{display:flex;align-items:center;gap:11px}
+.footer-identity img{border-radius:9px;border:1px solid #41444c}
+.footer-identity strong{font:600 24px/1 "Footer Jakarta",Geist,sans-serif;letter-spacing:-.04em}
+.footer-about p{max-width:35ch;margin:16px 0 6px;color:#b1b7c6;font-size:15px;line-height:1.6}
+.footer-venice{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:#e3ddd7}
+.footer-venice img{filter:brightness(0) saturate(100%) invert(66%) sepia(70%) saturate(761%) hue-rotate(328deg) brightness(100%)}
+.footer-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,48px)}
+.footer-nav h2{margin:0 0 10px;color:#a2acc1;font:560 13px/1.4 Geist,Arial,sans-serif;letter-spacing:normal}
+.footer-nav ul{list-style:none;margin:0;padding:0}
+.footer-nav a{display:inline-flex;align-items:center;flex-wrap:wrap;column-gap:.38em;min-height:38px;padding-block:5px;color:#eff0f4;font-size:15px;line-height:1.4}
+.footer-community a span{color:#b3bacb;font-size:.9em}
+.signature-footer a{text-decoration:none}
+.signature-footer a:hover{color:#fff;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:#a9b2ff}
+.signature-footer a:focus-visible{outline-color:#a9b2ff;outline-offset:3px}
+.footer-utility{display:flex;align-items:center;column-gap:22px;flex-wrap:wrap;border-block:1px solid #2a2d37;margin-bottom:clamp(22px,2.5vw,38px);padding-block:3px;color:#b3bac9}
+.footer-utility small,.footer-utility a{font-size:13px;line-height:1.4}
+.footer-utility a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:inherit}
+.footer-top{margin-inline-start:auto;color:#e2e4e8}
+@media(max-width:860px){
+  .footer-directory{grid-template-columns:1fr;gap:24px}
+  .footer-about p{max-width:48ch;margin-top:10px}
+}
+@media(max-width:600px){
+  .footer-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .footer-community{grid-column:1 / -1}
+  .footer-community ul{display:flex;flex-wrap:wrap;gap:0 20px}
+  .footer-nav h2{margin-bottom:3px}
+  .footer-nav a{min-height:44px;font-size:14px}
+  .footer-utility{column-gap:12px}
+  .footer-utility small,.footer-utility a{font-size:12px}
+}
+.signature-labels{display:flex;align-items:center;justify-content:space-between;gap:12px 28px;margin-bottom:clamp(16px,1.5vw,22px);font:500 11.5px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:#a4adc0}
+.signature-labels i{display:inline-block;vertical-align:1px;width:7px;height:7px;border-radius:100%;background:#3946ff}
+.signature-wordmark{width:100%;position:relative;line-height:.85;container-type:inline-size;isolation:isolate}
+.signature-fallback{display:block;font:600 22.5cqw/.94 "Footer Jakarta",sans-serif;letter-spacing:-.038em}
+.signature-wordmark canvas{width:100%;display:none}
+.signature-wordmark[data-rendered] canvas{display:block}
+.signature-wordmark[data-rendered] .signature-fallback{display:none}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){.signature-wordmark{cursor:crosshair}}
+@media(max-width:600px){.signature-inner{padding:30px 20px}.signature-labels{display:grid;gap:5px;margin-bottom:18px;font-size:10px;letter-spacing:.075em}}

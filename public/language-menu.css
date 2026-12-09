@@ -1,0 +1,84 @@
+:host {
+  --lang-ink: #efeff0;
+  --lang-border: #363638;
+  --lang-border-active: #616164;
+  --lang-button: #121213;
+  --lang-panel: #171718;
+  --lang-hover: #232324;
+  --lang-selected: #2e2e30;
+  --lang-focus: #bdbdbf;
+  display: inline-block;
+  position: relative;
+  flex: none;
+  font-family: inherit;
+  line-height: 1;
+}
+:host([data-theme="light"]), :host-context(html[data-theme="light"]) {
+  --lang-ink: #202022;
+  --lang-border: #d8d8db;
+  --lang-border-active: #99999c;
+  --lang-button: #fff;
+  --lang-panel: #fff;
+  --lang-hover: #f3f3f4;
+  --lang-selected: #eaeaec;
+  --lang-focus: #505054;
+}
+
+button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+  background: transparent;
+  color: var(--lang-ink);
+  border: 0;
+  font-family: inherit;
+}
+button:focus-visible { outline: 2px solid var(--lang-focus); outline-offset: 2px; }
+.trigger {
+  padding: 0 .7rem;
+  min-height: 44px;
+  border-radius: .6rem;
+  background: var(--lang-button);
+  border: 1px solid var(--lang-border);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.trigger:hover, .trigger[aria-expanded="true"] {
+  background: var(--lang-panel);
+  border-color: var(--lang-border-active);
+}
+.flag { display: block; width: 1.2rem; height: .8rem; flex: none; border-radius: 2px; }
+.arrow { width: .8rem; height: .8rem; opacity: .75; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.trigger[aria-expanded="true"] .arrow { transform: rotate(180deg); }
+
+#choices {
+  box-sizing: border-box;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + .4rem);
+  z-index: 100;
+  width: 12.75rem;
+  padding: .3rem;
+  border: 1px solid var(--lang-border);
+  border-radius: .75rem;
+  background: var(--lang-panel);
+  box-shadow: 0 .65rem 1.6rem rgb(0 0 0 / 24%);
+}
+#choices[hidden] { display: none; }
+#choices button {
+  width: 100%;
+  min-height: 44px;
+  padding: .4rem .6rem;
+  gap: .7rem;
+  text-align: start;
+  font-size: .875rem;
+  font-weight: 500;
+  border-radius: .45rem;
+}
+#choices button:is(:hover, :focus-visible) { background: var(--lang-hover); }
+#choices button[aria-checked="true"] { background: var(--lang-selected); font-weight: 600; }
+#choices button:focus-visible { outline-offset: -2px; }
+.tick { margin-inline-start: auto; visibility: hidden; }
+[aria-checked="true"] .tick { visibility: visible; }

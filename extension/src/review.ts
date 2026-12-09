@@ -1,4 +1,6 @@
 import type { ExtensionVerdict } from "../../src/lib/extension-verdict";
+import { displayUnits } from "../../src/lib/airdrop-effects";
+import { reviewSolanaInstruction } from "../../src/lib/solana-transfer-review";
 import brandLogoDataUrl from "../public/icons/icon48.png";
 import type { ReviewDetails } from "./types";
 
@@ -122,6 +124,29 @@ function showSolShieldOverlay(
     }
     const signingDetails = signedFields ? `<div class="section"><div class="section-title">Signing request</div>
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto">${escapeHtml(signedFields)}</pre></div>` : "";
+
+    const localSolanaReview = verdict.localReports.map(report => report.instructions.map(instruction => {
+      const action = reviewSolanaInstruction(instruction);
+      switch (action.kind) {
+        case "transfer":
+          return `<li><strong>Transfer ${displayUnits(BigInt(action.lamports), 9)} SOL</strong><br>Recipient <code>${escapeHtml(action.recipient)}</code></li>`;
+        case "approval":
+          return `<li><strong>Grant permission to spend up to ${escapeHtml(action.limit)} ${escapeHtml(action.unit)}</strong><br>Delegate <code>${escapeHtml(action.delegate)}</code><br>Token account <code>${escapeHtml(action.account)}</code>${action.mint ? `<br>Mint <code>${escapeHtml(action.mint)}</code>` : ""}</li>`;
+        case "unresolved":
+          return "<li>Could not fully inspect this instruction. One or more lookup-table addresses are unresolved.</li>";
+        case "unsupported":
+          return `<li>${escapeHtml(instruction.instructionName)} · Effect details unavailable in this local review.</li>`;
+      }
+    }).join(""));
+    const solanaDetails = localSolanaReview.length ? `<div class="section" style="overflow-wrap:anywhere">
+      <div class="section-title">Local Solana instruction review</div>
+      ${localSolanaReview.map((items, index) => `<ol aria-label="Transaction ${index + 1}">${items || "<li>No instructions decoded.</li>"}</ol>`).join("")}
+      ${payload.solTransferReviewCode ? `<details>
+        <summary>Compare after the transfer in Wallet Incident</summary>
+        <p class="muted-note">Copy this code before continuing. After the transfer, look up its Solana mainnet signature in <a href="https://sol-shield.xyz/wallet-incident" target="_blank" rel="noreferrer" style="color:#93C5FD">Wallet Incident</a> and paste the code to compare.</p>
+        <input aria-label="Transfer review code" readonly style="width:100%" value="${escapeHtml(payload.solTransferReviewCode)}">
+      </details>` : ""}
+    </div>` : "";
 
     const veniceBlock = verdict.veniceSummary
       ? `<div class="section venice-box">
@@ -295,6 +320,7 @@ function showSolShieldOverlay(
 
           ${tokenAuditHtml}
           ${evmSummaryHtml}
+          ${solanaDetails}
 
           <div class="section">
             <div class="section-title">Security Findings</div>
@@ -355,6 +381,8 @@ function showSolShieldOverlay(
         approveBtn.disabled = allowInput.value.trim() !== "ALLOW";
       });
     }
+    const reviewCode = shadow.querySelector<HTMLInputElement>("input[readonly]");
+    reviewCode?.addEventListener("focus", () => reviewCode.select());
 
     rejectBtn.addEventListener("click", () => cleanup(false));
     approveBtn.addEventListener("click", (event) => {

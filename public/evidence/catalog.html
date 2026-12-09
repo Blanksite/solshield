@@ -64,6 +64,7 @@ header a:focus-visible, .library summary:focus-visible, .library select:focus-vi
   <link rel="stylesheet" href="/evidence/library-pages.css">
   <script src="/evidence/translations.js" defer></script>
   <script src="/evidence/catalog-translations.js" defer></script>
+  <script src="/language-menu.js" defer></script>
   <script src="/evidence/language.js" defer></script>
   <link rel="icon" href="/evidence/solshield.png">
 <meta name="description" content="Find the SolShield tool for checking a project, reviewing a wallet request, tracing a transfer, or protecting your privacy.">
@@ -96,7 +97,7 @@ header a:focus-visible, .library summary:focus-visible, .library select:focus-vi
           <li data-tool data-keywords="who’s selling staking contracts"><a href="/buildcheck"><strong>BuildCheck</strong><span>Check project claims against code, websites, and onchain activity. Use Baby mode on X for a plain-English summary.</span></a></li>
           <li data-tool data-keywords="launch radar migration"><a href="/buildcheck/pulse"><strong>BuildCheck Pulse</strong><span>Find newly launched tokens and open a project check from the same screen.</span></a></li>
           <li data-tool data-keywords="developer funding creator"><a href="/dev-lineage"><strong>Dev Lineage</strong><span>Trace who funded a deployer wallet.</span></a></li>
-          <li data-tool data-keywords="authority mint freeze"><a href="/studio#security-tab-token"><strong>Token Audit</strong><span>Check who can mint more tokens or freeze a Solana token account.</span></a></li>
+          <li data-tool data-keywords="authority mint freeze"><a href="/token-audit"><strong>Token Audit</strong><span>Check who can mint more tokens or freeze a Solana token account.</span></a></li>
           <li data-tool data-keywords="snapshot owners distribution"><a href="/buildcheck/compare"><strong>Holder Snapshot Compare</strong><span>Compare holder concentration across two saved BuildCheck reports.</span></a></li>
           <li data-tool data-keywords="monitor github"><a href="/watchdog"><strong>Proof-of-Ship Watchdog</strong><span>Follow changes to a project’s code, website, and onchain activity.</span></a></li>
         </ul>
@@ -104,12 +105,12 @@ header a:focus-visible, .library summary:focus-visible, .library select:focus-vi
       <section class="tool-group" aria-labelledby="group-safety" data-category="safety">
         <h2 id="group-safety">Before you sign</h2>
         <ul>
-          <li data-tool data-keywords="extension chrome approval"><a href="https://chromewebstore.google.com/detail/solshield-browser-guard/dkddplibjobnngcgdhiglallpgclfhih"><strong>Browser Guard</strong><span>Review a supported wallet request in Chrome before it reaches your wallet.</span></a></li>
-          <li data-tool data-keywords="pre-sign sandbox transaction firewall simulate"><a href="/studio#security-tab-payload"><strong>Tx Firewall</strong><span>Preview what a Solana transaction could move before signing it.</span></a></li>
+          <li data-tool data-keywords="extension chrome approval"><a href="/browser-guard"><strong>Browser Guard</strong><span>Review a supported wallet request in Chrome before it reaches your wallet.</span></a></li>
+          <li data-tool data-keywords="pre-sign sandbox transaction firewall simulate"><a href="/tx-firewall"><strong>Tx Firewall</strong><span>Preview what a Solana transaction could move before signing it.</span></a></li>
           <li data-tool data-keywords="destination address"><a href="/recipient-check"><strong>Recipient Check</strong><span>Check the address you’re about to send funds to.</span></a></li>
           <li data-tool data-keywords="website phishing claim"><a href="/airdrop"><strong>Airdrop Check</strong><span>Inspect an airdrop claim link before connecting your wallet.</span></a></li>
           <li data-tool data-keywords="allowance permissions revoke"><a href="/wallet-detox"><strong>Wallet Detox</strong><span>See which approvals are still active and choose which to revoke.</span></a></li>
-          <li data-tool data-keywords="swap quote"><a href="/studio#security-tab-intent"><strong>Intent Copilot</strong><span>Describe a swap in your own words and inspect the proposed transaction.</span></a></li>
+          <li data-tool data-keywords="swap quote"><a href="/tx-firewall#security-tab-intent"><strong>Intent Copilot</strong><span>Describe a swap in your own words and inspect the proposed transaction.</span></a></li>
         </ul>
       </section>
       <section class="tool-group" aria-labelledby="group-investigation" data-category="investigation">
@@ -131,8 +132,8 @@ header a:focus-visible, .library summary:focus-visible, .library select:focus-vi
         <h2 id="group-build">For developers and holders</h2>
         <ul>
           <li data-tool data-keywords="model context protocol cli"><a href="/agent-firewall"><strong>SolShield MCP</strong><span>Give your AI agent read-only tools for inspecting wallets, tokens, and websites.</span></a></li>
-          <li data-tool data-keywords="vault limits policy"><a href="/studio#security-tab-vault"><strong>Policy Lab (Devnet)</strong><span>Try wallet spending rules on Solana’s test network.</span></a></li>
-          <li data-tool data-keywords="blockchain links"><a href="/studio#security-tab-blinks"><strong>Blinks Studio</strong><span>Inspect Solana Actions delivered through shareable links.</span></a></li>
+          <li data-tool data-keywords="vault limits policy"><a href="/vault"><strong>Policy Lab (Devnet)</strong><span>Try wallet spending rules on Solana’s test network.</span></a></li>
+          <li data-tool data-keywords="blockchain links"><a href="/vault#security-tab-blinks"><strong>Blinks Studio</strong><span>Inspect Solana Actions delivered through shareable links.</span></a></li>
           <li data-tool data-keywords="formal verification sorry"><a href="/proofs#lean-verifier"><strong>Lean Repo Verifier</strong><span>Inspect a public GitHub repository for Lean 4 proofs and unfinished steps.</span></a></li>
           <li data-tool data-keywords="rpc spoofing proofs"><a href="/proofs#shadow-simulator"><strong>Shadow Simulator</strong><span>Compare a Solana simulation with a second check for inconsistent results.</span></a></li>
           <li data-tool data-keywords="token tier access"><a href="/shield"><strong>$SHIELD Holder Utility</strong><span>Check which holder tier a wallet qualifies for.</span></a></li>
@@ -170,16 +171,7 @@ header a:focus-visible, .library summary:focus-visible, .library select:focus-vi
     <a id="direct-video" href="/media/buildcheck.mp4">Open video file <span aria-hidden="true">↗</span></a>
   </div>
 </details>
-</main><footer class="library-footer catalog-footer"><label class="landing-language" hidden>
-          <span>Language</span>
-          <span aria-hidden="true" data-language-code>EN</span>
-          <select aria-label="Language" autocomplete="off">
-            <option value="en" lang="en">English</option>
-            <option value="id" lang="id">Bahasa Indonesia</option>
-            <option value="nl" lang="nl">Nederlands</option>
-            <option value="fr" lang="fr">Français</option>
-          </select>
-        </label></footer>
+</main><footer class="library-footer catalog-footer"><solshield-language-menu class="landing-language" value="en"></solshield-language-menu></footer>
 <script>
 
 (() => {

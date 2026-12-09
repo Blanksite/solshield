@@ -1,7 +1,6 @@
 "use client";
 
 import { WalletLabel } from "@/components/tools/WalletLabel";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/tools/ToolText";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -135,7 +134,6 @@ export default function AutopsyWorkbench() {
                 className="px-2.5 py-1 rounded-md text-xs text-sky-300 hover:bg-sky-500/10 border border-sky-500/25"
               ><WalletLabel value={"Agent MCP"} /></Link>
             </nav>
-            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>

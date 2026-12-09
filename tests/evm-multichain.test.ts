@@ -187,6 +187,28 @@ describe("Multi-Chain EVM Wallet Detox & Permit2 Lockdown Builder", () => {
     expect(lockdown).toHaveLength(2 + 8 + 64 + 64 + 2 * 2 * 64);
   });
 
+  it.each([
+    { discoveryReady: false, accountCode: "0x" },
+    { discoveryReady: true, accountCode: undefined },
+  ])("does not certify a clean EVM scan when approval or delegation reads are incomplete", async snapshot => {
+    const report = await auditEvmWalletApprovals("0xd8da6bf26964af9d7eed9e03e53415d37aa96045", {
+      chain: "base",
+      loadEvmSnapshot: async () => ({
+        ...snapshot,
+        blockNumber: 123,
+        nativeBalanceWei: 0n,
+        allowances: [],
+      }),
+    });
+    expect(report).toMatchObject({
+      scanComplete: false,
+      healthScore: null,
+      riskScore: null,
+      classification: "CAUTION",
+      verdictLabel: "Scan incomplete",
+    });
+  });
+
   it("audits clean and risky EVM/Permit2 allowances and generates revoke specs", async () => {
     const owner = "0xd8da6bf26964af9d7eed9e03e53415d37aa96045";
     const eoaAttacker = "0x9999999999999999999999999999999999999999";
@@ -198,6 +220,8 @@ describe("Multi-Chain EVM Wallet Detox & Permit2 Lockdown Builder", () => {
       chain: "robinhood",
       loadEvmSnapshot: async () => ({
         blockNumber: 116720000,
+        accountCode: "0x",
+        discoveryReady: true,
         nativeBalanceWei: 2_000_000_000_000_000_000n,
         allowances: [],
         scannedTokens: [{ tokenAddress: token, symbol: "SURPLUS", name: "SURPLUS", decimals: 18, balanceUi: 500 }],
@@ -213,6 +237,8 @@ describe("Multi-Chain EVM Wallet Detox & Permit2 Lockdown Builder", () => {
       chain: "robinhood",
       loadEvmSnapshot: async () => ({
         blockNumber: 116720000,
+        accountCode: "0x",
+        discoveryReady: true,
         nativeBalanceWei: 1_000_000_000_000_000_000n,
         allowances: [
           {

@@ -2,7 +2,6 @@ import { BuildEvidence, BuildLabel, BuildNumber, BuildTime } from "@/components/
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { BuildCheckPageText } from "@/components/buildcheck/BuildCheckPageText";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import { getBuildCheckReportPermalink } from "@/lib/buildcheck/report-store";
@@ -99,7 +98,7 @@ export default async function HolderComparePage({searchParams}: {searchParams: P
   return <main className={`solshield-subpage ${style.page}`}><div className={style.wrap}>
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
       <Link className={style.back} href="/buildcheck"><ArrowLeft size={16}/> BuildCheck</Link>
-      <div className="flex flex-wrap items-center gap-2"><LanguageSelect /><ThemeToggleButton /></div>
+      <div className="flex flex-wrap items-center gap-2"><ThemeToggleButton /></div>
     </div>
     <h1><BuildCheckPageText name="compare" /></h1><p className={style.lead}><BuildCheckPageText name="cmpLead" /></p>
     <form action="/buildcheck/compare" method="get" className={style.form}>

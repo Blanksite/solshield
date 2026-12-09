@@ -185,7 +185,7 @@ function inspectSplTokenInstruction(
     case 4:
     case 13: {
       // Approve (4) or ApproveChecked (13)
-      const delegateAccount = accounts[1]?.pubkey ?? "UnknownDelegate";
+      const delegateAccount = accounts[tag === 13 ? 2 : 1]?.pubkey ?? "UnknownDelegate";
       warnings.push(
         `Grants token spending allowance (Delegate) to ${delegateAccount}.`
       );

@@ -30,7 +30,9 @@ export function stakingDepositClaim(report: BuildCheckReport): ClaimVsProofRow |
   }
   return {
     id, claim, status: "VERIFIED",
-    evidence: `One staking deposit verified at slot ${receipt.slot}. Withdrawals and rewards remain unverified.`,
+    evidence: report.claimsVsProof?.some(row => row.id === `staking:solana-mainnet:${mint}:farm-reward`)
+      ? `One staking deposit verified at slot ${receipt.slot}.`
+      : `One staking deposit verified at slot ${receipt.slot}. Withdrawals and rewards remain unverified.`,
     source: { label: "Finalized Solana receipt", chain: "Solana mainnet", url: "https://solscan.io/tx/" + receipt.signature },
   };
 }
