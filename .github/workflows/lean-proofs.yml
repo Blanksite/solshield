@@ -117,7 +117,7 @@ jobs:
       - name: Build SolShieldSVM and lean-svm compiler dependency
         run: lake build
 
-      - name: Audit axioms across all 8 executable SVM theorems
+      - name: Audit axioms across all 10 executable SVM theorems
         run: |
           export AXIOM_OUT
           AXIOM_OUT=$(lake env lean SolShieldSVM/VerifyAxioms.lean 2>&1)
@@ -130,8 +130,8 @@ jobs:
             }
             const allowed = new Set(["propext", "Classical.choice", "Quot.sound"]);
             const blocks = [...out.matchAll(/\x27([^\x27]+)\x27\s+(?:depends on axioms:\s*\[([^\]]+)\]|does not depend on any axioms)/g)];
-            if (blocks.length < 8) {
-              console.error("Expected at least 8 verified SVM theorems, found", blocks.length);
+            if (blocks.length < 10) {
+              console.error("Expected at least 10 verified SVM theorems, found", blocks.length);
               process.exit(1);
             }
             for (const m of blocks) {

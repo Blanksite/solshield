@@ -29,7 +29,9 @@ export type LeansolPresetId =
   | "policy-allow-2sol"
   | "policy-block-risk"
   | "policy-block-cap"
-  | "policy-block-lock";
+  | "policy-block-lock"
+  | "policy-allow-token2022-tlv"
+  | "policy-block-token2022-tlv";
 
 export interface LeansolDemoPreset {
   id: LeansolPresetId;
@@ -118,6 +120,57 @@ function encodeVerifyExecData(
   buf[9] = veniceRisk & 0xff;
   buf[10] = hasHook ? 1 : 0;
   return buf;
+}
+
+/**
+ * Encodes VerifyWithMintTlv (op=3): [3, spendLamports(u64 LE), risk(u8)]
+ */
+function encodeVerifyMintTlvData(
+  spendLamports: bigint,
+  veniceRisk: number
+): Uint8Array {
+  const buf = new Uint8Array(10);
+  buf[0] = 3;
+  writeU64Le(buf, 1, spendLamports);
+  buf[9] = veniceRisk & 0xff;
+  return buf;
+}
+
+const TOKEN_2022_PROGRAM_ID_STR = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+
+function makeToken2022MintHex(extType: number, extLen: number): string {
+  const buf = new Uint8Array(166 + 4 + extLen);
+  buf[45] = 1; // is_initialized = true
+  buf[165] = 1; // ACCT_TYPE_MINT
+  buf[166] = extType & 0xff;
+  buf[167] = (extType >> 8) & 0xff;
+  buf[168] = extLen & 0xff;
+  buf[169] = (extLen >> 8) & 0xff;
+  return bytesToHex(buf);
+}
+
+function buildPolicyMintTlvTxBase64(
+  owner: PublicKey,
+  policyAccount: PublicKey,
+  mintAccount: PublicKey,
+  spendLamports: bigint,
+  veniceRisk: number
+): string {
+  const data = encodeVerifyMintTlvData(spendLamports, veniceRisk);
+  const ix = new TransactionInstruction({
+    programId: SOLSHIELD_POLICY_SBPF_PROGRAM_KEY,
+    keys: [
+      { pubkey: owner, isSigner: true, isWritable: true },
+      { pubkey: policyAccount, isSigner: false, isWritable: true },
+      { pubkey: mintAccount, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.from(data),
+  });
+  const tx = new Transaction({
+    recentBlockhash: DETERMINISTIC_BLOCKHASH,
+    feePayer: owner,
+  }).add(ix);
+  return serializeUnsignedLegacyBase64(tx);
 }
 
 function serializeUnsignedLegacyBase64(tx: Transaction): string {
@@ -260,6 +313,8 @@ export function getPolicyGuardDemoPresets(): LeansolDemoPreset[] {
   const ONE_SOL = 1_000_000_000n;
   const owner = deterministicPubkey(0xa1);
   const policyAcc = deterministicPubkey(0xb2);
+  const safeMintAcc = deterministicPubkey(0xc3);
+  const toxicMintAcc = deterministicPubkey(0xd4);
 
   const cleanPolicyHex = encodePolicyStateHex({
     owner,
@@ -376,6 +431,60 @@ export function getPolicyGuardDemoPresets(): LeansolDemoPreset[] {
           owner: SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
           lamports: 10_000_000,
           dataHex: lockedPolicyHex,
+        },
+      ],
+    },
+    {
+      id: "policy-allow-token2022-tlv",
+      category: "policy-guard",
+      label: "Allow Safe Token-2022 TLV Mint (MetadataPointer)",
+      shortLabel: "Token-2022 OK",
+      badge: "SAFE",
+      expectedTheorem: "policy_svm_verify_exec_spec",
+      description:
+        "Runs op=3 (VerifyWithMintTlv) against a 234B Token-2022 Mint carrying only MetadataPointer (type 18). Passes on-chain TLV custody walk and updates spentToday + auditedCount.",
+      txBase64: buildPolicyMintTlvTxBase64(owner, policyAcc, safeMintAcc, ONE_SOL, 15),
+      usePolicyGuardProgram: true,
+      sandboxAccounts: [
+        { address: owner.toBase58(), owner: "system", lamports: 10_000_000_000, dataHex: "" },
+        {
+          address: policyAcc.toBase58(),
+          owner: SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
+          lamports: 10_000_000,
+          dataHex: cleanPolicyHex,
+        },
+        {
+          address: safeMintAcc.toBase58(),
+          owner: TOKEN_2022_PROGRAM_ID_STR,
+          lamports: 10_000_000,
+          dataHex: makeToken2022MintHex(18, 64),
+        },
+      ],
+    },
+    {
+      id: "policy-block-token2022-tlv",
+      category: "policy-guard",
+      label: "Block Toxic Token-2022 Mint (PermanentDelegate)",
+      shortLabel: "Block PermDelegate",
+      badge: "ENFORCED",
+      expectedTheorem: "policy_svm_op3_chain_token2022_rejected",
+      description:
+        "Submits a 202B Token-2022 Mint containing PermanentDelegate (type 12) to op=3 (VerifyWithMintTlv). Rejected on-chain by requireSafeMintTlv with InvalidAccountData and zero mutation.",
+      txBase64: buildPolicyMintTlvTxBase64(owner, policyAcc, toxicMintAcc, ONE_SOL, 15),
+      usePolicyGuardProgram: true,
+      sandboxAccounts: [
+        { address: owner.toBase58(), owner: "system", lamports: 10_000_000_000, dataHex: "" },
+        {
+          address: policyAcc.toBase58(),
+          owner: SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
+          lamports: 10_000_000,
+          dataHex: cleanPolicyHex,
+        },
+        {
+          address: toxicMintAcc.toBase58(),
+          owner: TOKEN_2022_PROGRAM_ID_STR,
+          lamports: 10_000_000,
+          dataHex: makeToken2022MintHex(12, 32),
         },
       ],
     },

@@ -8,3 +8,5 @@ import SolShieldSVM.PolicyGuard
 #print axioms SolShieldSVM.PolicyGuard.policy_svm_unsigned_rejected
 #print axioms SolShieldSVM.PolicyGuard.policy_svm_verify_exec_spec
 #print axioms SolShieldSVM.PolicyGuard.policy_svm_token2022_rejected_extension_blocked
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_op2_chain_sound
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_op3_chain_token2022_rejected

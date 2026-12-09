@@ -153,22 +153,29 @@ describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Veri
     expect(sandboxAlert.warnings[0]).toContain("CRITICAL:");
   });
 
-  it("verifies committed 5,000 B certified solshield_policy.so SHA-256, 4 Policy Guard presets, theorem decoder & TG /sim parser", () => {
+  it("verifies committed 5,000 B certified solshield_policy.so SHA-256, 6 Policy Guard presets (incl. op=3 Token-2022 TLV), theorem decoder & TG /sim parser", () => {
     const soPath = resolveVerifiedPolicyGuardSoPath();
     expect(soPath).toBeTruthy();
 
     const policyPresets = getPolicyGuardDemoPresets();
-    expect(policyPresets).toHaveLength(4);
+    expect(policyPresets).toHaveLength(6);
     for (const p of policyPresets) {
       expect(p.usePolicyGuardProgram).toBe(true);
       const raw = Buffer.from(p.txBase64, "base64");
       const tx = VersionedTransaction.deserialize(raw);
-      expect(tx.message.staticAccountKeys.length).toBeGreaterThanOrEqual(3);
+      const isTlv = p.id.endsWith("-token2022-tlv");
+      expect(tx.message.staticAccountKeys.length).toBeGreaterThanOrEqual(isTlv ? 4 : 3);
       const validated = validateSandboxAccounts(p.sandboxAccounts);
-      expect(validated).toHaveLength(2);
+      expect(validated).toHaveLength(isTlv ? 3 : 2);
       expect(validated[1].dataHex).toHaveLength(128); // exact 64B Policy state
+      if (isTlv) {
+        expect(validated[2].owner).toBe("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
+        expect((validated[2].dataHex ?? "").length).toBeGreaterThanOrEqual(332);
+      }
     }
     expect(findLeansolPresetById("policy-block-risk")?.id).toBe("policy-block-risk");
+    expect(findLeansolPresetById("policy-allow-token2022-tlv")?.id).toBe("policy-allow-token2022-tlv");
+    expect(findLeansolPresetById("policy-block-token2022-tlv")?.id).toBe("policy-block-token2022-tlv");
 
     const parsedRiskErr = parseLeansolTxOutput(
       "result       InstructionError(0, Custom(5))\nfee          5,000 lamports\nunits        82 of 200,000\n"
@@ -178,6 +185,14 @@ describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Veri
     expect(decoded.errorCode).toBe(5);
     expect(decoded.errorName).toBe("ERR_RISK_EXCEEDS_POLICY");
     expect(decoded.provedTheorem).toBe("policy_svm_risk_exceeds_policy_rejected");
+
+    const parsedTlvErr = parseLeansolTxOutput(
+      "result       InstructionError(0, InvalidAccountData)\nfee          5,000 lamports\nunits        140 of 200,000\n"
+    );
+    const decodedTlv = decodePolicyGuardEnforcement(parsedTlvErr);
+    expect(decodedTlv.outcome).toBe("BLOCKED_BY_PROVED_INVARIANT");
+    expect(decodedTlv.errorCode).toBeNull();
+    expect(decodedTlv.provedTheorem).toBe("policy_svm_op3_chain_token2022_rejected");
 
     const tgSim = resolveTelegramMessageAction(
       {
