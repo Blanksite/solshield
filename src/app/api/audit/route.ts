@@ -231,7 +231,7 @@ export async function POST(req: NextRequest) {
       {
         profile: "extension-hybrid",
         byokKey: typeof veniceApiKey === "string" ? veniceApiKey : undefined,
-        namespace: "tx-audit-v2",
+        namespace: "tx-audit-v3",
         cacheKey: usesSharedCache ? cacheKey : null,
         ttlMs: baseTtlMs,
         resolveTtlMs: (value) => {
@@ -293,6 +293,7 @@ export async function POST(req: NextRequest) {
             fetchLiveSolanaSlot(),
             shouldSimulateRpc && txToSimulate
               ? simulateSolanaTransactionRpc(txToSimulate, {
+                  claimWallet: (typeof walletAddress === "string" && walletAddress.trim()) || report.feePayer,
                   network: network === "devnet" ? "devnet" : "mainnet",
                   veniceApiKey:
                     typeof veniceApiKey === "string" ? veniceApiKey : undefined,

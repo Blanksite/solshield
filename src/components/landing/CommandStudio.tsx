@@ -46,6 +46,7 @@ import UltraModernBento from "@/components/landing/UltraModernBento";
 import ArchitecturalProofStrip from "@/components/landing/ArchitecturalProofStrip";
 import suiteStyles from "@/components/landing/SecuritySuite.module.css";
 import SiteFooter from "@/components/landing/SiteFooter";
+import TxEffectPreview from "@/components/landing/TxEffectPreview";
 import {
   DecryptedText,
   BlurText,
@@ -282,15 +283,16 @@ export default function CommandStudio({ tool }: { tool?: StudioTool }) {
   const [txSignerInput, setTxSignerInput] = useState<string>("");
   const [simulateRpc, setSimulateRpc] = useState<boolean>(true);
   const [auditError, setAuditError] = useState<string | null>(null);
-  const [lastAuditedTarget, setLastAuditedTarget] = useState<string>("");
-  const [simulationReport, setSimulationReport] =
-    useState<DeterministicSimulationReport | null>(null);
-  const [rpcSimulationReport, setRpcSimulationReport] =
-    useState<RpcTxSimulationReport | null>(null);
-  const [blinkInspectionMeta, setBlinkInspectionMeta] =
-    useState<BlinkActionInspectionMeta | null>(null);
-  const [auditResult, setAuditResult] =
-    useState<VeniceSecurityAuditResult | null>(null);
+  const [completedAudit, setCompletedAudit] = useState<{
+    payload: string;
+    mode: "base64" | "blink";
+    signer: string;
+    simulateRpc: boolean;
+    simulation: DeterministicSimulationReport;
+    rpcSimulation: RpcTxSimulationReport | null;
+    blinkMeta: BlinkActionInspectionMeta | null;
+    verdict: VeniceSecurityAuditResult | null;
+  } | null>(null);
   const [liveSlot, setLiveSlot] = useState<number | null>(null);
   const [rpcLatencyMs, setRpcLatencyMs] = useState<number | null>(null);
   const [isAuditing, setIsAuditing] = useState<boolean>(false);
@@ -380,6 +382,21 @@ export default function CommandStudio({ tool }: { tool?: StudioTool }) {
   const agentMessages: AgentMessage[] = [{ role: "assistant", content: copy.agentWelcome }, ...conversation];
 
   const effectiveVaultOwner = (connectedWallet || manualVaultOwner).trim();
+  const reviewSigner = txSignerInput.trim() || effectiveVaultOwner;
+  const currentAudit =
+    completedAudit &&
+    !isAuditing &&
+    !auditError &&
+    completedAudit.payload === txPayloadInput.trim() &&
+    completedAudit.mode === payloadInputMode &&
+    completedAudit.signer === reviewSigner &&
+    completedAudit.simulateRpc === simulateRpc
+      ? completedAudit
+      : null;
+  const simulationReport = currentAudit?.simulation ?? null;
+  const rpcSimulationReport = currentAudit?.rpcSimulation ?? null;
+  const blinkInspectionMeta = currentAudit?.blinkMeta ?? null;
+  const auditResult = currentAudit?.verdict ?? null;
 
   const refreshScannedTokens = async () => {
     const local = readLocalScannedTokens();
@@ -672,8 +689,7 @@ export default function CommandStudio({ tool }: { tool?: StudioTool }) {
           lang,
           base64Transaction: modeToUse === "base64" ? rawPayload : undefined,
           blinkUrl: modeToUse === "blink" ? rawPayload : undefined,
-          walletAddress:
-            txSignerInput.trim() || effectiveVaultOwner || undefined,
+          walletAddress: reviewSigner || undefined,
           simulateRpc,
           veniceApiKey: veniceApiKey.trim() || undefined,
           maxAllowedRiskScore: maxAllowedRisk,
@@ -683,11 +699,16 @@ export default function CommandStudio({ tool }: { tool?: StudioTool }) {
       });
       const data = await response.json();
       if (response.ok && data.ok) {
-        setSimulationReport(data.simulation);
-        setRpcSimulationReport(data.rpcSimulation ?? null);
-        setBlinkInspectionMeta(data.blinkMeta ?? null);
-        setAuditResult(data.veniceAudit);
-        setLastAuditedTarget(rawPayload);
+        setCompletedAudit({
+          payload: rawPayload,
+          mode: modeToUse,
+          signer: reviewSigner,
+          simulateRpc,
+          simulation: data.simulation,
+          rpcSimulation: data.rpcSimulation ?? null,
+          blinkMeta: data.blinkMeta ?? null,
+          verdict: data.veniceAudit ?? null,
+        });
         if (
           data.liveSolana?.connected &&
           typeof data.liveSolana.slot === "number"
@@ -869,7 +890,7 @@ export default function CommandStudio({ tool }: { tool?: StudioTool }) {
       },
       target: {
         mode: payloadInputMode,
-        input: lastAuditedTarget || null,
+        input: currentAudit?.payload ?? null,
         blinkMeta: blinkInspectionMeta,
       },
       veniceAiVerdict: auditResult,
@@ -1701,11 +1722,7 @@ export default function CommandStudio({ tool }: { tool?: StudioTool }) {
                               onClick={() => {
                                 setTxPayloadInput("");
                                 setAuditError(null);
-                                setSimulationReport(null);
-                                setRpcSimulationReport(null);
-                                setBlinkInspectionMeta(null);
-                                setAuditResult(null);
-                                setLastAuditedTarget("");
+                                setCompletedAudit(null);
                                 setWalletStatus("PENDING");
                               }}
                               className={`px-3.5 py-3 rounded-xl border text-[12px] font-mono uppercase cursor-pointer ${
@@ -2370,91 +2387,25 @@ export default function CommandStudio({ tool }: { tool?: StudioTool }) {
                         </div>
                       </div>
 
-                      {/* Visual Asset Flow Graphic (Leaving -> SolShield -> Entering) */}
-                      <div
-                        className={suiteStyles.resultCard}
-                      >
-                        <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-                          <div
-                            className={`rounded-xl border px-3.5 py-3 ${
-                              darkMode
-                                ? "bg-white/[0.02] border-white/10"
-                                : "bg-[#FAF9F6] border-black/10"
-                            }`}
-                          >
-                            <div
-                              className={`text-[10.5px] font-mono uppercase tracking-[0.1em] ${
-                                darkMode ? "text-[#8E98AD]" : "text-[#575653]"
-                              }`}
-                            >
-                              {copy.leaving}
-                            </div>
-                            <div className={`mt-1 break-words font-mono text-sm font-semibold ${hasActiveTxAudit ? (darkMode ? "text-rose-300" : "text-rose-700") : suiteStyles.studioMuted}`}>
-                              {rpcSimulationReport?.status === "SIMULATED_OK" &&
-                              rpcSimulationReport.balanceDiffs.some(
-                                (d) => d.direction === "OUT"
-                              )
-                                ? rpcSimulationReport.balanceDiffs
-                                    .filter((d) => d.direction === "OUT")
-                                    .slice(0, 2)
-                                    .map((d) => `${d.deltaUiAmount} ${d.asset}`)
-                                    .join(" · ")
-                                : hasActiveTxAudit
-                                  ? copy.noOutflows
-                                  : copy.waiting}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-center gap-2 py-1">
-                            <ArrowRight className="w-4 h-4 opacity-40 hidden sm:block" />
-                            <div
-                              className={`w-10 h-10 rounded-xl border flex items-center justify-center ${
-                                isCritical
-                                  ? "border-red-500/50 bg-red-500/15 text-red-400 shadow-[0_0_20px_rgba(239,68,68,0.28)]"
-                                  : "border-[#2934FF]/50 bg-[#2934FF]/15 text-[#6B78FF] shadow-[0_0_20px_rgba(41,52,255,0.28)]"
-                              }`}
-                            >
-                              <Shield className="w-5 h-5" />
-                            </div>
-                            <ArrowRight className="w-4 h-4 opacity-40 hidden sm:block" />
-                          </div>
-
-                          <div
-                            className={`rounded-xl border px-3.5 py-3 ${
-                              darkMode
-                                ? "bg-white/[0.02] border-white/10"
-                                : "bg-[#FAF9F6] border-black/10"
-                            }`}
-                          >
-                            <div
-                              className={`text-[10.5px] font-mono uppercase tracking-[0.1em] ${
-                                darkMode ? "text-[#8E98AD]" : "text-[#575653]"
-                              }`}
-                            >
-                              {copy.entering}
-                            </div>
-                            <div className={`mt-1 break-words font-mono text-sm font-semibold ${hasActiveTxAudit ? (darkMode ? "text-emerald-300" : "text-emerald-700") : suiteStyles.studioMuted}`}>
-                              {rpcSimulationReport?.status === "SIMULATED_OK" &&
-                              rpcSimulationReport.balanceDiffs.some(
-                                (d) => d.direction === "IN"
-                              )
-                                ? rpcSimulationReport.balanceDiffs
-                                    .filter((d) => d.direction === "IN")
-                                    .slice(0, 2)
-                                    .map((d) => `+${d.deltaUiAmount} ${d.asset}`)
-                                    .join(" · ")
-                                : hasActiveTxAudit
-                                  ? copy.verifiedRoute
-                                  : copy.noOutput}
-                            </div>
-                          </div>
-                        </div>
-
+                      <div className={suiteStyles.resultCard} aria-live="polite" aria-busy={isAuditing}>
+                        {simulationReport && (
+                          <TxEffectPreview
+                            report={simulationReport}
+                            rpc={rpcSimulationReport}
+                            signer={reviewSigner}
+                            lang={lang}
+                            darkMode={darkMode}
+                          />
+                        )}
                         {/* Executive Summary */}
                         <p className="mt-3.5 text-[13.5px] leading-relaxed">
                           {isAuditing
                             ? copy.auditBusyDetail
-                            : auditResult?.executiveSummary ? prose(auditResult.executiveSummary, auditResult.summaryLanguage) : copy.tryBlink}
+                            : auditResult?.executiveSummary
+                              ? prose(auditResult.executiveSummary, auditResult.summaryLanguage)
+                              : completedAudit && !currentAudit
+                                ? t("Run the audit again to review this input.")
+                                : !simulationReport && copy.tryBlink}
                         </p>
 
                         {!hasActiveTxAudit && !isAuditing && (
