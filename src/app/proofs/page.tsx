@@ -13,19 +13,19 @@ import ThemeToggleButton from "@/components/ThemeToggleButton";
 export const metadata: Metadata = {
   title: "SolShield Lean 4 Formal Proofs, sBPF Binary & Repo Verifier",
   description:
-    "26 machine-checked Lean 4 theorems (0 sorry, 0 axioms), a 2,008-byte Solana sBPF v3 .so Policy Guard verified across 4 independent VMs — LiteSVM, aeyakovenko/lean-svm-jit (Eager + OnTheFly) & MidTermDev/lean-Solana-client leansol v0.19.0 (48/48 pass, 75–96 CUs, 0 ΔCU), plus lean-verify reproducible builds & 1-click Lean 4 Repo Verifier.",
+    "28 public Lean 4 theorems (0 sorry, 0 custom axioms, Hygiene v3 audited), a certified 5,000-byte Solana sBPF v3 .so Policy Guard (--certify + Token-2022 TLV custody gate) verified across LiteSVM, lean-svm-jit & leansol v0.19.0 baseline (48/48 pass on 1f8b057), plus lean-verify & 1-click Lean 4 Repo Verifier.",
   alternates: { canonical: "/proofs" },
   openGraph: {
-    title: "SolShield Lean 4 Formal Proofs, 4-VM sBPF Parity & Repo Verifier",
+    title: "SolShield Lean 4 Formal Proofs, Certified sBPF Binary & Repo Verifier",
     description:
-      "26 zero-sorry Lean 4 theorems + 2,008 B sBPF v3 .so verified 48/48 across LiteSVM, lean-svm-jit & MidTermDev/lean-Solana-client (75–96 CUs, 0 ΔCU) + lean-verify reproducible build.",
+      "28 public zero-sorry Lean 4 theorems + certified 5,000 B sBPF v3 .so (Typed DSL, Token-2022 TLV, --certify, Hygiene v3) + lean-verify reproducible build.",
     url: "/proofs",
   },
   twitter: {
     card: "summary_large_image",
-    title: "SolShield Lean 4 Proofs, 4-VM sBPF Parity & Repo Verifier",
+    title: "SolShield Lean 4 Proofs, Certified sBPF Binary & Repo Verifier",
     description:
-      "26 Lean 4 theorems (0 sorry) + 2,008 B sBPF v3 .so verified 48/48 across LiteSVM, lean-svm-jit & leansol v0.19.0 (75–96 CUs, 0 ΔCU).",
+      "28 public Lean 4 theorems (0 sorry) + certified 5,000 B sBPF v3 .so (--certify, Token-2022 TLV, Hygiene v3 audited).",
   },
 };
 
@@ -194,9 +194,21 @@ const LEAN_SVM_THEOREMS: TheoremCard[] = [
   },
   {
     name: "policy_svm_unsigned_rejected",
-    target: "processPolicy",
+    target: "PolicyAccs.unpack",
     guarantee:
       "Any transaction where the owner account is not a signer immediately fails with Err.missingRequiredSignature and unchanged SVM memory.",
+  },
+  {
+    name: "policy_svm_verify_exec_spec",
+    target: "PolicyState.read",
+    guarantee:
+      "Pure-record functional spec proving any halting verifyExecutionCore execution enforces all 5 guards without overflow and mutates only spentToday and auditedCount.",
+  },
+  {
+    name: "policy_svm_token2022_rejected_extension_blocked",
+    target: "verifyExecutionWithMintTlv",
+    guarantee:
+      "On-chain Token-2022 TLV custody gate rejects any mint containing PermanentDelegate, TransferHook, NonTransferable, Pausable, or other forbidden custody extensions when blockHooks != 0.",
   },
 ];
 
@@ -320,14 +332,14 @@ export default function ProofsPage() {
               <div className="text-2xl font-bold text-white tabular-nums">
                 {totalTheorems}
               </div>
-              <div className="text-[11px] text-slate-500"><WalletLabel value={"26 public + 3 helpers"} /></div>
+              <div className="text-[11px] text-slate-500"><WalletLabel value={"28 explicit + 3 helpers"} /></div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
               <div className="text-[11px] text-slate-400"><ToolText message={"NATIVE sBPF .SO"} /></div>
               <div className="text-2xl font-bold text-[#93C5FD] tabular-nums">
-                2,008 B
+                5,000 B
               </div>
-              <div className="text-[11px] text-slate-500">75–96 CUs · 1.79 µs/tx JIT</div>
+              <div className="text-[11px] text-slate-500">--certify · Token-2022 TLV</div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
               <div className="text-[11px] text-slate-400"><ToolText message={"SORRY / AXIOMS"} /></div>
@@ -340,7 +352,7 @@ export default function ProofsPage() {
               <div className="text-[11px] text-slate-400"><ToolText message={"4-VM PARITY"} /></div>
               <div className="text-sm font-bold text-emerald-300 pt-1"><WalletLabel value={"48 / 48 PASS"} /></div>
               <div className="text-[11px] text-slate-500">
-                LiteSVM + lean-svm-jit + leansol (0 ΔCU)
+                1f8b057 baseline · Hygiene v3
               </div>
             </div>
           </div>
@@ -377,25 +389,29 @@ export default function ProofsPage() {
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl"><WalletLabel value={"In addition to formally verifying our Anchor specification and TypeScript firewall,"} />{" "}
             <code className="text-[#93C5FD]">formal-svm/SolShieldSVM/PolicyGuard.lean</code>{" "}<WalletLabel value={"is an"} />{" "}
             <strong className="text-white"><WalletLabel value={"executable Solana program written directly in Lean 4"} /></strong>{" "}<WalletLabel value={"on top of"} />{" "}<code className="text-slate-200">aeyakovenko/lean-svm</code>{" "}<WalletLabel value={"(pinned at commit"} />{" "}
-            <code className="text-slate-200">1f8b057</code><WalletLabel value={"). The exact same code proved below compiles directly from Lean LCNF IR into a stripped"} />{" "}<strong className="text-white"><WalletLabel value={"2,008-byte"} /></strong>{" "}
-            Solana sBPF v3 ELF64 <code className="text-emerald-300">.so</code>{" "}<WalletLabel value={"binary (~100× smaller than Anchor Rust, with 0 bytes stack frame and 0 bytes heap allocation)."} /></p>
+            <code className="text-slate-200">dbba08b</code><WalletLabel value={"). The exact same code proved below compiles via"} />{" "}<code className="text-emerald-300">--certify</code>{" "}<WalletLabel value={"directly from Lean LCNF IR into a verified"} />{" "}<strong className="text-white"><WalletLabel value={"5,000-byte"} /></strong>{" "}
+            Solana sBPF v3 ELF64 <code className="text-emerald-300">.so</code>{" "}<WalletLabel value={"binary with on-chain Token-2022 TLV validation, compile-time Hygiene v3 gate (156 theorems), 32 bytes stack frame, and 0 bytes heap allocation."} /></p>
 
           <p className="text-xs text-slate-400"><WalletLabel value="Original compiler output" /></p>
 
-          <pre lang="en" className="p-4 rounded-lg bg-[#06070A] border border-white/[0.08] text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">{`[lean-svm] Compiled SolShieldSVM.PolicyGuard.entrypoint (sBPF v3)
-  instructions : 209 (helpers: 0)
-  .text size   : 1672 bytes   |  .rodata size : 0 bytes
-  stack frame  : 0 bytes      |  heap alloc   : 0 bytes (zero-allocation)
-  ELF .so size : 2008 bytes   |  CPU Version  : sBPF v3 (ELF64 LSB eBPF)
-  SHA-256      : 6548d1968a78b87bd57a7902cad9ce0985de16a02789da3b44d49db7125d6ff0`}
+          <pre lang="en" className="p-4 rounded-lg bg-[#06070A] border border-white/[0.08] text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">{`[Hygiene & Axiom Audit PASSED] 156 theorems under \`SolShieldSVM.\`: 0 unconstrained existentials, strictly [propext, Classical.choice, Quot.sound].
+[lean-svm] Compiled SolShieldSVM.PolicyGuard.entrypoint (sBPF v3)
+  instructions : 583 (helpers: 5)
+  .text size   : 4664 bytes   |  .rodata size : 0 bytes
+  stack frame  : 32 bytes     |  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 5000 bytes   |  CPU Version  : sBPF v3 (ELF64 LSB eBPF)
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 85 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, 0 unverified peephole rewrites)
+  SHA-256      : 9a0aad59880a17ccce11cf04b577383df4a8c079bf04790a7a4a69821a5f228c`}
           </pre>
 
-          {/* Real 4-Way LiteSVM vs lean-svm-jit vs MidTermDev/lean-Solana-client Benchmark Receipt */}
+          {/* Baseline 4-Way LiteSVM vs lean-svm-jit vs MidTermDev/lean-Solana-client Benchmark Receipt */}
           <div className="rounded-xl border border-emerald-500/25 bg-[#06070A] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span><WalletLabel value={"4-Way Differential Execution: LiteSVM vs lean-svm-jit vs leansol v0.19.0 (48/48 PASS)"} /></span>
+                <span><WalletLabel value={"Baseline 4-Way Differential Execution (1f8b057 · 2,008 B): LiteSVM vs lean-svm-jit vs leansol v0.19.0 (48/48 PASS)"} /></span>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <a
@@ -601,9 +617,9 @@ export default function ProofsPage() {
 # 1. Verify all 20 Policy Vault + Pre-Sign Firewall model theorems (~5s)
 cd solshield/formal && lake build && lake env lean SolShield/VerifyAxioms.lean
 
-# 2. Verify all 6 executable SVM theorems & compile 2,008 B Solana sBPF .so via lean-svm
+# 2. Verify all 8 executable SVM theorems, Hygiene v3 gate & compile certified 5,000 B Solana sBPF .so via lean-svm
 cd ../formal-svm && lake build && lake env lean SolShieldSVM/VerifyAxioms.lean
-lake exe build-sbpf build/solshield_policy.so
+lake exe build-sbpf build/solshield_policy.so --certify
 
 # 3. Execute all 12 LiteSVM + lean-svm-jit differential tests & CU benchmarks
 cd litesvm-tests && cargo run --release
@@ -615,7 +631,7 @@ cd ../.. && node formal-svm/leansol-diff.mjs /path/to/leansol formal-svm/build/s
 OUT=/tmp/solshield_policy_verified.so sh verify/build.sh
 sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so`}
           </pre>
-          <p className="text-xs text-slate-400"><WalletLabel value={"The axiom audit script runs"} />{" "}<code className="text-slate-200">#print axioms</code>{" "}<WalletLabel value={"against all 26 public theorems (20 model + 6 executable SVM) and confirms zero"} />{" "}
+          <p className="text-xs text-slate-400"><WalletLabel value={"The axiom audit script runs"} />{" "}<code className="text-slate-200">#print axioms</code>{" "}<WalletLabel value={"against all 28 public theorems (20 model + 8 executable SVM) and confirms zero"} />{" "}
             <code className="text-slate-200">sorryAx</code>{" "}<WalletLabel value={"and zero custom axioms, while"} />{" "}
             <code className="text-slate-200">litesvm 0.18.2</code>{" "}<WalletLabel value={"executes the compiled sBPF v3"} />{" "}
             <code className="text-slate-200">.so</code>{" "}<WalletLabel value={"binary end-to-end on every CI run. Note: Anchor Policy PDA"} />{" "}
@@ -730,6 +746,85 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
               </pre>
             </details>
           )}
+        </section>
+
+        {/* Module 3: Harmonic Aristotle Rust Verification */}
+        <section id="aristotle" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-semibold text-white">
+                <ToolText message={"3. Rust Decision Kernels Verified with Harmonic Aristotle"} />
+              </h2>
+              <p className="text-xs font-mono text-slate-400 mt-0.5">
+                experiments/aristotle-reward/model/src/lib.rs ↔ src/lib/buildcheck/verified-reward.ts (WASM)
+              </p>
+            </div>
+            <a
+              href="https://aristotle.harmonic.fun/projects/52820b7b-084f-46cf-bd37-321d3516abcc"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-mono text-[#93C5FD] hover:text-white"
+            >
+              <span><ToolText message={"View on Aristotle"} /></span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-emerald-500/30 bg-[#0B0E15] p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <code>verified_reward</code>
+                </span>
+                <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
+                  <ToolText message={"PROVED · 7/7 PROPERTIES"} />
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                <WalletLabel value={"Proved in Harmonic Aristotle (71 credits) and compiled to WebAssembly inside BuildCheck farm-reward-receipt.ts. Separates deposits and treasury fees from net wallet payouts across the Kamino 23.045016 USDC receipt and full u64/u128 bounds."} />
+              </p>
+              <div className="text-[11px] font-mono text-slate-400">
+                experiments/aristotle-reward · 12/12 TS↔Rust parity
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0B0E15] p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <ShieldCheck className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                  <code>verify_and_record_execution</code>
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[10px] font-mono text-[#93C5FD]">
+                  <ToolText message={"READY FOR ARISTOTLE"} />
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                <WalletLabel value={"Models Policy Vault daily cap, 24h rolling window reset (86,400s), emergency lock, risk score, TransferHook, and allowlist gates (including 1 SOL cap / 0.8 SOL spent / 0.3 SOL reject)."} />
+              </p>
+              <div className="text-[11px] font-mono text-slate-400">
+                experiments/aristotle-policy-vault · 12/12 spec parity
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0B0E15] p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <ShieldCheck className="w-4 h-4 text-[#93C5FD] shrink-0" />
+                  <code>apply_incident_step</code>
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[10px] font-mono text-[#93C5FD]">
+                  <ToolText message={"READY FOR ARISTOTLE"} />
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                <WalletLabel value={"Models Wallet Incident Permission vs. Payment conservation: approvals (10,000 USDC or unlimited) move 0 tokens, and later transfers count only moved tokens (200 USDC)."} />
+              </p>
+              <div className="text-[11px] font-mono text-slate-400">
+                experiments/aristotle-wallet-incident · 10/10 decoder parity
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* BuildCheck V2 Lean 4 Auditor CTA */}

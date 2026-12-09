@@ -1,6 +1,6 @@
 /**
  * Anti-RPC-Spoofing Shadow Transaction Simulator (`MidTermDev/lean-Solana-client` `leansol tx`)
- * + Live 2,008 B Lean 4 sBPF Policy Guard (`solshield_policy.so`) Runner.
+ * + Live 5,000 B Certified Lean 4 sBPF Policy Guard (`solshield_policy.so`) Runner.
  *
  * Independently replays a Solana Base64 transaction (or resolved tx signature) locally
  * inside the formally bounds-checked Lean 4 Solana VM (`leansol-x86_64-linux` v0.19.0)
@@ -25,6 +25,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { PublicKey, VersionedTransaction } from "@solana/web3.js";
 import {
+  SOLSHIELD_POLICY_SBPF_BYTES,
   SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
   SOLSHIELD_POLICY_SBPF_SHA256,
   type LeansolSandboxAccount,
@@ -149,11 +150,11 @@ export function decodePolicyGuardEnforcement(
     return {
       programId: SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
       binarySha256: SOLSHIELD_POLICY_SBPF_SHA256,
-      binaryBytes: 2008,
+      binaryBytes: SOLSHIELD_POLICY_SBPF_BYTES,
       outcome: "ALLOWED",
       errorCode: null,
       errorName: null,
-      provedTheorem: "daily_spend_cap_and_valid_preserved",
+      provedTheorem: "policy_svm_verify_exec_spec",
     };
   }
   const customMatch = execution.result.match(/Custom\((\d+)\)/);
@@ -162,7 +163,7 @@ export function decodePolicyGuardEnforcement(
   return {
     programId: SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
     binarySha256: SOLSHIELD_POLICY_SBPF_SHA256,
-    binaryBytes: 2008,
+    binaryBytes: SOLSHIELD_POLICY_SBPF_BYTES,
     outcome: "BLOCKED_BY_PROVED_INVARIANT",
     errorCode: code,
     errorName: meta?.name ?? execution.result,
@@ -253,7 +254,7 @@ let cachedVerifiedPolicySoPath: string | null | undefined = undefined;
 
 /**
  * Resolves and cryptographically verifies (SHA-256) SolShield's committed
- * 2,008-byte Lean 4 -> sBPF v3 Policy Guard ELF binary (`solshield_policy.so`).
+ * 5,000-byte Certified Lean 4 -> sBPF v3 Policy Guard ELF binary (`solshield_policy.so`).
  */
 export function resolveVerifiedPolicyGuardSoPath(): string | null {
   if (cachedVerifiedPolicySoPath !== undefined) {
@@ -267,7 +268,7 @@ export function resolveVerifiedPolicyGuardSoPath(): string | null {
     try {
       const bytes = fs.readFileSync(p);
       const digest = crypto.createHash("sha256").update(bytes).digest("hex");
-      if (digest === SOLSHIELD_POLICY_SBPF_SHA256 && bytes.length === 2008) {
+      if (digest === SOLSHIELD_POLICY_SBPF_SHA256 && bytes.length === SOLSHIELD_POLICY_SBPF_BYTES) {
         cachedVerifiedPolicySoPath = p;
         return p;
       }
@@ -361,7 +362,7 @@ export function compareRpcVsLeansolSimulation(params: {
     const info = decodePolicyGuardEnforcement(leansol);
     if (!leansol.ok) {
       warnings.push(
-        `POLICY GUARD ENFORCED: 2,008 B Lean 4 sBPF binary rejected tx with ${info.errorName ?? leansol.result}${info.provedTheorem ? ` (proved by ${info.provedTheorem})` : ""}.`
+        `POLICY GUARD ENFORCED: ${SOLSHIELD_POLICY_SBPF_BYTES.toLocaleString("en-US")} B certified Lean 4 sBPF binary rejected tx with ${info.errorName ?? leansol.result}${info.provedTheorem ? ` (proved by ${info.provedTheorem})` : ""}.`
       );
     }
     return {

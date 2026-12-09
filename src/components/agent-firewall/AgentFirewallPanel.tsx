@@ -219,7 +219,7 @@ const MCP_TOOLS_SUMMARY = [
   {
     name: "solshield_simulate_lean",
     title: "Lean 4 Shadow VM",
-    description: "Replay a Solana tx or 2,008 B Policy Guard preset inside MidTermDev/lean-Solana-client (leansol v0.19.0) to catch RPC spoofing & owner hijacks.",
+    description: "Replay a Solana tx or 5,000 B Policy Guard preset inside MidTermDev/lean-Solana-client (leansol v0.19.0) to catch RPC spoofing & owner hijacks.",
     icon: Cpu,
   },
 ] as const;

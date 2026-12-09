@@ -164,7 +164,7 @@ window.solshieldLandingCopy = new Map([
   ["Shield", {"id":"perisai","nl":"schild","fr":"bouclier"}],
   ["Check project claims and follow funds across chains.", {"id":"Periksa klaim proyek dan ikuti alur dana lintas blockchain.","nl":"Controleer projectclaims en volg geldstromen tussen blockchains.","fr":"Vérifiez les affirmations des projets et suivez les fonds entre blockchains."}],
   ["The technology behind SolShield", {"id":"Teknologi di balik SolShield","nl":"De technologie achter SolShield","fr":"La technologie de SolShield"}],
-  ["Aristotle · Planned research", {"id":"Aristotle · Riset dalam rencana","nl":"Aristotle · Gepland onderzoek","fr":"Aristotle · Recherche prévue"}],
+  ["Aristotle · Payout rule proved", {"id":"Aristotle · Aturan imbalan terbukti","nl":"Aristotle · Beloningsregel bewezen","fr":"Aristotle · Règle de paiement prouvée"}],
   ["Check what a project has built, see what a signature allows, and follow the funds after a transfer.", {"id":"Periksa hasil kerja proyek, pahami izin dari tanda tangan, dan ikuti dana setelah transfer.","nl":"Controleer wat een project heeft gebouwd, wat je met een handtekening toestaat en waar het geld naartoe gaat.","fr":"Vérifiez les réalisations d’un projet, les autorisations liées à une signature et la destination des fonds après un transfert."}],
   ["Explore", {"id":"Jelajahi","nl":"Ontdekken","fr":"Explorer"}],
   ["Resources", {"id":"Sumber informasi","nl":"Informatie","fr":"Ressources"}],

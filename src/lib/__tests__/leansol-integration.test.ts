@@ -153,7 +153,7 @@ describe("LeanClient (leansol) Integration — Parser, Parity, Lean-Audit & Veri
     expect(sandboxAlert.warnings[0]).toContain("CRITICAL:");
   });
 
-  it("verifies committed 2,008 B solshield_policy.so SHA-256, 4 Policy Guard presets, theorem decoder & TG /sim parser", () => {
+  it("verifies committed 5,000 B certified solshield_policy.so SHA-256, 4 Policy Guard presets, theorem decoder & TG /sim parser", () => {
     const soPath = resolveVerifiedPolicyGuardSoPath();
     expect(soPath).toBeTruthy();
 

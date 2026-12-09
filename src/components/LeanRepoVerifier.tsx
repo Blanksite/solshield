@@ -335,8 +335,22 @@ export function LeanRepoVerifier() {
                 {result.leanAudit.hasLeanVerifyConfig && (
                   <span className="px-2.5 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-mono text-emerald-300"><WalletLabel value={"lean-verify Reproducible"} /></span>
                 )}
+                {result.leanAudit.hasCertifyPipeline && (
+                  <span className="px-2.5 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-mono text-emerald-300"><WalletLabel value={"--certify Verified ELF"} /></span>
+                )}
+                {result.leanAudit.usesTypedDsl && (
+                  <span className="px-2.5 py-1 rounded-full border border-[#93C5FD]/35 bg-[#2934FF]/15 text-[11px] font-mono text-[#93C5FD]"><WalletLabel value={"Typed DSL"} /></span>
+                )}
+                {result.leanAudit.hasHygieneAudit && (
+                  <span className="px-2.5 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-mono text-emerald-300"><WalletLabel value={"Hygiene Gate v3"} /></span>
+                )}
                 {result.leanAudit.hasCustomLeanCompiler && (
                   <span className="px-2.5 py-1 rounded-full border border-sky-500/35 bg-sky-500/10 text-[11px] font-mono text-sky-300"><WalletLabel value={"Custom leanc Compiler"} /></span>
+                )}
+                {(result.leanAudit.hygieneWarnings?.length ?? 0) > 0 && (
+                  <span className="px-2.5 py-1 rounded-full border border-amber-500/40 bg-amber-500/15 text-[11px] font-mono text-amber-300">
+                    {result.leanAudit.hygieneWarnings!.length}{" "}<WalletLabel value={"Hygiene Warning(s)"} />
+                  </span>
                 )}
                 {(result.leanAudit.inlineProofObligationCount ?? 0) > 0 && (
                   <span className="px-2.5 py-1 rounded-full border border-indigo-400/30 bg-indigo-500/10 text-[11px] font-mono text-indigo-200">

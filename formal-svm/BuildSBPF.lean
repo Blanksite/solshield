@@ -7,7 +7,7 @@ open LeanSVM.SBPF
 
 def main (args : List String) : IO UInt32 := do
   let outPath : System.FilePath :=
-    match args with
+    match args.filter (· != "--certify") with
     | [p] => ⟨p⟩
     | _ => ⟨"build/solshield_policy.so"⟩
 
@@ -17,7 +17,7 @@ def main (args : List String) : IO UInt32 := do
 
   let env ← importModules #[{ module := `SolShieldSVM.PolicyGuard }] {}
   let opts : CompileOptions := { dumpIR := false, dumpAsm := false }
-  match compileEntrypoint env `SolShieldSVM.PolicyGuard.entrypoint opts with
+  match compileEntrypointCertified env `SolShieldSVM.PolicyGuard.entrypoint opts with
   | .error err =>
     IO.eprintln s!"compile error: {err}"
     return 1
@@ -25,7 +25,7 @@ def main (args : List String) : IO UInt32 := do
     if let some parent := outPath.parent then
       IO.FS.createDirAll parent
     IO.FS.writeBinFile outPath res.elfBytes
-    IO.println res.formatStats
+    IO.println res.formatCertStats
     IO.println s!"  output       : {outPath}"
     IO.println s!"  elf_bytes    : {res.elfBytes.size}"
     return 0

@@ -20,4 +20,4 @@ fi
 mkdir -p "$(dirname "$OUT_ABS")"
 cd formal-svm
 lake build
-lake exe build-sbpf "$OUT_ABS"
+lake exe build-sbpf "$OUT_ABS" --certify

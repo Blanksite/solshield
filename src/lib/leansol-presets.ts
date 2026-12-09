@@ -1,7 +1,7 @@
 /**
  * Deterministic Solana legacy wire transaction presets for the SolShield
  * Lean 4 Shadow Simulator (`MidTermDev/lean-Solana-client` `leansol tx v0.19.0`)
- * AND the Live 2,008-byte Lean 4 sBPF Policy Guard (`solshield_policy.so`).
+ * AND the Live 5,000-byte Certified Lean 4 sBPF Policy Guard (`solshield_policy.so`).
  *
  * Every preset produces a real, valid Solana wire transaction + bounded sandbox
  * pre-state accounts so users can test live `leansol tx` execution with zero
@@ -45,7 +45,8 @@ export interface LeansolDemoPreset {
 }
 
 export const SOLSHIELD_POLICY_SBPF_SHA256 =
-  "6548d1968a78b87bd57a7902cad9ce0985de16a02789da3b44d49db7125d6ff0";
+  "9a0aad59880a17ccce11cf04b577383df4a8c079bf04790a7a4a69821a5f228c";
+export const SOLSHIELD_POLICY_SBPF_BYTES = 5000;
 
 const DETERMINISTIC_BLOCKHASH = "11111111111111111111111111111111";
 
@@ -300,9 +301,9 @@ export function getPolicyGuardDemoPresets(): LeansolDemoPreset[] {
       label: "Allow 2 SOL Spend (risk=25 ≤ 40)",
       shortLabel: "Allow 2 SOL",
       badge: "SAFE",
-      expectedTheorem: "daily_spend_cap_and_valid_preserved",
+      expectedTheorem: "policy_svm_verify_exec_spec",
       description:
-        "Invokes the live 2,008 B Lean 4 sBPF Policy Guard (op=2) within the 5 SOL daily cap and 40 risk ceiling. Executes in 96 CUs and updates the 64B state account.",
+        "Invokes the live 5,000 B certified Lean 4 sBPF Policy Guard (op=2) within the 5 SOL daily cap and 40 risk ceiling, updating the 64B state account.",
       txBase64: buildPolicyExecTxBase64(owner, policyAcc, 2n * ONE_SOL, 25, false),
       usePolicyGuardProgram: true,
       sandboxAccounts: [
@@ -323,7 +324,7 @@ export function getPolicyGuardDemoPresets(): LeansolDemoPreset[] {
       badge: "ENFORCED",
       expectedTheorem: "policy_svm_risk_exceeds_policy_rejected",
       description:
-        "Submits a transaction with Venice AI risk score 41 against a 40 ceiling. The 2,008 B sBPF binary rejects it with Custom(5) and zero memory mutation.",
+        "Submits a transaction with Venice AI risk score 41 against a 40 ceiling. The 5,000 B certified sBPF binary rejects it with Custom(5) and zero memory mutation.",
       txBase64: buildPolicyExecTxBase64(owner, policyAcc, 1n, 41, false),
       usePolicyGuardProgram: true,
       sandboxAccounts: [

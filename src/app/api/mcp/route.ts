@@ -267,7 +267,7 @@ const MCP_TOOLS = [
   {
     name: "solshield_simulate_lean",
     description:
-      "Anti-RPC-spoofing Solana Shadow VM simulator powered by MidTermDev/lean-Solana-client (leansol tx v0.19.0) and SolShield's live 2,008-byte Lean 4 sBPF Policy Guard (.so). Replays a raw Base64 wire transaction, a Base58 tx signature, or a built-in test preset inside a formally bounds-checked Lean 4 VM to detect SystemProgram::Assign owner hijacks, full account closures, and RPC simulateTransaction discrepancies before signing.",
+      "Anti-RPC-spoofing Solana Shadow VM simulator powered by MidTermDev/lean-Solana-client (leansol tx v0.19.0) and SolShield's live 5,000-byte Certified Lean 4 sBPF Policy Guard (.so). Replays a raw Base64 wire transaction, a Base58 tx signature, or a built-in test preset inside a formally bounds-checked Lean 4 VM to detect SystemProgram::Assign owner hijacks, full account closures, and RPC simulateTransaction discrepancies before signing.",
     inputSchema: {
       type: "object",
       properties: {
@@ -288,7 +288,7 @@ const MCP_TOOLS = [
             "policy-block-lock",
           ],
           description:
-            "Optional 1-click sandbox or live 2,008 B Policy Guard (.so) preset ID.",
+            "Optional 1-click sandbox or live 5,000 B Policy Guard (.so) preset ID.",
         },
         cluster: {
           type: "string",

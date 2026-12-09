@@ -65,7 +65,7 @@ function parityBadge(report: LeansolShadowSimReport) {
   const status = report.parity?.status;
   if (status === "POLICY_GUARD_ALLOWED") {
     return {
-      label: "POLICY GUARD ALLOWED · 2,008 B LEAN 4 sBPF",
+      label: "POLICY GUARD ALLOWED · 5,000 B LEAN 4 sBPF",
       cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300",
       accentHex: "#34D399",
       tone: "ok" as const,
@@ -221,7 +221,7 @@ function downloadSimReceiptPng(
       label: "MODE",
       val:
         report.mode === "policy-guard-sbpf"
-          ? "2,008 B sBPF .so"
+          ? "5,000 B sBPF .so"
           : report.mode,
     },
   ];
@@ -250,7 +250,7 @@ function downloadSimReceiptPng(
     ctx.fillStyle = "#93C5FD";
     ctx.font = "700 15px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(
-      `LEAN 4 sBPF BINARY: solshield_policy.so (2,008 B · SHA-256 ${report.policyGuard.binarySha256.slice(0, 16)}…)`,
+      `LEAN 4 sBPF BINARY: solshield_policy.so (5,000 B · SHA-256 ${report.policyGuard.binarySha256.slice(0, 16)}…)`,
       78,
       nextY + 28
     );
@@ -472,7 +472,7 @@ export function LeanShadowSimulator() {
             {" + "}
             <code className="text-[#93C5FD] text-lg">solshield_policy.so</code>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed"><WalletLabel value={"Test our live"} />{" "}<strong className="text-white"><WalletLabel value={"2,008-byte Lean 4 → sBPF v3 Policy Guard"} /></strong>{" "}<WalletLabel value={"binary directly inside"} />{" "}<code className="text-slate-200">MidTermDev/lean-Solana-client</code><WalletLabel value={", or replay any raw Base64 wire transaction / Mainnet signature to catch"} />{" "}
+          <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed"><WalletLabel value={"Test our live"} />{" "}<strong className="text-white"><WalletLabel value={"5,000-byte Certified Lean 4 → sBPF v3 Policy Guard"} /></strong>{" "}<WalletLabel value={"binary directly inside"} />{" "}<code className="text-slate-200">MidTermDev/lean-Solana-client</code><WalletLabel value={", or replay any raw Base64 wire transaction / Mainnet signature to catch"} />{" "}
             <code className="text-rose-300">SystemProgram::Assign</code>{" "}<WalletLabel value={"owner hijacks and RPC simulation spoofing."} /></p>
         </div>
 
@@ -527,7 +527,7 @@ export function LeanShadowSimulator() {
               ? "bg-[#2934FF]/25 border-[#2934FF]/60 text-[#BFD0FF]"
               : "bg-[#080A0F] border-white/10 text-slate-400 hover:text-white"
           }`}
-        ><WalletLabel value={"2,008 B Policy Guard (.so) Playground (4)"} /></button>
+        ><WalletLabel value={"5,000 B Policy Guard (.so) Playground (4)"} /></button>
         <button
           type="button"
           onClick={() => {
@@ -611,7 +611,7 @@ export function LeanShadowSimulator() {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#06070A] px-3.5 py-2.5 text-[11px] font-mono text-slate-400">
             <span className="truncate">
               {activePreset.usePolicyGuardProgram
-                ? <WalletLabel value={`Mounting SHA-256 verified solshield_policy.so (2,008 B) · ${activePreset.txBase64.length} B Base64 tx`} />
+                ? <WalletLabel value={`Mounting SHA-256 verified solshield_policy.so (5,000 B) · ${activePreset.txBase64.length} B Base64 tx`} />
                 : <WalletLabel value={`Selected preset wire tx (${activePreset.txBase64.length} B Base64 · ${activePreset.sandboxAccounts.length} sandbox accounts)`} />}
             </span>
             <button
@@ -824,7 +824,7 @@ export function LeanShadowSimulator() {
                   <div className="flex items-center gap-2 min-w-0">
                     <ShieldCheck className="w-4 h-4 shrink-0 text-[#93C5FD]" />
                     <span className="break-all">
-                      <strong>solshield_policy.so</strong> (2,008 B ·{" "}
+                      <strong>solshield_policy.so</strong> (5,000 B ·{" "}
                       <WalletLabel value={report.policyGuard.outcome} />)
                       {report.policyGuard.provedTheorem && (
                         <>

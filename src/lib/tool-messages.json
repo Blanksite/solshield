@@ -1336,10 +1336,10 @@
     "Alleen-lezen Solana RPC-saldocontrole voor $SHIELD-houderniveaus, Watchdog-plaatsen en actuele verbrandingsgegevens.",
     "Vérification du solde par RPC Solana en lecture seule pour les niveaux $SHIELD, les places Watchdog et les données de destruction en direct."
   ],
-  "Replay a Solana tx or 2,008 B Policy Guard preset inside MidTermDev/lean-Solana-client (leansol v0.19.0) to catch RPC spoofing & owner hijacks.": [
-    "Putar ulang transaksi Solana atau preset Policy Guard 2.008 byte di MidTermDev/lean-Solana-client (leansol v0.19.0) untuk mendeteksi pemalsuan RPC dan pengambilalihan pemilik.",
-    "Speel een Solana-transactie of een Policy Guard-preset van 2.008 bytes af in MidTermDev/lean-Solana-client (leansol v0.19.0) om RPC-vervalsing en eigendomskaping te detecteren.",
-    "Rejouez une transaction Solana ou le préréglage Policy Guard de 2 008 octets dans MidTermDev/lean-Solana-client (leansol v0.19.0) pour détecter l’usurpation RPC et les détournements de propriétaire."
+  "Replay a Solana tx or 5,000 B Policy Guard preset inside MidTermDev/lean-Solana-client (leansol v0.19.0) to catch RPC spoofing & owner hijacks.": [
+    "Putar ulang transaksi Solana atau preset Policy Guard 5.000 byte di MidTermDev/lean-Solana-client (leansol v0.19.0) untuk mendeteksi pemalsuan RPC dan pengambilalihan pemilik.",
+    "Speel een Solana-transactie of een Policy Guard-preset van 5.000 bytes af in MidTermDev/lean-Solana-client (leansol v0.19.0) om RPC-vervalsing en eigendomskaping te detecteren.",
+    "Rejouez une transaction Solana ou le préréglage Policy Guard de 5 000 octets dans MidTermDev/lean-Solana-client (leansol v0.19.0) pour détecter l’usurpation RPC et les détournements de propriétaire."
   ],
   "Airdrop Review": [
     "Pemeriksa Airdrop",

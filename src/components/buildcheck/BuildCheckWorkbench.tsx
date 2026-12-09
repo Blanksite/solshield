@@ -1633,6 +1633,14 @@ export default function BuildCheckWorkbench({
                         ))}
                       </div>
                     )}
+
+                    {(report.github.leanAudit.hygieneWarnings?.length ?? 0) > 0 && (
+                      <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 space-y-1">
+                        {report.github.leanAudit.hygieneWarnings!.map((w, idx) => (
+                          <div key={idx}>{w}</div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
