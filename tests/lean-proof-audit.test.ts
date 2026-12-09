@@ -238,4 +238,77 @@ describe("Lean 4 Proof Auditor (BuildCheck V2)", () => {
     const chatCtx = buildReportChatContext(fullReport);
     expect(chatCtx).toContain("LEAN4_AUDIT: status=INCOMPLETE_PROOFS");
   });
+
+  it("rejects trivial ': True' LARP theorems and flags native_decide/bv_decide/decide +kernel while rewarding Hygiene v3 + Typed DSL + --certify", () => {
+    const larpReport = buildLeanProofAuditReport({
+      toolchain: "leanprover/lean4:v4.36.0",
+      lakefilePath: "lakefile.toml",
+      leanFileCount: 1,
+      hasLeanCiWorkflow: false,
+      files: [
+        {
+          path: "Proofs/Larp.lean",
+          content: `
+            theorem vault_never_drains : True := trivial
+            theorem user_funds_safe : ∃ x : Nat, True := ⟨0, trivial⟩
+          `,
+        },
+      ],
+    });
+    expect(larpReport.status).toBe("SCAFFOLD_ONLY");
+    expect(larpReport.trivialTheoremCount).toBe(2);
+    expect(larpReport.hygieneWarnings?.length).toBeGreaterThan(0);
+
+    const bypassTacticReport = buildLeanProofAuditReport({
+      toolchain: "leanprover/lean4:v4.36.0",
+      lakefilePath: "lakefile.toml",
+      leanFileCount: 1,
+      hasLeanCiWorkflow: true,
+      files: [
+        {
+          path: "Proofs/Tactics.lean",
+          content: `
+            theorem real_arith : 2 + 2 = 4 := by native_decide
+            theorem bv_check (x : UInt64) : x = x := by bv_decide
+            theorem dispatch_ok : 1 < 2 := by decide +kernel
+          `,
+        },
+      ],
+    });
+    expect(bypassTacticReport.nativeDecideCount).toBe(1);
+    expect(bypassTacticReport.bvDecideCount).toBe(1);
+    expect(bypassTacticReport.decideKernelCount).toBe(1);
+    expect(bypassTacticReport.hygieneWarnings).toHaveLength(3);
+
+    const cleanTypedReport = buildLeanProofAuditReport({
+      toolchain: "leanprover/lean4:v4.36.0",
+      lakefilePath: "lakefile.toml",
+      leanFileCount: 1,
+      hasLeanCiWorkflow: true,
+      hasCertifyPipeline: true,
+      files: [
+        {
+          path: "SolShieldSVM/PolicyGuard.lean",
+          content: `
+            import LeanSVM.Verify
+            import LeanSVM.Verify.Hygiene
+            svm_struct PolicyState where
+              | maxDaily : u64 @ 32
+            svm_accounts PolicyAccs where
+              | owner : signer
+            theorem cap_safe : 1 + 1 = 2 := by omega
+            #eval Hygiene.auditNamespace "SolShieldSVM."
+          `,
+        },
+      ],
+    });
+    expect(cleanTypedReport.status).toBe("ZERO_SORRY_PROVED");
+    expect(cleanTypedReport.usesTypedDsl).toBe(true);
+    expect(cleanTypedReport.hasHygieneAudit).toBe(true);
+    expect(cleanTypedReport.hasCertifyPipeline).toBe(true);
+    expect(cleanTypedReport.hygieneWarnings).toEqual([]);
+    expect(cleanTypedReport.solanaLinkage).toContain("Typed DSL (svm_struct)");
+    expect(cleanTypedReport.solanaLinkage).toContain("Hygiene Gate v3");
+    expect(cleanTypedReport.solanaLinkage).toContain("Certified ELF (--certify)");
+  });
 });

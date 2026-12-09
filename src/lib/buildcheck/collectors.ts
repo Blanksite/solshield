@@ -220,6 +220,13 @@ function finalizeGitHubForensicReport(params: {
         severity: "INFO",
         message: leanAudit.summary,
       });
+      if ((leanAudit.hygieneWarnings?.length ?? 0) > 0) {
+        signals.push({
+          code: "LEAN4_HYGIENE_WARNING",
+          severity: "WARNING",
+          message: leanAudit.hygieneWarnings!.join(" "),
+        });
+      }
     } else if (leanAudit.status === "CUSTOM_AXIOM_BYPASS") {
       signals.push({
         code: "LEAN4_CUSTOM_AXIOM_DETECTED",

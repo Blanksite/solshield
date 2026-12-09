@@ -6,3 +6,5 @@ import SolShieldSVM.PolicyGuard
 #print axioms SolShieldSVM.PolicyGuard.policy_svm_spend_overflow_rejected
 #print axioms SolShieldSVM.PolicyGuard.policy_svm_daily_cap_exceeded_rejected
 #print axioms SolShieldSVM.PolicyGuard.policy_svm_unsigned_rejected
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_verify_exec_spec
+#print axioms SolShieldSVM.PolicyGuard.policy_svm_token2022_rejected_extension_blocked

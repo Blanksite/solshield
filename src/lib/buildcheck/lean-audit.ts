@@ -14,6 +14,10 @@ export interface LeanFileAudit {
   admitCount: number;
   customAxiomCount: number;
   unsafeCount: number;
+  nativeDecideCount?: number;
+  bvDecideCount?: number;
+  decideKernelCount?: number;
+  trivialTheoremCount?: number;
   sampleTheorems: string[];
 }
 
@@ -31,9 +35,17 @@ export interface LeanProofAuditReport {
   admitCount: number;
   customAxiomCount: number;
   unsafeCount: number;
+  nativeDecideCount?: number;
+  bvDecideCount?: number;
+  decideKernelCount?: number;
+  trivialTheoremCount?: number;
   hasLeanCiWorkflow: boolean;
   hasCustomLeanCompiler?: boolean;
   hasLeanVerifyConfig?: boolean;
+  hasHygieneAudit?: boolean;
+  hasCertifyPipeline?: boolean;
+  usesTypedDsl?: boolean;
+  hygieneWarnings?: string[];
   solanaLinkage: string[];
   files: LeanFileAudit[];
   summary: string;
@@ -111,6 +123,9 @@ const SOLANA_LINKAGE_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
   { label: "SPL Token / Authority Guard", pattern: /\b(SetAuthority|ownerAuthorityHijack|spl_token|TransferHook|CloseAccount)\b/i },
   { label: "Pre-Sign Firewall", pattern: /\b(evaluateFirewall|FirewallInput|hasCriticalDeterministic|strictMode)\b/i },
   { label: "DeFi / AMM Invariants", pattern: /\b(constant_product|solvency|percolator|orderbook|amm|ltv)\b/i },
+  { label: "Typed DSL (svm_struct)", pattern: /\b(svm_struct|svm_accounts|svm_codec|svm_dispatch|LeanSVM\.Verify\.Typed)\b/ },
+  { label: "Hygiene Gate v3", pattern: /\bHygiene\.(?:auditNamespace|auditRecordLinkage|auditWitnessStructures)\b/ },
+  { label: "Certified ELF (--certify)", pattern: /(?:--certify|\bcompileEntrypointCertified\b|\blean-svm\s+certify\b|\bvalidateProgramRefinement\b)/ },
 ];
 
 const LEAN_HINT_DIR_RE = /^(formal|proofs?|lean4?|verification|fv|specs?|theorems?)$/i;
@@ -187,7 +202,13 @@ export function stripLeanCommentsAndStrings(source: string): string {
 export function analyzeLeanSource(
   path: string,
   rawSource: string
-): { audit: LeanFileAudit; solanaMatches: string[] } {
+): {
+  audit: LeanFileAudit;
+  solanaMatches: string[];
+  hasHygieneAudit: boolean;
+  hasCertifyPipeline: boolean;
+  usesTypedDsl: boolean;
+} {
   const clean = stripLeanCommentsAndStrings(rawSource);
 
   const theoremMatches = Array.from(
@@ -204,10 +225,21 @@ export function analyzeLeanSource(
   const unsafeCount = (
     clean.match(/\b(?:unsafe\s+(?:def|theorem|axiom|inductive|structure)|implemented_by)\b/g) || []
   ).length;
+  const nativeDecideCount = (clean.match(/\bnative_decide\b/g) || []).length;
+  const bvDecideCount = (clean.match(/\bbv_decide\b/g) || []).length;
+  const decideKernelCount = (clean.match(/\bdecide\s*\+\s*kernel\b/g) || []).length;
+  // Detect vacuous `theorem foo : True :=` or `theorem foo : ∃ x, True :=` proof stubs.
+  const trivialTheoremCount = (
+    clean.match(/^[ \t]*(?:(?:private|protected|noncomputable|unsafe)\s+)*(?:theorem|lemma)\s+[A-Za-z_][A-Za-z0-9_'.]*[^\n:=]{0,160}:\s*(?:(?:∃|exists)\s+[^,\n]+,\s*)?True\s*:=/gm) || []
+  ).length;
   // Proof-carrying inline bounds & word obligations (e.g. `by omega`, `by decide`, `by grind`)
   const inlineProofObligationCount = (
-    clean.match(/\bby\s+(?:omega|decide|native_decide|grind|simp|exact|rfl|lia|linarith)\b/g) || []
+    clean.match(/\bby\s+(?:omega|decide|grind|simp|exact|rfl|lia|linarith)\b/g) || []
   ).length;
+
+  const hasHygieneAudit = /\bHygiene\.(?:auditNamespace|auditRecordLinkage|auditWitnessStructures)\b/.test(clean);
+  const hasCertifyPipeline = /(?:--certify|\bcompileEntrypointCertified\b|\blean-svm\s+certify\b|\bvalidateProgramRefinement\b)/.test(rawSource);
+  const usesTypedDsl = /\b(?:svm_struct|svm_accounts|svm_codec|svm_dispatch|LeanSVM\.Verify\.Typed)\b/.test(clean);
 
   const sampleTheorems = [
     ...theoremMatches.map((m) => m[1]),
@@ -231,9 +263,16 @@ export function analyzeLeanSource(
       admitCount,
       customAxiomCount,
       unsafeCount,
+      nativeDecideCount,
+      bvDecideCount,
+      decideKernelCount,
+      trivialTheoremCount,
       sampleTheorems,
     },
     solanaMatches,
+    hasHygieneAudit,
+    hasCertifyPipeline,
+    usesTypedDsl,
   };
 }
 
@@ -247,6 +286,7 @@ export function buildLeanProofAuditReport(params: {
   hasLeanCiWorkflow: boolean;
   hasCustomLeanCompiler?: boolean;
   hasLeanVerifyConfig?: boolean;
+  hasCertifyPipeline?: boolean;
   files: Array<{ path: string; content: string }>;
 }): LeanProofAuditReport {
   const {
@@ -256,6 +296,7 @@ export function buildLeanProofAuditReport(params: {
     hasLeanCiWorkflow,
     hasCustomLeanCompiler = false,
     hasLeanVerifyConfig = false,
+    hasCertifyPipeline: ciCertifyPipeline = false,
     files,
   } = params;
   const detected = Boolean(lakefilePath || leanFileCount > 0 || toolchain);
@@ -274,9 +315,17 @@ export function buildLeanProofAuditReport(params: {
       admitCount: 0,
       customAxiomCount: 0,
       unsafeCount: 0,
+      nativeDecideCount: 0,
+      bvDecideCount: 0,
+      decideKernelCount: 0,
+      trivialTheoremCount: 0,
       hasLeanCiWorkflow: false,
       hasCustomLeanCompiler: false,
       hasLeanVerifyConfig: false,
+      hasHygieneAudit: false,
+      hasCertifyPipeline: false,
+      usesTypedDsl: false,
+      hygieneWarnings: [],
       solanaLinkage: [],
       files: [],
       summary: "No Lean 4 formal verification files detected in repository.",
@@ -292,11 +341,19 @@ export function buildLeanProofAuditReport(params: {
   let admitCount = 0;
   let customAxiomCount = 0;
   let unsafeCount = 0;
+  let nativeDecideCount = 0;
+  let bvDecideCount = 0;
+  let decideKernelCount = 0;
+  let trivialTheoremCount = 0;
+  let hasHygieneAudit = false;
+  let hasCertifyPipeline = ciCertifyPipeline;
+  let usesTypedDsl = false;
 
   for (const file of files) {
     // Skip Lake configuration files and axiom-printing scripts from theorem/sorry bypass confusion
     if (/lakefile\.lean$/i.test(file.path)) continue;
-    const { audit, solanaMatches } = analyzeLeanSource(file.path, file.content);
+    const res = analyzeLeanSource(file.path, file.content);
+    const { audit, solanaMatches } = res;
     fileAudits.push(audit);
     theoremCount += audit.theoremCount;
     lemmaCount += audit.lemmaCount;
@@ -305,21 +362,62 @@ export function buildLeanProofAuditReport(params: {
     admitCount += audit.admitCount;
     customAxiomCount += audit.customAxiomCount;
     unsafeCount += audit.unsafeCount;
+    nativeDecideCount += audit.nativeDecideCount ?? 0;
+    bvDecideCount += audit.bvDecideCount ?? 0;
+    decideKernelCount += audit.decideKernelCount ?? 0;
+    trivialTheoremCount += audit.trivialTheoremCount ?? 0;
+    if (res.hasHygieneAudit) hasHygieneAudit = true;
+    if (res.hasCertifyPipeline) hasCertifyPipeline = true;
+    if (res.usesTypedDsl) usesTypedDsl = true;
     for (const m of solanaMatches) solanaSet.add(m);
   }
   if (hasLeanVerifyConfig) solanaSet.add("lean-verify (Solscan)");
   if (hasCustomLeanCompiler) solanaSet.add("Custom leanc Compiler");
+  if (hasHygieneAudit) solanaSet.add("Hygiene Gate v3");
+  if (hasCertifyPipeline) solanaSet.add("Certified ELF (--certify)");
+  if (usesTypedDsl) solanaSet.add("Typed DSL (svm_struct)");
+
+  const hygieneWarnings: string[] = [];
+  if (nativeDecideCount > 0) {
+    hygieneWarnings.push(
+      `Detected ${nativeDecideCount} native_decide usage(s) (bypasses the Lean kernel via Lean.ofReduceBool / Lean.trustCompiler).`
+    );
+  }
+  if (bvDecideCount > 0) {
+    hygieneWarnings.push(
+      `Detected ${bvDecideCount} bv_decide usage(s) (relies on external SAT reduction outside pure-kernel axioms).`
+    );
+  }
+  if (decideKernelCount > 0) {
+    hygieneWarnings.push(
+      `Detected ${decideKernelCount} decide +kernel usage(s) (disallowed by lean-svm Hygiene rules on VM dispatch proofs).`
+    );
+  }
+  if (trivialTheoremCount > 0) {
+    hygieneWarnings.push(
+      `Detected ${trivialTheoremCount} trivial \`: True\` theorem/lemma statement(s) that establish no non-trivial invariant.`
+    );
+  }
+  if (unsafeCount > 0) {
+    hygieneWarnings.push(
+      `Detected ${unsafeCount} unsafe declaration(s) or implemented_by override(s).`
+    );
+  }
 
   const totalProofs = theoremCount + lemmaCount;
+  const nonTrivialProofs = Math.max(0, totalProofs - trivialTheoremCount);
   let status: LeanAuditStatus;
   if (customAxiomCount > 0) {
     status = "CUSTOM_AXIOM_BYPASS";
   } else if (sorryCount > 0 || admitCount > 0) {
     status = "INCOMPLETE_PROOFS";
-  } else if (totalProofs > 0 || inlineProofObligationCount >= 5) {
-    status = "ZERO_SORRY_PROVED";
-  } else {
+  } else if (
+    (totalProofs > 0 && nonTrivialProofs === 0 && inlineProofObligationCount < 5) ||
+    (totalProofs === 0 && inlineProofObligationCount < 5)
+  ) {
     status = "SCAFFOLD_ONLY";
+  } else {
+    status = "ZERO_SORRY_PROVED";
   }
 
   const solanaLinkage = Array.from(solanaSet);
@@ -331,14 +429,21 @@ export function buildLeanProofAuditReport(params: {
       : "";
   const verifyTag = hasLeanVerifyConfig ? " · lean-verify reproducible config" : "";
   const compilerTag = hasCustomLeanCompiler ? " · custom leanc ELF compiler" : "";
+  const dslTag = usesTypedDsl ? " · Typed DSL" : "";
+  const certifyTag = hasCertifyPipeline ? " · --certify ELF pipeline" : "";
+  const hygieneTag = hasHygieneAudit ? " · Hygiene gate active" : "";
+  const warningTag =
+    hygieneWarnings.length > 0 ? ` · Hygiene warning(s): ${hygieneWarnings.join(" ")}` : "";
 
   let summary: string;
   if (status === "ZERO_SORRY_PROVED") {
-    summary = `Lean 4 formal verification verified${toolchainTag}: ${totalProofs} theorem(s)/lemma(s)${inlineTag} across ${fileAudits.length} inspected file(s) with 0 sorry and 0 custom axioms${ciTag}${verifyTag}${compilerTag}.`;
+    summary = `Lean 4 formal verification verified${toolchainTag}: ${totalProofs} theorem(s)/lemma(s)${inlineTag} across ${fileAudits.length} inspected file(s) with 0 sorry and 0 custom axioms${ciTag}${verifyTag}${compilerTag}${dslTag}${certifyTag}${hygieneTag}${warningTag}.`;
   } else if (status === "CUSTOM_AXIOM_BYPASS") {
     summary = `Lean 4 files declare ${customAxiomCount} unproved custom axiom(s) (${totalProofs} theorem(s), ${sorryCount + admitCount} sorry/admit) — custom axioms bypass machine-checked proof guarantees.`;
   } else if (status === "INCOMPLETE_PROOFS") {
     summary = `Lean 4 proofs are incomplete${toolchainTag}: found ${sorryCount + admitCount} sorry/admit placeholder(s) across ${totalProofs} theorem(s)/lemma(s).`;
+  } else if (totalProofs > 0 && nonTrivialProofs === 0) {
+    summary = `Lean 4 files contain only ${trivialTheoremCount} trivial \`: True\` theorem stub(s)${toolchainTag} and no non-trivial invariant proofs.`;
   } else {
     summary = `Lean 4 project scaffold detected${toolchainTag} (${leanFileCount} .lean file(s)), but 0 theorem/lemma proofs were found in sampled files.`;
   }
@@ -357,9 +462,17 @@ export function buildLeanProofAuditReport(params: {
     admitCount,
     customAxiomCount,
     unsafeCount,
+    nativeDecideCount,
+    bvDecideCount,
+    decideKernelCount,
+    trivialTheoremCount,
     hasLeanCiWorkflow,
     hasCustomLeanCompiler,
     hasLeanVerifyConfig,
+    hasHygieneAudit,
+    hasCertifyPipeline,
+    usesTypedDsl,
+    hygieneWarnings,
     solanaLinkage,
     files: fileAudits,
     summary,
@@ -535,6 +648,9 @@ export async function collectGitHubLeanAudit(params: {
   const hasLeanCiWorkflow = workflowTexts.some(
     (txt) => Boolean(txt && /\b(lake\s+build|leanprover\/lean-action|elan-init|lean-verify)\b/i.test(txt))
   );
+  const hasCertifyPipeline = workflowTexts.some(
+    (txt) => Boolean(txt && /(?:--certify|\blean-svm\s+certify\b|\bcompileEntrypointCertified\b)/i.test(txt))
+  );
 
   const loadedFiles = leanContents.filter(
     (item): item is { path: string; content: string } => typeof item.content === "string"
@@ -547,6 +663,7 @@ export async function collectGitHubLeanAudit(params: {
     hasLeanCiWorkflow,
     hasCustomLeanCompiler,
     hasLeanVerifyConfig,
+    hasCertifyPipeline,
     files: loadedFiles,
   });
 }

@@ -122,6 +122,10 @@ const translations = {
   ". Every invariant below is machine-checked directly by the Lean 4 kernel with zero": [". Setiap invarian di bawah diperiksa oleh kernel Lean 4 tanpa",". De Lean 4-kernel controleert elke onderstaande invariant zonder",". Le noyau Lean 4 vérifie chaque invariant ci-dessous sans"],
   "and zero custom axioms, and BuildCheck V2 audits third-party Lean 4 repositories for": ["dan tanpa aksioma khusus. BuildCheck V2 memeriksa repositori Lean 4 pihak ketiga untuk mencari","of eigen axioma’s. BuildCheck V2 controleert externe Lean 4-repository's op","ni axiomes personnalisés. BuildCheck V2 examine les dépôts Lean 4 tiers pour repérer les contournements par"],
   "/ custom-axiom bypasses.": ["atau aksioma khusus yang dipakai untuk melewati pemeriksaan.","of eigen axioma’s waarmee controles worden omzeild.","ou par des axiomes personnalisés."],
+  "3. Rust Decision Kernels Verified with Harmonic Aristotle": ["3. Kernel Keputusan Rust Diverifikasi dengan Harmonic Aristotle", "3. Rust-beslissingskernels geverifieerd met Harmonic Aristotle", "3. Noyaux décisionnels Rust vérifiés avec Harmonic Aristotle"],
+  "PROVED · 7/7 PROPERTIES": ["TERBUKTI · 7/7 PROPERTI", "BEWEZEN · 7/7 EIGENSCHAPPEN", "PROUVÉ · 7/7 PROPRIÉTÉS"],
+  "READY FOR ARISTOTLE": ["SIAP UNTUK ARISTOTLE", "KLAAR VOOR ARISTOTLE", "PRÊT POUR ARISTOTLE"],
+  "View on Aristotle": ["Lihat di Aristotle", "Bekijk op Aristotle", "Voir sur Aristotle"],
 } as const;
 
 type ToolMessage = keyof typeof translations;

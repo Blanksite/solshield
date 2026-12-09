@@ -134,7 +134,7 @@ export function buildReportChatContext(report: BuildCheckReport): string {
     if (g.leanAudit?.detected) {
       const la = g.leanAudit;
       lines.push(
-        `LEAN4_AUDIT: status=${la.status} · toolchain=${la.toolchain ?? "unknown"} · files=${la.inspectedFileCount}/${la.leanFileCount} · theorems=${la.theoremCount + la.lemmaCount} · sorry=${la.sorryCount + la.admitCount} · customAxioms=${la.customAxiomCount} · leanCI=${la.hasLeanCiWorkflow} · linkage=${la.solanaLinkage.join(", ") || "general"}`
+        `LEAN4_AUDIT: status=${la.status} · toolchain=${la.toolchain ?? "unknown"} · files=${la.inspectedFileCount}/${la.leanFileCount} · theorems=${la.theoremCount + la.lemmaCount} · sorry=${la.sorryCount + la.admitCount} · customAxioms=${la.customAxiomCount} · hygieneWarnings=${la.hygieneWarnings?.length ?? 0} · typedDsl=${Boolean(la.usesTypedDsl)} · certified=${Boolean(la.hasCertifyPipeline)} · leanCI=${la.hasLeanCiWorkflow} · linkage=${la.solanaLinkage.join(", ") || "general"}`
       );
     }
   }

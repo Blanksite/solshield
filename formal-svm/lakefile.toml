@@ -5,7 +5,7 @@ defaultTargets = ["SolShieldSVM", "build-sbpf"]
 [[require]]
 name = "lean-svm"
 git = "https://github.com/aeyakovenko/lean-svm.git"
-rev = "1f8b0572a391a258e5c419b3c0f0830b5006d39e"
+rev = "dbba08b2e1a9cf96f38f31ecb5ad68460ac37c73"
 
 [[lean_lib]]
 name = "SolShieldSVM"

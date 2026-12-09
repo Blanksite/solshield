@@ -117,7 +117,7 @@ jobs:
       - name: Build SolShieldSVM and lean-svm compiler dependency
         run: lake build
 
-      - name: Audit axioms across all 6 executable SVM theorems
+      - name: Audit axioms across all 8 executable SVM theorems
         run: |
           export AXIOM_OUT
           AXIOM_OUT=$(lake env lean SolShieldSVM/VerifyAxioms.lean 2>&1)
@@ -128,10 +128,10 @@ jobs:
               console.error("sorryAx detected in SolShieldSVM axioms!");
               process.exit(1);
             }
-            const allowed = new Set(["propext", "Classical.choice", "Quot.sound", "Lean.ofReduceBool", "Lean.trustCompiler"]);
+            const allowed = new Set(["propext", "Classical.choice", "Quot.sound"]);
             const blocks = [...out.matchAll(/\x27([^\x27]+)\x27\s+(?:depends on axioms:\s*\[([^\]]+)\]|does not depend on any axioms)/g)];
-            if (blocks.length < 6) {
-              console.error("Expected at least 6 verified SVM theorems, found", blocks.length);
+            if (blocks.length < 8) {
+              console.error("Expected at least 8 verified SVM theorems, found", blocks.length);
               process.exit(1);
             }
             for (const m of blocks) {
@@ -147,9 +147,9 @@ jobs:
             console.log("Verified SolShieldSVM axiom audit lines:", blocks.length, "(0 sorryAx, 0 custom axioms)");
           '
 
-      - name: Compile Lean 4 PolicyGuard directly to Solana sBPF ELF64 .so binary
+      - name: Compile Lean 4 PolicyGuard directly to certified Solana sBPF ELF64 .so binary
         run: |
-          lake exe build-sbpf build/solshield_policy.so
+          lake exe build-sbpf build/solshield_policy.so --certify
           ls -lh build/solshield_policy.so
           file build/solshield_policy.so || true
           readelf -h build/solshield_policy.so || true
@@ -184,7 +184,7 @@ jobs:
           sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so formal-svm/artifacts/solshield_policy.so
           cmp -s formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
           cmp -s formal-svm/build/solshield_policy.so formal-svm/artifacts/solshield_policy.so
-          echo "Reproducible lean-verify build & committed 2,008 B artifact matched byte-for-byte!"
+          echo "Reproducible lean-verify build & committed 5,000 B certified artifact matched byte-for-byte!"
 
       - name: Upload compiled Solana sBPF .so artifact
         uses: actions/upload-artifact@v4
