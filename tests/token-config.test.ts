@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { SOLSHIELD_PROGRAM_ID } from "../src/lib/anchor-idl";
 import {
+  SHIELD_LAUNCH_MINT,
   formatShortAddress,
   getSolShieldTokenConfig,
   normalizeTickerSymbol,
@@ -8,6 +10,13 @@ import {
 } from "../src/lib/token-config";
 
 describe("Token Launch Config (Pre-Launch & Live CA)", () => {
+  it("keeps the static landing address in sync with the published mint", () => {
+    const homepage = readFileSync("public/evidence/home.html", "utf8");
+    const displayedMint = homepage.match(/<code id="shield-contract-address">([^<]+)<\/code>/)?.[1];
+    expect(displayedMint).toBe(SHIELD_LAUNCH_MINT);
+    expect(validateSolanaMintAddress(displayedMint)).toBe(SHIELD_LAUNCH_MINT);
+  });
+
   it("stays cleanly in pre-launch mode when no CA or an invalid CA is configured", () => {
     const emptyCfg = getSolShieldTokenConfig({ ca: "" });
     expect(emptyCfg.isLive).toBe(false);

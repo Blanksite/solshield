@@ -2,10 +2,10 @@ import { PublicKey } from "@solana/web3.js";
 import { SOLSHIELD_PROGRAM_ID } from "./anchor-idl";
 
 /**
- * Official SolShield Token Contract Address (Solana Mint).
- * Can be overridden at build time via `NEXT_PUBLIC_TOKEN_CA`.
+ * Existing holder-tier mint. The Studio config accepts a build-time override.
  */
 export const DEFAULT_TOKEN_CA = "CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx";
+export const SHIELD_LAUNCH_MINT = "5eNT7qZhqq9veRX5wySTJ2z2JE9TPHJqJ2JQ8u5Apump";
 
 export const DEFAULT_TOKEN_SYMBOL = "$SHIELD";
 export const DEFAULT_X_HANDLE = "@usesolshield";
