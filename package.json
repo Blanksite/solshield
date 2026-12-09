@@ -18,7 +18,8 @@
     "bot:tg:check": "tsx worker/solshield-tg-bot.ts --check",
     "bot:tg:start": "tsx worker/solshield-tg-bot.ts",
     "cdp:start": "tsx worker/cdp-server.ts",
-    "privacy:watch": "node --env-file-if-exists=.env --import tsx worker/privacy-watch.ts"
+    "privacy:watch": "node --env-file-if-exists=.env --import tsx worker/privacy-watch.ts",
+    "detox:reminders": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx worker/detox-monitor.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

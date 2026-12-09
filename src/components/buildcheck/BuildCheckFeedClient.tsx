@@ -21,7 +21,7 @@ import type {
   BuildCheckFeedTally,
 } from "@/lib/buildcheck/archive-store";
 import { formatRelativeTime } from "@/lib/buildcheck/war-room-metrics";
-import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { useSiteLanguage } from "@/components/SiteLanguage";
 import { pageCopy } from "@/lib/buildcheck/page-copy";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 
@@ -166,7 +166,6 @@ export function BuildCheckFeedClient({
               <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
               <span>{copy.deployers}</span>
             </Link>
-            <LanguageSelect />
             <ThemeToggleButton />
           </nav>
         </div>

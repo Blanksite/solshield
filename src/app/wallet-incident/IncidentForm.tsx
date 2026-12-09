@@ -26,6 +26,7 @@ import MamahCase from "./MamahCase";
 import { TransactionFinding } from "./Eip7702RelayAutopsyPanel";
 import type { UniversalTxAutopsyReport } from "@/lib/tx-autopsy";
 import IncidentIntake, { type WalletExample } from "./IncidentIntake";
+import CompareGuardReview from "./CompareGuardReview";
 import s from "./wallet-incident.module.css";
 import reading from "./incident-reading.module.css";
 import permission from "./permission-check.module.css";
@@ -278,7 +279,11 @@ export default function IncidentForm({ networks, beforeIntake, initialWallet }: 
         </div>}
         {!example && report && ("chainFamily" in report
           ? <div className={s.report}><div className={permission.panel}><TransactionFinding report={report} /></div></div>
-          : <Evidence key={report.network + "/" + report.signature + "/" + (report.wallet ?? "")} report={report} />)}
+          : <div key={report.network + "/" + report.signature + "/" + (report.wallet ?? "")}>
+              <Evidence report={report} />
+              {report.network === "solana" && <CompareGuardReview signature={report.signature}
+                explorer={explorer(report.explorerBase, "tx", report.signature)} />}
+            </div>)}
       </div>
     </>
   );

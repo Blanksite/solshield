@@ -7,9 +7,7 @@ import {
 } from "@solana/web3.js";
 import {
   createRevokeInstruction,
-  getPermanentDelegate,
   getTransferFeeConfig,
-  getTransferHook,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   unpackMint,
@@ -25,13 +23,14 @@ import {
   parseMetaplexMetadataNameSymbol,
 } from "./token-scanner";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
+import { readToken2022Controls } from "./token-2022-controls";
 
 const FALLBACK_MAINNET_RPC_URL = "https://solana-rpc.publicnode.com";
 const METAPLEX_METADATA_PROGRAM_ID = new PublicKey(
   "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
 );
 
-const U64_UNLIMITED_THRESHOLD = BigInt("9000000000000000000");
+export const U64_UNLIMITED_THRESHOLD = BigInt("9000000000000000000");
 
 export type DetoxCluster = PolicyVaultCluster;
 export type DetoxSeverity = "SAFE" | "CAUTION" | "CRITICAL";
@@ -105,8 +104,10 @@ export interface WalletDetoxReport {
   transferHookRiskCount: number;
   frozenAccountCount: number;
   revocableAccountCount: number;
-  healthScore: number;
-  riskScore: number;
+  scanComplete: boolean;
+  unverifiedToken2022MintCount: number;
+  healthScore: number | null;
+  riskScore: number | null;
   classification: DetoxSeverity;
   verdictLabel: string;
   findings: WalletTokenAccountAudit[];
@@ -137,6 +138,7 @@ export interface WalletDetoxOptions {
     slot: number;
     solLamports: number;
     accounts: ParsedTokenAccountInput[];
+    unverifiedToken2022Mints?: string[];
   }>;
 }
 
@@ -441,13 +443,11 @@ function extractParsedTokenAccountInputs(
 async function enrichToken2022AndMetadata(
   connection: Connection,
   accounts: ParsedTokenAccountInput[]
-): Promise<void> {
-  if (accounts.length === 0) return;
+): Promise<string[]> {
+  const unverifiedMints = new Set(accounts.filter((a) => a.isToken2022).map((a) => a.mint));
 
-  // 1. Batch-fetch Token-2022 Mint accounts to detect mint-level PermanentDelegate / TransferHook
-  const token2022Mints = Array.from(
-    new Set(accounts.filter((a) => a.isToken2022).map((a) => a.mint))
-  ).slice(0, 50);
+  // Keep the RPC bound and report mints beyond it as unverified.
+  const token2022Mints = Array.from(unverifiedMints).slice(0, 50);
 
   if (token2022Mints.length > 0) {
     try {
@@ -476,19 +476,13 @@ async function enrichToken2022AndMetadata(
             accInfo,
             TOKEN_2022_PROGRAM_ID
           );
-          const permDelegate = getPermanentDelegate(unpacked);
-          const transferHook = getTransferHook(unpacked);
           const transferFee = getTransferFeeConfig(unpacked);
 
           mintExtMap.set(mintAddr, {
-            permanentDelegate: permDelegate?.delegate
-              ? permDelegate.delegate.toBase58()
-              : null,
-            transferHookProgramId: transferHook?.programId
-              ? transferHook.programId.toBase58()
-              : null,
+            ...readToken2022Controls(unpacked),
             transferFeeBps: transferFee?.newerTransferFee?.transferFeeBasisPoints ?? null,
           });
+          unverifiedMints.delete(mintAddr);
         } catch {
           // Ignore malformed mint account buffers
         }
@@ -562,6 +556,7 @@ async function enrichToken2022AndMetadata(
       // Optional enrichment; safe to omit if RPC drops metadata lookup
     }
   }
+  return Array.from(unverifiedMints);
 }
 
 async function fetchLiveWalletSnapshot(
@@ -572,6 +567,7 @@ async function fetchLiveWalletSnapshot(
   slot: number;
   solLamports: number;
   accounts: ParsedTokenAccountInput[];
+  unverifiedToken2022Mints: string[];
 }> {
   const candidates = resolveDetoxRpcCandidates(cluster, overrideRpc);
   let lastError: Error | null = null;
@@ -606,12 +602,13 @@ async function fetchLiveWalletSnapshot(
       );
 
       const allAccounts = [...splInputs, ...token2022Inputs];
-      await enrichToken2022AndMetadata(connection, allAccounts);
+      const unverifiedToken2022Mints = await enrichToken2022AndMetadata(connection, allAccounts);
 
       return {
         slot,
         solLamports,
         accounts: allAccounts,
+        unverifiedToken2022Mints,
       };
     } catch (err) {
       lastError =
@@ -935,7 +932,9 @@ export async function auditWalletApprovals(
   const findings = evaluated
     .filter((a) => a.flags.length > 0)
     .sort((a, b) => severityOrder(a.severity) - severityOrder(b.severity));
-  const cleanAccounts = evaluated.filter((a) => a.flags.length === 0);
+  const unverifiedMints = new Set(snapshot.unverifiedToken2022Mints);
+  const scanComplete = unverifiedMints.size === 0;
+  const cleanAccounts = evaluated.filter((a) => a.flags.length === 0 && !unverifiedMints.has(a.mint));
 
   const splTokenCount = evaluated.filter((a) => !a.isToken2022).length;
   const token2022Count = evaluated.filter((a) => a.isToken2022).length;
@@ -957,7 +956,7 @@ export async function auditWalletApprovals(
   const { healthScore, riskScore, classification, verdictLabel } =
     computeWalletHealthScore(findings);
 
-  const briefing = await synthesizeDetoxWithVenice(
+  const briefing = scanComplete ? await synthesizeDetoxWithVenice(
     {
       cluster,
       totalTokenAccounts: evaluated.length,
@@ -975,7 +974,12 @@ export async function auditWalletApprovals(
       timeoutMs: options.timeoutMs,
       fetchImpl: options.fetchImpl,
     }
-  );
+  ) : {
+    summary: "Some Token-2022 mint controls could not be verified. Review the findings shown and try scanning again.",
+    actionPlan: [],
+    inferenceMode: "deterministic-fallback" as const,
+    modelUsed: "solshield-detox-deterministic-v1",
+  };
 
   return {
     walletAddress: owner.toBase58(),
@@ -991,10 +995,12 @@ export async function auditWalletApprovals(
     transferHookRiskCount,
     frozenAccountCount,
     revocableAccountCount,
-    healthScore,
-    riskScore,
-    classification,
-    verdictLabel,
+    scanComplete,
+    unverifiedToken2022MintCount: unverifiedMints.size,
+    healthScore: scanComplete ? healthScore : null,
+    riskScore: scanComplete ? riskScore : null,
+    classification: !scanComplete && classification === "SAFE" ? "CAUTION" : classification,
+    verdictLabel: scanComplete ? verdictLabel : "Scan incomplete",
     findings,
     cleanAccounts,
     veniceSummary: briefing.summary,

@@ -5,7 +5,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
 
   return [
-    ...["/tools","/studio","/evidence/read/staking-rewards","/evidence/read/follow-a-transfer","/evidence/read/token-approvals","/evidence/read/check-a-domain"].map(path => ({ url: baseUrl + path })),
+    ...[
+      "/tools",
+      "/token-audit",
+      "/browser-guard",
+      "/tx-firewall",
+      "/vault",
+      "/articles",
+      "/evidence/read/staking-rewards",
+      "/evidence/read/follow-a-transfer",
+      "/evidence/read/token-approvals",
+      "/evidence/read/check-a-domain",
+    ].map(path => ({ url: baseUrl + path })),
     {
       url: baseUrl,
       lastModified,

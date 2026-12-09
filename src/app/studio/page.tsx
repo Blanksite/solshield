@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import Studio from "../page";
+import CommandStudio from "@/components/landing/CommandStudio";
 
 export const metadata: Metadata = {
   title: "SolShield Command Studio",
-  alternates: { canonical: "/studio" },
+  robots: { index: false },
 };
 
-export default Studio;
+export default function StudioPage() {
+  return <CommandStudio />;
+}

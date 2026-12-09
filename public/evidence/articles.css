@@ -1,0 +1,158 @@
+.articles-masthead {
+  padding-inline: max(20px, calc((100% - 1120px) / 2));
+  background: #0b0d18;
+  border-bottom: 1px solid #25283e;
+}
+.articles-masthead-nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+}
+.articles-masthead-nav .articles-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  font-size: .85rem;
+  white-space: nowrap;
+}
+.articles-index {
+  width: 100%;
+  padding: 0 0 clamp(46px, 7vw, 100px);
+}
+.index-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  min-height: clamp(335px, 31vw, 460px);
+  color: #faf9ff;
+  background: #0b0d18;
+  border-bottom: 1px solid #343c76;
+}
+.index-heading::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(90deg, #0b0d18 13%, #0b0d18 30%, #0b0d18dd 43%, #0b0d182b 64%, transparent 82%);
+}
+.index-illustration {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 auto;
+  display: block;
+  width: min(71%, 1180px);
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 10%;
+}
+.index-heading-copy {
+  width: min(1120px, calc(100% - 40px));
+  margin-inline: auto;
+  padding-block: clamp(50px, 6vw, 92px);
+}
+.index-heading-copy::before {
+  display: block;
+  width: 52px;
+  height: 2px;
+  margin-bottom: clamp(15px, 2vw, 25px);
+  background: linear-gradient(90deg, #9faaff, #5867ed 64%, transparent);
+  content: "";
+}
+.index-heading h1 {
+  margin: 0 0 18px;
+  font-size: clamp(4rem, 8.7vw, 7.5rem);
+  line-height: .98;
+}
+.index-heading p {
+  max-width: min(39ch, 49%);
+  margin: 0;
+  color: #dadcf1;
+  font-size: clamp(1.02rem, 1.8vw, 1.2rem);
+  text-wrap: pretty;
+}
+.article-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(24px, 4vw, 60px);
+  width: min(1120px, calc(100% - 40px));
+  margin: clamp(10px, 1.6vw, 26px) auto 0;
+  padding: 0;
+  list-style: none;
+}
+.article-list li { border-bottom: 1px solid #cfcac2; }
+.article-list article {
+  position: relative;
+  display: grid;
+  grid-template-columns: clamp(100px, 13vw, 164px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(14px, 2vw, 25px);
+  height: 100%;
+  padding-block: clamp(19px, 2.8vw, 34px);
+}
+.article-list img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  object-fit: cover;
+  background: #ebe7dc;
+}
+.article-topic {
+  margin: 0 0 7px;
+  color: #31479b;
+  font-size: .82rem;
+  font-weight: 620;
+}
+.article-summary h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.4vw, 2.05rem);
+  line-height: 1.13;
+  letter-spacing: -.035em;
+  text-wrap: pretty;
+}
+.article-summary h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.article-summary h2 a::after { position: absolute; inset: 4px 0; content: ""; }
+.article-summary h2 a:focus-visible { outline: none; }
+.article-summary h2 a:focus-visible::after { outline: 3px solid #5265ed; outline-offset: 2px; border-radius: 4px; }
+.article-list article:hover h2 a, .article-summary h2 a:focus-visible {
+  color: #263d9a;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .15em;
+}
+.article-summary h2 + p {
+  margin: 10px 0 0;
+  color: #42424c;
+  font-size: .93rem;
+  line-height: 1.5;
+}
+@media (max-width: 800px) {
+  .article-list { grid-template-columns: 1fr; }
+  .article-list article { grid-template-columns: clamp(82px, 22vw, 144px) minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .index-heading { min-height: 0; }
+  .index-illustration {
+    width: 100%;
+    height: clamp(230px, 60vw, 390px);
+    object-position: 64% 24%;
+  }
+  .index-heading::after {
+    background: linear-gradient(180deg, transparent 17%, #0b0d1899 45%, #0b0d18 70%);
+  }
+  .index-heading-copy { padding-block: clamp(162px, 44vw, 300px) clamp(30px, 6vw, 46px); }
+  .index-heading-copy::before { margin-bottom: 12px; width: 37px; }
+  .index-heading h1 { margin-bottom: 12px; font-size: clamp(3.45rem, 12vw, 5rem); }
+  .index-heading p { max-width: 43ch; }
+}
+@media (max-width: 380px) {
+  .article-summary h2 { font-size: 1.22rem; }
+  .article-summary h2 + p { font-size: .875rem; }
+}

@@ -6,7 +6,7 @@ import { formatHolderPercentage, holderMetric, holderMetricText } from "../../li
 import { assessmentLabel, buildAssessment, caSource, caSourceUrl, claimSummary, primaryClaim, reportVerdictSlug, stakingDepositAmount } from "../../lib/buildcheck/report-presentation";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { useSiteLanguage } from "@/components/SiteLanguage";
 import { buildCheckCopy } from "@/lib/buildcheck/interface-copy";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import {
@@ -1734,6 +1734,31 @@ export default function BuildCheckWorkbench({
                       <div>{bt("MintAuth: ")}{report.chain.tokenReport.mintAuthority || bt("Revoked")}{bt(" · FreezeAuth: ")}{report.chain.tokenReport.freezeAuthority || bt("Revoked")}
                       </div>
                     )}
+                    {report.chain.tokenReport.isToken2022 && (
+                      <section className="my-3 rounded-lg border border-slate-700 p-3">
+                        <h4 className="mb-2 font-semibold text-white">{bt("Token-2022 transfer controls")}</h4>
+                        {report.chain.tokenReport.permanentDelegate && <div className="mb-2">
+                          <p>{bt("The permanent delegate can transfer or burn tokens from any account for this mint.")}</p>
+                          <a className="break-all font-mono text-blue-300 underline" target="_blank" rel="noreferrer"
+                            href={`https://explorer.solana.com/address/${encodeURIComponent(report.chain.tokenReport.permanentDelegate)}`}>
+                            {report.chain.tokenReport.permanentDelegate}
+                          </a>
+                        </div>}
+                        {report.chain.tokenReport.transferHookProgramId && <div className="mb-2">
+                          <p>{bt("Token transfers invoke this program, which can require additional checks or reject a transfer.")}</p>
+                          <a className="break-all font-mono text-blue-300 underline" target="_blank" rel="noreferrer"
+                            href={`https://explorer.solana.com/address/${encodeURIComponent(report.chain.tokenReport.transferHookProgramId)}`}>
+                            {report.chain.tokenReport.transferHookProgramId}
+                          </a>
+                        </div>}
+                        {!report.chain.tokenReport.permanentDelegate && !report.chain.tokenReport.transferHookProgramId &&
+                          <p>{bt("This scan found no active permanent delegate or transfer hook.")}</p>}
+                        <a className="text-blue-300 underline" target="_blank" rel="noreferrer"
+                          href={`https://explorer.solana.com/address/${encodeURIComponent(report.chain.tokenReport.mintAddress)}`}>
+                          {bt("View mint account evidence")}
+                        </a>
+                      </section>
+                    )}
                     <div>
                       {holderMetricText(report.chain.tokenReport)} · {holderMetricText(report.chain.tokenReport, 10)}
                       <br /><BuildEvidence text={holderMetric(report.chain.tokenReport).detail} />
@@ -1944,7 +1969,6 @@ export default function BuildCheckWorkbench({
                 </span>
               </button>
 
-              <LanguageSelect />
               <ThemeToggleButton />
             </div>
           </div>

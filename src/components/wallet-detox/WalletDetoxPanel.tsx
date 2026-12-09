@@ -1,22 +1,23 @@
 "use client";
 
 import { WalletLabel, useWalletLabel } from "@/components/tools/WalletLabel";
-import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { useSiteLanguage } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/tools/ToolText";
-import React, { useState } from "react";
+import { monitorText } from "./DetoxMonitorCopy";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
+import ApprovalOverview from "./ApprovalOverview";
+import WalletDetoxShell from "./WalletDetoxShell";
+import layout from "./ApprovalOverview.module.css";
 import { Transaction } from "@solana/web3.js";
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
   ExternalLink,
-  EyeOff,
   KeyRound,
   Loader2,
   Lock,
@@ -29,14 +30,9 @@ import {
   Wallet,
 } from "lucide-react";
 import {
-  ClickSpark,
-  CobaltSphere3D,
   CountUp,
-  DecryptedText,
-  InteractiveDotGrid,
-  Magnet,
-  SpotlightCard,
 } from "@/components/reactbits";
+import type { DetoxRevokeNetwork, DetoxRevokeReceipt, DetoxRevokeStatus } from "@/lib/detox-revoke-status";
 import type { EvmChainKey } from "@/lib/evm-security";
 import type {
   EvmDetoxAllowanceAudit,
@@ -46,7 +42,6 @@ import type {
 import { base64ToUint8Array } from "@/lib/solana-parser";
 import type {
   BatchRevokeArtifact,
-  DetoxCluster,
   WalletDetoxReport,
   WalletTokenAccountAudit,
 } from "@/lib/wallet-detox";
@@ -64,9 +59,12 @@ interface EvmBrowserProvider {
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
 }
 
-type NetworkTargetOption =
-  | `sol:${DetoxCluster}`
-  | `evm:${EvmChainKey}`;
+type NetworkTargetOption = DetoxRevokeNetwork;
+type SubmittedRevokes = {
+  network: NetworkTargetOption;
+  explorerUrl: string;
+  hashes: string[];
+};
 
 const NETWORK_OPTIONS: Array<{
   value: NetworkTargetOption;
@@ -138,7 +136,10 @@ export default function WalletDetoxPanel({
   );
   const [extraEvmToken, setExtraEvmToken] = useState<string>("");
   const [veniceApiKey, setVeniceApiKey] = useState<string>("");
-  const [showKeyInput, setShowKeyInput] = useState<boolean>(false);
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(true);
+  const addressField = useRef<HTMLInputElement>(null);
+  const auditDetails = useRef<HTMLDetailsElement>(null);
 
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -154,11 +155,64 @@ export default function WalletDetoxPanel({
     useState<BatchRevokeArtifact | null>(null);
   const [evmRevokeArtifact, setEvmRevokeArtifact] =
     useState<EvmRevokeArtifact | null>(null);
-  const [revokeTxSignature, setRevokeTxSignature] = useState<string | null>(
-    null
-  );
+  const [submittedRevokes, setSubmittedRevokes] = useState<SubmittedRevokes | null>(null);
+  const [revokeStatuses, setRevokeStatuses] = useState<Record<string, DetoxRevokeStatus>>({});
+  const [revokePollingExpired, setRevokePollingExpired] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showCleanAccounts, setShowCleanAccounts] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!submittedRevokes) return;
+    const { hashes, network } = submittedRevokes;
+    const controller = new AbortController();
+    const deadline = Date.now() + 75_000;
+    const statuses: Record<string, DetoxRevokeStatus> = {};
+    const pending = new Set(hashes);
+    let timer: number | undefined;
+
+    async function checkReceipts() {
+      const query = new URLSearchParams({ network });
+      pending.forEach(hash => query.append("tx", hash));
+      try {
+        const response = await fetch("/api/wallet-detox/revoke?" + query, {
+          cache: "no-store",
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+        });
+        if (response.ok) {
+          const data: { receipts?: DetoxRevokeReceipt[] } = await response.json();
+          if (Array.isArray(data.receipts)) {
+            for (const { hash, status } of data.receipts) {
+              if (pending.has(hash) && (status === "confirmed" || status === "failed")) {
+                statuses[hash] = status;
+                pending.delete(hash);
+              }
+            }
+          }
+        }
+      } catch {
+        // Unavailable status is pending, even if submission already returned a hash.
+      }
+      if (controller.signal.aborted) return;
+      setRevokeStatuses({ ...statuses });
+      if (pending.size && Date.now() < deadline) {
+        timer = window.setTimeout(checkReceipts, 4_000);
+      } else if (pending.size) {
+        setRevokePollingExpired(true);
+      }
+    }
+
+    void checkReceipts();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [submittedRevokes]);
+
+  const resetRevokeStatus = () => {
+    setSubmittedRevokes(null);
+    setRevokeStatuses({});
+    setRevokePollingExpired(false);
+  };
 
   const activeFamily: "solana" | "evm" = networkTarget.startsWith("evm:")
     ? "evm"
@@ -215,7 +269,6 @@ export default function WalletDetoxPanel({
     setErrorMsg(null);
     setRevokeArtifact(null);
     setEvmRevokeArtifact(null);
-    setRevokeTxSignature(null);
     setIsScanning(true);
 
     try {
@@ -242,6 +295,8 @@ export default function WalletDetoxPanel({
         return;
       }
       setReport(data.report as WalletDetoxReport | EvmDetoxReport);
+      setSearchOpen(false);
+      window.scrollTo({ top: 0 });
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -315,7 +370,7 @@ export default function WalletDetoxPanel({
     setRevokingKey(actionId);
     setErrorMsg(null);
     setWalletNotice(null);
-    setRevokeTxSignature(null);
+    resetRevokeStatus();
 
     try {
       const res = await fetch("/api/wallet-detox/revoke", {
@@ -354,13 +409,11 @@ export default function WalletDetoxPanel({
           const sent = await provider.signAndSendTransaction(tx);
           const sig = typeof sent === "string" ? sent : sent?.signature;
           if (sig) {
-            setRevokeTxSignature(sig);
-            setWalletNotice(
-              `Revoke transaction submitted on ${report.cluster}. Re-scanning wallet in 2s...`
-            );
-            setTimeout(() => {
-              void runAudit(report.walletAddress, `sol:${report.cluster}`);
-            }, 2200);
+            setSubmittedRevokes({
+              network: `sol:${report.cluster}`,
+              explorerUrl: "https://solscan.io",
+              hashes: [sig],
+            });
           }
         } catch (signErr) {
           setWalletNotice(
@@ -393,7 +446,7 @@ export default function WalletDetoxPanel({
     setRevokingKey(actionId);
     setErrorMsg(null);
     setWalletNotice(null);
-    setRevokeTxSignature(null);
+    resetRevokeStatus();
 
     try {
       const res = await fetch("/api/wallet-detox/revoke", {
@@ -425,6 +478,7 @@ export default function WalletDetoxPanel({
         connectedWallet.toLowerCase() === report.walletAddress.toLowerCase();
 
       if (evm && ownerMatch) {
+        const hashes: string[] = [];
         try {
           try {
             await evm.request({
@@ -455,7 +509,6 @@ export default function WalletDetoxPanel({
             }
           }
 
-          let lastHash: string | null = null;
           for (const txSpec of artifact.transactions) {
             const [activeChain, accounts] = await Promise.all([
               evm.request({ method: "eth_chainId" }),
@@ -483,17 +536,7 @@ export default function WalletDetoxPanel({
                 },
               ],
             })) as string;
-            if (hash) lastHash = hash;
-          }
-
-          if (lastHash) {
-            setRevokeTxSignature(lastHash);
-            setWalletNotice(
-              `Submitted ${artifact.txCount} revoke tx(s) on ${report.networkName}. Re-scanning allowances in 3s...`
-            );
-            setTimeout(() => {
-              void runAudit(report.walletAddress, `evm:${report.chainKey}`);
-            }, 3000);
+            if (typeof hash === "string" && /^0x[\da-f]{64}$/i.test(hash)) hashes.push(hash);
           }
         } catch (signErr) {
           setWalletNotice(
@@ -501,6 +544,12 @@ export default function WalletDetoxPanel({
               ? `EVM revoke signing cancelled: ${signErr.message}. Raw calldata is ready below.`
               : "EVM revoke cancelled. Copy the raw calldata below to revoke manually."
           );
+        } finally {
+          if (hashes.length) setSubmittedRevokes({
+            network: `evm:${report.chainKey}`,
+            explorerUrl: report.explorerUrl,
+            hashes: [...new Set(hashes)],
+          });
         }
       } else {
         setWalletNotice(
@@ -543,148 +592,33 @@ export default function WalletDetoxPanel({
 
   const revocableFindings = solanaReport?.findings.filter((f) => f.revocable) ?? [];
 
+  const findWallet = () => {
+    setSearchOpen(true);
+    requestAnimationFrame(() => {
+      addressField.current?.scrollIntoView({ block: "center" });
+      addressField.current?.focus({ preventScroll: true });
+    });
+  };
+  const openApproval = (key: string) => {
+    if (auditDetails.current) auditDetails.current.open = true;
+    const finding = document.getElementById("approval-" + key);
+    finding?.focus({ preventScroll: true });
+    finding?.scrollIntoView({ block: "start" });
+  };
+  const connectLabel = monitorText(lang, "connectWallet");
+
   return (
-    <ClickSpark sparkColor="#2934FF" sparkSize={10} sparkRadius={18} sparkCount={8}>
-      <div className="solshield-subpage min-h-screen bg-[#0A0A0C] text-[#F4F6FB] selection:bg-[#2934FF] selection:text-white relative overflow-x-clip">
-        <InteractiveDotGrid
-          className="opacity-35"
-          baseColor="rgba(148, 163, 184, 0.28)"
-          activeColor="rgba(41, 52, 255, 0.72)"
-        />
-
-        {/* Top Navigation Bar */}
-        <header className="border-b border-white/[0.08] bg-[#0A0C12]/92 backdrop-blur-xl sticky top-0 z-30">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <Magnet padding={20} magnetStrength={4}>
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-1.5 text-sm text-slate-300 hover:text-white transition-colors"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span className="hidden sm:inline">SolShield</span>
-                </Link>
-              </Magnet>
-              <span className="text-white/20 hidden sm:inline">/</span>
-              <div className="flex items-center gap-2">
-                <img
-                  src="/logo.png?v=2"
-                  alt={walletLabel("SolShield Logo")}
-                  className="w-7 h-7 rounded-md border border-white/15"
-                />
-                <span className="font-semibold tracking-tight text-sm sm:text-base">
-                  Wallet Detox
-                </span>
-              </div>
-              <Link
-                href="/buildcheck"
-                className="hidden md:inline-flex items-center px-2.5 py-1 rounded-md text-xs text-slate-400 hover:text-white border border-white/[0.08] hover:border-white/20 transition-colors"
-              >
-                BuildCheck AI
-              </Link>
-              <Link
-                href="/dev-lineage"
-                className="hidden lg:inline-flex items-center px-2.5 py-1 rounded-md text-xs text-purple-300/90 hover:text-white border border-purple-500/25 hover:border-purple-400/50 bg-purple-500/[0.06] transition-colors"
-              ><WalletLabel value={"Dev Lineage"} /></Link>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleConnectWallet(true)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                  connectedWallet
-                    ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-300"
-                    : "border-white/12 bg-white/5 text-slate-200 hover:border-white/25"
-                }`}
-              >
-                <Wallet className="w-3.5 h-3.5" />
-                <span>
-                  {connectedWallet
-                    ? shortAddress(connectedWallet)
-                    : translate("Optional: Connect Wallet")}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowKeyInput((prev) => !prev)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                  veniceApiKey.trim()
-                    ? "border-[#2934FF]/60 bg-[#2934FF]/20 text-white"
-                    : "border-white/12 bg-white/5 text-slate-300 hover:border-white/25"
-                }`}
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
-                  {veniceApiKey.trim() ? <WalletLabel value={"Venice Active"} /> : <WalletLabel value={"Venice BYOK"} />}
-                </span>
-              </button>
-
-              <LanguageSelect />
-
-              <ThemeToggleButton />
-            </div>
-          </div>
-
-          {showKeyInput && (
-            <div className="border-t border-white/[0.06] bg-[#0D1017] px-4 sm:px-6 py-3">
-              <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center gap-2.5">
-                <span className="text-xs text-slate-400 shrink-0"><WalletLabel value={"Venice API Key (optional BYOK, zero retention, never stored):"} /></span>
-                <input
-                  type="password"
-                  value={veniceApiKey}
-                  onChange={(e) => setVeniceApiKey(e.target.value)}
-                  placeholder="vn_..."
-                  className="flex-1 bg-[#07080D] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2934FF]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowKeyInput(false)}
-                  className="px-3 py-1.5 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-xs font-medium text-white cursor-pointer"
-                >
-                  {translate("Apply")}
-                </button>
-              </div>
-            </div>
-          )}
-        </header>
-
-        <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-7 relative z-10">
-          {/* Hero & Search Section */}
-          <SpotlightCard
-            spotlightColor="rgba(41, 52, 255, 0.16)"
-            className="rounded-2xl border border-white/[0.08] bg-[#0D1017] p-6 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.45)]"
-          >
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-              <div className="space-y-3 max-w-3xl">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/35 text-emerald-300 inline-flex items-center gap-1.5">
-                    <EyeOff className="w-3.5 h-3.5" />
-                    {translate("No Wallet Connect Required · Read-Only RPC")}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-full bg-[#2934FF]/15 border border-[#2934FF]/40 text-[#93C5FD] inline-flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5" />
-                    {translate("Zero-Retention Venice AI")}
-                  </span>
-                </div>
-
-                <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
-                  <DecryptedText
-                    text={translate("Wallet Health & Approval Detox")}
-                    speed={26}
-                  />
-                </h1>
-                <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                  {translate("Paste any Solana or EVM (0x...) address to uncover hidden SPL Token delegates, Token-2022 PermanentDelegate/TransferHook traps, or active ERC-20 & Permit2 allowances on Robinhood Chain L2, Base, Ethereum, and Arbitrum.")}
-                </p>
-              </div>
-
-              <div className="hidden lg:flex shrink-0 items-center justify-center w-28 h-28">
-                <CobaltSphere3D className="w-24 h-24" />
-              </div>
-            </div>
-
+    <WalletDetoxShell section="approvals" onFind={findWallet} action={
+      <button type="button" onClick={() => void handleConnectWallet(true)}
+        title={connectedWallet ?? connectLabel} aria-label={connectedWallet ?? connectLabel}
+        className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-[var(--detox-line)] bg-[var(--detox-panel)] px-2 text-sm">
+        <Wallet size={18} aria-hidden="true" />
+        {connectedWallet && <span className="hidden sm:inline">{shortAddress(connectedWallet)}</span>}
+      </button>
+    }>
+      <main className={layout.main}>
+        <ApprovalOverview key={report ? report.walletAddress + networkTarget : "empty"} report={report} onFind={findWallet} onSelect={openApproval} />
+        <section id="find-wallet" className={layout.searchFields} hidden={!searchOpen} aria-label={monitorText(lang, "findWallet")}>
             {/* Address Input Form */}
             <form
               onSubmit={(e) => {
@@ -697,6 +631,11 @@ export default function WalletDetoxPanel({
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
+                  ref={addressField}
+                  aria-label={monitorText(lang, "addr")}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck={false}
                   value={addressInput}
                   onChange={(e) => setAddressInput(e.target.value)}
                   placeholder={translate("Paste Solana Base58 or EVM 0x... wallet address...")}
@@ -784,8 +723,22 @@ export default function WalletDetoxPanel({
               )}
             </div>
 
+            <button type="button" onClick={() => setShowKeyInput(prev => !prev)} aria-expanded={showKeyInput}
+              className="mt-3 flex min-h-9 items-center gap-1.5 text-xs text-[var(--detox-accent)]">
+              <KeyRound size={14} aria-hidden="true" />
+              <WalletLabel value={veniceApiKey.trim() ? "Venice Active" : "Venice BYOK"} />
+            </button>
+            {showKeyInput && <div className="mt-2 flex flex-wrap items-center gap-2.5">
+              <input type="password" value={veniceApiKey} onChange={e => setVeniceApiKey(e.target.value)}
+                aria-label={walletLabel("Venice BYOK")} placeholder="vn_..." autoComplete="off"
+                className="min-w-0 flex-1 rounded-lg border border-[var(--detox-line)] bg-[var(--detox-panel)] px-3 py-2 text-sm" />
+              <button type="button" onClick={() => setShowKeyInput(false)}
+                className="rounded-lg bg-[#2934FF] px-3 py-2 text-sm font-medium text-white">{translate("Apply")}</button>
+            </div>}
+        </section>
+            {isScanning && !searchOpen && <p role="status" className="mb-4 text-sm">{translate("Audit Approvals")}…</p>}
             {errorMsg && (
-              <div className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200 flex items-center gap-2">
+              <div role="alert" className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0 text-red-400" />
                 <span><WalletLabel value={errorMsg} /></span>
               </div>
@@ -806,30 +759,48 @@ export default function WalletDetoxPanel({
               </div>
             )}
 
-            {revokeTxSignature && report && (
-              <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-4 py-3 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /><WalletLabel value={"Revoke TX Confirmed:"} />{" "}<code className="font-mono">{shortAddress(revokeTxSignature, 8, 8)}</code>
-                </span>
-                <a
-                  href={
-                    evmReport
-                      ? `${evmReport.explorerUrl}/tx/${revokeTxSignature}`
-                      : `https://solscan.io/tx/${revokeTxSignature}${
-                          solanaReport?.cluster === "devnet" ? "?cluster=devnet" : ""
-                        }`
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-emerald-300 underline hover:text-white"
-                >
-                  <span>{evmReport ? <WalletLabel value={"View on Explorer"} /> : <WalletLabel value={"View on Solscan"} />}</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+            {submittedRevokes && (
+              <div className="mt-4 space-y-2" aria-live="polite">
+                {submittedRevokes.hashes.map(hash => {
+                  const status = revokeStatuses[hash] ?? "pending";
+                  const statusLabel = status === "confirmed" ? "Revoke TX Confirmed:"
+                    : status === "failed" ? "Revoke transaction failed:"
+                    : revokePollingExpired ? "Revoke confirmation unavailable:"
+                    : "Revoke submitted:";
+                  const tone = status === "confirmed" ? "border-emerald-500/40 text-emerald-200"
+                    : status === "failed" ? "border-red-500/40 text-red-200"
+                    : "border-amber-500/40 text-amber-200";
+                  return (
+                    <div key={hash} className={`rounded-xl border px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2 ${tone}`}>
+                      <span>
+                        <WalletLabel value={statusLabel} />{" "}
+                        <code className="font-mono">{shortAddress(hash, 8, 8)}</code>
+                      </span>
+                      <a
+                        href={`${submittedRevokes.explorerUrl}/tx/${encodeURIComponent(hash)}${submittedRevokes.network === "sol:devnet" ? "?cluster=devnet" : ""}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 underline hover:text-white"
+                      >
+                        <WalletLabel value={"View on Explorer"} />
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  );
+                })}
+                {submittedRevokes.hashes.some(hash => revokeStatuses[hash] === "confirmed") && (
+                  <p className="text-xs text-slate-400"><WalletLabel value={"Rescan to verify which approvals remain."} /></p>
+                )}
               </div>
             )}
-          </SpotlightCard>
+          {report && !report.scanComplete && (
+            <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+              <WalletLabel value={"Some approval data could not be verified. Review the findings shown and try scanning again."} />
+            </p>
+          )}
 
+          {report && <details className={layout.auditDetails} ref={auditDetails}>
+            <summary>{monitorText(lang, "auditDetails")}</summary>
           {/* EVM Report Output */}
           {evmReport && (
             <div className="space-y-6">
@@ -871,11 +842,9 @@ export default function WalletDetoxPanel({
                         <span
                           className={`text-4xl font-bold font-mono tabular-nums ${statusTone.scoreText}`}
                         >
-                          <CountUp to={evmReport.healthScore} durationMs={700} />
+                          {evmReport.healthScore != null ? <CountUp to={evmReport.healthScore} durationMs={700} /> : "—"}
                         </span>
-                        <span className="text-sm text-slate-400 font-mono">
-                          / 100
-                        </span>
+                        {evmReport.healthScore != null && <span className="text-sm text-slate-400 font-mono">/ 100</span>}
                       </div>
                     </div>
 
@@ -887,12 +856,14 @@ export default function WalletDetoxPanel({
                     </span>
                   </div>
 
-                  <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-500 ${statusTone.barColor}`}
-                      style={{ width: `${evmReport.healthScore}%` }}
-                    />
-                  </div>
+                  {evmReport.healthScore != null && (
+                    <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-500 ${statusTone.barColor}`}
+                        style={{ width: `${evmReport.healthScore}%` }}
+                      />
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
                     <div className="rounded-xl bg-[#07080D] border border-white/[0.06] p-3">
@@ -1012,7 +983,9 @@ export default function WalletDetoxPanel({
                   )}
                 </div>
 
-                {evmReport.findings.length === 0 ? (
+                {evmReport.findings.length === 0 ? !evmReport.scanComplete ? (
+                  <p className="p-8 text-center text-sm text-amber-200"><WalletLabel value={"Approval status is incomplete."} /></p>
+                ) : (
                   <div className="p-8 text-center space-y-2">
                     <CheckCircle2 className="w-9 h-9 text-emerald-400 mx-auto" />
                     <p className="text-sm font-semibold text-white"><WalletLabel value={"Clean EVM Surface — Zero Active Allowances Detected"} /></p>
@@ -1025,6 +998,7 @@ export default function WalletDetoxPanel({
                       return (
                         <div
                           key={item.id}
+                          id={"approval-" + item.id} tabIndex={-1}
                           className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-white/[0.015]"
                         >
                           <div className="space-y-1.5 min-w-0">
@@ -1140,11 +1114,9 @@ export default function WalletDetoxPanel({
                         <span
                           className={`text-4xl font-bold font-mono tabular-nums ${statusTone.scoreText}`}
                         >
-                          <CountUp to={report.healthScore} durationMs={700} />
+                          {report.healthScore != null ? <CountUp to={report.healthScore} durationMs={700} /> : "—"}
                         </span>
-                        <span className="text-sm text-slate-400 font-mono">
-                          / 100
-                        </span>
+                        {report.healthScore != null && <span className="text-sm text-slate-400 font-mono">/ 100</span>}
                       </div>
                     </div>
 
@@ -1156,12 +1128,14 @@ export default function WalletDetoxPanel({
                     </span>
                   </div>
 
-                  <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-500 ${statusTone.barColor}`}
-                      style={{ width: `${report.healthScore}%` }}
-                    />
-                  </div>
+                  {report.healthScore != null && (
+                    <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-500 ${statusTone.barColor}`}
+                        style={{ width: `${report.healthScore}%` }}
+                      />
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
                     <div className="rounded-xl bg-[#07080D] border border-white/[0.06] p-3">
@@ -1278,7 +1252,9 @@ export default function WalletDetoxPanel({
                   )}
                 </div>
 
-                {report.findings.length === 0 ? (
+                {report.findings.length === 0 ? !report.scanComplete ? (
+                  <p className="p-8 text-center text-sm text-amber-200"><WalletLabel value={"Approval status is incomplete."} /></p>
+                ) : (
                   <div className="p-8 text-center space-y-2">
                     <CheckCircle2 className="w-9 h-9 text-emerald-400 mx-auto" />
                     <p className="text-sm font-semibold text-white"><WalletLabel value={"Clean Approval Surface — Zero Exposed Delegates"} /></p>
@@ -1291,6 +1267,7 @@ export default function WalletDetoxPanel({
                       return (
                         <div
                           key={item.tokenAccount}
+                          id={"approval-" + item.tokenAccount} tabIndex={-1}
                           className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-white/[0.015] transition-colors"
                         >
                           <div className="space-y-1.5 min-w-0">
@@ -1473,8 +1450,8 @@ export default function WalletDetoxPanel({
             </div>
           );
           })()}
-        </main>
-      </div>
-    </ClickSpark>
+          </details>}
+      </main>
+    </WalletDetoxShell>
   );
 }

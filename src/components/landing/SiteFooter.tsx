@@ -13,7 +13,6 @@ export interface SiteFooterProps {
   darkMode: boolean;
   liveSlot: number | null;
   onOpenKeyModal: () => void;
-  solscanUrl: string;
   xUrl: string;
   xHandle: string;
 }
@@ -45,7 +44,6 @@ export default function SiteFooter({
   darkMode,
   liveSlot,
   onOpenKeyModal,
-  solscanUrl,
   xUrl,
   xHandle,
 }: SiteFooterProps) {
@@ -80,8 +78,7 @@ export default function SiteFooter({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <a
-                href="#top"
-                onClick={scrollToTop}
+                href="/"
                 className="inline-flex items-center gap-2.5 group focus:outline-none"
               >
                 <span className="relative inline-flex shrink-0">
@@ -221,7 +218,7 @@ export default function SiteFooter({
             </Link>
             <span className="opacity-35">·</span>
             <a
-              href={solscanUrl || "https://solscan.io"}
+              href="https://solscan.io"
               target="_blank"
               rel="noreferrer"
               className={linkClass}

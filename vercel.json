@@ -1,3 +1,4 @@
 {
-  "installCommand": "npm ci --ignore-scripts"
+  "installCommand": "npm ci --ignore-scripts",
+  "crons": [{ "path": "/api/cron/wallet-detox", "schedule": "0 0 * * *" }]
 }

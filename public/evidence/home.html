@@ -8,8 +8,10 @@
   <link rel="icon" href="/evidence/solshield.png">
   <link rel="preload" as="image" type="image/webp" href="/evidence/guardian-gallery.webp" imagesrcset="/evidence/guardian-gallery-small.webp 720w, /evidence/guardian-gallery.webp 1536w" imagesizes="(max-width: 760px) min(100vw, 535px), min(69vw, 1190px)">
   <link rel="stylesheet" href="/evidence/styles.css">
+  <link rel="stylesheet" href="/evidence/footer.css">
   <link rel="stylesheet" href="/evidence/language.css">
   <script src="/evidence/translations.js" defer></script>
+  <script src="/language-menu.js" defer></script>
   <script src="/evidence/language.js" defer></script>
   <script src="/evidence/demo.js" defer></script>
 <meta name="description" content="Check project claims against code and onchain evidence, trace a wallet transfer, and review token permissions before signing.">
@@ -53,7 +55,7 @@
                     <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path class="plate" d="M5 3.5h10l3.5 3.5v4l-4 2 1 3-4 1.5-1 3H5z"/><path d="M8 8h5"/><path class="detail" d="m18 13 1 3-4 2-1 3"/></svg></span>
                     <span><strong>Rug Autopsy</strong><small>Reconstruct a suspected rug pull.</small></span>
                   </a></li>
-                  <li><a href="/studio#security-tab-token" data-app-route="/studio#security-tab-token">
+                  <li><a href="/token-audit" data-app-route="/token-audit">
                     <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle class="plate" cx="10" cy="10" r="7"/><path d="m10 6 3 4-3 4-3-4z"/><path class="detail" d="m15.3 15.3 5 5"/></svg></span>
                     <span><strong>Token Audit</strong><small>Check mint and freeze permissions.</small></span>
                   </a></li>
@@ -62,7 +64,7 @@
               <section class="tool-menu-group" aria-labelledby="menu-wallet">
                 <h2 id="menu-wallet">Wallet protection</h2>
                 <ul>
-                  <li><a href="/studio#browser-guard" data-app-route="/studio#browser-guard">
+                  <li><a href="/browser-guard" data-app-route="/browser-guard">
                     <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path class="plate" d="M12 18.5H4a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 4 4.5h15A1.5 1.5 0 0 1 20.5 6v3M3 8.5h17"/><path class="detail" d="m16.5 10.5 4.5 1.8v3.5c0 2.4-2.1 4.6-4.5 5.7-2.4-1.1-4.5-3.3-4.5-5.7v-3.5z"/></svg></span>
                     <span><strong>Browser Guard</strong><small>Review wallet requests before signing.</small></span>
                   </a></li>
@@ -78,7 +80,7 @@
                     <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path class="plate" d="M19.5 10c0 5.2-7.5 11.2-7.5 11.2S4.5 15.2 4.5 10a7.5 7.5 0 0 1 15 0Z"/><path class="detail" d="m8.5 10 2.3 2.3 4.6-4.6"/></svg></span>
                     <span><strong>Recipient Check</strong><small>Compare a destination with a trusted address.</small></span>
                   </a></li>
-                  <li><a href="/studio#security-tab-payload" data-app-route="/studio#security-tab-payload">
+                  <li><a href="/tx-firewall" data-app-route="/tx-firewall">
                     <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect class="plate" x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M3 9.5h18M3 14.5h18"/><path class="detail" d="M9 5v4m6 1v4m-7 1v4"/></svg></span>
                     <span><strong>Tx Firewall</strong><small>Simulate a Solana transaction before signing.</small></span>
                   </a></li>
@@ -111,7 +113,7 @@
                     <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path class="plate" d="M20.2 9a8.7 8.7 0 1 1-5.3-5.2"/><path d="M16.5 10a4.9 4.9 0 1 1-3-2.6"/><path class="detail" d="m12 12 8-8"/><circle class="detail solid" cx="12" cy="12" r="1.3"/></svg></span>
                     <span><strong>Proof-of-Ship Watchdog</strong><small>Monitor onchain, website and GitHub changes.</small></span>
                   </a></li>
-                  <li><a href="/studio#security-tab-vault" data-app-route="/studio#security-tab-vault">
+                  <li><a href="/vault" data-app-route="/vault">
                     <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect class="plate" x="3" y="3.5" width="18" height="16.5" rx="2.5"/><path d="M5 20v1m14-1v1M6 8v2m0 4v2"/><circle class="detail" cx="13.5" cy="11.8" r="3.8"/><path class="detail" d="m13.5 11.8 2-2"/></svg></span>
                     <span><strong>Vault &amp; Blinks Studio</strong><small>Explore wallet policies and inspect Solana Actions.</small></span>
                   </a></li>
@@ -129,7 +131,7 @@
             </div>
           </div>
         </details>
-        
+        <a href="/articles">Articles</a>
         <div class="nav-wallet">
           <button type="button" class="wallet-toggle" data-wallet-toggle>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V5a1.6 1.6 0 0 0-2-1.55L5 6.35A2.6 2.6 0 0 0 3 8.9V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H6"/><path d="M21 12h-4a2 2 0 0 0 0 4h4"/></svg>
@@ -226,16 +228,27 @@
           <div id="feedback" role="status" aria-live="polite"></div>
           <span id="paste-status" class="visually-hidden" role="status"></span>
           <div class="address-guidance">
-            <span id="form-hint">No wallet connection needed.</span>
+            <span id="form-hint">No wallet needed</span>
             <details class="address-help">
-              <summary>Where can I find this address?</summary>
+              <summary>
+                <span>Address help</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg>
+              </summary>
               <p>Paste the token’s contract address from its project page or a block explorer.</p>
             </details>
           </div>
         </form>
-        <div class="hero-links">
-          <a class="text-link" href="/wallet-incident" data-app-route="/wallet-incident">Check for a wallet drain <span aria-hidden="true">→</span></a>
-        </div>
+        <a class="incident-link" href="/wallet-incident" data-app-route="/wallet-incident">
+          <svg class="incident-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M7.5 6h9a3.5 3.5 0 0 1 0 7h-9a2.5 2.5 0 0 0 0 5h12m-3.5-3.5 3.5 3.5-3.5 3.5"/>
+            <circle cx="5" cy="6" r="2.5"/>
+          </svg>
+          <span class="incident-link-copy">
+            <strong>Wallet Incident Check</strong>
+            <span>Trace a suspicious transfer.</span>
+          </span>
+          <svg class="incident-link-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m8 5 5 5-5 5"/></svg>
+        </a>
       </div>
     </section>
     <section class="tool-section" id="tools" aria-labelledby="tools-heading">
@@ -353,7 +366,7 @@
                   
                 </div></div>
                 <div class="sample-finding"><strong>What to inspect</strong><div>Check who would control the mint.
-                  <div class="finding-actions"><a class="receipt" data-app-route="/studio#security-tab-payload" href="/studio#security-tab-payload">Open Tx Firewall <span aria-hidden="true">→</span></a></div>
+                  <div class="finding-actions"><a class="receipt" data-app-route="/tx-firewall" href="/tx-firewall">Open Tx Firewall <span aria-hidden="true">→</span></a></div>
                 </div></div>
               </div>
             </figure>
@@ -409,7 +422,7 @@
               <div><dt>Open the receipts</dt><dd>See the sources for each finding and which claims still need proof.</dd></div>
             </dl>
             <div class="flow-footer">
-              <div class="flow-tools"><span>Tools</span><a data-app-route="/buildcheck" href="/buildcheck">BuildCheck</a><a data-app-route="/dev-lineage" href="/dev-lineage">Dev Lineage</a><a data-app-route="/studio#security-tab-token" href="/studio#security-tab-token">Token Audit</a></div>
+              <div class="flow-tools"><span>Tools</span><a data-app-route="/buildcheck" href="/buildcheck">BuildCheck</a><a data-app-route="/dev-lineage" href="/dev-lineage">Dev Lineage</a><a data-app-route="/token-audit" href="/token-audit">Token Audit</a></div>
               <a class="flow-action" data-app-route="/buildcheck" href="/buildcheck">Check a project <span aria-hidden="true">→</span></a>
             </div>
           </details>
@@ -433,7 +446,7 @@
               <div><dt>Review before signing</dt><dd>Use the permission details to decide whether to approve the request in your wallet.</dd></div>
             </dl>
             <div class="flow-footer">
-              <div class="flow-tools"><span>Tools</span><a data-app-route="/studio#browser-guard" href="/studio#browser-guard">Browser Guard</a><a data-app-route="/studio#security-tab-payload" href="/studio#security-tab-payload">Tx Firewall</a></div>
+              <div class="flow-tools"><span>Tools</span><a data-app-route="/browser-guard" href="/browser-guard">Browser Guard</a><a data-app-route="/tx-firewall" href="/tx-firewall">Tx Firewall</a></div>
               <a class="flow-action" href="/demos/browser-guard/index.html" data-app-route="/demos/browser-guard/index.html">Try the signing demo <span aria-hidden="true">→</span></a>
             </div>
           </details>
@@ -459,7 +472,7 @@
         <ul class="tool-index automation-index" id="automation-tool-index" aria-label="More automation tools" hidden>
           <li><a data-app-route="/proofs" href="/proofs"><strong>Lean 4 Proofs</strong><span>20 machine-checked theorems</span></a></li>
           <li><a data-app-route="/watchdog" href="/watchdog"><strong>Proof-of-Ship Watchdog</strong><span>Post-launch monitoring</span></a></li>
-          <li><a data-app-route="/studio#security-tab-blinks" href="/studio#security-tab-blinks"><strong>Blinks Studio</strong><span>Inspect Solana Actions</span></a></li>
+          <li><a data-app-route="/vault#security-tab-blinks" href="/vault#security-tab-blinks"><strong>Blinks Studio</strong><span>Inspect Solana Actions</span></a></li>
           <li><a data-app-route="/shield" href="/shield"><strong>$SHIELD Utility</strong><span>Holder tiers and tool access</span></a></li>
           <li><a class="tool-catalog" href="/tools">All tools <span aria-hidden="true">→</span></a></li>
         </ul>
@@ -478,30 +491,28 @@
         <ul class="latest-stories" id="latest-stories" aria-label="Latest stories">
           <li class="latest-feature"><a class="latest-card" href="/evidence/read/staking-rewards" aria-labelledby="latest-staking">
             <span class="latest-art"><img src="/evidence/latest-buildcheck.webp" width="420" height="360" loading="lazy" alt=""></span>
-            <div class="latest-copy"><span class="latest-kind">BuildCheck analysis · Staking receipts</span><h3 id="latest-staking">Did stakers actually get paid?</h3><p class="latest-deck">See how to tell a staking deposit from a payout to the staker.</p><span class="latest-action">Read article <span aria-hidden="true">→</span></span></div>
+            <div class="latest-copy"><span class="latest-kind">BuildCheck analysis · Staking receipts</span><h3 id="latest-staking">How to verify a Solana staking payout</h3><p class="latest-deck">Compare a Stake Fast deposit with a 23.045016 USDC reward on Kamino Farms.</p><span class="latest-action">Read article <span aria-hidden="true">→</span></span></div>
           </a></li>
           <li><a class="latest-card" href="/evidence/read/follow-a-transfer" aria-labelledby="latest-transfer">
             <span class="latest-art"><img src="/evidence/latest-incident.webp" width="144" height="144" loading="lazy" alt=""></span>
-            <div class="latest-copy"><span class="latest-kind">Forensic guide · Wallet Incident</span><h3 id="latest-transfer">Follow a transfer across chains</h3><span class="latest-action">Read guide <span aria-hidden="true">→</span></span></div>
+            <div class="latest-copy"><span class="latest-kind">Forensic guide · Wallet Incident</span><h3 id="latest-transfer">How to trace a crypto transfer</h3><span class="latest-action">Read guide <span aria-hidden="true">→</span></span></div>
           </a></li>
           <li><a class="latest-card" href="/evidence/read/token-approvals" aria-labelledby="latest-approvals">
             <span class="latest-art"><img src="/evidence/latest-guard.webp" width="144" height="144" loading="lazy" alt=""></span>
-            <div class="latest-copy"><span class="latest-kind">Security guide · Browser Guard</span><h3 id="latest-approvals">What can an old approval spend?</h3><span class="latest-action">Read guide <span aria-hidden="true">→</span></span></div>
+            <div class="latest-copy"><span class="latest-kind">Security guide · Browser Guard</span><h3 id="latest-approvals">What do token and NFT approvals allow?</h3><span class="latest-action">Read guide <span aria-hidden="true">→</span></span></div>
           </a></li>
           <li><a class="latest-card" href="/evidence/read/check-a-domain" aria-labelledby="latest-domain">
             <span class="latest-art"><img src="/evidence/latest-mcp.webp" width="144" height="144" loading="lazy" alt=""></span>
-            <div class="latest-copy"><span class="latest-kind">Developer guide · SolShield MCP</span><h3 id="latest-domain">Check a domain from your terminal</h3><span class="latest-action">Read guide <span aria-hidden="true">→</span></span></div>
+            <div class="latest-copy"><span class="latest-kind">Developer guide · SolShield MCP</span><h3 id="latest-domain">Check a dApp domain before connecting</h3><span class="latest-action">Read guide <span aria-hidden="true">→</span></span></div>
           </a></li>
         </ul>
+        <a class="latest-index-link" href="/articles">All articles <span aria-hidden="true">→</span></a>
       </div>
     </section>
     <section class="about" id="about" aria-labelledby="about-heading" tabindex="-1">
       <div class="wrap about-layout">
         <h2 id="about-heading">Behind the <em>Shield</em></h2>
-        <div class="about-copy">
-          <p class="about-name">SolShield is short for <em>Solaris Shield.</em></p>
-          <p>Check project claims and follow funds across chains.</p>
-        </div>
+        <p class="about-copy">Check project claims and follow funds across chains.</p>
         <div class="about-portrait">
           <img src="/evidence/about-solshield.png" width="859" height="876" loading="lazy" decoding="async" alt="SolShield’s halftone portrait with the labels “zero-log” and “venice ai”.">
         </div>
@@ -523,6 +534,7 @@
               <li><a class="tech-neon" href="https://neon.com/"><img src="/evidence/tech/neon.svg" width="98" height="28" alt="Neon"></a></li>
               <li><a class="tech-vercel" href="https://vercel.com/"><img src="/evidence/tech/vercel.svg" width="125" height="25" alt="Vercel"></a></li>
               <li><a class="tech-cloudflare" href="https://www.cloudflare.com/"><img src="/evidence/tech/cloudflare.svg" width="33" height="33" alt=""><span>Cloudflare</span></a></li>
+              <li><a href="https://resend.com/"><img src="/evidence/tech/resend.svg" width="113" height="24" alt="Resend"></a></li>
               <li><a class="tech-harmonic" href="https://harmonic.fun/"><img src="/evidence/tech/harmonic.svg" width="29" height="29" alt=""><span>Harmonic<small>Aristotle · Planned research</small></span></a></li>
             </ul>
           </div>
@@ -554,7 +566,7 @@
               <li><a href="#about">About SolShield</a></li>
               <li><a href="/methodology" data-app-route="/methodology">How we check</a></li>
               <li><a href="/docs" data-app-route="/docs">Documentation</a></li>
-              <li><a href="#latest">Articles &amp; updates</a></li>
+              <li><a href="/articles">Articles</a></li>
             </ul>
           </div>
           <div class="footer-community">
@@ -570,16 +582,7 @@
       <div class="footer-utility">
         <small>© 2026 SolShield</small>
         <a href="/privacy" data-app-route="/privacy">Privacy policy</a>
-        <label class="landing-language" hidden>
-          <span>Language</span>
-          <span aria-hidden="true" data-language-code>EN</span>
-          <select aria-label="Language" autocomplete="off">
-            <option value="en" lang="en">English</option>
-            <option value="id" lang="id">Bahasa Indonesia</option>
-            <option value="nl" lang="nl">Nederlands</option>
-            <option value="fr" lang="fr">Français</option>
-          </select>
-        </label>
+        <solshield-language-menu class="landing-language" value="en"></solshield-language-menu>
         <a class="footer-top" href="#top">Back to top <span aria-hidden="true">↑</span></a>
       </div>
       <div class="signature-labels">

@@ -6,7 +6,6 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import {
   Activity,
   AlertTriangle,
@@ -524,7 +523,6 @@ export default function AgentFirewallPanel() {
             <a href="#connect">{t("Integration")}</a>
             <a href="#tools">{t("Tools")}</a>
           </nav>
-          <LanguageSelect />
             <ThemeToggleButton />
         </div>
       </header>

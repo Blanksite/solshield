@@ -103,7 +103,7 @@ function inferCategory(claimText: string): ClaimCategory {
   if (/open[- ]?source|github|repo|commit|codebase/.test(lower)) {
     return "code_open_source";
   }
-  if (/dapp|api|live|app|terminal|website|browser|staking deposit|escrow/.test(lower)) {
+  if (/dapp|api|live|app|terminal|website|browser|staking deposit|staking reward|escrow/.test(lower)) {
     return "live_product";
   }
   if (/proxy|mint|freeze|immutable|owner|bytecode|contract/.test(lower)) {

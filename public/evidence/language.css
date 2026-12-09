@@ -1,40 +1,7 @@
-.landing-language {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  margin-inline-start: auto;
-  color: #b3bac9;
-  font-size: 13px;
-  line-height: 1;
-}
-.landing-language[hidden] { display: none; }
-.landing-language [data-language-code] { color: #eff0f4; font-weight: 560; }
+.landing-language { display: inline-block; margin-inline-start: auto; min-height: 44px; }
 .landing-language + .footer-top { margin-inline-start: 0; }
-.landing-language::after {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border: solid currentColor;
-  border-width: 0 1.25px 1.25px 0;
-  transform: translateY(-1.5px) rotate(45deg);
-}
-.landing-language select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.landing-language:focus-within {
-  outline: 2px solid #e5e1ff;
-  outline-offset: 2px;
-  border-radius: 5px;
-}
 @media (max-width: 600px) {
   .footer-utility { display: grid; grid-template-columns: minmax(0,1fr) auto; }
   .footer-utility > :nth-child(even) { justify-self: end; }
-  .landing-language { margin-inline-start: 0; justify-self: start; font-size: 12px; }
+  .footer-utility .landing-language { margin-inline-start: 0; justify-self: start; }
 }

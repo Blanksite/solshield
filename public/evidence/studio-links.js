@@ -1,8 +1,31 @@
-// Bookmarked Studio tools used to share the homepage URL.
-function openStudioAnchor(){
-  if (/^#(?:security-tab-(?:payload|token|intent|vault|blinks)|security-workspace|technical-side|browser-guard(?:-heading)?|intent-copilot|policy-vault|blinks-studio|tx-audit-(?:payload|signer)|security-suite-heading)$/.test(location.hash)) {
-    location.replace("/studio" + location.search + location.hash);
+// Older homepage bookmarks still open their corresponding tools.
+(() => {
+  const tools = new Map([
+    ["#security-tab-payload", ["/tx-firewall", ""]],
+    ["#security-tab-token", ["/token-audit", ""]],
+    ["#security-tab-intent", ["/tx-firewall", "#security-tab-intent"]],
+    ["#security-tab-vault", ["/vault", ""]],
+    ["#security-tab-blinks", ["/vault", "#security-tab-blinks"]],
+    ["#security-workspace", ["/tx-firewall", "#security-workspace"]],
+    ["#technical-side", ["/tx-firewall", "#technical-side"]],
+    ["#security-suite-heading", ["/tx-firewall", ""]],
+    ["#browser-guard", ["/browser-guard", ""]],
+    ["#browser-guard-heading", ["/browser-guard", ""]],
+    ["#intent-copilot", ["/tx-firewall", "#security-tab-intent"]],
+    ["#policy-vault", ["/vault", ""]],
+    ["#blinks-studio", ["/vault", "#security-tab-blinks"]],
+    ["#tx-audit-payload", ["/tx-firewall", "#tx-audit-payload"]],
+    ["#tx-audit-signer", ["/tx-firewall", "#tx-audit-signer"]],
+  ]);
+
+  function openBookmarkedTool() {
+    const target = tools.get(location.hash);
+    if (target) {
+      const [path, hash] = target;
+      location.replace(path + location.search + hash);
+    }
   }
-}
-openStudioAnchor();
-window.addEventListener("hashchange", openStudioAnchor);
+
+  openBookmarkedTool();
+  window.addEventListener("hashchange", openBookmarkedTool);
+})();

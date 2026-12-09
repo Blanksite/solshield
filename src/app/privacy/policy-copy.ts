@@ -2,6 +2,8 @@ import type { SiteLanguage } from "@/lib/site-language";
 
 export const policyCopy = {
   "en": {
+    "updated": "Updated December 8, 2026",
+    "detoxMonitor": "**Wallet Detox email reminders (optional).** When you enroll, SolShield stores your sign-in wallet address, the wallets and labels you choose, the spending permissions found, tracking settings, review dates, and your email if you enable reminders. Blockchain providers receive watched wallet addresses for permission checks. Resend processes the recipient address and email content for verification and reminder delivery. You can remove a wallet in the dashboard or stop email reminders. We clear the reminder email when the monitoring batch finishes.",
     "collectionTitle": "1. What Browser Guard Collects",
     "collection1": "**Site and wallet activity.** Browser Guard reads the requesting site's hostname when reviewing a supported wallet request. Opening the popup also uses the active tab's hostname to show its domain status.",
     "collection2": "**Signing requests.** Depending on the wallet method, Browser Guard inspects public wallet addresses, assets, amounts, spending permissions, or the message or structured data the site asks you to sign. Your wallet handles the final signature.",
@@ -32,6 +34,8 @@ export const policyCopy = {
     "inspect": "Inspect Extension Source"
   },
   "id": {
+    "updated": "Diperbarui 8 Desember 2026",
+    "detoxMonitor": "**Pengingat email Wallet Detox (opsional).** Saat Anda mendaftar, SolShield menyimpan alamat wallet yang digunakan untuk masuk, dompet dan label yang dipilih, izin belanja yang ditemukan, pengaturan pemantauan dan tanggal pemeriksaan, serta alamat email jika Anda mengaktifkan pengingat. Penyedia blockchain menerima alamat wallet yang dipantau untuk memeriksa izin. Resend memproses alamat penerima dan isi email untuk verifikasi dan pengiriman pengingat. Anda bisa menghapus dompet melalui dasbor atau menghentikan email. Kami menghapus alamat email pengingat setelah seluruh pemeriksaan terjadwal selesai.",
     "collectionTitle": "1. Data yang dikumpulkan Browser Guard",
     "collection1": "**Aktivitas situs dan dompet.** Saat meninjau permintaan dompet yang didukung, Browser Guard membaca nama host situs yang mengirimkannya. Saat Anda membuka panel ekstensi, Browser Guard juga menggunakan nama host tab aktif untuk menampilkan status domainnya.",
     "collection2": "**Permintaan tanda tangan.** Bergantung pada metode yang dipanggil, Browser Guard memeriksa alamat dompet publik, aset, jumlah, izin untuk membelanjakan aset, atau pesan maupun data terstruktur yang diminta situs untuk ditandatangani. Dompet Anda yang menangani tanda tangan akhir.",
@@ -62,6 +66,8 @@ export const policyCopy = {
     "inspect": "Lihat kode sumber ekstensi"
   },
   "nl": {
+    "updated": "Bijgewerkt op 8 december 2026",
+    "detoxMonitor": "**E-mailherinneringen van Wallet Detox (optioneel).** Bij aanmelding bewaart SolShield het adres van de wallet waarmee je inlogt, de gekozen wallets en labels, de gevonden bestedingsrechten, de instellingen en controledatums en je e-mailadres als je herinneringen inschakelt. Blockchainproviders ontvangen adressen van gevolgde wallets om rechten te controleren. Resend verwerkt het e-mailadres van de ontvanger en de inhoud van het bericht voor verificatie en herinneringen. Je kunt wallets verwijderen op het dashboard of e-mails uitzetten. Na de laatste geplande controle verwijderen we het e-mailadres voor herinneringen.",
     "collectionTitle": "1. Welke gegevens verzamelt Browser Guard?",
     "collection1": "**Activiteit van websites en wallets.** Bij het beoordelen van een ondersteund walletverzoek leest Browser Guard de hostnaam van de aanvragende site. Als je het extensievenster opent, gebruikt Browser Guard ook de hostnaam van het actieve tabblad om de domeinstatus te tonen.",
     "collection2": "**Ondertekenverzoeken.** Afhankelijk van de aangeroepen walletmethode onderzoekt Browser Guard openbare walletadressen, activa, bedragen, bestedingsrechten of het bericht of de gestructureerde gegevens die de site je vraagt te ondertekenen. Je wallet verzorgt de uiteindelijke ondertekening.",
@@ -92,6 +98,8 @@ export const policyCopy = {
     "inspect": "Broncode van de extensie bekijken"
   },
   "fr": {
+    "updated": "Mis à jour le 8 décembre 2026",
+    "detoxMonitor": "**Rappels Wallet Detox par e-mail (facultatifs).** Lors de votre inscription, SolShield conserve l’adresse du wallet utilisé pour vous connecter, les portefeuilles et libellés choisis, les autorisations de dépense détectées, les paramètres et dates de vérification et votre adresse e-mail si vous activez les rappels. Les fournisseurs blockchain reçoivent les adresses des wallets suivis pour vérifier les autorisations. Resend traite l’adresse du destinataire et le contenu des messages de vérification et de rappel. Vous pouvez supprimer un portefeuille dans le tableau de bord ou arrêter les e-mails. Nous supprimons l’adresse e-mail des rappels après la dernière vérification prévue.",
     "collectionTitle": "1. Quelles données Browser Guard recueille-t-il ?",
     "collection1": "**Activité des sites et des portefeuilles.** Lors de l’examen d’une demande prise en charge, Browser Guard lit le nom d’hôte du site qui l’a envoyée au portefeuille. À l’ouverture du panneau de l’extension, il utilise aussi le nom d’hôte de l’onglet actif pour afficher l’état du domaine.",
     "collection2": "**Demandes de signature.** Selon la méthode appelée, Browser Guard examine les adresses publiques, les actifs, les montants, les autorisations de dépense ou le message ou les données structurées que le site vous demande de signer. Votre portefeuille effectue la signature finale.",

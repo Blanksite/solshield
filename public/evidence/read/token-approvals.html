@@ -2,48 +2,104 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>What can this approval spend? · SolShield</title>
+  <title>What does a token or NFT approval let someone transfer? · SolShield</title>
   <link rel="icon" href="/evidence/solshield.png">
   <link rel="stylesheet" href="/evidence/article.css">
-  <script src="/evidence/landing-back.js" defer></script>
 <link rel="stylesheet" href="/evidence/language.css">
   <link rel="stylesheet" href="/evidence/library-pages.css">
+  <link rel="stylesheet" href="/evidence/footer.css">
   <script src="/evidence/translations.js" defer></script>
   <script src="/evidence/story-translations.js" defer></script>
+  <script src="/language-menu.js" defer></script>
   <script src="/evidence/language.js" defer></script>
-  <meta name="description" content="Your wallet can show zero tokens moving now and still ask for permission to spend them later.">
+  <meta name="description" content="Check what an ERC-20 spending limit or NFT operator approval allows, follow a 20 USDC swap example, and learn how to review or revoke an active permission.">
   <link rel="canonical" href="https://sol-shield.xyz/evidence/read/token-approvals">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="SolShield">
-  <meta property="og:title" content="What can this approval spend? · SolShield">
-  <meta property="og:description" content="Your wallet can show zero tokens moving now and still ask for permission to spend them later.">
+  <meta property="og:title" content="What does a token or NFT approval let someone transfer? · SolShield">
+  <meta property="og:description" content="Check what an ERC-20 spending limit or NFT operator approval allows, follow a 20 USDC swap example, and learn how to review or revoke an active permission.">
   <meta property="og:url" content="https://sol-shield.xyz/evidence/read/token-approvals">
-  <meta property="og:image" content="https://sol-shield.xyz/og-image.jpg">
+  <meta property="og:image" content="https://sol-shield.xyz/evidence/latest-guard.webp">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:creator" content="@usesolshield">
 </head>
-<body>
+<body id="top">
   <a class="skip" href="#story">Skip to article</a>
-  <header class="masthead"><a class="brand" href="/"><img src="/evidence/solshield.png" width="32" height="32" alt="">SolShield</a><a href="/#latest" data-landing-back><span aria-hidden="true">←</span> Back to Latest</a></header>
-  <main id="story"><article>
-    <header class="article-heading"><p class="category">Browser Guard</p><h1>What can this approval spend?</h1><p class="intro">Your wallet can show zero tokens moving now and still ask for permission to spend them later.</p></header>
-    <img class="cover" src="/evidence/latest-guard.webp" alt="" width="1000" height="560">
-    <div class="copy"><h2>Identify who gets permission</h2>
-      <p>An ERC-20 approval names a token, a spender and an allowance. Once the approval takes effect, that spender can use the allowance to move the token from your address. Check the spender and the amount against the action you meant to take.</p>
-      <h2>Read what happens after approval</h2>
-      <p>In Browser Guard’s signing demo, the request grants an operator access to an NFT collection. Look at <strong>Now</strong>, then open <strong>After approval</strong>. The operator could later move any NFT you hold in that collection while the permission is active.</p>
-      <p>You can reject a pending request before it reaches your wallet. If you already signed it, review the existing permission in Wallet Detox. Disconnecting a website leaves its onchain allowance in place.</p>
+  <header class="masthead"><a class="brand" href="/"><img src="/evidence/solshield.png" width="32" height="32" alt="">SolShield</a><a href="/articles"><span aria-hidden="true">←</span> All articles</a></header>
+  <main id="story"><article itemscope itemtype="https://schema.org/Article" itemid="https://sol-shield.xyz/evidence/read/token-approvals">
+    <header class="article-heading">
+      <p class="category" itemprop="articleSection">Browser Guard</p>
+      <h1 itemprop="headline">What does a token or NFT approval let someone transfer?</h1>
+      <p class="intro" itemprop="description">An ERC-20 approval lets a specific address spend up to a limit for one token. An NFT approval can cover one item or a whole collection. Both can take effect while your balance stays the same.</p>
+      <p class="byline"><span itemprop="author" itemscope itemtype="https://schema.org/Organization"><a itemprop="url" href="/#about"><span itemprop="name">SolShield</span></a></span> · <span>Updated</span> <time itemprop="dateModified" datetime="2026-12-08">8 December 2026</time></p>
+    </header>
+    <img class="cover" itemprop="image" src="/evidence/latest-guard.webp" alt="" width="420" height="360">
+    <div class="copy">
+      <h2>How much can an ERC-20 spender use?</h2>
+      <p>Suppose you want to swap 20 USDC. Your wallet shows a spending cap of 100 USDC for the exchange contract. If you approve 100 and the swap uses 20, that contract still has permission to spend another 80 USDC from your balance without a new approval.</p>
+      <p>Check the network, token contract, spender address and spending cap in the request. If your wallet lets you edit the cap, you can limit it to the amount you intend to swap. <a href="https://eips.ethereum.org/EIPS/eip-20#approve">ERC-20 spending allowances</a>.</p>
+      <h2>Does the NFT approval cover a whole collection?</h2>
+      <p>In an ERC-721 request, approve names a single token ID. If the request instead enables setApprovalForAll, the operator can transfer every NFT from that collection that you own, including ones you receive while the permission is active.</p>
+      <p>For example, if you list one NFT for sale and the request names an operator for the whole collection, check the collection contract and the operator address before deciding whether to grant that access. <a href="https://eips.ethereum.org/EIPS/eip-721#specification">ERC-721 approval and operator rules</a>.</p>
+      <h2>What if you already approved the request?</h2>
+      <p>Disconnecting the site leaves an onchain approval in place. To remove an active permission, submit a revocation on the network where you granted it and check that the transaction succeeded. <a href="https://support.metamask.com/more-web3/learn/how-to-revoke-smart-contract-allowances-token-approvals/">MetaMask’s guide to revoking approvals</a>.</p>
+      <p>For ERC-20 tokens, you can scan a public wallet address with Wallet Detox to review the allowances it finds on a supported network. For an NFT collection, use that network’s NFT approval checker to review the operator’s access. <a href="/wallet-detox">Review allowances in Wallet Detox</a>.</p>
+      <p>To practice declining a request, open the Browser Guard demo with the extension enabled. It sends a test message to a simulated wallet. When you reject it in Browser Guard, the wallet call counter stays at zero.</p>
       <p class="action"><a href="/demos/browser-guard/index.html">Try the signing demo <span aria-hidden="true">→</span></a></p>
     </div>
   </article></main>
-  <footer class="library-footer"><a href="/#latest" data-landing-back><span aria-hidden="true">←</span> Back to Latest</a><label class="landing-language" hidden>
-          <span>Language</span>
-          <span aria-hidden="true" data-language-code>EN</span>
-          <select aria-label="Language" autocomplete="off">
-            <option value="en" lang="en">English</option>
-            <option value="id" lang="id">Bahasa Indonesia</option>
-            <option value="nl" lang="nl">Nederlands</option>
-            <option value="fr" lang="fr">Français</option>
-          </select>
-        </label></footer>
+  <footer id="footer" class="signature-footer" aria-label="SolShield site footer">
+    <div class="signature-inner">
+      <div class="footer-directory">
+        <div class="footer-about">
+          <div class="footer-identity"><img src="/evidence/solshield.png" width="38" height="38" alt=""><strong>SolShield</strong></div>
+          <p>Check what a project has built, see what a signature allows, and follow the funds after a transfer.</p>
+          <a class="footer-venice" href="https://github.com/veniceai/builtinvenice/blob/main/content/projects/Blanksite-solshield.yaml"><img src="/evidence/tech/venice.svg" width="19" height="19" alt="">Built in Venice</a>
+        </div>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <div>
+            <h2>Explore</h2>
+            <ul>
+              <li><a href="/#project-address">Check a project</a></li>
+              <li><a href="/wallet-incident" data-app-route="/wallet-incident">Trace a transfer</a></li>
+              <li><a href="/shield" data-app-route="/shield">$SHIELD Holder Utility</a></li>
+              <li><a href="/tools">All tools</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Resources</h2>
+            <ul>
+              <li><a href="/#about">About SolShield</a></li>
+              <li><a href="/methodology" data-app-route="/methodology">How we check</a></li>
+              <li><a href="/docs" data-app-route="/docs">Documentation</a></li>
+              <li><a href="/articles">Articles</a></li>
+            </ul>
+          </div>
+          <div class="footer-community">
+            <h2>Community</h2>
+            <ul>
+              <li><a href="https://x.com/usesolshield">X <span>@usesolshield</span></a></li>
+              <li><a href="https://t.me/UseSolShieldBot">Telegram bot</a></li>
+              <li><a href="https://github.com/Blanksite/solshield">GitHub</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div class="footer-utility">
+        <small>© 2026 SolShield</small>
+        <a href="/privacy" data-app-route="/privacy">Privacy policy</a>
+        <solshield-language-menu class="landing-language" value="en"></solshield-language-menu>
+        <a class="footer-top" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="signature-labels">
+        <span><i aria-hidden="true"></i> Multi-Chain Security Protocol — Est. 2026</span>
+        <span>Verify before you sign <span aria-hidden="true">↘</span></span>
+      </div>
+      <div class="signature-wordmark" role="img" aria-label="SolShield">
+        <span class="signature-fallback" aria-hidden="true">SolShield</span>
+        <canvas aria-hidden="true"></canvas>
+      </div>
+    </div>
+  </footer>
+  <script src="/evidence/footer-wordmark.js" defer></script>
 </body></html>

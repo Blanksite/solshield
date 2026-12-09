@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { EVM_CHAINS } from "@/lib/evm-security";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import AirdropForm from "./AirdropForm";
 import s from "./airdrop.module.css";
 
@@ -21,7 +20,6 @@ export default function AirdropPage() {
         <Link href="/" className={s.brand}><img src="/logo.png" width="30" height="30" alt="" />SolShield</Link>
         <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
           <Link href="/agents"><ArrowLeft size={15} /> <ToolText text={"Security agents"} /></Link>
-          <LanguageSelect />
             <ThemeToggleButton />
         </div>
       </header>

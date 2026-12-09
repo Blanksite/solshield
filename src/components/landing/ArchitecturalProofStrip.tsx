@@ -18,22 +18,26 @@ import styles from "./SecuritySuite.module.css";
 export interface ArchitecturalProofStripProps {
   lang: SiteLanguage;
   darkMode: boolean;
+  standalone?: boolean;
 }
 
 export default function ArchitecturalProofStrip({
   lang,
   darkMode,
+  standalone = false,
 }: ArchitecturalProofStripProps) {
   const copy = landingCopy[lang];
+  const Container = standalone ? "main" : "section";
+  const Heading = standalone ? "h1" : "h2";
 
   return (
-    <section
+    <Container
       id="browser-guard"
       aria-labelledby="browser-guard-heading"
       className={styles.proof + " " + (darkMode ? styles.dark : styles.light)}
     >
       <div className="mx-auto max-w-[1440px] space-y-6 px-5 py-12 sm:px-8 sm:py-16 xl:px-12">
-        <div className={styles.proofGrid}>
+        {!standalone && <div className={styles.proofGrid}>
           <div className={styles.proofMetric}>
             <Layers aria-hidden="true" size={20} />
             <strong>{copy.chains}</strong>
@@ -59,7 +63,7 @@ export default function ArchitecturalProofStrip({
               <Link href="/agent-firewall">MCP</Link>
             </nav>
           </div>
-        </div>
+        </div>}
 
         <div className={styles.browserCard}>
           <div className="min-w-0">
@@ -67,7 +71,7 @@ export default function ArchitecturalProofStrip({
               <span className={styles.featureIcon}><ShieldCheck aria-hidden="true" size={24} /></span>
               <span className={styles.eyebrow}>Chrome MV3</span>
             </div>
-            <h2 id="browser-guard-heading" className={styles.browserTitle}>SolShield Browser Guard</h2>
+            <Heading id="browser-guard-heading" className={styles.browserTitle}>SolShield Browser Guard</Heading>
             <p className={styles.cardDescription}>
               {copy.extensionIntro}
             </p>
@@ -91,6 +95,6 @@ export default function ArchitecturalProofStrip({
           </div>
         </div>
       </div>
-    </section>
+    </Container>
   );
 }

@@ -2,7 +2,6 @@
 
 import type { SiteLanguage } from "@/lib/site-language";
 import { landingCopy } from "./landing-copy";
-import { LanguageSelect } from "@/components/SiteLanguage";
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -37,10 +36,6 @@ export interface SolShieldNavbarProps {
   onConnectWallet: () => void;
   walletNotice: string | null;
   onOpenKeyModal: () => void;
-  onOpenTxFirewall: () => void;
-  onOpenTokenAudit: () => void;
-  onOpenVault: () => void;
-  onOpenBlinks: () => void;
 }
 
 function VeniceMark({ className = "w-3.5 h-3.5" }: { className?: string }) {
@@ -69,9 +64,7 @@ interface MegaMenuItem {
   label: string;
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
-  href?: string;
-  external?: boolean;
-  onClick?: () => void;
+  href: string;
 }
 
 interface MegaMenuColumn {
@@ -88,10 +81,6 @@ export default function SolShieldNavbar({
   onConnectWallet,
   walletNotice,
   onOpenKeyModal,
-  onOpenTxFirewall,
-  onOpenTokenAudit,
-  onOpenVault,
-  onOpenBlinks,
 }: SolShieldNavbarProps) {
   const copy = landingCopy[lang];
   const [productsOpen, setProductsOpen] = useState(false);
@@ -191,10 +180,7 @@ export default function SolShieldNavbar({
           desc:
             copy.splScanner,
           icon: ScanSearch,
-          onClick: () => {
-            closeAll();
-            onOpenTokenAudit();
-          },
+          href: "/token-audit",
         },
       ],
     },
@@ -212,10 +198,7 @@ export default function SolShieldNavbar({
           desc:
             copy.preSign,
           icon: ShieldAlert,
-          onClick: () => {
-            closeAll();
-            onOpenTxFirewall();
-          },
+          href: "/tx-firewall",
         },
         {
           label: "Recipient Check",
@@ -249,10 +232,7 @@ export default function SolShieldNavbar({
           desc:
             copy.vaultLimits,
           icon: Lock,
-          onClick: () => {
-            closeAll();
-            onOpenVault();
-          },
+          href: "/vault",
         },
       ],
     },
@@ -292,22 +272,14 @@ export default function SolShieldNavbar({
           desc:
             copy.browserSecurity,
           icon: Globe,
-          href: "#browser-guard",
-          onClick: () => {
-            closeAll();
-            const el = document.getElementById("browser-guard");
-            if (el) el.scrollIntoView({ behavior: "smooth" });
-          },
+          href: "/browser-guard",
         },
         {
           label: copy.blinksStudio,
           desc:
             copy.shareBlinks,
           icon: Bot,
-          onClick: () => {
-            closeAll();
-            onOpenBlinks();
-          },
+          href: "/vault#security-tab-blinks",
         },
       ],
     },
@@ -333,11 +305,7 @@ export default function SolShieldNavbar({
         {/* LEFT: Brand Mark + Built in Venice Pill */}
         <div className="flex items-center gap-3 shrink-0">
           <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            href="/"
             className="inline-flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2934FF] rounded-lg"
           >
             <div className="relative">
@@ -458,41 +426,11 @@ export default function SolShieldNavbar({
                               </>
                             );
 
-                            if (item.onClick) {
-                              return (
-                                <button
-                                  key={item.label}
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={item.onClick}
-                                  className={itemCls}
-                                >
-                                  {inner}
-                                </button>
-                              );
-                            }
-
-                            if (item.external && item.href) {
-                              return (
-                                <a
-                                  key={item.label}
-                                  role="menuitem"
-                                  href={item.href}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={closeAll}
-                                  className={itemCls}
-                                >
-                                  {inner}
-                                </a>
-                              );
-                            }
-
                             return (
                               <Link
                                 key={item.label}
                                 role="menuitem"
-                                href={item.href || "/"}
+                                href={item.href}
                                 onClick={closeAll}
                                 className={itemCls}
                               >
@@ -594,8 +532,6 @@ export default function SolShieldNavbar({
             </span>
           </button>
 
-          {/* Language Switch */}
-          <LanguageSelect className="hidden sm:block" />
 
           {/* Theme Toggle */}
           <button
@@ -701,23 +637,10 @@ export default function SolShieldNavbar({
                     </>
                   );
 
-                  if (item.onClick) {
-                    return (
-                      <button
-                        key={item.label}
-                        type="button"
-                        onClick={item.onClick}
-                        className={cls}
-                      >
-                        {content}
-                      </button>
-                    );
-                  }
-
                   return (
                     <Link
                       key={item.label}
-                      href={item.href || "/"}
+                      href={item.href}
                       onClick={closeAll}
                       className={cls}
                     >
@@ -736,7 +659,6 @@ export default function SolShieldNavbar({
             }`}
           >
             <div className="flex items-center gap-2">
-              <LanguageSelect above />
               <button
                 type="button"
                 onClick={() => {

@@ -3,7 +3,6 @@ import { BuildTime, BuildNumber } from "@/components/buildcheck/BuildTechnicalTe
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { BuildCheckPageText } from "@/components/buildcheck/BuildCheckPageText";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import { parseCompareReportId, snapshotHeight } from "@/lib/buildcheck/holder-comparison";
@@ -36,7 +35,7 @@ export default async function TokenHistoryPage({ searchParams }: {
       <div className={style.wrap}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <Link className={style.back} href={back}><ArrowLeft size={16} /> BuildCheck</Link>
-          <div className="flex flex-wrap items-center gap-2"><LanguageSelect /><ThemeToggleButton /></div>
+          <div className="flex flex-wrap items-center gap-2"><ThemeToggleButton /></div>
         </div>
         <h1><BuildCheckPageText name="history" /></h1>
         {!history ? (

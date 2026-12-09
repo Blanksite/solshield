@@ -1,7 +1,7 @@
 "use client";
 
 import { WalletLabel } from "@/components/tools/WalletLabel";
-import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { useSiteLanguage } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/tools/ToolText";
 import React, { useState } from "react";
 import Link from "next/link";
@@ -337,7 +337,6 @@ export default function DevLineagePanel({
             <span className="hidden sm:inline text-[10px] text-zinc-500 font-mono">
               SolShield® × Venice AI
             </span>
-            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>

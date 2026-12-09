@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script src="/return-to-landing.js" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Test SolShield Browser Guard with a simulated wallet and a harmless signing request.">
 <title>Browser Guard Demo | SolShield</title>
+<script src="/language-menu.js" defer></script>
 <script src="./demo.js" defer></script>
 <style>
 * { box-sizing: border-box; }
@@ -14,15 +14,6 @@ main { max-width: 900px; margin: auto; }
 nav { display: flex; align-items: center; justify-content: space-between; min-height: 66px; }
 nav a { color: #c6d1ee; text-decoration: none; }
 .nav-actions { display: flex; align-items: center; gap: 12px; }
-.language { position: relative; }
-.language summary { list-style: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 8px; background: rgb(255 255 255 / 2%); color: #e4e7ee; font-size: 12.5px; font-weight: 500; cursor: pointer; }
-.language summary::-webkit-details-marker { display: none; }
-.language summary:hover,.language[open] summary { border-color: #2934ff; }
-.language .flag { display: block; width: 19px; height: 13px; border-radius: 2px; }
-.language .options { position: absolute; z-index: 3; right: 0; margin-top: 6px; min-width: 204px; padding: 5px; border: 1px solid #434959; border-radius: 12px; background: #151b28; box-shadow: 0 10px 30px rgb(0 0 0 / 25%); }
-.language .options button { display: flex; align-items: center; gap: 11px; background: transparent; width: 100%; min-height: 42px; padding: 0 10px; font-weight: 500; font-size: 14px; }
-.language .options button:hover,.language .options button[aria-pressed="true"] { background: #27314a; }
-.language .options button[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: #a4b4ff; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: white; }
 .brand img { border-radius: 8px; }
 .hero { padding: clamp(23px,6vw,53px); border: 1px solid #34415e; border-radius: 20px; background: linear-gradient(90deg,#10172a 29%,rgba(16,23,42,.84) 54%,rgba(16,23,42,.3)), url("/shield-guardian.webp") 78% 40%/cover; }
@@ -43,14 +34,12 @@ button:disabled { opacity: .55; cursor: default; }
 #demo-result { margin: 0; overflow-wrap: anywhere; }
 #demo-count { display: block; color: #c0cdf0; font-size: .89rem; margin-top: 6px; }
 :focus-visible { outline: 2px solid #b9c0ff; outline-offset: 3px; }
+.demo-footer { display: flex; justify-content: flex-end; max-width: 900px; margin: 24px auto 0; padding-top: 12px; border-top: 1px solid #34415e; }
 </style>
 </head>
 <body>
 <main>
-  <nav><a class="brand" href="/"><img src="/logo.png" width="34" height="34" alt="">SolShield</a><div class="nav-actions"><a href="/" data-return-to-landing><span data-text="home" data-return-caption>Home</span></a>
-    <details class="language"><summary aria-label="Language · English"><svg class="flag" aria-hidden="true" viewBox="0 0 24 16"><use href="/language-flags.svg#en"/></svg><span>EN</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.6" d="m4 6 4 4 4-4"/></svg></summary>
-      <div class="options"></div>
-    </details></div></nav>
+  <nav><a class="brand" href="/"><img src="/logo.png" width="34" height="34" alt="">SolShield</a><div class="nav-actions"><a href="/"><span data-text="home">Home</span></a></div></nav>
   <header class="hero"><h1 data-text="title">Browser Guard Demo</h1><p data-text="intro">See what happens when you reject a signing request before it reaches a wallet.</p></header>
   <section class="panel" aria-labelledby="steps">
     <h2 id="steps" data-text="steps">Try the signing review</h2>
@@ -68,5 +57,6 @@ button:disabled { opacity: .55; cursor: default; }
     </div>
   </section>
 </main>
+<footer class="demo-footer"><solshield-language-menu value="en"></solshield-language-menu></footer>
 </body>
 </html>

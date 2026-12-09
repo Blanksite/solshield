@@ -31,11 +31,13 @@ import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
 
 const ERC20_APPROVAL_TOPIC =
   "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925";
-const PERMIT2_APPROVAL_TOPIC =
+const PERMIT2_PERMIT_TOPIC =
   "0xc6a377bfc4eb120024a8ac08eef205be16b817020812c73223e81d1bdb9708ec";
+const PERMIT2_APPROVAL_TOPIC =
+  "0xda9fa7c1b00402c17d0161b249b1ab8bbec047c5a52207b9c112deffd817036b";
 
-const ERC20_UNLIMITED_THRESHOLD = BigInt(1) << BigInt(250);
-const PERMIT2_UNLIMITED_THRESHOLD = BigInt(1) << BigInt(155);
+export const ERC20_UNLIMITED_THRESHOLD = BigInt(1) << BigInt(250);
+export const PERMIT2_UNLIMITED_THRESHOLD = BigInt(1) << BigInt(155);
 
 export type EvmDetoxSeverity = "SAFE" | "CAUTION" | "CRITICAL";
 export type EvmDetoxApprovalKind = "erc20" | "permit2";
@@ -97,8 +99,9 @@ export interface EvmDetoxReport {
   unlimitedApprovalCount: number;
   permit2ApprovalCount: number;
   eoaSpenderCount: number;
-  healthScore: number;
-  riskScore: number;
+  scanComplete: boolean;
+  healthScore: number | null;
+  riskScore: number | null;
   classification: EvmDetoxSeverity;
   verdictLabel: string;
   eip7702Delegation?: ParsedEip7702Code;
@@ -169,6 +172,7 @@ export interface AuditEvmDetoxOptions {
     allowances: EvmParsedAllowanceInput[];
     scannedTokens?: EvmDetoxReport["scannedTokens"];
     accountCode?: string;
+    discoveryReady: boolean;
   }>;
 }
 
@@ -485,11 +489,13 @@ interface RawRpcLog {
   data?: string;
 }
 
-async function fetchLiveEvmSnapshot(
+export async function fetchLiveEvmSnapshot(
   owner: string,
   chainKey: EvmChainKey,
   options: {
     rpcUrl?: string;
+    /** Exact endpoints already verified for the requested chain by a caller. */
+    verifiedRpcUrls?: string[];
     additionalTokens?: string[];
     additionalSpenders?: string[];
     fetchImpl?: typeof fetch;
@@ -499,10 +505,11 @@ async function fetchLiveEvmSnapshot(
   nativeBalanceWei: bigint;
   allowances: EvmParsedAllowanceInput[];
   scannedTokens: EvmDetoxReport["scannedTokens"];
-  accountCode: string;
+  accountCode: string | null;
+  discoveryReady: boolean;
 }> {
   const chain = EVM_CHAINS[chainKey];
-  const rpcUrls = options.rpcUrl?.trim() ? [options.rpcUrl.trim(), ...chain.rpcUrls] : chain.rpcUrls;
+  const rpcUrls = options.verifiedRpcUrls ?? (options.rpcUrl?.trim() ? [options.rpcUrl.trim(), ...chain.rpcUrls] : chain.rpcUrls);
   const fetcher = options.fetchImpl ?? fetch;
   const rpcOpts = { timeoutMs: 4200, fetchImpl: fetcher };
   const ownerTopic = `0x${padAddress32(owner)}`;
@@ -582,47 +589,24 @@ async function fetchLiveEvmSnapshot(
       : "0x0";
 
   const candidateTokenArr = Array.from(tokenSet).slice(0, 18);
-  const [permit2Logs, tokenFilteredLogs, recentGlobalLogs] = await Promise.all([
-    evmRpcCall<RawRpcLog[]>(
-      rpcUrls,
-      "eth_getLogs",
-      [
-        {
-          address: PERMIT2_SINGLETON,
-          fromBlock: broadFrom,
-          toBlock: "latest",
-          topics: [PERMIT2_APPROVAL_TOPIC, ownerTopic],
-        },
-      ],
-      rpcOpts
-    ),
+  // Public RPC providers often reject broad log ranges. Retry a bounded recent
+  // range before declaring discovery unavailable for a scheduled review.
+  const recentFrom = `0x${Math.max(0, blockNumber - 128).toString(16)}`;
+  async function inspectLogs(filter: {address?: string | string[]; fromBlock: string; topics: unknown[]}) {
+    const query = (fromBlock: string) => evmRpcCall<RawRpcLog[]>(rpcUrls, "eth_getLogs",
+      [{ ...filter, fromBlock, toBlock: "latest" }], rpcOpts);
+    const requested = await query(filter.fromBlock);
+    if (Array.isArray(requested)) return { logs: requested, complete: true };
+    const recent = filter.fromBlock === recentFrom ? null : await query(recentFrom);
+    return { logs: Array.isArray(recent) ? recent : [], complete: false };
+  }
+  const [permit2Scan, tokenScan, globalScan] = await Promise.all([
+    inspectLogs({ address: PERMIT2_SINGLETON, fromBlock: broadFrom,
+      topics: [[PERMIT2_APPROVAL_TOPIC, PERMIT2_PERMIT_TOPIC], ownerTopic] }),
     candidateTokenArr.length > 0
-      ? evmRpcCall<RawRpcLog[]>(
-          rpcUrls,
-          "eth_getLogs",
-          [
-            {
-              address: candidateTokenArr,
-              fromBlock: broadFrom,
-              toBlock: "latest",
-              topics: [ERC20_APPROVAL_TOPIC, ownerTopic],
-            },
-          ],
-          rpcOpts
-        )
-      : Promise.resolve([]),
-    evmRpcCall<RawRpcLog[]>(
-      rpcUrls,
-      "eth_getLogs",
-      [
-        {
-          fromBlock: tightFrom,
-          toBlock: "latest",
-          topics: [ERC20_APPROVAL_TOPIC, ownerTopic],
-        },
-      ],
-      rpcOpts
-    ),
+      ? inspectLogs({ address: candidateTokenArr, fromBlock: broadFrom, topics: [ERC20_APPROVAL_TOPIC, ownerTopic] })
+      : Promise.resolve({ logs: [], complete: true }),
+    inspectLogs({ fromBlock: tightFrom, topics: [ERC20_APPROVAL_TOPIC, ownerTopic] }),
   ]);
 
   const probePairs = new Map<
@@ -630,7 +614,7 @@ async function fetchLiveEvmSnapshot(
     { kind: EvmDetoxApprovalKind; tokenAddress: string; spenderAddress: string }
   >();
 
-  for (const log of permit2Logs || []) {
+  for (const log of permit2Scan.logs) {
     const tokAddr = decodeAbiAddressSlot(log.topics?.[2]);
     const spAddr = decodeAbiAddressSlot(log.topics?.[3]);
     if (tokAddr && spAddr) {
@@ -644,7 +628,10 @@ async function fetchLiveEvmSnapshot(
     }
   }
 
-  for (const log of [...(tokenFilteredLogs || []), ...(recentGlobalLogs || [])]) {
+  for (const log of [...tokenScan.logs, ...globalScan.logs]) {
+    // ERC-721 uses the same event signature but indexes the token ID in a
+    // fourth topic. The approval scanner monitors fungible spending limits.
+    if (log.topics?.length !== 3 || !/^0x[0-9a-f]{64}$/i.test(log.data ?? "")) continue;
     const tokAddr = log.address && isValidEvmAddress(log.address)
       ? normalizeEvmAddress(log.address)
       : null;
@@ -660,6 +647,7 @@ async function fetchLiveEvmSnapshot(
     }
   }
 
+  const unconfirmedLogPairs = new Set(probePairs.keys());
   // Also cross-check top candidate tokens x popular spenders (including Permit2!)
   const cappedTokens = Array.from(tokenSet).slice(0, 12);
   const cappedSpenders = Array.from(spenderSet).slice(0, 6);
@@ -681,6 +669,8 @@ async function fetchLiveEvmSnapshot(
   }
 
   const pairList = Array.from(probePairs.values()).slice(0, 80);
+  let observedReads = 0;
+  let missingProbeReads = false;
 
   // Batch eth_call live allowance verification in parallel chunks
   const activeRaw: Array<{
@@ -706,6 +696,13 @@ async function fetchLiveEvmSnapshot(
             rpcOpts
           );
           const val = decodeAbiUint256(res);
+          if (typeof res === "string" && /^0x[0-9a-f]{64}$/i.test(res)) {
+            observedReads++;
+            unconfirmedLogPairs.delete(`erc20:${pair.tokenAddress}:${pair.spenderAddress}`);
+          } else if (res !== "0x") {
+            missingProbeReads = true;
+            return null;
+          }
           if (val !== null && val > 0n) {
             return {
               ...pair,
@@ -723,13 +720,23 @@ async function fetchLiveEvmSnapshot(
             [{ to: PERMIT2_SINGLETON, data }, "latest"],
             rpcOpts
           );
-          if (!res || res === "0x") return null;
+          if (res === "0x") return null;
+          if (typeof res !== "string" || !/^0x[\da-f]{192}$/i.test(res)) {
+            missingProbeReads = true;
+            return null;
+          }
           const clean = res.slice(2);
-          if (clean.length < 192) return null;
           const amount = decodeAbiUint256(`0x${clean.slice(0, 64)}`);
           const exp = decodeAbiUint256(`0x${clean.slice(64, 128)}`);
           const nonce = decodeAbiUint256(`0x${clean.slice(128, 192)}`);
-          if (amount !== null && amount > 0n) {
+          if (amount === null || exp === null || nonce === null ||
+              amount >= (1n << 160n) || exp >= (1n << 48n) || nonce >= (1n << 48n)) {
+            missingProbeReads = true;
+            return null;
+          }
+          observedReads++;
+          unconfirmedLogPairs.delete(`permit2:${pair.tokenAddress}:${pair.spenderAddress}`);
+          if (amount > 0n) {
             return {
               ...pair,
               allowanceRaw: amount,
@@ -832,7 +839,12 @@ async function fetchLiveEvmSnapshot(
     nativeBalanceWei,
     allowances,
     scannedTokens,
-    accountCode: accountCodeHex || "0x",
+    accountCode: typeof accountCodeHex === "string" && /^0x(?:[\da-f]{2})*$/i.test(accountCodeHex)
+      ? accountCodeHex
+      : null,
+    discoveryReady: Number.isSafeInteger(blockNumber) && blockNumber > 0 && observedReads > 0 &&
+      !missingProbeReads && unconfirmedLogPairs.size === 0 &&
+      permit2Scan.complete && tokenScan.complete && globalScan.complete,
   };
 }
 
@@ -881,10 +893,13 @@ export async function auditEvmWalletApprovals(
   ]);
   const uniqueSpenders = new Set(findings.map((f) => f.spenderAddress));
 
-  const eip7702Delegation = parseEip7702Code(snapshot.accountCode);
+  const scanComplete = snapshot.discoveryReady && typeof snapshot.accountCode === "string";
+  const eip7702Delegation = typeof snapshot.accountCode === "string"
+    ? parseEip7702Code(snapshot.accountCode)
+    : undefined;
   const baseScore = computeEvmHealthScore(findings);
   const unknown7702 =
-    eip7702Delegation.isDelegated && !eip7702Delegation.knownDelegate;
+    eip7702Delegation?.isDelegated && !eip7702Delegation.knownDelegate;
   const healthScore = unknown7702
     ? Math.min(baseScore.healthScore, 18)
     : baseScore.healthScore;
@@ -893,12 +908,12 @@ export async function auditEvmWalletApprovals(
     : baseScore.riskScore;
   const classification: EvmDetoxSeverity = unknown7702
     ? "CRITICAL"
-    : baseScore.classification;
+    : !scanComplete && baseScore.classification === "SAFE" ? "CAUTION" : baseScore.classification;
   const verdictLabel = unknown7702
     ? "UNKNOWN EIP-7702 DELEGATION DETECTED"
-    : baseScore.verdictLabel;
+    : scanComplete ? baseScore.verdictLabel : "Scan incomplete";
 
-  const briefing = await synthesizeEvmDetoxWithVenice(
+  const briefing = scanComplete ? await synthesizeEvmDetoxWithVenice(
     {
       networkName: chain.name,
       tokensScannedCount: uniqueTokens.size,
@@ -915,7 +930,12 @@ export async function auditEvmWalletApprovals(
       timeoutMs: options.timeoutMs,
       fetchImpl: options.fetchImpl,
     }
-  );
+  ) : {
+    summary: "Some approval or delegation data could not be verified. Review the findings shown and try scanning again.",
+    actionPlan: [],
+    inferenceMode: "deterministic-fallback" as const,
+    modelUsed: "solshield-evm-detox-deterministic-v1",
+  };
 
   const nativeBalance = Number(
     (Number(snapshot.nativeBalanceWei) / 1e18).toFixed(6)
@@ -938,8 +958,9 @@ export async function auditEvmWalletApprovals(
     unlimitedApprovalCount,
     permit2ApprovalCount,
     eoaSpenderCount,
-    healthScore,
-    riskScore,
+    scanComplete,
+    healthScore: scanComplete ? healthScore : null,
+    riskScore: scanComplete ? riskScore : null,
     classification,
     verdictLabel,
     eip7702Delegation,
@@ -947,7 +968,7 @@ export async function auditEvmWalletApprovals(
     scannedTokens: snapshot.scannedTokens || [],
     veniceSummary: unknown7702
       ? `${eip7702Delegation.summary} ${briefing.summary}`
-      : eip7702Delegation.isDelegated
+      : eip7702Delegation?.isDelegated
         ? `${eip7702Delegation.summary} ${briefing.summary}`
         : briefing.summary,
     veniceActionPlan: unknown7702
@@ -955,7 +976,7 @@ export async function auditEvmWalletApprovals(
           `CRITICAL: EOA is delegated via EIP-7702 to unverified contract ${eip7702Delegation.delegateAddress}. Undelegate to 0x0000...0000 or abandon this seed if you did not sign it.`,
           ...briefing.actionPlan,
         ]
-      : eip7702Delegation.isDelegated
+      : eip7702Delegation?.isDelegated
         ? [
             `Active EIP-7702 delegation: ${eip7702Delegation.knownDelegate?.name ?? eip7702Delegation.delegateAddress}. Verify you recognize this smart-account provider.`,
             ...briefing.actionPlan,

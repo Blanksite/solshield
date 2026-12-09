@@ -1,0 +1,108 @@
+.page {
+  --surface: #ffffff;
+  --ink: var(--text-obsidian);
+  --muted: var(--text-obsidian-muted);
+  --line: var(--border-hairline);
+  --field: #f8f8fb;
+  --accent: #3342cb;
+  --wash: #eff0ff;
+  color: var(--detox-text);
+}
+:global(html.dark) .page {
+  --surface: #13151d;
+  --field: #0d1017;
+  --wash: #222543;
+  --accent: #a6b0ff;
+}
+.buttons, .inline, .mailHead, .identity, .identity span {display: flex; align-items: center; gap: 9px;}
+.main {padding: clamp(23px, 4vw, 47px) 0 28px;}
+.textLink, .privacy, .address {color: var(--accent); text-decoration: none;}
+.privacy:hover, .textLink:hover, .address:hover {text-decoration: underline;}
+.heading {display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 0 0 25px;}
+.page h1 {margin: 0; font-size: clamp(2.25rem, 5vw, 3.15rem); font-weight: 650; letter-spacing: -.045em; line-height: 1.05; text-wrap: balance;}
+.page h2 {margin: 0; font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.22; letter-spacing: -.045em; font-weight: 650;}
+.heading p, .gateBody p, .linkBox p, .panel p {line-height: 1.55;}
+.heading p {max-width: 640px; margin-top: .9rem; color: var(--muted);}
+.identity {flex-wrap: wrap; padding: 5px 0; font-size: .8rem; white-space: nowrap;}
+.identity span {font-family: var(--font-mono); color: var(--muted); gap: 5px;}
+.gate, .panel, .linkBox {background: var(--surface); border: 1px solid var(--line); border-radius: 17px;}
+.gate {display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 22px; padding: clamp(20px, 4vw, 35px);}
+.gateIcon {color: var(--accent); background: var(--wash); width: 58px; height: 58px; display: grid; place-items: center; border-radius: 16px; align-self: start;}
+.gateBody {max-width: 600px;}
+.gateBody p {margin-top: 9px;}
+.gateBody .muted {font-size: .83rem;}
+.gateActions {display: grid; justify-items: center; gap: 13px;}
+.textLink {display: inline-flex; align-items: center; gap: 3px; font-size: .8rem;}
+.layout {max-width: 780px;}
+.panel {padding: clamp(18px, 2.4vw, 26px); min-width: 0;}
+.panelHead, .walletHead {display: flex; align-items: start; justify-content: space-between; gap: 14px;}
+.panelHead, .mailHead {align-items: center;}
+.panelHead, .inline, .buttons, .mailHead {flex-wrap: wrap;}
+.count {font-family: var(--font-mono); font-size: .72rem; background: var(--wash); color: var(--accent); border-radius: 5px; padding: 3px 7px; white-space: nowrap;}
+.page button, .primary {cursor: pointer;}
+.page button:disabled {opacity: .6; cursor: wait;}
+.primary, .secondary {display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border-radius: 8px; padding: 8px 14px; font-size: .87rem; font-weight: 650; line-height: 1.35; text-decoration: none; text-align: center;}
+.primary {background: #414edc; color: white; border: 1px solid #5263f4;}
+.primary:hover:not(:disabled) {background: #3440c3;}
+.secondary {color: var(--ink); background: var(--field); border: 1px solid var(--line);}
+.secondary:hover:not(:disabled) {border-color: var(--accent);}
+.textButton {font-size: .8rem; color: var(--accent); padding: 7px 2px; text-align: start;}
+.textButton:hover:not(:disabled) {text-decoration: underline;}
+.muted, .empty, .addForm p, .walletDetails, .privacy {color: var(--muted); font-size: .88rem;}
+.panel > .muted {margin: 13px 0;}
+.panelLink {display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: .85rem; min-height: 44px; margin-top: 12px;}
+.empty {border-top: 1px solid var(--line); margin-top: 19px; padding: 27px 8px 12px; display: grid; justify-items: center; gap: 10px; text-align: center;}
+.addForm, .emailForm {display: grid; gap: 13px; margin-top: 17px;}
+.addForm {border-top: 1px solid var(--line); padding-top: 17px;}
+.reminderFields {display: grid; gap: 13px; min-width: 0; margin: 0; border: 0; padding: 0;}
+.durationFields {display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px;}
+.page label {display: grid; gap: 6px; font-size: .8rem; font-weight: 600;}
+.page input, .page select {width: 100%; min-width: 0; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; height: 41px; font-size: .88rem;}
+.page :is(a, button, input, select):focus-visible {outline: 2px solid var(--accent); outline-offset: 3px;}
+.mono, .address {font-family: var(--font-mono);}
+.list {list-style: none; padding: 0; margin: 0;}
+.list > li {margin-top: 16px; padding-top: 17px; border-top: 1px solid var(--line);}
+.findings {font-size: .8rem; margin-top: 9px; overflow-wrap: anywhere;}
+.findings summary {width: fit-content; color: var(--accent); cursor: pointer;}
+.findings summary:focus-visible {outline: 2px solid var(--accent); outline-offset: 3px;}
+.findings ul {padding-left: 18px; list-style: disc; margin-top: 5px;}
+.findings p {margin-top: 5px; color: var(--muted);}
+.walletHead > div {min-width: 0;}
+.walletActions {display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; text-align: end;}
+.walletName {font-weight: 650; overflow-wrap: anywhere;}
+.walletName span {display: inline-block; color: var(--muted); font-size: .72rem; margin-left: 4px; font-weight: 400;}
+.address {display: block; font-size: .74rem; overflow-wrap: anywhere; line-height: 1.45; margin: 3px 0 10px;}
+.walletDetails {display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .73rem;}
+.walletDetails strong {font-weight: 600; color: var(--ink);}
+.mailHead svg, .tint {color: var(--accent);}
+.mailStatus {display: grid; gap: 2px; margin: 12px 0; overflow-wrap: anywhere; font-size: .9rem;}
+.mailStatus span {display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: .8rem;}
+.privacy {display: block; width: fit-content; font-size: .75rem; margin-top: 16px;}
+.confirm {margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 12px; font-size: .85rem;}
+.confirm .buttons {margin-top: 5px;}
+.noticeWrap:empty {display: none;}
+.noticeWrap {margin: 12px 0;}
+.message, .danger, .loading {padding: 12px 15px; border-radius: 8px; font-size: .87rem; line-height: 1.45;}
+.message {color: var(--ink); background: var(--wash);}
+.danger {color: #9b1f3e; background: #fdeef0;}
+:global(html.dark) .danger {color: #ffb0b6; background: #351c29;}
+.loading {display: flex; align-items: center; gap: 10px; color: var(--muted); border: 1px solid var(--line);}
+.loading button {text-decoration: underline; color: var(--accent);}
+.linkBox {max-width: 595px; margin-top: 26px; padding: clamp(22px,5vw,40px);}
+.linkBox h1 {margin: 14px 0; font-size: clamp(1.8rem,5vw,2.75rem);}
+.linkBox p {margin: 0 0 18px; color: var(--muted);}
+.spin {animation: spin .8s linear infinite;}
+@keyframes spin {to {transform: rotate(360deg);}}
+@media(prefers-reduced-motion: reduce) {.spin {animation: none;}}
+@media (max-width: 760px) {
+  .gate {grid-template-columns: auto minmax(0,1fr); gap: 13px;}
+  .gateActions {grid-column: 1 / -1; justify-items: start;}
+  .heading {display: grid; gap: 10px; margin: 0 0 22px;}
+}
+@media (max-width: 480px) {
+  .gate {display: grid; grid-template-columns: 1fr;}
+  .gateIcon {width: 41px; height: 41px; border-radius: 10px;}
+  .gateActions {display: flex; flex-wrap: wrap;}
+  .page input, .page select {font-size: 16px;}
+  .panelHead {gap: 8px;}
+}

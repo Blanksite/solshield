@@ -25,7 +25,7 @@ import type {
   PulseTokenCard,
 } from "@/lib/buildcheck/pulse-radar";
 import { formatCompactUsd } from "@/lib/buildcheck/war-room-metrics";
-import { LanguageSelect, useSiteLanguage } from "@/components/SiteLanguage";
+import { useSiteLanguage } from "@/components/SiteLanguage";
 import { pageCopy } from "@/lib/buildcheck/page-copy";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 
@@ -241,7 +241,6 @@ export function BuildCheckPulseClient({
               <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
               <span>{copy.deployers}</span>
             </Link>
-            <LanguageSelect />
             <ThemeToggleButton />
           </nav>
         </div>

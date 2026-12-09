@@ -5,7 +5,6 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Shield, Lock, ArrowLeft, Download, ExternalLink } from "lucide-react";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
-import { LanguageSelect } from "@/components/SiteLanguage";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — SolShield Browser Guard & Protocol",
@@ -30,9 +29,8 @@ export default function PrivacyPolicyPage() {
           </Link>
           <div className="flex items-center gap-2.5">
             <span className="text-[12px] font-mono uppercase tracking-[0.08em] px-3 py-1 border border-white/15 text-slate-300">
-              <ToolText text={"Updated December 2, 2026"} />
+              <PolicyText line="updated" />
             </span>
-            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </div>
@@ -83,6 +81,7 @@ export default function PrivacyPolicyPage() {
               <li><PolicyText line="remote4" /></li>
               <li><PolicyText line="remote5" /></li>
               <li><PolicyText line="remote6" /></li>
+              <li><PolicyText line="detoxMonitor" /></li>
             </ul>
           </section>
 

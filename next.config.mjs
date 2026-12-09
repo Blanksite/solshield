@@ -6,6 +6,7 @@ const nextConfig = {
       beforeFiles: [
           { source: "/", destination: "/evidence/home.html" },
           { source: "/tools", destination: "/evidence/catalog.html" },
+          { source: "/articles", destination: "/evidence/articles.html" },
           { source: "/evidence/read/staking-rewards", destination: "/evidence/read/staking-rewards.html" },
           { source: "/evidence/read/follow-a-transfer", destination: "/evidence/read/follow-a-transfer.html" },
           { source: "/evidence/read/token-approvals", destination: "/evidence/read/token-approvals.html" },

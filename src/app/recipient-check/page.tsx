@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import RecipientForm from "./RecipientForm";
 import s from "./recipient-check.module.css";
 
@@ -21,7 +20,6 @@ export default function RecipientCheckPage() {
           <Link className={s.brand} href="/" prefetch={false}><img src="/logo.png" width="30" height="30" alt="" />SolShield</Link>
           <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
             <Link href="/" prefetch={false}><ArrowLeft size={16} aria-hidden="true" /> <ToolText text={"Home"} /></Link>
-            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </nav>

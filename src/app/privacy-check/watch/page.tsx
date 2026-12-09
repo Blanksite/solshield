@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import WatchDashboard from "./watch-dashboard";
 import styles from "../privacy-check.module.css";
 import theme from "./watch.module.css";
@@ -24,7 +23,6 @@ export default function Page() {
       </div>
       <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
         <Link href="/privacy-check"><ArrowLeft size={16} /> <ToolText text={"Privacy Check"} /></Link>
-        <LanguageSelect />
             <ThemeToggleButton />
       </div>
     </nav>

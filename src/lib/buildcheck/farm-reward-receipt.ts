@@ -4,6 +4,7 @@ import { mainnetSignature } from "../rings-receipt-input";
 import { isAccessLimitedBrowserStop } from "./evidence";
 import { isExcludedWebsiteHost } from "./input-parser";
 import { stakingAddress } from "./stake-fast-lifecycle";
+import { verifiedReward } from "./verified-reward";
 import type { ParsedStakingTransaction } from "./staking-usage";
 import type { BuildCheckReport } from "./types";
 
@@ -43,17 +44,19 @@ export function decodeFarmRewardReceipt(tx: ParsedStakingTransaction | null, far
   for (const [index, ix] of message.instructions.entries()) {
     if (ix.programId !== KAMINO_FARMS || ix.accounts?.[2] !== farm || !ix.data || !/^[1-9A-HJ-NP-Za-km-z]{16,23}$/.test(ix.data)) continue;
     const data = Buffer.from(bs58.decode(ix.data));
-    if (data.length !== 16 || data.subarray(0, 8).toString("hex") !== "44c8e4e9b820e2bc" || data.readBigUInt64LE(8) >= 10n) continue;
+    const matchingHarvest = data.length === 16 && data.subarray(0, 8).toString("hex") === "44c8e4e9b820e2bc" && data.readBigUInt64LE(8) < 10n;
+    if (!matchingHarvest) continue;
     const [payer, , , , mint, destination, vault, treasury, authority, , tokenProgram] = ix.accounts;
-    if (!tokenPrograms.has(tokenProgram) || ![mint, destination, vault, treasury, authority].every(stakingAddress) ||
-        new Set([vault, destination, treasury]).size !== 3 || !message.accountKeys.some(k => k.pubkey === payer && k.signer)) continue;
+    if (![mint, destination, vault, treasury, authority].every(stakingAddress)) continue;
     const user = balance(after, destination), previousUser = balance(before, destination);
     const vaultBefore = balance(before, vault), vaultAfter = balance(after, vault);
     const wallet = user?.owner, decimals = user?.uiTokenAmount?.decimals;
-    if (!stakingAddress(wallet) || wallet === authority || typeof decimals !== "number" || !Number.isInteger(decimals) || decimals < 0 || decimals > 255) continue;
-    if (!vaultBefore || !vaultAfter || vaultBefore.owner !== authority || vaultAfter.owner !== authority ||
-        previousUser && previousUser.owner !== wallet) continue;
-    if (![user, previousUser, vaultBefore, vaultAfter].every(row => !row || (row.mint === mint && row.uiTokenAmount?.decimals === decimals))) continue;
+    if (!stakingAddress(wallet) || !vaultBefore || !vaultAfter || typeof decimals !== "number" || !Number.isInteger(decimals) || decimals < 0 || decimals > 255) continue;
+    const matchingAccounts = new Set([vault, destination, treasury]).size === 3 && wallet !== authority &&
+      message.accountKeys.some(k => k.pubkey === payer && k.signer) && vaultBefore.owner === authority &&
+      vaultAfter.owner === authority && (!previousUser || previousUser.owner === wallet);
+    const matchingAsset = tokenPrograms.has(tokenProgram) && [user, previousUser, vaultBefore, vaultAfter]
+      .every(row => !row || (row.mint === mint && row.uiTokenAmount?.decimals === decimals));
     const start = u64(vaultBefore.uiTokenAmount?.amount), end = u64(vaultAfter.uiTokenAmount?.amount);
     const received = u64(user?.uiTokenAmount?.amount);
     let prior = u64(previousUser?.uiTokenAmount?.amount);
@@ -62,8 +65,8 @@ export function decodeFarmRewardReceipt(tx: ParsedStakingTransaction | null, far
       const preLamports = (tx.meta as { preBalances?: number[] }).preBalances;
       if (preLamports?.[message.accountKeys.findIndex(k => k.pubkey === destination)] === 0) prior = 0n;
     }
-    if (prior === undefined || received === undefined || received <= prior || start === undefined || end === undefined || end >= start) continue;
-    let reward = 0n, fees = 0n, matched = false;
+    if (prior === undefined || received === undefined || start === undefined || end === undefined) continue;
+    let reward = 0n, fees = 0n;
     const transfers = tx.meta.innerInstructions?.find(group => group.index === index)?.instructions;
     if (!transfers?.length) continue;
     for (const child of transfers) {
@@ -73,11 +76,17 @@ export function decodeFarmRewardReceipt(tx: ParsedStakingTransaction | null, far
       const amount = u64(info.tokenAmount?.amount);
       if (child.parsed?.type !== "transferChecked" || info.authority !== authority || info.mint !== mint ||
           info.tokenAmount?.decimals !== decimals || amount === undefined) continue;
-      if (info.destination === destination) { reward += amount; matched = true; }
+      if (info.destination === destination) reward += amount;
       else if (info.destination === treasury) fees += amount;
     }
-    if (matched && reward === received - prior && reward + fees === start - end) {
-      return { signature, slot: tx.slot, farm, wallet, mint, amountRaw: reward.toString(), decimals };
+    const payout = verifiedReward({
+      // inspectFarmReward supplies finalized, signature-matched RPC data.
+      matchingFinalizedHarvest: matchingHarvest, matchingAccounts, matchingAsset,
+      walletBefore: prior, walletAfter: received, vaultBefore: start, vaultAfter: end,
+      rewardToWallet: reward, feesToTreasury: fees,
+    });
+    if (payout !== undefined) {
+      return { signature, slot: tx.slot, farm, wallet, mint, amountRaw: payout.toString(), decimals };
     }
   }
 }
@@ -96,13 +105,14 @@ function farmCandidates(report: BuildCheckReport) {
   const addresses = new Set<string>();
   if (!stakingAddress(mint) || target.chainFamily === "evm" || chain?.chainFamily === "evm" ||
       (target.kind === "token_ca" && target.mintAddress !== mint)) return { mint, direct: false, addresses };
-  if (direct) addresses.add(mint);
+  const mintProgram = chain?.tokenReport?.programId;
+  if (direct && !(mintProgram && tokenPrograms.has(mintProgram))) addresses.add(mint);
   const origins = new Set([...(chain?.dexPair?.websites ?? []), ...(chain?.deep?.metadata?.websites ?? [])].map(projectOrigin).filter(Boolean));
   for (const stop of report.browser?.stops ?? []) {
     const origin = projectOrigin(stop.url);
     if (!origin || !origins.has(origin) || stop.hasPlaceholderCopy || (stop.statusCode ?? 200) >= 400 || isAccessLimitedBrowserStop(stop)) continue;
     for (const address of stop.outboundSolanaAddresses ?? []) {
-      if (addresses.size < 8 && address !== KAMINO_FARMS && stakingAddress(address)) addresses.add(address);
+      if (addresses.size < 8 && address !== mint && address !== KAMINO_FARMS && stakingAddress(address)) addresses.add(address);
     }
   }
   return { mint, direct, addresses };
@@ -117,9 +127,14 @@ function farmMint(account: { owner?: string; executable?: boolean; data?: string
   return bs58.encode(bytes.subarray(72, 104));
 }
 
-export async function findFarmRewardReceipt(report: BuildCheckReport, signature?: string, rpc = finalizedMainnetRpc): Promise<FarmRewardReceipt | undefined> {
+export type FarmRewardInspection =
+  | { status: "verified"; receipt: FarmRewardReceipt }
+  | { status: "unverified"; farm?: string }
+  | { status: "unsupported" };
+
+export async function inspectFarmReward(report: BuildCheckReport, signature?: string, rpc = finalizedMainnetRpc): Promise<FarmRewardInspection> {
   const { mint, direct, addresses } = farmCandidates(report);
-  if (!addresses.size || (signature !== undefined && (!signature || mainnetSignature(signature) !== signature))) return;
+  if (!addresses.size || (signature !== undefined && (!signature || mainnetSignature(signature) !== signature))) return { status: "unsupported" };
   const keys = [...addresses];
   const accounts = await rpc("getMultipleAccounts", [keys, { ...finalized, encoding: "base64", dataSlice: { offset: 0, length: 104 } }]);
   if (accounts.error || !Array.isArray(accounts.result?.value) || accounts.result.value.length !== keys.length) throw new Error("Farm account evidence unavailable.");
@@ -130,8 +145,8 @@ export async function findFarmRewardReceipt(report: BuildCheckReport, signature?
     // The zero pubkey means there is no staked mint (e.g. a delegated lending farm).
     return key !== mint && stakeMint !== "11111111111111111111111111111111" && stakeMint === mint;
   });
-  // A missing context or multiple plausible farms cannot establish which farm was asked about.
-  if (!farms.length || (!signature && farms.length !== 1)) return;
+  if (!farms.length) return { status: "unsupported" };
+  if (!signature && farms.length !== 1) return { status: "unverified" };
   let candidates: Array<{ signature: string; slot?: number }> = [];
   if (signature) candidates = [{ signature }];
   else {
@@ -156,9 +171,15 @@ export async function findFarmRewardReceipt(report: BuildCheckReport, signature?
       }
       for (const farm of farms) {
         const receipt = decodeFarmRewardReceipt(tx, farm);
-        if (receipt) return receipt;
+        if (receipt) return { status: "verified", receipt };
       }
     }
   }
   if (unavailable) throw new Error("Some finalized farm transactions were unavailable.");
+  return farms.length === 1 ? { status: "unverified", farm: farms[0] } : { status: "unverified" };
+}
+
+export async function findFarmRewardReceipt(report: BuildCheckReport, signature?: string, rpc = finalizedMainnetRpc): Promise<FarmRewardReceipt | undefined> {
+  const result = await inspectFarmReward(report, signature, rpc);
+  return result.status === "verified" ? result.receipt : undefined;
 }

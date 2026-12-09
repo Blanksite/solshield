@@ -5,7 +5,6 @@ import { EVM_CHAINS, findEvmChainKey, isValidEvmAddress } from "@/lib/evm-securi
 import { validateSolanaMintAddress } from "@/lib/token-config";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import Eip7702RelayAutopsyPanel from "./Eip7702RelayAutopsyPanel";
-import { LanguageSelect } from "@/components/SiteLanguage";
 import { WalletText } from "./WalletText";
 import IncidentForm from "./IncidentForm";
 import s from "./wallet-incident.module.css";
@@ -50,7 +49,6 @@ export default async function WalletIncidentPage({
           <Link href="/" className={s.brand}><img src="/logo.png" width="32" height="32" alt="" />SolShield</Link>
           <div className={s.navActions}>
             <Link href="/agents"><ArrowLeft size={15} aria-hidden="true" /> <WalletText message="Security agents" /></Link>
-            <LanguageSelect />
             <ThemeToggleButton />
           </div>
         </header>
