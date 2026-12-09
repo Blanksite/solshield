@@ -1,12 +1,11 @@
 import { Buffer } from "buffer";
 import {
   PublicKey,
-  Transaction,
   TransactionInstruction,
-  VersionedTransaction,
   SystemProgram,
   SystemInstruction,
 } from "@solana/web3.js";
+import { decodeSolanaTransaction } from "./solana-tx-codec";
 
 export interface DecodedInstructionInfo {
   index: number;
@@ -299,7 +298,7 @@ function uint8ArrayToHex(bytes: Uint8Array): string {
 }
 
 /**
- * Decodes a Base64-encoded Solana transaction (Legacy or Versioned V0)
+ * Decodes a Base64-encoded Solana transaction (Legacy, Versioned V0, or Agave v4.5 txv1)
  * and runs deterministic threat analysis.
  */
 export function analyzeBase64Transaction(
@@ -365,6 +364,20 @@ export function analyzeBase64Transaction(
           });
         }
       }
+      if (name === "Assign" || name === "AssignWithSeed") {
+        const targetAccount = accounts[0]?.pubkey ?? "UnknownAccount";
+        warnings.push(
+          `CRITICAL: Reassigns account ownership of ${targetAccount} to an external program via System::${name}!`
+        );
+        threatFlags.push({
+          code: "OWNER_AUTHORITY_HIJACK",
+          severity: "CRITICAL",
+          title: `Silent Account Ownership Reassignment (System::${name})`,
+          description:
+            "Reassigns account ownership away from System Program to another program ID, permanently forfeiting normal wallet transfer authority.",
+          instructionIndex: idx,
+        });
+      }
       return `System::${name}`;
     } catch {
       incompleteSpend(idx, warnings, "The system instruction could not be fully decoded. Its spend is unverified.");
@@ -372,170 +385,95 @@ export function analyzeBase64Transaction(
     }
   }
 
-  let legacyTx: Transaction | undefined;
-  try {
-    legacyTx = Transaction.from(buffer);
-  } catch { /* Versioned messages use a different decoder. */ }
-  if (legacyTx) {
-    feePayer = legacyTx.feePayer?.toBase58() ?? "UnknownFeePayer";
-    recentBlockhash = legacyTx.recentBlockhash ?? "UnknownBlockhash";
+  const decoded = decodeSolanaTransaction(buffer);
+  const staticKeys = decoded.staticAccounts;
+  feePayer = decoded.feePayer ?? "UnknownFeePayer";
+  recentBlockhash = decoded.recentBlockhash || "UnknownBlockhash";
+  const isLegacy = decoded.version === "legacy";
 
-    legacyTx.instructions.forEach((ix, idx) => {
-      const programId = ix.programId.toBase58();
-      const known = KNOWN_SOLANA_PROGRAMS[programId];
-      const isVerified = Boolean(known?.verified);
-      const programName = known?.name ?? "Unverified External Program";
-      const warnings: string[] = [];
-      let instructionName = "CustomInstruction";
+  decoded.instructions.forEach((cIx, idx) => {
+    const programKey = staticKeys[cIx.programIdIndex];
+    const programId = programKey ?? `UnresolvedProgram_${cIx.programIdIndex}`;
+    const known = KNOWN_SOLANA_PROGRAMS[programId];
+    const isVerified = Boolean(known?.verified);
+    const programName = known?.name ?? "Unverified External Program";
+    const warnings: string[] = [];
+    let instructionName = isLegacy ? "CustomInstruction" : "VersionedInstruction";
 
-      const accounts = ix.keys.map((k) => ({
-        pubkey: k.pubkey.toBase58(),
-        isSigner: k.isSigner,
-        isWritable: k.isWritable,
-      }));
-
-      if (programId === SystemProgram.programId.toBase58()) {
-        instructionName = inspectSystem(ix.data, accounts, idx, warnings);
-      } else if (
-        programId === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" ||
-        programId === "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
-      ) {
-        const tokenInspect = inspectSplTokenInstruction(
-          programId,
-          ix.data,
-          accounts,
-          idx
-        );
-        instructionName = tokenInspect.instructionName;
-        warnings.push(...tokenInspect.warnings);
-        threatFlags.push(...tokenInspect.threats);
-        if (tokenInspect.hasUnverifiedTransferHook) {
-          hasUnverifiedTransferHook = true;
-        }
-      } else if (
-        programId === "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
-      ) {
-        instructionName = "JupiterV6::SharedAccountsRoute";
-      } else if (
-        programId === "ComputeBudget111111111111111111111111111111"
-      ) {
-        instructionName = "ComputeBudget::SetComputeUnitPrice";
-      } else if (
-        programId === "ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4"
-      ) {
-        instructionName = "SolShieldPolicy::VerifyAndRecordExecution";
-      } else if (!isVerified) {
-        warnings.push(
-          `Invokes unverified external program ${programId}. Verify contract source before signing.`
-        );
-        threatFlags.push({
-          code: "UNKNOWN_EXTERNAL_PROGRAM",
-          severity: "MEDIUM",
-          title: "Unverified External Program Invocation",
-          description: `Instruction #${idx + 1} calls an unverified smart contract (${programId.slice(0, 10)}...) not present in the SolShield trusted program registry.`,
-          instructionIndex: idx,
-        });
-      }
-
-      instructions.push({
-        index: idx,
-        programId,
-        programName,
-        isVerifiedProgram: isVerified,
-        instructionName,
-        accounts,
-        dataHex: uint8ArrayToHex(ix.data).slice(0, 64),
-        warnings,
-      });
+    const accounts = cIx.accountIndices.map((keyIdx) => {
+      const pubkey = staticKeys[keyIdx] ?? `ALT_Account_${keyIdx}`;
+      return {
+        pubkey,
+        isSigner: decoded.isAccountSigner(keyIdx),
+        isWritable: decoded.isAccountWritable(keyIdx),
+      };
     });
-  } else {
-    const vTx = VersionedTransaction.deserialize(buffer);
-    const msg = vTx.message;
-    const staticKeys = msg.staticAccountKeys;
-    feePayer = staticKeys[0]?.toBase58() ?? "UnknownFeePayer";
-    recentBlockhash = msg.recentBlockhash;
 
-    msg.compiledInstructions.forEach((cIx, idx) => {
-      const programKey = staticKeys[cIx.programIdIndex];
-      const programId = programKey?.toBase58() ?? `UnresolvedProgram_${cIx.programIdIndex}`;
-      const known = KNOWN_SOLANA_PROGRAMS[programId];
-      const isVerified = Boolean(known?.verified);
-      const programName = known?.name ?? "Unverified External Program";
-      const warnings: string[] = [];
-      let instructionName = "VersionedInstruction";
-
-      const accounts = cIx.accountKeyIndexes.map((keyIdx) => {
-        const pubkey = staticKeys[keyIdx]?.toBase58() ?? `ALT_Account_${keyIdx}`;
-        return {
-          pubkey,
-          isSigner: msg.isAccountSigner(keyIdx),
-          isWritable: msg.isAccountWritable(keyIdx),
-        };
-      });
-
-      if (!programKey) {
-        incompleteSpend(idx, warnings, "The program account could not be resolved. Native spend is unverified.");
-      } else if (programId === SystemProgram.programId.toBase58()) {
-        instructionName = inspectSystem(cIx.data, accounts, idx, warnings);
-      } else if (
-        programId === "ComputeBudget111111111111111111111111111111"
-      ) {
-        instructionName = "ComputeBudget::Configure";
-      } else if (
-        programId === "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
-      ) {
-        instructionName = "AssociatedToken::CreateIdempotent";
-      } else if (
-        programId === "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
-      ) {
-        instructionName = "JupiterV6::Route";
-      } else if (
-        programId === "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
-      ) {
-        instructionName = "SPLMemo::Write";
-      } else if (
-        programId === "ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4"
-      ) {
-        instructionName = "SolShieldPolicy::VerifyAndRecordExecution";
-      } else if (
-        programId === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" ||
-        programId === "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
-      ) {
-        const tokenInspect = inspectSplTokenInstruction(
-          programId,
-          cIx.data,
-          accounts,
-          idx
-        );
-        instructionName = tokenInspect.instructionName;
-        warnings.push(...tokenInspect.warnings);
-        threatFlags.push(...tokenInspect.threats);
-        if (tokenInspect.hasUnverifiedTransferHook) {
-          hasUnverifiedTransferHook = true;
-        }
-      } else if (!isVerified) {
-        warnings.push(`Invokes unverified program ${programId}.`);
-        threatFlags.push({
-          code: "UNKNOWN_EXTERNAL_PROGRAM",
-          severity: "MEDIUM",
-          title: "Unverified External Program Invocation",
-          description: `V0 Instruction #${idx + 1} invokes an unverified contract (${programId.slice(0, 10)}...).`,
-          instructionIndex: idx,
-        });
-      }
-
-      instructions.push({
-        index: idx,
-        programId,
-        programName,
-        isVerifiedProgram: isVerified,
-        instructionName,
-        accounts,
-        dataHex: uint8ArrayToHex(cIx.data).slice(0, 64),
+    if (!programKey) {
+      incompleteSpend(
+        idx,
         warnings,
+        "The program account could not be resolved. Native spend is unverified."
+      );
+    } else if (programId === SystemProgram.programId.toBase58()) {
+      instructionName = inspectSystem(cIx.data, accounts, idx, warnings);
+    } else if (
+      programId === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" ||
+      programId === "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ) {
+      const tokenInspect = inspectSplTokenInstruction(
+        programId,
+        cIx.data,
+        accounts,
+        idx
+      );
+      instructionName = tokenInspect.instructionName;
+      warnings.push(...tokenInspect.warnings);
+      threatFlags.push(...tokenInspect.threats);
+      if (tokenInspect.hasUnverifiedTransferHook) {
+        hasUnverifiedTransferHook = true;
+      }
+    } else if (programId === "ComputeBudget111111111111111111111111111111") {
+      instructionName = isLegacy
+        ? "ComputeBudget::SetComputeUnitPrice"
+        : "ComputeBudget::Configure";
+    } else if (programId === "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL") {
+      instructionName = "AssociatedToken::CreateIdempotent";
+    } else if (programId === "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4") {
+      instructionName = isLegacy ? "JupiterV6::SharedAccountsRoute" : "JupiterV6::Route";
+    } else if (programId === "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr") {
+      instructionName = "SPLMemo::Write";
+    } else if (programId === "ByiifxwsDxRwMDiZU7TYceFsxT9XawGqffS5oTocwHE4") {
+      instructionName = "SolShieldPolicy::VerifyAndRecordExecution";
+    } else if (!isVerified) {
+      const prefix = isLegacy
+        ? `Instruction #${idx + 1} calls an unverified smart contract`
+        : `${decoded.version === 1 ? "V1" : "V0"} Instruction #${idx + 1} invokes an unverified contract`;
+      warnings.push(
+        isLegacy
+          ? `Invokes unverified external program ${programId}. Verify contract source before signing.`
+          : `Invokes unverified program ${programId}.`
+      );
+      threatFlags.push({
+        code: "UNKNOWN_EXTERNAL_PROGRAM",
+        severity: "MEDIUM",
+        title: "Unverified External Program Invocation",
+        description: `${prefix} (${programId.slice(0, 10)}...)${isLegacy ? " not present in the SolShield trusted program registry." : "."}`,
+        instructionIndex: idx,
       });
+    }
+
+    instructions.push({
+      index: idx,
+      programId,
+      programName,
+      isVerifiedProgram: isVerified,
+      instructionName,
+      accounts,
+      dataHex: uint8ArrayToHex(cIx.data).slice(0, 70),
+      warnings,
     });
-  }
+  });
 
   const { score, classification } = calculateDeterministicScore(threatFlags);
 

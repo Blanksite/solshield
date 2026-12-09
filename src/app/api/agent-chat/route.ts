@@ -188,7 +188,7 @@ async function computeAgentChatPayload(params: {
           };
         } | null>("getTransaction", [
           sig,
-          { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
+          { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 },
         ]);
         if (txRes) {
           accountFound = true;

@@ -1,4 +1,5 @@
-import { PublicKey, VersionedTransaction } from "@solana/web3.js";
+import { PublicKey } from "@solana/web3.js";
+import { decodeSolanaTransaction } from "./solana-tx-codec";
 import { evaluateDomainSafety, type DomainEvaluation } from "./domain-guard";
 import { claimTransaction, publicClaimUrl } from "./airdrop-action";
 import { analyzeBase64Transaction, type DeterministicSimulationReport } from "./solana-parser";
@@ -79,11 +80,10 @@ export async function checkAirdrop(input: ReturnType<typeof parseClaimInput>,
     if (tx.length > 1644 || !/^[A-Za-z0-9+/]+={0,2}$/.test(tx)) throw new Error();
     const bytes = Buffer.from(tx, "base64");
     if (bytes.length > 1232 || bytes.toString("base64").replace(/=+$/, "") !== tx.replace(/=+$/, "")) throw new Error();
-    const decoded = VersionedTransaction.deserialize(bytes);
-    if (!decoded.message.header.numRequiredSignatures || !Buffer.from(decoded.serialize()).equals(bytes)) throw new Error();
+    const decoded = decodeSolanaTransaction(bytes);
+    if (!decoded.numRequiredSignatures || !decoded.isCanonicalEncoding) throw new Error();
     // RPC simulation only needs the message. Drop any existing signatures before sharing it.
-    for (const signature of decoded.signatures) signature.fill(0);
-    tx = Buffer.from(decoded.serialize()).toString("base64");
+    tx = decoded.withZeroSignaturesBase64();
     report = analyzeBase64Transaction(tx);
   } catch {
     if (!domain) throw new Error("Invalid Solana Base64. Paste the full serialized transaction.");

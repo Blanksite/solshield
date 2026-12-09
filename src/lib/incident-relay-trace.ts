@@ -9,6 +9,7 @@
  */
 
 import { displayUnits } from "./airdrop-effects";
+import { resolveOwnerSingleMintBalance } from "./solana-token-lookup";
 import {
   asRecord,
   bridgeAmount,
@@ -256,7 +257,7 @@ async function inspectSolanaRelayFill(
     };
   }>("getTransaction", [
     fillSignature,
-    { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
+    { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 },
   ]);
 
   let recipient: string | null = null;
@@ -283,30 +284,22 @@ async function inspectSolanaRelayFill(
   let recipientNativeBalanceUi: number | null = null;
 
   if (recipient) {
-    const [balRes, tokRes] = await Promise.all([
+    const [balRes, mintBal] = await Promise.all([
       solRpc<{ value?: number }>("getBalance", [recipient]),
       tokenMint
-        ? solRpc<{
-            value?: Array<{
-              account?: {
-                data?: { parsed?: { info?: { tokenAmount?: { uiAmountString?: string } } } };
-              };
-            }>;
-          }>("getTokenAccountsByOwner", [
-            recipient,
-            { mint: tokenMint },
-            { encoding: "jsonParsed" },
-          ])
+        ? resolveOwnerSingleMintBalance({
+            owner: recipient,
+            mint: tokenMint,
+            rpcCall: solRpc,
+          })
         : Promise.resolve(null),
     ]);
 
     if (typeof balRes?.value === "number") {
       recipientNativeBalanceUi = Number((balRes.value / 1e9).toFixed(6));
     }
-    const uiStr =
-      tokRes?.value?.[0]?.account?.data?.parsed?.info?.tokenAmount?.uiAmountString;
-    if (uiStr !== undefined) {
-      liveRecipientBalanceUi = Number(Number(uiStr).toFixed(6));
+    if (mintBal?.rpcOk) {
+      liveRecipientBalanceUi = mintBal.balanceUi;
     }
   }
 

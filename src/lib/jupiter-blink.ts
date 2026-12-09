@@ -1,8 +1,5 @@
-import {
-  PublicKey,
-  Transaction,
-  VersionedTransaction,
-} from "@solana/web3.js";
+import { PublicKey } from "@solana/web3.js";
+import { decodeSolanaTransaction } from "./solana-tx-codec";
 import { deriveSecurityPolicyPda } from "./anchor-idl";
 import {
   analyzeBase64Transaction,
@@ -142,7 +139,7 @@ export function resolveTokenSpec(
 
 /**
  * Extracts and verifies the blockhash and top-level static program IDs
- * from a serialized Solana Legacy or Versioned V0 transaction.
+ * from a serialized Solana Legacy, Versioned V0, or Agave v4.5 txv1 transaction.
  */
 export function inspectSerializedTransactionHeader(base64Tx: string): {
   recentBlockhash: string;
@@ -156,21 +153,13 @@ export function inspectSerializedTransactionHeader(base64Tx: string): {
     );
   }
 
-  try {
-    const legacy = Transaction.from(buffer);
-    return {
-      recentBlockhash: legacy.recentBlockhash ?? PLACEHOLDER_BLOCKHASH,
-      programIds: legacy.instructions.map((ix) => ix.programId.toBase58()),
-    };
-  } catch {
-    const versioned = VersionedTransaction.deserialize(buffer);
-    return {
-      recentBlockhash: versioned.message.recentBlockhash,
-      programIds: versioned.message.compiledInstructions.map(
-        (ix) => versioned.message.staticAccountKeys[ix.programIdIndex]?.toBase58() ?? ""
-      ),
-    };
-  }
+  const decoded = decodeSolanaTransaction(buffer);
+  return {
+    recentBlockhash: decoded.recentBlockhash || PLACEHOLDER_BLOCKHASH,
+    programIds: decoded.instructions.map(
+      (ix) => decoded.staticAccounts[ix.programIdIndex] ?? ""
+    ),
+  };
 }
 
 async function fetchWithTimeout(

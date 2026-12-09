@@ -1,7 +1,7 @@
 import { sha256 } from "@noble/hashes/sha256";
-import { VersionedTransaction } from "@solana/web3.js";
 import { displayUnits } from "./airdrop-effects";
 import { base64ToUint8Array, type DecodedInstructionInfo } from "./solana-parser";
+import { decodeSolanaTransaction } from "./solana-tx-codec";
 
 export interface ReviewedSolTransfer {
   source: string;
@@ -61,8 +61,8 @@ export function createSolTransferReviewCode(transaction: string, instructions: D
   const transfer = getSingleSolTransfer(instructions);
   if (!transfer) return null;
   try {
-    const message = VersionedTransaction.deserialize(base64ToUint8Array(transaction)).message;
-    return ["SS1", solanaMessageHash(message.serialize()), transfer.source, transfer.recipient, transfer.lamports].join(".");
+    const decoded = decodeSolanaTransaction(base64ToUint8Array(transaction));
+    return ["SS1", solanaMessageHash(decoded.messageBytes), transfer.source, transfer.recipient, transfer.lamports].join(".");
   } catch {
     return null;
   }

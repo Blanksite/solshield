@@ -23,7 +23,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { PublicKey, VersionedTransaction } from "@solana/web3.js";
+import { PublicKey } from "@solana/web3.js";
+import { decodeSolanaTransaction } from "./solana-tx-codec";
 import {
   SOLSHIELD_POLICY_SBPF_BYTES,
   SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
@@ -160,20 +161,27 @@ export function decodePolicyGuardEnforcement(
   const customMatch = execution.result.match(/Custom\((\d+)\)/);
   const code = customMatch ? Number(customMatch[1]) : null;
   const meta = code !== null ? POLICY_GUARD_ERRORS[code] : undefined;
+  const invalidAccountData = execution.result.includes("InvalidAccountData");
   return {
     programId: SOLSHIELD_POLICY_SBPF_PROGRAM_ID,
     binarySha256: SOLSHIELD_POLICY_SBPF_SHA256,
     binaryBytes: SOLSHIELD_POLICY_SBPF_BYTES,
     outcome: "BLOCKED_BY_PROVED_INVARIANT",
     errorCode: code,
-    errorName: meta?.name ?? execution.result,
+    errorName:
+      meta?.name ??
+      (invalidAccountData
+        ? "InvalidAccountData (Token-2022 TLV Custody Gate)"
+        : execution.result),
     provedTheorem:
       meta?.theorem ??
       (execution.result.includes("ArithmeticOverflow")
         ? "policy_svm_spend_overflow_rejected"
         : execution.result.includes("MissingRequiredSignature")
           ? "policy_svm_unsigned_rejected"
-          : null),
+          : invalidAccountData
+            ? "policy_svm_op3_chain_token2022_rejected"
+            : null),
   };
 }
 
@@ -506,7 +514,7 @@ export async function shadowSimulateWithLeansol(params: {
     }>(
       rpcUrl,
       "getTransaction",
-      [rawInput, { encoding: "base64", maxSupportedTransactionVersion: 0 }],
+      [rawInput, { encoding: "base64", maxSupportedTransactionVersion: 1 }],
       fetchImpl
     );
     const resolvedB64 = txLookup?.transaction?.[0]?.trim();
@@ -530,11 +538,19 @@ export async function shadowSimulateWithLeansol(params: {
   }
 
   let accountKeys: PublicKey[];
+  let txVersion: "legacy" | 0 | 1;
   try {
-    const deserialized = VersionedTransaction.deserialize(rawBytes);
-    accountKeys = deserialized.message.staticAccountKeys.slice(0, MAX_ACCOUNTS);
+    const decoded = decodeSolanaTransaction(rawBytes);
+    txVersion = decoded.version;
+    accountKeys = decoded.staticAccounts
+      .slice(0, MAX_ACCOUNTS)
+      .map((addr) => new PublicKey(addr));
   } catch {
     throw new Error("Could not deserialize Solana transaction (invalid wire format).");
+  }
+
+  if (txVersion === 1 && !sandboxMode && params.compareWithRpc === false) {
+    // leansol v0.19.0 executes Legacy/v0 transactions; continue below so runtime outcome is explicit.
   }
 
   if (!bin) {
