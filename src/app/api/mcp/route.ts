@@ -286,6 +286,8 @@ const MCP_TOOLS = [
             "policy-block-risk",
             "policy-block-cap",
             "policy-block-lock",
+            "policy-allow-token2022-tlv",
+            "policy-block-token2022-tlv",
           ],
           description:
             "Optional 1-click sandbox or live 5,000 B Policy Guard (.so) preset ID.",

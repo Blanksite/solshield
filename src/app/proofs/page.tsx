@@ -13,19 +13,19 @@ import ThemeToggleButton from "@/components/ThemeToggleButton";
 export const metadata: Metadata = {
   title: "SolShield Lean 4 Formal Proofs, sBPF Binary & Repo Verifier",
   description:
-    "28 public Lean 4 theorems (0 sorry, 0 custom axioms, Hygiene v3 audited), a certified 5,000-byte Solana sBPF v3 .so Policy Guard (--certify + Token-2022 TLV custody gate) verified across LiteSVM, lean-svm-jit & leansol v0.19.0 baseline (48/48 pass on 1f8b057), plus lean-verify & 1-click Lean 4 Repo Verifier.",
+    "30 public Lean 4 theorems (0 sorry, 0 custom axioms, Hygiene v3 audited), a certified 5,000-byte Solana sBPF v3 .so Policy Guard (--certify + Token-2022 TLV custody gate + Agave TxForward soundness) verified across LiteSVM, lean-svm-jit & leansol v0.19.0 (CI Run #48366558257), plus lean-verify & 1-click Lean 4 Repo Verifier.",
   alternates: { canonical: "/proofs" },
   openGraph: {
     title: "SolShield Lean 4 Formal Proofs, Certified sBPF Binary & Repo Verifier",
     description:
-      "28 public zero-sorry Lean 4 theorems + certified 5,000 B sBPF v3 .so (Typed DSL, Token-2022 TLV, --certify, Hygiene v3) + lean-verify reproducible build.",
+      "30 public zero-sorry Lean 4 theorems + certified 5,000 B sBPF v3 .so (Typed DSL, Token-2022 TLV, TxForward chain soundness, --certify, Hygiene v3) + lean-verify reproducible build.",
     url: "/proofs",
   },
   twitter: {
     card: "summary_large_image",
     title: "SolShield Lean 4 Proofs, Certified sBPF Binary & Repo Verifier",
     description:
-      "28 public Lean 4 theorems (0 sorry) + certified 5,000 B sBPF v3 .so (--certify, Token-2022 TLV, Hygiene v3 audited).",
+      "30 public Lean 4 theorems (0 sorry) + certified 5,000 B sBPF v3 .so (--certify, Token-2022 TLV, TxForward chain proofs, Hygiene v3 audited).",
   },
 };
 
@@ -210,6 +210,18 @@ const LEAN_SVM_THEOREMS: TheoremCard[] = [
     guarantee:
       "On-chain Token-2022 TLV custody gate rejects any mint containing PermanentDelegate, TransferHook, NonTransferable, Pausable, or other forbidden custody extensions when blockHooks != 0.",
   },
+  {
+    name: "policy_svm_op2_chain_sound",
+    target: "entrypoint (op=2)",
+    guarantee:
+      "Full Agave serialized transaction soundness for op=2: requires owner in signers, initialized 64B PolicyState, all 5 guards without overflow, mutates only spentToday & auditedCount via commitTx, and leaves all non-dirty accounts untouched.",
+  },
+  {
+    name: "policy_svm_op3_chain_token2022_rejected",
+    target: "entrypoint (op=3)",
+    guarantee:
+      "Full Agave serialized transaction rejection for op=3: no transaction carrying PermanentDelegate, TransferHook, NonTransferable, Pausable, or other forbidden Token-2022 TLV extensions can halt cleanly when blockHooks != 0.",
+  },
 ];
 
 function loadLocalLeanProofs() {
@@ -332,7 +344,7 @@ export default function ProofsPage() {
               <div className="text-2xl font-bold text-white tabular-nums">
                 {totalTheorems}
               </div>
-              <div className="text-[11px] text-slate-500"><WalletLabel value={"28 explicit + 3 helpers"} /></div>
+              <div className="text-[11px] text-slate-500"><WalletLabel value={"30 explicit + 3 helpers"} /></div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#080A0F] p-4 space-y-1">
               <div className="text-[11px] text-slate-400"><ToolText message={"NATIVE sBPF .SO"} /></div>
@@ -390,11 +402,11 @@ export default function ProofsPage() {
             <code className="text-[#93C5FD]">formal-svm/SolShieldSVM/PolicyGuard.lean</code>{" "}<WalletLabel value={"is an"} />{" "}
             <strong className="text-white"><WalletLabel value={"executable Solana program written directly in Lean 4"} /></strong>{" "}<WalletLabel value={"on top of"} />{" "}<code className="text-slate-200">aeyakovenko/lean-svm</code>{" "}<WalletLabel value={"(pinned at commit"} />{" "}
             <code className="text-slate-200">dbba08b</code><WalletLabel value={"). The exact same code proved below compiles via"} />{" "}<code className="text-emerald-300">--certify</code>{" "}<WalletLabel value={"directly from Lean LCNF IR into a verified"} />{" "}<strong className="text-white"><WalletLabel value={"5,000-byte"} /></strong>{" "}
-            Solana sBPF v3 ELF64 <code className="text-emerald-300">.so</code>{" "}<WalletLabel value={"binary with on-chain Token-2022 TLV validation, compile-time Hygiene v3 gate (156 theorems), 32 bytes stack frame, and 0 bytes heap allocation."} /></p>
+            Solana sBPF v3 ELF64 <code className="text-emerald-300">.so</code>{" "}<WalletLabel value={"binary with on-chain Token-2022 TLV validation, compile-time Hygiene v3 gate (158 theorems), 32 bytes stack frame, and 0 bytes heap allocation."} /></p>
 
           <p className="text-xs text-slate-400"><WalletLabel value="Original compiler output" /></p>
 
-          <pre lang="en" className="p-4 rounded-lg bg-[#06070A] border border-white/[0.08] text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">{`[Hygiene & Axiom Audit PASSED] 156 theorems under \`SolShieldSVM.\`: 0 unconstrained existentials, strictly [propext, Classical.choice, Quot.sound].
+          <pre lang="en" className="p-4 rounded-lg bg-[#06070A] border border-white/[0.08] text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">{`[Hygiene & Axiom Audit PASSED] 158 theorems under \`SolShieldSVM.\`: 0 unconstrained existentials, strictly [propext, Classical.choice, Quot.sound].
 [lean-svm] Compiled SolShieldSVM.PolicyGuard.entrypoint (sBPF v3)
   instructions : 583 (helpers: 5)
   .text size   : 4664 bytes   |  .rodata size : 0 bytes
@@ -415,10 +427,19 @@ export default function ProofsPage() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <a
-                  href="https://github.com/Blanksite/solshield/actions/runs/46606072168"
+                  href="https://github.com/Blanksite/solshield/actions/runs/48366558257"
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-300 hover:text-white transition-colors"
+                >
+                  <span><WalletLabel value={"CI Run #48366558257 (5,000 B)"} /></span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
+                <a
+                  href="https://github.com/Blanksite/solshield/actions/runs/46606072168"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-400 hover:text-white transition-colors"
                 >
                   <span><WalletLabel value={"CI Run #46606072168"} /></span>
                   <ArrowUpRight className="w-3 h-3" />
@@ -617,11 +638,11 @@ export default function ProofsPage() {
 # 1. Verify all 20 Policy Vault + Pre-Sign Firewall model theorems (~5s)
 cd solshield/formal && lake build && lake env lean SolShield/VerifyAxioms.lean
 
-# 2. Verify all 8 executable SVM theorems, Hygiene v3 gate & compile certified 5,000 B Solana sBPF .so via lean-svm
+# 2. Verify all 10 executable SVM theorems, Hygiene v3 gate & compile certified 5,000 B Solana sBPF .so via lean-svm
 cd ../formal-svm && lake build && lake env lean SolShieldSVM/VerifyAxioms.lean
 lake exe build-sbpf build/solshield_policy.so --certify
 
-# 3. Execute all 12 LiteSVM + lean-svm-jit differential tests & CU benchmarks
+# 3. Execute all 13 LiteSVM + lean-svm-jit differential tests (incl. op=3 Token-2022 TLV) & CU benchmarks
 cd litesvm-tests && cargo run --release
 
 # 4. Run 4th-engine differential suite on MidTermDev/lean-Solana-client (leansol tx v0.19.0)
@@ -631,7 +652,7 @@ cd ../.. && node formal-svm/leansol-diff.mjs /path/to/leansol formal-svm/build/s
 OUT=/tmp/solshield_policy_verified.so sh verify/build.sh
 sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so`}
           </pre>
-          <p className="text-xs text-slate-400"><WalletLabel value={"The axiom audit script runs"} />{" "}<code className="text-slate-200">#print axioms</code>{" "}<WalletLabel value={"against all 28 public theorems (20 model + 8 executable SVM) and confirms zero"} />{" "}
+          <p className="text-xs text-slate-400"><WalletLabel value={"The axiom audit script runs"} />{" "}<code className="text-slate-200">#print axioms</code>{" "}<WalletLabel value={"against all 30 public theorems (20 model + 10 executable SVM) and confirms zero"} />{" "}
             <code className="text-slate-200">sorryAx</code>{" "}<WalletLabel value={"and zero custom axioms, while"} />{" "}
             <code className="text-slate-200">litesvm 0.18.2</code>{" "}<WalletLabel value={"executes the compiled sBPF v3"} />{" "}
             <code className="text-slate-200">.so</code>{" "}<WalletLabel value={"binary end-to-end on every CI run. Note: Anchor Policy PDA"} />{" "}

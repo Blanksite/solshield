@@ -403,6 +403,164 @@ theorem policy_svm_token2022_rejected_extension_blocked
   obtain ⟨_, hSafe, _⟩ := SvmPeel.bind_pureM_ok h
   exact Token2022Specs.requireSafeMintTlv_rejects hRejected hEntry hSafe
 
+/-- Theorem 9 (Full Agave Chain Soundness for `op = 2`):
+    Any transaction that halts cleanly at `entrypoint` with `op = 2` (`VerifyAndRecordExecution`)
+    requires an unforgeable `owner ∈ signers`, an initialized program-owned 64-byte policy account
+    whose stored owner matches `owner`, enforces every security guard without overflow, mutates
+    only `policy`'s `spentToday` (+spend) and `auditedCount` (+1) via `commitTx`, and leaves every
+    non-dirty chain account untouched. -/
+theorem policy_svm_op2_chain_sound
+    {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {progId : Pubkey}
+    (hB : AgaveTxBounds c metas signers ix) (hFit : 1 ≤ ix.size) (hOp : byteArrayRead ix 0 = 2)
+    {sPost : SvmState}
+    (h : entrypoint ACC_MEM_LO (serializeTx c metas signers ix progId) = .ok () sPost) :
+    ∃ u : PolicyAccs.Bundle c metas signers ix progId, ∃ p' : ChainAcct,
+      let st0 := PolicyState.readBytes u.policyAcct.data
+      let spend := u.tx.sPre.readU64 (afterAccsPtr ACC_MEM_LO u.tx.specs + 8 + 1)
+      let risk := u.tx.sPre.readU8 (afterAccsPtr ACC_MEM_LO u.tx.specs + 8 + 9)
+      let hook := u.tx.sPre.readU8 (afterAccsPtr ACC_MEM_LO u.tx.specs + 8 + 10)
+      u.ownerKey ∈ signers ∧
+      st0.initialized = 1 ∧
+      st0.owner = u.ownerKey ∧
+      st0.emergencyLocked = 0 ∧
+      (st0.blockHooks ≠ 0 → hook = 0) ∧
+      risk.toNat ≤ st0.maxRisk.toNat ∧
+      st0.spentToday.toNat + spend.toNat < 2 ^ 64 ∧
+      st0.spentToday.toNat + spend.toNat ≤ st0.maxDaily.toNat ∧
+      st0.auditedCount.toNat + 1 < 2 ^ 64 ∧
+      (commitTx c metas signers sPost).accts u.policyKey = some p' ∧
+      PolicyState.readBytes p'.data =
+        { st0 with
+          spentToday := st0.spentToday + spend
+          auditedCount := st0.auditedCount + 1 } ∧
+      (∀ k, k ≠ u.policyKey → (c.accts k = none → metaIsWritable metas k = false) →
+        (commitTx c metas signers sPost).accts k = c.accts k) := by
+  unfold entrypoint at h
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨⟨o0, p0, ixS, pid⟩, s1, hUnp, h⟩
+  obtain ⟨rfl, u, rfl, rfl, rfl, rfl⟩ := PolicyAccs.unpack_sound hB hUnp
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨_, s2, hLen1, h⟩
+  obtain ⟨_, rfl⟩ := (require_ok_iff _ _ _ _ _).mp hLen1
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨op, s3, hLdOp, h⟩
+  obtain ⟨hOpEq, hs3⟩ := (rawLoadU8_ok_iff _ _ u.tx.sPre s3).mp hLdOp
+  subst hs3; dsimp only at hOpEq
+  have hOpB : op = 2 := by
+    have hIx0 := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId hB 0 hFit
+    rw [show (UInt64.ofNat 0) = 0 from rfl, u64_add_0] at hIx0
+    rw [hOpEq, u64_add_0, ← hOp]
+    exact hIx0
+  subst hOpB
+  simp only [show ((2 : UInt8) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte] at h
+  obtain ⟨initFlag, hGetInit, h⟩ := SvmPeel.bind_pureM_ok h
+  obtain ⟨hInitReq, h⟩ := SvmPeel.bind_require_ok h
+  have hInit1 : (PolicyState.read u.tx.sPre u.policyData).initialized = 1 := by
+    have hEq := ((PolicyState.get_initialized_ok_iff u.policyData initFlag u.tx.sPre u.tx.sPre).mp hGetInit).1
+    exact hEq ▸ beq_iff_eq.mp hInitReq
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨_, sOwn, hReqOwn, h⟩
+  obtain ⟨hOwnEq, rfl⟩ := (PolicyState.require_owner_ok_iff u.policyData
+    (AccountView.keyPtr (u.tx.slotPtr 0)) Err.illegalOwner u.tx.sPre sOwn).mp hReqOwn
+  have hKey0 := u.tx.lift_read_keyPtr (u.allNonDup ⟨0, by decide⟩)
+  dsimp only at hOwnEq hKey0
+  have hOwnStored : (PolicyState.read u.tx.sPre u.policyData).owner = u.ownerKey :=
+    hOwnEq.trans hKey0
+  simp only [show ((2 : UInt8) == 1) = false from rfl,
+    show ((2 : UInt8) == 2) = true from rfl, Bool.false_eq_true, ↓reduceIte] at h
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨_, sLen, hLen11, h⟩
+  obtain ⟨_, rfl⟩ := (require_ok_iff _ _ _ _ _).mp hLen11
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨spend, sSp, hLdSpend, h⟩
+  obtain ⟨rfl, rfl⟩ := (rawLoadU64_ok_iff _ _ u.tx.sPre sSp).mp hLdSpend
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨risk, sRk, hLdRisk, h⟩
+  obtain ⟨rfl, rfl⟩ := (rawLoadU8_ok_iff _ _ u.tx.sPre sRk).mp hLdRisk
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨hook, sHk, hLdHook, hCore⟩
+  obtain ⟨rfl, rfl⟩ := (rawLoadU8_ok_iff _ _ u.tx.sPre sHk).mp hLdHook
+  have ⟨hLock, hHook, hRisk, hOvf, hCap, hCntOvf, hReadPost, hFrame⟩ :=
+    policy_svm_verify_exec_spec u.policy_spanValid hCore
+  have hOrP : u.tx.acct ⟨1, by decide⟩ = u.policyAcct := by
+    unfold TxSlotBundle.acct Chain.acctOrEmpty
+    rw [u.policy_some]
+  have hPreEq := (PolicyState.readBytes_eq_read_pre u.tx (u.allNonDup ⟨1, by decide⟩)
+    (by rw [hOrP, u.policy_size]; exact Nat.le_refl _)).symm
+  rw [hOrP] at hPreEq
+  dsimp only at hPreEq
+  have hDirtyFrame : MemStackOr u.tx.sPre sPost (u.tx.inDirtyDataSlots [1]) :=
+    MemStackOr.weaken (fun _ hx => hx.elim
+      (u.tx.inFieldSpan_sub_dirty (u.allNonDup ⟨1, by decide⟩) (by decide) u.policy_spanValid
+        (by rw [hOrP, u.policy_size]; exact Nat.le_refl _) (by decide))
+      (u.tx.inFieldSpan_sub_dirty (u.allNonDup ⟨1, by decide⟩) (by decide) u.policy_spanValid
+        (by rw [hOrP, u.policy_size]; exact Nat.le_refl _) (by decide))) hFrame
+  obtain ⟨p', hCp, _, _, _, hRbP⟩ := PolicyState.readBytes_commitTx u.tx rfl hDirtyFrame
+    (u.allNonDup ⟨1, by decide⟩) u.policy_some (by rw [u.policy_size]; exact Nat.le_refl _)
+    u.policy_writable
+  have hUntouched : ∀ k, k ≠ u.policyKey → (c.accts k = none → metaIsWritable metas k = false) →
+      (commitTx c metas signers sPost).accts k = c.accts k :=
+    fun k hk hNN => u.commit_untouched rfl hDirtyFrame (fun i hi hm => by
+      have hi1 : i = ⟨1, by decide⟩ := Fin.ext (List.mem_singleton.mp hm)
+      subst hi1
+      exact hk hi.symm) hNN
+  dsimp only [PolicyAccs.Bundle.policyData] at hInit1 hOwnStored hLock hHook hRisk hOvf hCap hCntOvf hReadPost hRbP
+  refine ⟨u, p', u.owner_signer, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hCp, ?_, hUntouched⟩
+  · rw [← hPreEq]; exact hInit1
+  · rw [← hPreEq]; exact hOwnStored
+  · rw [← hPreEq]; exact hLock
+  · intro hBh; rw [← hPreEq] at hBh; exact hHook hBh
+  · rw [← hPreEq]; exact hRisk
+  · rw [← hPreEq]; exact hOvf
+  · rw [← hPreEq]; exact hCap
+  · rw [← hPreEq]; exact hCntOvf
+  · rw [hRbP, hReadPost, ← hPreEq]
+
+/-- Theorem 10 (Full Agave Chain Token-2022 TLV Rejection at `entrypoint` for `op = 3`):
+    No serialized transaction executing `op = 3` (`VerifyWithMintTlv`) can succeed if
+    `blockHooks ≠ 0` and the supplied Token-2022 Mint account (`slot 2`) carries any
+    rejected custody extension (`PermanentDelegate`, `TransferHook`, `NonTransferable`,
+    `TransferFeeConfig`, `Pausable`, `PermissionedBurn`, etc.) at a reachable TLV entry. -/
+theorem policy_svm_op3_chain_token2022_rejected
+    {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {progId : Pubkey}
+    (hB : AgaveTxBounds c metas signers ix) (hFit : 1 ≤ ix.size) (hOp : byteArrayRead ix 0 = 3)
+    {target : UInt16} {payload : UInt64} {sPost : SvmState}
+    (hGuardOn :
+      (PolicyState.read (serializeTx c metas signers ix progId)
+        (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) 1))).blockHooks ≠ 0)
+    (hRejected : isRejectedMintExtension target = true)
+    (hEntry :
+      let sPre := serializeTx c metas signers ix progId
+      let mintAcc := accPtr ACC_MEM_LO (txAccSpecs c metas signers) 2
+      Token2022Specs.ExtensionAt sPre (AccountView.dataPtr mintAcc) target
+        (sPre.readU64 (mintAcc + ABI.accDataLenOffset) - TLV_START_OFF) TLV_START_OFF payload) :
+    entrypoint ACC_MEM_LO (serializeTx c metas signers ix progId) ≠ .ok () sPost := by
+  intro h
+  unfold entrypoint at h
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨⟨o0, p0, ixS, pid⟩, s1, hUnp, h⟩
+  obtain ⟨rfl, u, rfl, rfl, rfl, rfl⟩ := PolicyAccs.unpack_sound hB hUnp
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨_, s2, hLen1, h⟩
+  obtain ⟨_, rfl⟩ := (require_ok_iff _ _ _ _ _).mp hLen1
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨op, s3, hLdOp, h⟩
+  obtain ⟨hOpEq, hs3⟩ := (rawLoadU8_ok_iff _ _ u.tx.sPre s3).mp hLdOp
+  subst hs3; dsimp only at hOpEq
+  have hOpB : op = 3 := by
+    have hIx0 := ChainLiveness.serializeTx_ix_readU8 c metas signers ix progId hB 0 hFit
+    rw [show (UInt64.ofNat 0) = 0 from rfl, u64_add_0] at hIx0
+    rw [hOpEq, u64_add_0, ← hOp]
+    exact hIx0
+  subst hOpB
+  simp only [show ((3 : UInt8) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte] at h
+  obtain ⟨_, _, h⟩ := SvmPeel.bind_pureM_ok h
+  obtain ⟨_, h⟩ := SvmPeel.bind_require_ok h
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨_, sOwn, hReqOwn, h⟩
+  obtain ⟨_, rfl⟩ := (PolicyState.require_owner_ok_iff _ _ _ u.tx.sPre sOwn).mp hReqOwn
+  simp only [show ((3 : UInt8) == 1) = false from rfl,
+    show ((3 : UInt8) == 2) = false from rfl,
+    show ((3 : UInt8) == 3) = true from rfl, Bool.false_eq_true, ↓reduceIte] at h
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨_, sLen, hLen10, h⟩
+  obtain ⟨_, rfl⟩ := (require_ok_iff _ _ _ _ _).mp hLen10
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨spend, sSp, hLdSpend, h⟩
+  obtain ⟨rfl, rfl⟩ := (rawLoadU64_ok_iff _ _ u.tx.sPre sSp).mp hLdSpend
+  rcases (bind_ok_iff _ _ _ _ _).mp h with ⟨risk, sRk, hLdRisk, hMintOp⟩
+  obtain ⟨rfl, rfl⟩ := (rawLoadU8_ok_iff _ _ u.tx.sPre sRk).mp hLdRisk
+  unfold processMintOp at hMintOp
+  rcases (bind_ok_iff _ _ _ _ _).mp hMintOp with ⟨⟨_, _, mintAcc, _, _⟩, sM, hUnp3, hVerify⟩
+  obtain ⟨rfl, um, _, _, rfl, _, _⟩ := PolicyMintAccs.unpack_sound hB hUnp3
+  exact policy_svm_token2022_rejected_extension_blocked hGuardOn hRejected hEntry hVerify
+
 /-! ### Compile-Time Hygiene v3 & Strict Kernel Axiom Gate (`lean-svm` W9) -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from

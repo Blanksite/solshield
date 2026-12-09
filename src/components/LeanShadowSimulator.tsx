@@ -527,7 +527,7 @@ export function LeanShadowSimulator() {
               ? "bg-[#2934FF]/25 border-[#2934FF]/60 text-[#BFD0FF]"
               : "bg-[#080A0F] border-white/10 text-slate-400 hover:text-white"
           }`}
-        ><WalletLabel value={"5,000 B Policy Guard (.so) Playground (4)"} /></button>
+        ><WalletLabel value={"5,000 B Policy Guard (.so) Playground (6)"} /></button>
         <button
           type="button"
           onClick={() => {
@@ -694,7 +694,7 @@ export function LeanShadowSimulator() {
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
-            <span><WalletLabel value={"All 7 presets are 100% free · Custom Mainnet/Devnet replay quota:"} />{" "}
+            <span><WalletLabel value={"All 9 presets are 100% free · Custom Mainnet/Devnet replay quota:"} />{" "}
               <strong className="text-slate-200">
                 {status?.tierInfo?.customReplayLimitPer15m ?? 5}/15m
               </strong>{" "}

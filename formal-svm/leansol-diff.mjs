@@ -2,7 +2,7 @@
  * 4th-Engine Differential Verifier: MidTermDev/lean-Solana-client (`leansol tx`)
  *
  * Zero-dependency Node.js runner (uses Node built-in Ed25519 crypto + native Solana
- * legacy wire serializer) that runs the exact same 12 SolShield PolicyGuard sBPF v3
+ * legacy wire serializer) that runs the exact same 13 SolShield PolicyGuard sBPF v3
  * (`solshield_policy.so`) test scenarios verified by LiteSVM 0.18.2 and
  * aeyakovenko/lean-svm-jit against `leansol-x86_64-linux` (v0.19.0).
  *
@@ -18,6 +18,11 @@ import path from "node:path";
 const POLICY_SIZE = 64;
 const ONE_SOL = 1_000_000_000n;
 const B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const TOKEN_2022_PUBKEY = Buffer.from([
+  6, 221, 246, 225, 238, 117, 143, 222, 24, 66, 93, 188, 228, 108, 205, 218,
+  182, 26, 252, 77, 131, 185, 13, 39, 254, 189, 249, 40, 216, 161, 139, 252,
+]);
+const TOKEN_2022_BASE58 = base58Encode(TOKEN_2022_PUBKEY);
 
 function base58Encode(buf) {
   let num = BigInt("0x" + (buf.length ? buf.toString("hex") : "00"));
@@ -96,6 +101,49 @@ function buildSignedPolicyTxBase64(signerKp, policyPubkey, programPubkey, ixData
   const signature = crypto.sign(null, message, signerKp.privateKey);
   const tx = Buffer.concat([compactU16(1), signature, message]);
   return tx.toString("base64");
+}
+
+/**
+ * Serializes a real Ed25519-signed Solana legacy transaction for op=3 (`VerifyWithMintTlv`):
+ *   Account 0: feePayer / owner (signer, writable)
+ *   Account 1: policyAccount (non-signer, writable)
+ *   Account 2: mintAccount (non-signer, read-only)
+ *   Account 3: programId (non-signer, read-only)
+ */
+function buildSignedPolicyMintTxBase64(signerKp, policyPubkey, mintPubkey, programPubkey, ixData) {
+  const header = Buffer.from([1, 0, 2]); // 1 required sig, 0 ro-signed, 2 ro-unsigned (mint, programId)
+  const recentBlockhash = Buffer.alloc(32, 0);
+  const message = Buffer.concat([
+    header,
+    compactU16(4),
+    signerKp.pubkey,
+    policyPubkey,
+    mintPubkey,
+    programPubkey,
+    recentBlockhash,
+    compactU16(1), // 1 instruction
+    Buffer.from([3]), // programId index = 3
+    compactU16(3), // 3 account indices
+    Buffer.from([0, 1, 2]), // [owner(0), policy(1), mint(2)]
+    compactU16(ixData.length),
+    ixData,
+  ]);
+  const signature = crypto.sign(null, message, signerKp.privateKey);
+  const tx = Buffer.concat([compactU16(1), signature, message]);
+  return tx.toString("base64");
+}
+
+function ixVerifyMintTlv(spendLamports, veniceRisk) {
+  return Buffer.concat([Buffer.from([3]), u64Le(spendLamports), Buffer.from([veniceRisk])]);
+}
+
+function makeToken2022MintHex(extType, extLen) {
+  const buf = Buffer.alloc(166 + 4 + extLen, 0);
+  buf[45] = 1; // is_initialized = true
+  buf[165] = 1; // ACCT_TYPE_MINT
+  buf.writeUInt16LE(extType, 166);
+  buf.writeUInt16LE(extLen, 168);
+  return buf.toString("hex");
 }
 
 function ixInit(maxDaily, maxRisk, blockHooks) {
@@ -200,6 +248,9 @@ function main() {
   const attacker = makeEd25519Keypair(2);
   const policyKey = makeEd25519Keypair(3);
   const programKey = makeEd25519Keypair(4);
+  const safeMintKey = makeEd25519Keypair(5);
+  const permDelegateMintKey = makeEd25519Keypair(6);
+  const transferHookMintKey = makeEd25519Keypair(7);
   const zeroState = "00".repeat(POLICY_SIZE);
 
   const run = (signerKp, data, pHex, pOwner = programKey.base58) => {
@@ -213,6 +264,28 @@ function main() {
       { address: payer.base58, owner: "system", lamports: "10000000000", dataHex: "" },
       { address: attacker.base58, owner: "system", lamports: "10000000000", dataHex: "" },
       { address: policyKey.base58, owner: pOwner, lamports: "10000000", dataHex: pHex },
+    ];
+    return runLeansolTx({
+      leansolBin,
+      soPath,
+      programBase58: programKey.base58,
+      txBase64,
+      accounts: accs,
+    });
+  };
+
+  const runWithMint = (signerKp, data, pHex, mintKp, mintHex) => {
+    const txBase64 = buildSignedPolicyMintTxBase64(
+      signerKp,
+      policyKey.pubkey,
+      mintKp.pubkey,
+      programKey.pubkey,
+      data
+    );
+    const accs = [
+      { address: payer.base58, owner: "system", lamports: "10000000000", dataHex: "" },
+      { address: policyKey.base58, owner: programKey.base58, lamports: "10000000", dataHex: pHex },
+      { address: mintKp.base58, owner: TOKEN_2022_BASE58, lamports: "10000000", dataHex: mintHex },
     ];
     return runLeansolTx({
       leansolBin,
@@ -287,35 +360,63 @@ function main() {
   assert(!t12b.parsed.ok, `12b. Wrong account owner must fail:\n${t12b.stdout}`);
   console.log(`[PASS] 12. Auth & Ownership hardening            | non-owner & system-owned rejected`);
 
+  const t13a = runWithMint(
+    payer,
+    ixVerifyMintTlv(0n, 15),
+    stateUnlocked,
+    permDelegateMintKey,
+    makeToken2022MintHex(12, 32)
+  );
+  assert(!t13a.parsed.ok, `13a. PermanentDelegate Token-2022 mint must fail:\n${t13a.stdout}`);
+  const t13b = runWithMint(
+    payer,
+    ixVerifyMintTlv(0n, 15),
+    stateUnlocked,
+    transferHookMintKey,
+    makeToken2022MintHex(14, 64)
+  );
+  assert(!t13b.parsed.ok, `13b. TransferHook Token-2022 mint must fail:\n${t13b.stdout}`);
+  const t13c = runWithMint(
+    payer,
+    ixVerifyMintTlv(0n, 15),
+    stateUnlocked,
+    safeMintKey,
+    makeToken2022MintHex(18, 64)
+  );
+  assert(t13c.parsed.ok, `13c. Safe MetadataPointer Token-2022 mint failed:\n${t13c.stdout}\n${t13c.stderr}`);
+  const statePostTlv = t13c.parsed.accounts.get(policyKey.base58)?.dataHex;
+  console.log(`[PASS] 13. Token-2022 TLV Gate (op=3)            | CUs = ${String(t13c.parsed.units).padStart(4)} | safe MetadataPointer OK · PermanentDelegate/Hook rejected`);
+
   const expectedFinal = Buffer.concat([
     payer.pubkey,
     u64Le(5n * ONE_SOL),
     u64Le(5n * ONE_SOL),
-    u64Le(2n),
+    u64Le(3n),
     Buffer.from([40, 1, 0, 1, 0, 0, 0, 0]),
   ]).toString("hex");
   assert(
-    stateUnlocked === expectedFinal,
-    `Final 64B state mismatch!\nExpected: ${expectedFinal}\nActual:   ${stateUnlocked}`
+    statePostTlv === expectedFinal,
+    `Final 64B state mismatch!\nExpected: ${expectedFinal}\nActual:   ${statePostTlv}`
   );
 
   const summary = {
     engine: "MidTermDev/lean-Solana-client (leansol tx v0.19.0)",
-    casesPassed: 12,
-    casesTotal: 12,
+    casesPassed: 13,
+    casesTotal: 13,
     cus: {
       initializePolicy: t3.parsed.units,
       setEmergencyLock: t11a.parsed.units,
       unlockEmergencyLock: t11c.parsed.units,
       verifyAndRecordExec1: t5.parsed.units,
       verifyAndRecordExec2: t6.parsed.units,
+      verifyWithMintTlv: t13c.parsed.units,
     },
-    finalStateHex: stateUnlocked,
-    bitExactParityWithLiteSvmAndLeanSvmJit: stateUnlocked === expectedFinal,
+    finalStateHex: statePostTlv,
+    bitExactParityWithLiteSvmAndLeanSvmJit: statePostTlv === expectedFinal,
   };
 
   console.log(
-    `\n[DIFF PASS] MidTermDev/lean-Solana-client (leansol tx) | 12/12 PASS | CUs = ${summary.cus.initializePolicy}/${summary.cus.setEmergencyLock}/${summary.cus.verifyAndRecordExec1} | bit-exact 64B state`
+    `\n[DIFF PASS] MidTermDev/lean-Solana-client (leansol tx) | 13/13 PASS | CUs = ${summary.cus.initializePolicy}/${summary.cus.setEmergencyLock}/${summary.cus.verifyAndRecordExec1}/${summary.cus.verifyWithMintTlv} | bit-exact 64B state`
   );
   console.log("LEANSOL_DIFF_SUMMARY=" + JSON.stringify(summary));
 }
