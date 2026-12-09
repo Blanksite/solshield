@@ -15,6 +15,12 @@
 
 SolShield is an open-source toolkit for inspecting public onchain activity and reviewing wallet requests before signing. You can run a project check or look up a wallet or transaction without connecting your wallet.
 
+## $SHIELD contract address
+
+Solana mainnet mint: `5eNT7qZhqq9veRX5wySTJ2z2JE9TPHJqJ2JQ8u5Apump`
+
+[Pump.fun](https://pump.fun/coin/5eNT7qZhqq9veRX5wySTJ2z2JE9TPHJqJ2JQ8u5Apump) · [Solscan](https://solscan.io/token/5eNT7qZhqq9veRX5wySTJ2z2JE9TPHJqJ2JQ8u5Apump) · [SolShield](https://sol-shield.xyz/#shield-mint)
+
 ## Live tools
 
 | Tool | What it does |

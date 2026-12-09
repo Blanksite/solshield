@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   CheckCircle2,
+  Copy,
   Flame,
   LoaderCircle,
   Lock,
@@ -23,16 +24,51 @@ import {
   type ShieldHolderVerification,
   type ShieldSupplyTelemetry,
 } from "@/lib/shield-tier";
-import { DEFAULT_TOKEN_CA } from "@/lib/token-config";
+import { SHIELD_LAUNCH_MINT } from "@/lib/token-config";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 
+const mintCopy = {
+  en: {
+    title: "$SHIELD on Solana",
+    address: "Contract address (mint)",
+    copy: "Copy address",
+    copied: "Address copied.",
+    copyError: "Select the address to copy it manually.",
+    legacyNotice: "Holder tier checks below use the previous $SHIELD mint.",
+  },
+  id: {
+    title: "$SHIELD di Solana",
+    address: "Alamat kontrak (mint)",
+    copy: "Salin alamat",
+    copied: "Alamat disalin.",
+    copyError: "Pilih teks alamat untuk menyalinnya secara manual.",
+    legacyNotice: "Pemeriksaan tier holder di bawah memakai mint $SHIELD sebelumnya.",
+  },
+  nl: {
+    title: "$SHIELD op Solana",
+    address: "Contractadres (mint)",
+    copy: "Adres kopiëren",
+    copied: "Adres gekopieerd.",
+    copyError: "Selecteer het adres om het handmatig te kopiëren.",
+    legacyNotice: "De tiercontrole hieronder gebruikt de vorige $SHIELD-mint.",
+  },
+  fr: {
+    title: "$SHIELD sur Solana",
+    address: "Adresse du contrat (mint)",
+    copy: "Copier l’adresse",
+    copied: "Adresse copiée.",
+    copyError: "Sélectionnez l’adresse pour la copier manuellement.",
+    legacyNotice: "La vérification des niveaux ci-dessous utilise l’ancien mint $SHIELD.",
+  },
+} as const;
 
 export default function ShieldHubClient({
   initialSupply,
 }: {
-  initialSupply: ShieldSupplyTelemetry;
+  initialSupply: Omit<ShieldSupplyTelemetry, "mint">;
 }) {
   const locale = useOptionalSiteLanguage()?.lang ?? "en";
+  const mintText = mintCopy[locale];
   const fmtNum = (value: number | null | undefined) => value != null && Number.isFinite(value)
     ? value.toLocaleString(locale, { maximumFractionDigits: 2 }) : "—";
   const translate = useToolText();
@@ -40,7 +76,8 @@ export default function ShieldHubClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ShieldHolderVerification | null>(null);
-  const [supply, setSupply] = useState<ShieldSupplyTelemetry>(initialSupply);
+  const [supply, setSupply] = useState(initialSupply);
+  const [copyState, setCopyState] = useState<"copied" | "copyError" | null>(null);
 
   useEffect(() => {
     try {
@@ -114,6 +151,15 @@ export default function ShieldHubClient({
     void checkWallet(wallet);
   }
 
+  async function copyLaunchMint() {
+    try {
+      await navigator.clipboard.writeText(SHIELD_LAUNCH_MINT);
+      setCopyState("copied");
+    } catch {
+      setCopyState("copyError");
+    }
+  }
+
   return (
     <main className="solshield-subpage min-h-screen bg-[#07090d] text-slate-100 px-4 py-8 sm:px-6">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -146,6 +192,24 @@ export default function ShieldHubClient({
           </div>
         </header>
 
+        <section id="shield-mint" aria-labelledby="shield-mint-heading" className="rounded-2xl border border-white/15 bg-[#0c1118] p-5 sm:p-7 space-y-4">
+          <h1 id="shield-mint-heading" className="text-2xl sm:text-3xl font-bold tracking-tight">{mintText.title}</h1>
+          <div>
+            <p className="mb-2 text-sm text-slate-300">{mintText.address}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <code className="max-w-full select-all rounded-lg border border-white/15 bg-black/25 px-3 py-3 text-sm [overflow-wrap:anywhere]">{SHIELD_LAUNCH_MINT}</code>
+              <button type="button" onClick={copyLaunchMint} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 px-3 text-sm font-semibold hover:border-emerald-400/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                <Copy aria-hidden="true" className="size-4" /> {mintText.copy}
+              </button>
+            </div>
+            <p role="status" className="text-xs text-slate-300">{copyState && mintText[copyState]}</p>
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-emerald-300">
+            <a href={`https://pump.fun/coin/${SHIELD_LAUNCH_MINT}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 hover:underline">Pump.fun <ArrowUpRight aria-hidden="true" className="size-4" /></a>
+            <a href={`https://solscan.io/token/${SHIELD_LAUNCH_MINT}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 hover:underline">Solscan <ArrowUpRight aria-hidden="true" className="size-4" /></a>
+          </div>
+        </section>
+
         <section className="rounded-2xl border border-emerald-500/25 bg-[#0c1118] p-6 sm:p-8 space-y-5">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -156,9 +220,10 @@ export default function ShieldHubClient({
                 <CheckCircle2 className="w-3.5 h-3.5" /> {translate("Live Backend Enforced")}
               </span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
               {translate("$SHIELD Utility & Tier Verifier")}
-            </h1>
+            </h2>
+            <p className="text-sm font-medium text-slate-200">{mintText.legacyNotice}</p>
             <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
               {translate("Core safety tools on SolShield stay free forever. Holding")}{" "}
               <code className="text-emerald-300">$SHIELD</code> {translate("in your own wallet (zero staking lockups, read-only RPC check) unlocks expanded Watchdog & wallet slots (up to 50), custom Lean 4 Mainnet replays, higher")}{" "}
@@ -168,7 +233,7 @@ export default function ShieldHubClient({
           </div>
 
           {/* Live On-Chain Telemetry Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
             <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
               <div className="text-[11px] font-mono text-slate-400 uppercase">
                 {translate("Circulating Supply")}
@@ -197,20 +262,6 @@ export default function ShieldHubClient({
                   ? <WalletLabel value={"REVOKED (Immutable)"} />
                   : <WalletLabel value={"Checking RPC..."} />}
               </div>
-            </div>
-            <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
-              <div className="text-[11px] font-mono text-slate-400 uppercase">
-                {translate("Official Solana Mint")}
-              </div>
-              <a
-                href={`https://solscan.io/token/${DEFAULT_TOKEN_CA}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs font-mono text-emerald-300 hover:underline mt-1.5 inline-flex items-center gap-1"
-              >
-                {DEFAULT_TOKEN_CA.slice(0, 8)}...{DEFAULT_TOKEN_CA.slice(-6)}
-                <ArrowUpRight className="w-3 h-3" />
-              </a>
             </div>
           </div>
 

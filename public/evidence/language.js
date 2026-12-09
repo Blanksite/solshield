@@ -123,7 +123,7 @@
       if (change.type === "childList") change.addedNodes.forEach(localizeTree);
     }
   });
-  for (const element of document.querySelectorAll(".nav-wallet, #feedback, #paste-status, .tech-motion")) {
+  for (const element of document.querySelectorAll(".nav-wallet, #feedback, #paste-status, .tech-motion, .shield-contract")) {
     updates.observe(element, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: attributes });
   }
 })();

@@ -461,6 +461,34 @@ h1 em{font:italic 400 1.09em/.99 var(--serif);letter-spacing:-.04em;color:#f1ebf
   .latest-card:hover .latest-art img{transform:scale(1.035)}
 }
 
+.shield-contract{
+  scroll-margin-top:20px;background:#111421;color:#f6f4ff;
+  border-top:1px solid #c5c5ed28;border-bottom:1px solid #272b45;
+}
+.shield-contract-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;
+  align-items:center;gap:16px;padding-block:16px;
+}
+.shield-contract h2{font-size:16px;font-weight:680;line-height:1.2}
+.shield-contract p{margin-top:3px;color:#c1c3d9;font-size:13px}
+.shield-contract code{
+  min-width:0;color:#ececff;font:500 13px/1.5 ui-monospace,Consolas,monospace;
+  overflow-wrap:anywhere;user-select:all;
+}
+.shield-contract button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+  padding:7px 12px;border:1px solid #575e83;border-radius:8px;
+  background:#1b2034;color:#ececff;font-size:13px;font-weight:600;
+}
+.shield-contract button:is(:hover,:focus-visible){background:#292e49}
+.shield-contract button:focus-visible{outline-color:#d4d7ff}
+.shield-contract button svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:700px){
+  .shield-contract-row{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding-block:12px 16px}
+  .shield-contract code{grid-column:1/-1;font-size:12px}
+  .shield-contract button{grid-area:1/2}
+}
+
 .tool-section{background:var(--page)}
 .tool-section>.wrap{padding-top:clamp(34px,3.7vw,58px)}
 .tool-signal{

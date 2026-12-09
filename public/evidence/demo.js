@@ -555,6 +555,21 @@ function setupLandingWallet() {
 }
 setupLandingWallet();
 
+const shieldCopyButton = document.querySelector("[data-copy-shield]");
+const shieldAddress = document.querySelector("#shield-contract-address");
+const shieldCopyStatus = document.querySelector("[data-copy-shield-status]");
+shieldCopyButton?.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(shieldAddress.textContent.trim());
+    shieldCopyButton.querySelector("span").textContent = "Copied";
+    shieldCopyStatus.textContent = "Address copied.";
+  } catch {
+    window.getSelection()?.selectAllChildren(shieldAddress);
+    shieldCopyButton.querySelector("span").textContent = "Copy manually";
+    shieldCopyStatus.textContent = "Select the address to copy it manually.";
+  }
+});
+
 function addressError(address) {
   if (!address) return "Paste a token contract address to check this project.";
   if (address === "11111111111111111111111111111111" || /^0x0{40}$/i.test(address)) {
