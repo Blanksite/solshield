@@ -695,6 +695,8 @@ const labels: Readonly<Record<string, Translations>> = {
   "Typed DSL": ["Typed DSL", "Typed DSL", "DSL typé"],
   "Hygiene Gate v3": ["Gerbang Hygiene v3", "Hygiene Gate v3", "Contrôle Hygiene v3"],
   "Hygiene Warning(s)": ["Peringatan Hygiene", "Hygiene-waarschuwing(en)", "Avertissement(s) Hygiene"],
+  "Harmonic Aristotle Verified": ["Terverifikasi Harmonic Aristotle", "Geverifieerd door Harmonic Aristotle", "Vérifié par Harmonic Aristotle"],
+  "Harmonic Aristotle Rust Kernels": ["Kernel Rust Harmonic Aristotle", "Harmonic Aristotle Rust-kernels", "Noyaux Rust Harmonic Aristotle"],
 };
 const column = { id: 0, nl: 1, fr: 2 } as const;
 

@@ -72,8 +72,11 @@ function buildXShareUrl(result: VerifyLeanRepoPayload): string {
   const totalThm = leanAudit.theoremCount + leanAudit.lemmaCount;
   const totalSorry = leanAudit.sorryCount + leanAudit.admitCount;
   const meta = statusMeta(leanAudit.status);
+  const aristotleSuffix = leanAudit.aristotleAudit?.verified
+    ? ` · Harmonic Aristotle ${leanAudit.aristotleAudit.verifiedModuleCount}/${leanAudit.aristotleAudit.moduleCount} (${leanAudit.aristotleAudit.totalProvedProperties} proved)`
+    : "";
   const verdictLine = leanAudit.detected
-    ? `${meta.label} · ${totalThm} proved theorems · ${totalSorry} sorry/admit · ${leanAudit.customAxiomCount} custom axioms${leanAudit.toolchain ? ` (${leanAudit.toolchain})` : ""}`
+    ? `${meta.label} · ${totalThm} proved theorems · ${totalSorry} sorry/admit · ${leanAudit.customAxiomCount} custom axioms${aristotleSuffix}${leanAudit.toolchain ? ` (${leanAudit.toolchain})` : ""}`
     : "No Lean 4 toolchain, lakefile, or .lean proof files detected in this public repo.";
   const shareUrl = `https://sol-shield.xyz/proofs?repo=${encodeURIComponent(repo.fullName)}`;
   const text = `Lean 4 Proof Audit for ${repo.fullName} via @usesolshield BuildCheck V2:\n\n${verdictLine}\n\nVerify any Solana Lean 4 repo in 1 click:\n${shareUrl}`;
@@ -164,7 +167,10 @@ function downloadReceiptPng(result: VerifyLeanRepoPayload) {
   // Toolchain & Solana linkage
   ctx.fillStyle = "#94A3B8";
   ctx.font = "600 16px ui-monospace, SFMono-Regular, Menlo, monospace";
-  const toolchainText = `Toolchain: ${leanAudit.toolchain || "unspecified"}   |   Files inspected: ${leanAudit.inspectedFileCount}/${leanAudit.leanFileCount}   |   Stars: ${repo.stars}`;
+  const aristotlePngSuffix = leanAudit.aristotleAudit?.verified
+    ? `   |   Aristotle: ${leanAudit.aristotleAudit.verifiedModuleCount}/${leanAudit.aristotleAudit.moduleCount} (${leanAudit.aristotleAudit.totalProvedProperties} proved)`
+    : "";
+  const toolchainText = `Toolchain: ${leanAudit.toolchain || "unspecified"}   |   Files: ${leanAudit.inspectedFileCount}/${leanAudit.leanFileCount}${aristotlePngSuffix}   |   Stars: ${repo.stars}`;
   ctx.fillText(toolchainText.slice(0, 96), 56, 514);
 
   const linkageText =
@@ -346,6 +352,14 @@ export function LeanRepoVerifier() {
                 )}
                 {result.leanAudit.hasCustomLeanCompiler && (
                   <span className="px-2.5 py-1 rounded-full border border-sky-500/35 bg-sky-500/10 text-[11px] font-mono text-sky-300"><WalletLabel value={"Custom leanc Compiler"} /></span>
+                )}
+                {result.leanAudit.aristotleAudit?.verified && (
+                  <span className="px-2.5 py-1 rounded-full border border-cyan-400/40 bg-cyan-500/15 text-[11px] font-mono text-cyan-200">
+                    <WalletLabel value={"Harmonic Aristotle Verified"} /> ·{" "}
+                    {result.leanAudit.aristotleAudit.verifiedModuleCount}/
+                    {result.leanAudit.aristotleAudit.moduleCount} (
+                    {result.leanAudit.aristotleAudit.totalProvedProperties})
+                  </span>
                 )}
                 {(result.leanAudit.hygieneWarnings?.length ?? 0) > 0 && (
                   <span className="px-2.5 py-1 rounded-full border border-amber-500/40 bg-amber-500/15 text-[11px] font-mono text-amber-300">

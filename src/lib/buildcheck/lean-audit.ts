@@ -21,6 +21,28 @@ export interface LeanFileAudit {
   sampleTheorems: string[];
 }
 
+export interface AristotleModuleAudit {
+  path: string;
+  name: string;
+  projectUrl: string;
+  provedCount: number;
+  refutedCount: number;
+  unresolvedCount: number;
+  credits: number | null;
+  verified: boolean;
+}
+
+export interface AristotleAuditSummary {
+  detected: boolean;
+  verified: boolean;
+  moduleCount: number;
+  verifiedModuleCount: number;
+  totalProvedProperties: number;
+  totalRefutedProperties: number;
+  totalUnresolvedProperties: number;
+  modules: AristotleModuleAudit[];
+}
+
 export interface LeanProofAuditReport {
   detected: boolean;
   status: LeanAuditStatus;
@@ -46,6 +68,7 @@ export interface LeanProofAuditReport {
   hasCertifyPipeline?: boolean;
   usesTypedDsl?: boolean;
   hygieneWarnings?: string[];
+  aristotleAudit?: AristotleAuditSummary | null;
   solanaLinkage: string[];
   files: LeanFileAudit[];
   summary: string;
@@ -128,8 +151,173 @@ const SOLANA_LINKAGE_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
   { label: "Certified ELF (--certify)", pattern: /(?:--certify|\bcompileEntrypointCertified\b|\blean-svm\s+certify\b|\bvalidateProgramRefinement\b)/ },
 ];
 
-const LEAN_HINT_DIR_RE = /^(formal|proofs?|lean4?|verification|fv|specs?|theorems?)$/i;
-const LEAN_HINT_FILE_RE = /^(lakefile\.(lean|toml)|lean-toolchain|.*\.lean)$/i;
+const LEAN_HINT_DIR_RE = /^(formal|formal-svm|proofs?|lean4?|verification|fv|specs?|theorems?|experiments|aristotle)$/i;
+const LEAN_HINT_FILE_RE = /^(lakefile\.(lean|toml)|lean-toolchain|.*\.lean|aristotle[-_]?result\.md)$/i;
+const ARISTOTLE_RESULT_PATH_RE = /(?:^|\/)(?:aristotle[-_]?result|aristotle[-_]?proofs?|aristotle)\.md$/i;
+const ARISTOTLE_PROJECT_URL_RE = /https:\/\/aristotle\.harmonic\.fun\/projects\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+const SMALL_NUMBER_WORDS: Record<string, number> = {
+  no: 0,
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+};
+
+function parseCountToken(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (/^\d+$/.test(cleaned)) return Number(cleaned);
+  return Object.prototype.hasOwnProperty.call(SMALL_NUMBER_WORDS, cleaned)
+    ? SMALL_NUMBER_WORDS[cleaned]
+    : null;
+}
+
+function deriveAristotleModuleName(filePath: string): string {
+  const parts = filePath.replace(/\\/g, "/").split("/").filter(Boolean);
+  if (parts.length >= 2) {
+    const file = parts[parts.length - 1];
+    if (/^aristotle[-_]?(?:result|proofs?)?\.md$/i.test(file)) {
+      return parts[parts.length - 2];
+    }
+  }
+  const base = parts[parts.length - 1] ?? filePath;
+  return base.replace(/\.md$/i, "");
+}
+
+/**
+ * Parses a Harmonic Aristotle verification report Markdown document.
+ * Requires a verifiable `https://aristotle.harmonic.fun/projects/<uuid>` link
+ * and conservatively aggregates both Markdown status tables and prose counts.
+ */
+export function analyzeAristotleResultMarkdown(
+  filePath: string,
+  markdown: string
+): AristotleModuleAudit | null {
+  const urlMatch = ARISTOTLE_PROJECT_URL_RE.exec(markdown);
+  if (!urlMatch) return null;
+  const projectUrl = urlMatch[0];
+
+  const creditsMatch =
+    /\*\*(\d+)\s+(?:Aristotle\s+)?credits?\*\*|\b(\d+)\s+Aristotle\s+credits?\b|\b(\d+)\s+credits?\b/i.exec(
+      markdown
+    );
+  const creditsRaw = creditsMatch?.[1] ?? creditsMatch?.[2] ?? creditsMatch?.[3];
+  const credits = creditsRaw ? Number(creditsRaw) : null;
+
+  let tableProved = 0;
+  let tableRefuted = 0;
+  let tableUnresolved = 0;
+  for (const line of markdown.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) continue;
+    const cells = trimmed
+      .slice(1, -1)
+      .split("|")
+      .map((c) => c.replace(/[*`_]/g, "").trim());
+    if (cells.length < 2) continue;
+    if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
+    const lowerCells = cells.map((c) => c.toLowerCase());
+    if (lowerCells.includes("proved")) tableProved++;
+    else if (lowerCells.includes("refuted")) tableRefuted++;
+    else if (lowerCells.includes("unresolved")) tableUnresolved++;
+  }
+
+  const countToken = "(\\d+|zero|no|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)";
+  const provedMatch =
+    new RegExp(`(?:\\*\\*)?${countToken}(?:\\s+results?\\s+as\\s+\\*\\*|\\s+properties\\s+|\\s+)proved\\b`, "i").exec(
+      markdown
+    ) ?? /\bproved\s*[:=]\s*(\d+)\b/i.exec(markdown);
+  const refutedMatch =
+    new RegExp(`(?:\\*\\*)?${countToken}\\s+refuted\\b`, "i").exec(markdown) ??
+    /\brefuted\s*[:=]\s*(\d+)\b/i.exec(markdown);
+  const unresolvedMatch =
+    new RegExp(`(?:\\*\\*)?${countToken}\\s+(?:refuted\\s+or\\s+)?unresolved\\b`, "i").exec(markdown) ??
+    /\bunresolved\s*[:=]\s*(\d+)\b/i.exec(markdown);
+
+  const proseProved = parseCountToken(provedMatch?.[1]) ?? 0;
+  const proseRefuted = parseCountToken(refutedMatch?.[1]) ?? 0;
+  const proseUnresolved = parseCountToken(unresolvedMatch?.[1]) ?? 0;
+
+  const refutedCount = Math.max(tableRefuted, proseRefuted);
+  const unresolvedCount = Math.max(tableUnresolved, proseUnresolved);
+  const provedCount =
+    tableProved > 0 && proseProved > 0
+      ? Math.min(tableProved, proseProved)
+      : tableProved > 0
+        ? tableProved
+        : proseProved;
+
+  const verified = provedCount > 0 && refutedCount === 0 && unresolvedCount === 0;
+
+  return {
+    path: filePath,
+    name: deriveAristotleModuleName(filePath),
+    projectUrl,
+    provedCount,
+    refutedCount,
+    unresolvedCount,
+    credits,
+    verified,
+  };
+}
+
+export function buildAristotleAuditSummary(
+  files: Array<{ path: string; content: string }>
+): AristotleAuditSummary | null {
+  if (!files.length) return null;
+  const seenUrls = new Set<string>();
+  const modules: AristotleModuleAudit[] = [];
+
+  for (const file of files) {
+    const parsed = analyzeAristotleResultMarkdown(file.path, file.content);
+    if (!parsed) continue;
+    const key = parsed.projectUrl.toLowerCase();
+    if (seenUrls.has(key)) continue;
+    seenUrls.add(key);
+    modules.push(parsed);
+  }
+
+  if (modules.length === 0) return null;
+
+  const verifiedModuleCount = modules.filter((m) => m.verified).length;
+  const totalProvedProperties = modules.reduce((acc, m) => acc + m.provedCount, 0);
+  const totalRefutedProperties = modules.reduce((acc, m) => acc + m.refutedCount, 0);
+  const totalUnresolvedProperties = modules.reduce((acc, m) => acc + m.unresolvedCount, 0);
+  const verified =
+    verifiedModuleCount > 0 &&
+    verifiedModuleCount === modules.length &&
+    totalRefutedProperties === 0 &&
+    totalUnresolvedProperties === 0;
+
+  return {
+    detected: true,
+    verified,
+    moduleCount: modules.length,
+    verifiedModuleCount,
+    totalProvedProperties,
+    totalRefutedProperties,
+    totalUnresolvedProperties,
+    modules,
+  };
+}
 
 /**
  * Strips Lean 4 line comments (`-- ...`), nested block comments (`/- ... -/`),
@@ -288,6 +476,7 @@ export function buildLeanProofAuditReport(params: {
   hasLeanVerifyConfig?: boolean;
   hasCertifyPipeline?: boolean;
   files: Array<{ path: string; content: string }>;
+  aristotleFiles?: Array<{ path: string; content: string }>;
 }): LeanProofAuditReport {
   const {
     toolchain,
@@ -298,8 +487,11 @@ export function buildLeanProofAuditReport(params: {
     hasLeanVerifyConfig = false,
     hasCertifyPipeline: ciCertifyPipeline = false,
     files,
+    aristotleFiles = [],
   } = params;
-  const detected = Boolean(lakefilePath || leanFileCount > 0 || toolchain);
+  const aristotleAudit = buildAristotleAuditSummary(aristotleFiles);
+  const leanDetected = Boolean(lakefilePath || leanFileCount > 0 || toolchain);
+  const detected = leanDetected || Boolean(aristotleAudit?.detected);
   if (!detected) {
     return {
       detected: false,
@@ -326,9 +518,48 @@ export function buildLeanProofAuditReport(params: {
       hasCertifyPipeline: false,
       usesTypedDsl: false,
       hygieneWarnings: [],
+      aristotleAudit: null,
       solanaLinkage: [],
       files: [],
       summary: "No Lean 4 formal verification files detected in repository.",
+    };
+  }
+
+  if (!leanDetected && aristotleAudit?.detected) {
+    const status: LeanAuditStatus = aristotleAudit.verified
+      ? "ZERO_SORRY_PROVED"
+      : "INCOMPLETE_PROOFS";
+    return {
+      detected: true,
+      status,
+      toolchain: null,
+      lakefilePath: null,
+      leanFileCount: 0,
+      inspectedFileCount: 0,
+      theoremCount: 0,
+      lemmaCount: 0,
+      inlineProofObligationCount: 0,
+      sorryCount: 0,
+      admitCount: 0,
+      customAxiomCount: 0,
+      unsafeCount: 0,
+      nativeDecideCount: 0,
+      bvDecideCount: 0,
+      decideKernelCount: 0,
+      trivialTheoremCount: 0,
+      hasLeanCiWorkflow,
+      hasCustomLeanCompiler,
+      hasLeanVerifyConfig,
+      hasHygieneAudit: false,
+      hasCertifyPipeline: ciCertifyPipeline,
+      usesTypedDsl: false,
+      hygieneWarnings: [],
+      aristotleAudit,
+      solanaLinkage: aristotleAudit.verified ? ["Harmonic Aristotle Verified"] : [],
+      files: [],
+      summary: aristotleAudit.verified
+        ? `Harmonic Aristotle Rust verification verified: ${aristotleAudit.verifiedModuleCount}/${aristotleAudit.moduleCount} module(s), ${aristotleAudit.totalProvedProperties} properties proved with 0 refuted.`
+        : `Harmonic Aristotle verification report detected (${aristotleAudit.verifiedModuleCount}/${aristotleAudit.moduleCount} verified, ${aristotleAudit.totalRefutedProperties} refuted, ${aristotleAudit.totalUnresolvedProperties} unresolved).`,
     };
   }
 
@@ -376,6 +607,7 @@ export function buildLeanProofAuditReport(params: {
   if (hasHygieneAudit) solanaSet.add("Hygiene Gate v3");
   if (hasCertifyPipeline) solanaSet.add("Certified ELF (--certify)");
   if (usesTypedDsl) solanaSet.add("Typed DSL (svm_struct)");
+  if (aristotleAudit?.verified) solanaSet.add("Harmonic Aristotle Verified");
 
   const hygieneWarnings: string[] = [];
   if (nativeDecideCount > 0) {
@@ -432,12 +664,15 @@ export function buildLeanProofAuditReport(params: {
   const dslTag = usesTypedDsl ? " · Typed DSL" : "";
   const certifyTag = hasCertifyPipeline ? " · --certify ELF pipeline" : "";
   const hygieneTag = hasHygieneAudit ? " · Hygiene gate active" : "";
+  const aristotleTag = aristotleAudit?.verified
+    ? ` · Harmonic Aristotle ${aristotleAudit.verifiedModuleCount}/${aristotleAudit.moduleCount} (${aristotleAudit.totalProvedProperties} properties proved)`
+    : "";
   const warningTag =
     hygieneWarnings.length > 0 ? ` · Hygiene warning(s): ${hygieneWarnings.join(" ")}` : "";
 
   let summary: string;
   if (status === "ZERO_SORRY_PROVED") {
-    summary = `Lean 4 formal verification verified${toolchainTag}: ${totalProofs} theorem(s)/lemma(s)${inlineTag} across ${fileAudits.length} inspected file(s) with 0 sorry and 0 custom axioms${ciTag}${verifyTag}${compilerTag}${dslTag}${certifyTag}${hygieneTag}${warningTag}.`;
+    summary = `Lean 4 formal verification verified${toolchainTag}: ${totalProofs} theorem(s)/lemma(s)${inlineTag} across ${fileAudits.length} inspected file(s) with 0 sorry and 0 custom axioms${ciTag}${verifyTag}${compilerTag}${dslTag}${certifyTag}${hygieneTag}${aristotleTag}${warningTag}.`;
   } else if (status === "CUSTOM_AXIOM_BYPASS") {
     summary = `Lean 4 files declare ${customAxiomCount} unproved custom axiom(s) (${totalProofs} theorem(s), ${sorryCount + admitCount} sorry/admit) — custom axioms bypass machine-checked proof guarantees.`;
   } else if (status === "INCOMPLETE_PROOFS") {
@@ -473,6 +708,7 @@ export function buildLeanProofAuditReport(params: {
     hasCertifyPipeline,
     usesTypedDsl,
     hygieneWarnings,
+    aristotleAudit,
     solanaLinkage,
     files: fileAudits,
     summary,
@@ -492,7 +728,12 @@ export function shouldProbeGitHubForLean(
   ) {
     return true;
   }
-  if (description && /\b(lean\s*4|formal\s+verif|theorem\s+prov|solanalib|lean-svm)\b/i.test(description)) {
+  if (
+    description &&
+    /\b(lean\s*4|formal\s+verif|theorem\s+prov|solanalib|lean-svm|aristotle|harmonic)\b/i.test(
+      description
+    )
+  ) {
     return true;
   }
   return false;
@@ -609,8 +850,17 @@ export async function collectGitHubLeanAudit(params: {
     .map((e) => e.path)
     .filter((p) => /^\.github\/workflows\/.+\.ya?ml$/i.test(p))
     .slice(0, 6);
+  const aristotleResultPaths = treeEntries
+    .map((e) => e.path)
+    .filter((p) => ARISTOTLE_RESULT_PATH_RE.test(p))
+    .slice(0, 8);
 
-  if (!lakefileEntry && !toolchainEntry && leanFiles.length === 0) {
+  if (
+    !lakefileEntry &&
+    !toolchainEntry &&
+    leanFiles.length === 0 &&
+    aristotleResultPaths.length === 0
+  ) {
     return null;
   }
 
@@ -634,13 +884,19 @@ export async function collectGitHubLeanAudit(params: {
     })
     .slice(0, 24);
 
-  const [toolchainRaw, workflowTexts, leanContents] = await Promise.all([
+  const [toolchainRaw, workflowTexts, leanContents, aristotleContents] = await Promise.all([
     toolchainEntry ? fetchRawText(`${rawBase}/${toolchainEntry.path}`) : Promise.resolve(null),
     Promise.all(workflowFiles.map((wf) => fetchRawText(`${rawBase}/${wf}`, 3000))),
     Promise.all(
       prioritizedLeanFiles.map(async (p) => ({
         path: p,
         content: await fetchRawText(`${rawBase}/${p}`),
+      }))
+    ),
+    Promise.all(
+      aristotleResultPaths.map(async (p) => ({
+        path: p,
+        content: await fetchRawText(`${rawBase}/${p}`, 3000),
       }))
     ),
   ]);
@@ -655,6 +911,9 @@ export async function collectGitHubLeanAudit(params: {
   const loadedFiles = leanContents.filter(
     (item): item is { path: string; content: string } => typeof item.content === "string"
   );
+  const loadedAristotleFiles = aristotleContents.filter(
+    (item): item is { path: string; content: string } => typeof item.content === "string"
+  );
 
   return buildLeanProofAuditReport({
     toolchain: toolchainRaw ? toolchainRaw.trim().split(/\r?\n/)[0].slice(0, 64) : null,
@@ -665,5 +924,6 @@ export async function collectGitHubLeanAudit(params: {
     hasLeanVerifyConfig,
     hasCertifyPipeline,
     files: loadedFiles,
+    aristotleFiles: loadedAristotleFiles,
   });
 }

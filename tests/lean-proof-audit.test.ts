@@ -311,4 +311,82 @@ describe("Lean 4 Proof Auditor (BuildCheck V2)", () => {
     expect(cleanTypedReport.solanaLinkage).toContain("Hygiene Gate v3");
     expect(cleanTypedReport.solanaLinkage).toContain("Certified ELF (--certify)");
   });
+
+  it("verifies SolShield's 3 Harmonic Aristotle Rust reports (27/27 proved) and rejects spoofed or refuted reports", () => {
+    const expDir = path.resolve(process.cwd(), "experiments");
+    const realAristotleFiles = [
+      "aristotle-reward/aristotle-result.md",
+      "aristotle-policy-vault/aristotle-result.md",
+      "aristotle-wallet-incident/aristotle-result.md",
+    ].map((rel) => ({
+      path: `experiments/${rel}`,
+      content: fs.readFileSync(path.join(expDir, rel), "utf8"),
+    }));
+
+    const fullReport = buildLeanProofAuditReport({
+      toolchain: "leanprover/lean4:v4.36.0",
+      lakefilePath: "formal/lakefile.toml",
+      leanFileCount: 1,
+      hasLeanCiWorkflow: true,
+      files: [
+        {
+          path: "formal/SolShield/PolicyVault.lean",
+          content: "theorem cap_safe : 1 + 1 = 2 := by omega",
+        },
+      ],
+      aristotleFiles: realAristotleFiles,
+    });
+
+    expect(fullReport.aristotleAudit).toBeTruthy();
+    expect(fullReport.aristotleAudit?.verified).toBe(true);
+    expect(fullReport.aristotleAudit?.moduleCount).toBe(3);
+    expect(fullReport.aristotleAudit?.verifiedModuleCount).toBe(3);
+    expect(fullReport.aristotleAudit?.totalProvedProperties).toBe(27);
+    expect(fullReport.aristotleAudit?.totalRefutedProperties).toBe(0);
+    expect(fullReport.solanaLinkage).toContain("Harmonic Aristotle Verified");
+    expect(fullReport.summary).toContain("Harmonic Aristotle 3/3 (27 properties proved)");
+
+    // Anti-spoofing: a report without a real Aristotle project UUID link is ignored
+    const spoofed = buildLeanProofAuditReport({
+      toolchain: null,
+      lakefilePath: null,
+      leanFileCount: 0,
+      hasLeanCiWorkflow: false,
+      files: [],
+      aristotleFiles: [
+        {
+          path: "experiments/fake/aristotle-result.md",
+          content: "# Verified! **99 Proved** and **0 Refuted** (no link)",
+        },
+      ],
+    });
+    expect(spoofed.detected).toBe(false);
+    expect(spoofed.aristotleAudit).toBeNull();
+
+    // Refuted property must never earn a verified badge
+    const refuted = buildLeanProofAuditReport({
+      toolchain: null,
+      lakefilePath: null,
+      leanFileCount: 0,
+      hasLeanCiWorkflow: false,
+      files: [],
+      aristotleFiles: [
+        {
+          path: "experiments/broken/aristotle-result.md",
+          content: [
+            "[Project](https://aristotle.harmonic.fun/projects/11111111-2222-3333-4444-555555555555)",
+            "Recorded **4 Proved** and **1 Refuted**.",
+            "| Property | Status |",
+            "| --- | --- |",
+            "| p1 | Proved |",
+            "| p2 | Refuted |",
+          ].join("\n"),
+        },
+      ],
+    });
+    expect(refuted.detected).toBe(true);
+    expect(refuted.status).toBe("INCOMPLETE_PROOFS");
+    expect(refuted.aristotleAudit?.verified).toBe(false);
+    expect(refuted.aristotleAudit?.totalRefutedProperties).toBe(1);
+  });
 });

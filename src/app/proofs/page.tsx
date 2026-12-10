@@ -242,6 +242,19 @@ function loadLocalLeanProofs() {
     path.resolve(process.cwd(), ".github/workflows/lean-proofs.yml")
   );
 
+  const experimentsDir = path.resolve(process.cwd(), "experiments");
+  const aristotleResultPaths = [
+    "aristotle-reward/aristotle-result.md",
+    "aristotle-policy-vault/aristotle-result.md",
+    "aristotle-wallet-incident/aristotle-result.md",
+  ];
+  const aristotleFiles = aristotleResultPaths
+    .map((rel) => ({
+      path: `experiments/${rel}`,
+      content: readSafe(experimentsDir, rel),
+    }))
+    .filter((entry) => entry.content.length > 0);
+
   const audit = buildLeanProofAuditReport({
     toolchain,
     lakefilePath: "formal/lakefile.toml",
@@ -252,6 +265,7 @@ function loadLocalLeanProofs() {
       ...(firewallSource ? [{ path: "formal/SolShield/Firewall.lean", content: firewallSource }] : []),
       ...(svmPolicySource ? [{ path: "formal-svm/SolShieldSVM/PolicyGuard.lean", content: svmPolicySource }] : []),
     ],
+    aristotleFiles,
   });
 
   return { toolchain, policySource, firewallSource, svmPolicySource, audit };
