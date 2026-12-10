@@ -265,6 +265,27 @@ function inspectSplTokenInstruction(
         hasUnverifiedTransferHook,
       };
 
+    case 8:
+    case 15: {
+      const ixName = tag === 15 ? "BurnChecked" : "Burn";
+      return {
+        instructionName: isToken2022 ? `Token2022::${ixName}` : `SPL::${ixName}`,
+        warnings,
+        threats,
+        hasUnverifiedTransferHook,
+      };
+    }
+
+    case 9:
+      return {
+        instructionName: isToken2022
+          ? "Token2022::CloseAccount"
+          : "SPL::CloseAccount",
+        warnings,
+        threats,
+        hasUnverifiedTransferHook,
+      };
+
     default:
       return {
         instructionName: isToken2022

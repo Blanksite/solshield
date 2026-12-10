@@ -26,6 +26,7 @@ import {
 } from "@/lib/shield-tier";
 import { SHIELD_LAUNCH_MINT } from "@/lib/token-config";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
+import ShieldBurnPanel from "@/components/shield/ShieldBurnPanel";
 
 const mintCopy = {
   en: {
@@ -209,6 +210,8 @@ export default function ShieldHubClient({
             <a href={`https://solscan.io/token/${SHIELD_LAUNCH_MINT}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 hover:underline">Solscan <ArrowUpRight aria-hidden="true" className="size-4" /></a>
           </div>
         </section>
+
+        <ShieldBurnPanel />
 
         <section className="rounded-2xl border border-emerald-500/25 bg-[#0c1118] p-6 sm:p-8 space-y-5">
           <div className="space-y-2">
