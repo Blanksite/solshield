@@ -5,8 +5,8 @@ Local checks on 2026-12-09 against SolShield Policy Vault (`programs/solshield-p
 | Local check | Result |
 | --- | --- |
 | JS/Anchor spec on 12 shared cases | 12 / 12 agreed |
-| Rust model compilation (`rustc`) | Pending (run on host with `rustc` / `cargo`) |
-| Aristotle remote verification | Pending submission (`policy-vault-aristotle.zip`) |
+| Rust model compilation (`rustc`) | Optional on Windows host (run `node build-wasm.mjs` on a host with `rustc` + `wasm32-unknown-unknown`) |
+| Aristotle remote verification | **Proved (9 / 9, 0 refuted, 72 credits)** — [aristotle-result.md](aristotle-result.md) |
 
 From the repository root:
 
