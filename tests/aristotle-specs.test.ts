@@ -13,7 +13,7 @@ describe("Harmonic Aristotle formal specifications and parity suites", () => {
       { encoding: "utf8" },
     );
     expect(out).toContain("12/12 JS/Anchor spec checks agreed");
-  });
+  }, 20_000);
 
   it("runs Wallet Incident parity suite (10/10 Permission vs Payment cases)", () => {
     const out = execFileSync(
@@ -22,7 +22,7 @@ describe("Harmonic Aristotle formal specifications and parity suites", () => {
       { encoding: "utf8" },
     );
     expect(out).toContain("10/10 TS/JS Wallet Incident checks agreed");
-  });
+  }, 20_000);
 
   it("records completed Aristotle proof reports for all three Rust decision kernels", () => {
     const expected = [

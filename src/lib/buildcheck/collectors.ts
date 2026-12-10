@@ -227,6 +227,14 @@ function finalizeGitHubForensicReport(params: {
           message: leanAudit.hygieneWarnings!.join(" "),
         });
       }
+      if (leanAudit.aristotleAudit?.verified) {
+        const a = leanAudit.aristotleAudit;
+        signals.push({
+          code: "ARISTOTLE_VERIFIED",
+          severity: "INFO",
+          message: `Harmonic Aristotle verified ${a.verifiedModuleCount}/${a.moduleCount} Rust kernel(s) (${a.totalProvedProperties} properties proved, 0 refuted).`,
+        });
+      }
     } else if (leanAudit.status === "CUSTOM_AXIOM_BYPASS") {
       signals.push({
         code: "LEAN4_CUSTOM_AXIOM_DETECTED",

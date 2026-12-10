@@ -1543,12 +1543,24 @@ export default function BuildCheckWorkbench({
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-emerald-300" />
                         <span className="text-white font-semibold font-sans text-xs">{bt("Lean 4 Formal Verification Audit")}</span>
                         {report.github.leanAudit.toolchain && (
                           <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] text-slate-300">
                             {report.github.leanAudit.toolchain}
+                          </span>
+                        )}
+                        {report.github.leanAudit.aristotleAudit?.verified && (
+                          <span
+                            data-testid="aristotle-verified-badge"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/40 text-[10px] font-bold text-cyan-200"
+                          >
+                            {bt("Harmonic Aristotle Verified")} ·{" "}
+                            {report.github.leanAudit.aristotleAudit.verifiedModuleCount}/
+                            {report.github.leanAudit.aristotleAudit.moduleCount} (
+                            {report.github.leanAudit.aristotleAudit.totalProvedProperties}{" "}
+                            {bt("Proved")})
                           </span>
                         )}
                       </div>
@@ -1631,6 +1643,57 @@ export default function BuildCheckWorkbench({
                             {tag}
                           </span>
                         ))}
+                      </div>
+                    )}
+
+                    {report.github.leanAudit.aristotleAudit?.detected && (
+                      <div className="p-2.5 rounded-lg bg-cyan-500/[0.06] border border-cyan-400/25 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="text-cyan-200 font-semibold">
+                            {bt("Harmonic Aristotle Rust Kernels")}
+                          </span>
+                          <span className="text-slate-300">
+                            {report.github.leanAudit.aristotleAudit.verifiedModuleCount}/
+                            {report.github.leanAudit.aristotleAudit.moduleCount} ·{" "}
+                            <span className="text-emerald-300">
+                              {report.github.leanAudit.aristotleAudit.totalProvedProperties}{" "}
+                              {bt("Proved")}
+                            </span>
+                            {" · "}
+                            <span
+                              className={
+                                report.github.leanAudit.aristotleAudit.totalRefutedProperties === 0
+                                  ? "text-emerald-300"
+                                  : "text-rose-300"
+                              }
+                            >
+                              {report.github.leanAudit.aristotleAudit.totalRefutedProperties}{" "}
+                              {bt("Refuted")}
+                            </span>
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {report.github.leanAudit.aristotleAudit.modules.map((mod) => (
+                            <a
+                              key={mod.projectUrl}
+                              href={mod.projectUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[10px] transition-colors ${
+                                mod.verified
+                                  ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-200 hover:border-emerald-400"
+                                  : "bg-amber-500/10 border-amber-500/35 text-amber-200 hover:border-amber-400"
+                              }`}
+                            >
+                              <span>{mod.name}</span>
+                              <span className="text-slate-300">
+                                {mod.provedCount} {bt("Proved")}
+                                {mod.refutedCount > 0 ? ` / ${mod.refutedCount} ${bt("Refuted")}` : ""}
+                              </span>
+                              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                            </a>
+                          ))}
+                        </div>
                       </div>
                     )}
 
