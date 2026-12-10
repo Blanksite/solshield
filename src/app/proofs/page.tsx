@@ -777,72 +777,100 @@ sha256sum formal-svm/build/solshield_policy.so /tmp/solshield_policy_verified.so
                 <ToolText message={"3. Rust Decision Kernels Verified with Harmonic Aristotle"} />
               </h2>
               <p className="text-xs font-mono text-slate-400 mt-0.5">
-                experiments/aristotle-reward/model/src/lib.rs ↔ src/lib/buildcheck/verified-reward.ts (WASM)
+                experiments/aristotle-reward (WASM) · experiments/aristotle-policy-vault · experiments/aristotle-wallet-incident
               </p>
             </div>
-            <a
-              href="https://aristotle.harmonic.fun/projects/52820b7b-084f-46cf-bd37-321d3516abcc"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-mono text-[#93C5FD] hover:text-white"
-            >
-              <span><ToolText message={"View on Aristotle"} /></span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-mono text-emerald-300">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span><ToolText message={"3/3 MODULES PROVED"} /> · 27/27</span>
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-emerald-500/30 bg-[#0B0E15] p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <code>verified_reward</code>
-                </span>
-                <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
-                  <ToolText message={"PROVED · 7/7 PROPERTIES"} />
-                </span>
+            <div className="rounded-xl border border-emerald-500/30 bg-[#0B0E15] p-4 space-y-2 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <code>verified_reward</code>
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
+                    <ToolText message={"PROVED · 7/7 PROPERTIES"} />
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  <WalletLabel value={"Proved in Harmonic Aristotle (71 credits) and compiled to WebAssembly inside BuildCheck farm-reward-receipt.ts. Separates deposits and treasury fees from net wallet payouts across the Kamino 23.045016 USDC receipt and full u64/u128 bounds."} />
+                </p>
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                <WalletLabel value={"Proved in Harmonic Aristotle (71 credits) and compiled to WebAssembly inside BuildCheck farm-reward-receipt.ts. Separates deposits and treasury fees from net wallet payouts across the Kamino 23.045016 USDC receipt and full u64/u128 bounds."} />
-              </p>
-              <div className="text-[11px] font-mono text-slate-400">
-                experiments/aristotle-reward · 12/12 TS↔Rust parity
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-white/[0.08] bg-[#0B0E15] p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
-                  <ShieldCheck className="w-4 h-4 text-[#93C5FD] shrink-0" />
-                  <code>verify_and_record_execution</code>
-                </span>
-                <span className="px-2 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[10px] font-mono text-[#93C5FD]">
-                  <ToolText message={"READY FOR ARISTOTLE"} />
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                <WalletLabel value={"Models Policy Vault daily cap, 24h rolling window reset (86,400s), emergency lock, risk score, TransferHook, and allowlist gates (including 1 SOL cap / 0.8 SOL spent / 0.3 SOL reject)."} />
-              </p>
-              <div className="text-[11px] font-mono text-slate-400">
-                experiments/aristotle-policy-vault · 12/12 spec parity
+              <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-400">
+                <span>experiments/aristotle-reward · 12/12 parity</span>
+                <a
+                  href="https://aristotle.harmonic.fun/projects/52820b7b-084f-46cf-bd37-321d3516abcc"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[#93C5FD] hover:text-white shrink-0"
+                >
+                  <span><ToolText message={"View on Aristotle"} /></span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#0B0E15] p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
-                  <ShieldCheck className="w-4 h-4 text-[#93C5FD] shrink-0" />
-                  <code>apply_incident_step</code>
-                </span>
-                <span className="px-2 py-0.5 rounded bg-[#2934FF]/15 border border-[#2934FF]/35 text-[10px] font-mono text-[#93C5FD]">
-                  <ToolText message={"READY FOR ARISTOTLE"} />
-                </span>
+            <div className="rounded-xl border border-emerald-500/30 bg-[#0B0E15] p-4 space-y-2 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <code>verify_and_record_execution</code>
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
+                    <ToolText message={"PROVED · 9/9 PROPERTIES"} />
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  <WalletLabel value={"Proved in Harmonic Aristotle (72 credits, 9/9 properties, 0 refuted). Enforces Policy Vault daily cap, 24h rolling window reset (86,400s), emergency lock, risk score, TransferHook, and allowlist gates (including 1 SOL cap / 0.8 SOL spent / 0.3 SOL reject)."} />
+                </p>
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                <WalletLabel value={"Models Wallet Incident Permission vs. Payment conservation: approvals (10,000 USDC or unlimited) move 0 tokens, and later transfers count only moved tokens (200 USDC)."} />
-              </p>
-              <div className="text-[11px] font-mono text-slate-400">
-                experiments/aristotle-wallet-incident · 10/10 decoder parity
+              <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-400">
+                <span>experiments/aristotle-policy-vault · 12/12 parity</span>
+                <a
+                  href="https://aristotle.harmonic.fun/projects/c25cdd84-9836-55a4-a5a3-be43a243b289"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[#93C5FD] hover:text-white shrink-0"
+                >
+                  <span><ToolText message={"View on Aristotle"} /></span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-emerald-500/30 bg-[#0B0E15] p-4 space-y-2 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <code>apply_incident_step</code>
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
+                    <ToolText message={"PROVED · 11/11 PROPERTIES"} />
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  <WalletLabel value={"Proved in Harmonic Aristotle (36 credits, 11/11 properties, 0 refuted). Formally enforces Permission vs. Payment conservation: approvals (10,000 USDC or unlimited) move 0 tokens, and later transfers count only moved tokens (200 USDC)."} />
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-400">
+                <span>experiments/aristotle-wallet-incident · 10/10 parity</span>
+                <a
+                  href="https://aristotle.harmonic.fun/projects/1c2023e9-187d-522f-b7e0-14e6ce05228c"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[#93C5FD] hover:text-white shrink-0"
+                >
+                  <span><ToolText message={"View on Aristotle"} /></span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
               </div>
             </div>
           </div>

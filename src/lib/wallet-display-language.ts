@@ -681,15 +681,15 @@ const labels: Readonly<Record<string, Translations>> = {
     "Bewezen in Harmonic Aristotle (71 credits) en gecompileerd naar WebAssembly in BuildCheck farm-reward-receipt.ts. Scheidt stortingen en schatkistkosten van netto wallet-uitbetalingen over het Kamino-bewijs van 23.045016 USDC en volledige u64/u128-grenzen.",
     "Prouvé dans Harmonic Aristotle (71 crédits) et compilé en WebAssembly dans farm-reward-receipt.ts de BuildCheck. Sépare les dépôts et frais de trésorerie des versements nets sur le reçu Kamino de 23.045016 USDC et sur tout le domaine u64/u128.",
   ],
-  "Models Policy Vault daily cap, 24h rolling window reset (86,400s), emergency lock, risk score, TransferHook, and allowlist gates (including 1 SOL cap / 0.8 SOL spent / 0.3 SOL reject).": [
-    "Memodelkan batas harian Policy Vault, reset jendela 24 jam (86.400 detik), kunci darurat, skor risiko, TransferHook, dan daftar izin (termasuk batas 1 SOL / terpakai 0,8 SOL / penolakan 0,3 SOL).",
-    "Modelleert het daglimiet van de Policy Vault, 24-uurs vensterreset (86.400s), noodvergrendeling, risicoscore, TransferHook en allowlistcontroles (waaronder limiet 1 SOL / 0,8 SOL besteed / 0,3 SOL geweigerd).",
-    "Modélise le plafond quotidien du Policy Vault, la réinitialisation glissante sur 24 h (86 400 s), le verrouillage d’urgence, le score de risque, TransferHook et la liste blanche (plafond 1 SOL / 0,8 SOL dépensé / 0,3 SOL rejeté).",
+  "Proved in Harmonic Aristotle (72 credits, 9/9 properties, 0 refuted). Enforces Policy Vault daily cap, 24h rolling window reset (86,400s), emergency lock, risk score, TransferHook, and allowlist gates (including 1 SOL cap / 0.8 SOL spent / 0.3 SOL reject).": [
+    "Dibuktikan di Harmonic Aristotle (72 kredit, 9/9 properti, 0 terbantahkan). Menegakkan batas harian Policy Vault, reset jendela 24 jam (86.400 detik), kunci darurat, skor risiko, TransferHook, dan daftar izin (termasuk batas 1 SOL / terpakai 0,8 SOL / penolakan 0,3 SOL).",
+    "Bewezen in Harmonic Aristotle (72 credits, 9/9 eigenschappen, 0 weerlegd). Handhaaft het daglimiet van Policy Vault, 24-uurs vensterreset (86.400s), noodvergrendeling, risicoscore, TransferHook en allowlistcontroles (waaronder limiet 1 SOL / 0,8 SOL besteed / 0,3 SOL geweigerd).",
+    "Prouvé dans Harmonic Aristotle (72 crédits, 9/9 propriétés, 0 réfutée). Applique le plafond quotidien du Policy Vault, la réinitialisation glissante sur 24 h (86 400 s), le verrouillage d’urgence, le score de risque, TransferHook et la liste blanche (plafond 1 SOL / 0,8 SOL dépensé / 0,3 SOL rejeté).",
   ],
-  "Models Wallet Incident Permission vs. Payment conservation: approvals (10,000 USDC or unlimited) move 0 tokens, and later transfers count only moved tokens (200 USDC).": [
-    "Memodelkan konservasi Izin vs. Pembayaran pada Wallet Incident: persetujuan (10.000 USDC atau tanpa batas) memindahkan 0 token, dan transfer berikutnya hanya menghitung token yang berpindah (200 USDC).",
-    "Modelleert de scheiding tussen machtiging en betaling in Wallet Incident: goedkeuringen (10.000 USDC of onbeperkt) verplaatsen 0 tokens en latere overboekingen tellen alleen verplaatste tokens (200 USDC).",
-    "Modélise la séparation entre autorisation et paiement dans Wallet Incident : les approbations (10 000 USDC ou illimitées) déplacent 0 jeton, et les transferts ultérieurs ne comptent que les jetons déplacés (200 USDC).",
+  "Proved in Harmonic Aristotle (36 credits, 11/11 properties, 0 refuted). Formally enforces Permission vs. Payment conservation: approvals (10,000 USDC or unlimited) move 0 tokens, and later transfers count only moved tokens (200 USDC).": [
+    "Dibuktikan di Harmonic Aristotle (36 kredit, 11/11 properti, 0 terbantahkan). Secara formal menegakkan konservasi Izin vs. Pembayaran: persetujuan (10.000 USDC atau tanpa batas) memindahkan 0 token, dan transfer berikutnya hanya menghitung token yang berpindah (200 USDC).",
+    "Bewezen in Harmonic Aristotle (36 credits, 11/11 eigenschappen, 0 weerlegd). Handhaaft formeel de scheiding tussen machtiging en betaling: goedkeuringen (10.000 USDC of onbeperkt) verplaatsen 0 tokens en latere overboekingen tellen alleen verplaatste tokens (200 USDC).",
+    "Prouvé dans Harmonic Aristotle (36 crédits, 11/11 propriétés, 0 réfutée). Garantit formellement la séparation autorisation vs paiement : les approbations (10 000 USDC ou illimitées) déplacent 0 jeton, et les transferts ultérieurs ne comptent que les jetons déplacés (200 USDC).",
   ],
   "--certify Verified ELF": ["--certify ELF Terverifikasi", "--certify geverifieerde ELF", "ELF vérifié --certify"],
   "Typed DSL": ["Typed DSL", "Typed DSL", "DSL typé"],

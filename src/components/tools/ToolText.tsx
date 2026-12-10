@@ -124,6 +124,9 @@ const translations = {
   "/ custom-axiom bypasses.": ["atau aksioma khusus yang dipakai untuk melewati pemeriksaan.","of eigen axioma’s waarmee controles worden omzeild.","ou par des axiomes personnalisés."],
   "3. Rust Decision Kernels Verified with Harmonic Aristotle": ["3. Kernel Keputusan Rust Diverifikasi dengan Harmonic Aristotle", "3. Rust-beslissingskernels geverifieerd met Harmonic Aristotle", "3. Noyaux décisionnels Rust vérifiés avec Harmonic Aristotle"],
   "PROVED · 7/7 PROPERTIES": ["TERBUKTI · 7/7 PROPERTI", "BEWEZEN · 7/7 EIGENSCHAPPEN", "PROUVÉ · 7/7 PROPRIÉTÉS"],
+  "PROVED · 9/9 PROPERTIES": ["TERBUKTI · 9/9 PROPERTI", "BEWEZEN · 9/9 EIGENSCHAPPEN", "PROUVÉ · 9/9 PROPRIÉTÉS"],
+  "PROVED · 11/11 PROPERTIES": ["TERBUKTI · 11/11 PROPERTI", "BEWEZEN · 11/11 EIGENSCHAPPEN", "PROUVÉ · 11/11 PROPRIÉTÉS"],
+  "3/3 MODULES PROVED": ["3/3 MODUL TERBUKTI", "3/3 MODULES BEWEZEN", "3/3 MODULES PROUVÉS"],
   "READY FOR ARISTOTLE": ["SIAP UNTUK ARISTOTLE", "KLAAR VOOR ARISTOTLE", "PRÊT POUR ARISTOTLE"],
   "View on Aristotle": ["Lihat di Aristotle", "Bekijk op Aristotle", "Voir sur Aristotle"],
 } as const;
