@@ -1,8 +1,8 @@
-# SolShield Browser Guard — Chrome Web Store Submission Kit (v0.5.0)
+# SolShield Browser Guard — Chrome Web Store Submission Kit (v0.5.2)
 
 ## 1. Upload Package
 - **CWS-Compliant ZIP (Upload THIS file to Chrome Web Store Developer Dashboard):**
-  `extension/store-assets/solshield-browser-guard-cws-v0.5.0.zip`
+  `extension/store-assets/solshield-browser-guard-cws-v0.5.2.zip`
   - Built automatically by `node extension/scripts/build.mjs`
   - Developer `"key"` removed (required by Chrome Web Store)
   - `http://localhost/*` and `http://127.0.0.1/*` host permissions stripped
@@ -29,7 +29,7 @@ SolShield Browser Guard is an open-source, non-custodial pre-sign transaction fi
 Before any dApp signing prompt reaches your wallet, SolShield intercepts and simulates the payload in an isolated review window so you never blind-sign a wallet drainer.
 
 KEY PROTECTIONS
-• Pre-Sign Drainer Blocking: Decodes raw Solana Legacy & Versioned V0 transactions and EVM calldata (including EIP-7702 & Permit2) before signing — flagging SPL Token SetAuthority (AccountOwner / CloseAccount hijacks), unlimited ERC-20 / SPL ApproveChecked allowances, and Token-2022 TransferHook / PermanentDelegate traps.
+• Pre-Sign Drainer Blocking: Decodes raw Solana Legacy, Versioned V0, and Agave v4.5.0 (txv1) transactions plus EVM calldata (including EIP-7702 & Permit2) before signing — flagging SPL Token SetAuthority (AccountOwner / CloseAccount hijacks), unlimited ERC-20 / SPL ApproveChecked allowances, Token-2022 BurnChecked / CloseAccount, and Token-2022 TransferHook / PermanentDelegate traps.
 • Real Balance Impact Simulation: Displays simulated token balance deltas and token mint risk scores (mint authority, freeze authority, concentration signals) inside a tamper-resistant extension review popup.
 • Fail-Safe Typed Confirmation Gate: Critical threats automatically require typing ALLOW before unlocking the continue button, with Reject (Escape) focused by default.
 • Phishing & Typosquat Domain Guard: Checks active tabs against verified Solana DeFi registries to catch lookalike phishing domains before you connect or sign.
