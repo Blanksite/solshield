@@ -1,0 +1,1219 @@
+/* Mobile-first Worthful-inspired Wallet Detox Card Deck & Stacked Reminder Cards */
+
+/* ---------- Worthful Summary Card (Light + Dark native tokens) ---------- */
+.summaryCard {
+  background: var(--detox-panel);
+  border: 1px solid var(--detox-line);
+  border-radius: 22px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 12px 32px -20px rgba(15, 23, 42, 0.2);
+}
+
+:global(html.dark) .summaryCard {
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.72);
+}
+
+.summaryTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.summaryEyebrow {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--detox-dim);
+  letter-spacing: -0.01em;
+}
+
+.statusChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.statusChip:hover {
+  filter: brightness(0.96);
+}
+
+.statusChipOn {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.34);
+  color: #047857;
+}
+
+:global(html.dark) .statusChipOn {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #6ee7b7;
+}
+
+.statusChipPending {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #b45309;
+}
+
+:global(html.dark) .statusChipPending {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.38);
+  color: #fcd34d;
+}
+
+.statusChipMuted {
+  background: var(--detox-selected);
+  border-color: var(--detox-line);
+  color: var(--detox-dim);
+}
+
+.heroMetricRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.heroNumber {
+  font-size: clamp(2rem, 8.5vw, 2.55rem);
+  font-weight: 750;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--detox-text);
+}
+
+.heroDenom {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--detox-dim);
+  margin-left: 3px;
+}
+
+.heroPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+:global(html.dark) .heroPill {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+.metricRows {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--detox-line);
+  display: grid;
+  gap: 8px;
+}
+
+.metricRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.82rem;
+}
+
+.metricRow span {
+  color: var(--detox-dim);
+}
+
+.metricRow strong {
+  color: var(--detox-text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryActions {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--detox-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.addWalletPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: #414edc;
+  border: 1px solid #5263f4;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 180ms ease, transform 160ms ease;
+}
+
+.addWalletPill:hover:not(:disabled) {
+  background: #3440c3;
+}
+
+.addWalletPill:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.viewSwitch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--detox-bg);
+  border: 1px solid var(--detox-line);
+}
+
+.viewSwitchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--detox-dim);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.viewSwitchBtnActive {
+  background: var(--detox-panel);
+  color: var(--detox-text);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+}
+
+:global(html.dark) .viewSwitchBtnActive {
+  background: var(--detox-selected);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* ---------- Chain Filter Strip (horizontal scroll on mobile) ---------- */
+.chainFilters {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 1px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chainFilters::-webkit-scrollbar {
+  display: none;
+}
+
+.chainChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--detox-line);
+  background: var(--detox-panel);
+  color: var(--detox-dim);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease, color 180ms ease;
+}
+
+.chainChipActive {
+  border-color: var(--detox-accent);
+  background: var(--detox-selected);
+  color: var(--detox-text);
+}
+
+.chainChipDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+/* ---------- Main Deck Stage (Mobile single column, Desktop 2-column) ---------- */
+.deckLayout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+@media (min-width: 900px) {
+  .deckLayout {
+    grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+}
+
+.deckColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.deckHint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 0.75rem;
+  color: var(--detox-dim);
+}
+
+/* ---------- Stacked Apple Wallet / Worthful Physical Cards ---------- */
+.deckStack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0 12px;
+}
+
+.deckSlot {
+  position: relative;
+  width: 100%;
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
+  animation: cardDealIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 55ms);
+  will-change: transform;
+}
+
+.deckSlot:not(:first-child) {
+  margin-top: -156px;
+}
+
+@media (max-width: 520px) {
+  .deckSlot:not(:first-child) {
+    margin-top: -142px;
+  }
+}
+
+@media (hover: hover) {
+  .deckSlot:hover,
+  .deckSlot:focus-within {
+    transform: translateY(-24px) scale(1.014);
+    z-index: 40 !important;
+  }
+
+  .deckSlot:last-child:hover,
+  .deckSlot:last-child:focus-within {
+    transform: translateY(-8px) scale(1.012);
+  }
+}
+
+.deckSlotSelected {
+  transform: translateY(-14px) scale(1.01);
+}
+
+.deckSlotSelected:last-child {
+  transform: translateY(-4px) scale(1.01);
+}
+
+.cardButton {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  border-radius: 22px;
+  perspective: 1100px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cardButton:active .cardFace {
+  transform: scale(0.985);
+}
+
+.cardButton:focus-visible {
+  outline: 2px solid var(--detox-accent);
+  outline-offset: 4px;
+}
+
+/* Physical credit-card face (immune to Light Mode global overrides) */
+.cardFace {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.586 / 1;
+  min-height: 196px;
+  border-radius: 22px;
+  overflow: hidden;
+  padding: 16px 18px 15px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.24));
+  background: var(--card-bg, #0d1018);
+  color: var(--ink-primary, #ffffff) !important;
+  box-shadow:
+    0 -3px 12px rgba(15, 23, 42, 0.24),
+    0 18px 36px -14px rgba(15, 23, 42, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms ease,
+    border-color 240ms ease;
+  transform-style: preserve-3d;
+  user-select: none;
+}
+
+.cardFace,
+.cardFace * {
+  box-sizing: border-box;
+}
+
+.cardFaceSelected {
+  box-shadow:
+    0 0 0 2px var(--card-accent, #60a5fa),
+    0 22px 44px -14px var(--card-glow, rgba(41, 52, 255, 0.42)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.cardMotif {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cardMonogram {
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 86px;
+  line-height: 0.85;
+  letter-spacing: -0.05em;
+  color: rgba(255, 255, 255, 0.08) !important;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cardSheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: var(--sheen-opacity, 0.16);
+  background:
+    radial-gradient(
+      240px circle at var(--mx, 78%) var(--my, 20%),
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.06) 36%,
+      transparent 72%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 22%,
+      rgba(255, 255, 255, 0.08) 46%,
+      transparent 66%
+    );
+  transition: opacity 240ms ease;
+}
+
+.cardLayer {
+  position: relative;
+  z-index: 3;
+}
+
+.cardTopRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chainHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chainTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.chainDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--card-accent, #60a5fa);
+  box-shadow: 0 0 10px var(--card-accent, #60a5fa);
+  flex-shrink: 0;
+}
+
+.chainName {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tierSub {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink-secondary, rgba(255, 255, 255, 0.78)) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 190px;
+}
+
+.topPill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--pill-bg, rgba(0, 0, 0, 0.52)) !important;
+  border: 1px solid var(--pill-border, rgba(255, 255, 255, 0.28)) !important;
+  color: var(--pill-text, #ffffff) !important;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cardMidRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.chipGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scheduleChip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 650;
+  background: rgba(0, 0, 0, 0.42) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+}
+
+.cardBottom {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.embossedAddress {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--ink-primary, #ffffff) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52);
+  white-space: nowrap;
+}
+
+.cardFooterRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.holderBlock {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.holderCaption {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-secondary, rgba(255, 255, 255, 0.72)) !important;
+}
+
+.holderLabel {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 210px;
+}
+
+.countdownPill {
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.48) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.countdownUrgent {
+  background: rgba(245, 158, 11, 0.28) !important;
+  border-color: rgba(253, 224, 71, 0.58) !important;
+  color: #fef08a !important;
+}
+
+.countdownReviewed {
+  background: rgba(16, 185, 129, 0.24) !important;
+  border-color: rgba(110, 231, 183, 0.5) !important;
+  color: #a7f3d0 !important;
+}
+
+/* ---------- Worthful "Bills" Stacked Color-Coded Reminder Cards ---------- */
+.billsSection {
+  margin-top: 16px;
+}
+
+.billsHeadingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+
+.billsHeadingRow h3 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--detox-text);
+  letter-spacing: -0.02em;
+}
+
+.billsHeadingRow span {
+  font-size: 0.74rem;
+  color: var(--detox-dim);
+}
+
+.billsStack {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.billSlot {
+  position: relative;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cardDealIn 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 45ms);
+}
+
+.billSlot:not(:first-child) {
+  margin-top: -14px;
+}
+
+@media (hover: hover) {
+  .billSlot:hover,
+  .billSlot:focus-within {
+    transform: translateY(-6px);
+    z-index: 30 !important;
+  }
+}
+
+.billButton {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px 26px;
+  border-radius: 20px;
+  cursor: pointer;
+  background: var(--card-bg, #131824);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.24));
+  color: var(--ink-primary, #ffffff) !important;
+  box-shadow:
+    0 -3px 12px rgba(15, 23, 42, 0.22),
+    0 12px 24px -14px rgba(15, 23, 42, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 180ms ease;
+}
+
+.billSlot:last-child .billButton {
+  padding-bottom: 16px;
+}
+
+.billButton:active {
+  transform: scale(0.988);
+}
+
+.billButton:focus-visible {
+  outline: 2px solid var(--detox-accent);
+  outline-offset: 3px;
+}
+
+.billLeft {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.billIconBadge {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  color: #ffffff !important;
+  backdrop-filter: blur(8px);
+}
+
+.billCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.billTitle {
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.billSubtitle {
+  font-size: 0.74rem;
+  color: var(--ink-secondary, rgba(255, 255, 255, 0.8)) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.billRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.billValue {
+  font-size: 0.86rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+}
+
+.billCountdown {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(5, 8, 16, 0.56) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+  white-space: nowrap;
+}
+
+/* ---------- Signed-Out / Empty Interactive Preview Card Stack ---------- */
+.previewWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+}
+
+.previewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.previewTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--detox-selected);
+  color: var(--detox-accent);
+}
+
+.previewCaption {
+  font-size: 0.74rem;
+  color: var(--detox-dim);
+}
+
+.previewDeck {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 4px;
+}
+
+.previewSlot {
+  position: relative;
+  width: 100%;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cardDealIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 70ms);
+}
+
+.previewSlot:not(:first-child) {
+  margin-top: -148px;
+}
+
+.previewSlotActive {
+  transform: translateY(-12px) scale(1.015);
+}
+
+.previewSlotActive:last-child {
+  transform: translateY(-4px) scale(1.015);
+}
+
+/* ---------- Desktop Frosted Inspector Panel ---------- */
+.desktopInspector {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .desktopInspector {
+    display: block;
+  }
+}
+
+.inspectorCard {
+  background: var(--detox-panel);
+  border: 1px solid var(--detox-line);
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 18px 42px -24px rgba(15, 23, 42, 0.25);
+  animation: sheetReveal 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:global(html.dark) .inspectorCard {
+  box-shadow: 0 22px 48px -24px rgba(0, 0, 0, 0.75);
+}
+
+/* ---------- Mobile Slide-Up Frosted Bottom Sheet (z-index 60 > bottom nav 35) ---------- */
+.mobileBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(8, 12, 24, 0.56);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  animation: fadeBackdrop 200ms ease-out both;
+}
+
+@media (min-width: 900px) {
+  .mobileBackdropOnly {
+    display: none;
+  }
+}
+
+.mobileSheet {
+  width: 100%;
+  max-width: 500px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  border-radius: 26px;
+  border: 1px solid var(--detox-line);
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(22px);
+  padding: 12px 16px calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 28px 64px rgba(15, 23, 42, 0.34);
+  animation: mobileSheetUp 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:global(html.dark) .mobileSheet {
+  background: rgba(18, 21, 30, 0.97);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78);
+}
+
+.sheetHandle {
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--detox-line);
+  margin: 0 auto 2px;
+}
+
+.sheetTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sheetTitle {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--detox-dim);
+}
+
+.sheetCloseBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--detox-line);
+  background: var(--detox-bg);
+  color: var(--detox-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.detailHeroCard {
+  max-width: 390px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.addressBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--detox-bg);
+  border: 1px solid var(--detox-line);
+}
+
+.addressText {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.74rem;
+  color: var(--detox-text);
+  word-break: break-all;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.addressText:hover {
+  text-decoration: underline;
+  color: var(--detox-accent);
+}
+
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--detox-line);
+  background: var(--detox-panel);
+  color: var(--detox-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.detailStatsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.detailStatTile {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--detox-bg);
+  border: 1px solid var(--detox-line);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.detailStatTile span {
+  font-size: 0.72rem;
+  color: var(--detox-dim);
+}
+
+.detailStatTile strong {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--detox-text);
+}
+
+.detailActionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.detailPrimaryLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 13px;
+  border-radius: 11px;
+  background: #414edc;
+  border: 1px solid #5263f4;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.detailPrimaryLink:hover {
+  background: #3440c3;
+}
+
+.detailSecondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 11px;
+  background: var(--detox-bg);
+  border: 1px solid var(--detox-line);
+  color: var(--detox-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detailDangerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 11px;
+  background: rgba(225, 29, 72, 0.1);
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  color: #be123c;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+:global(html.dark) .detailDangerBtn {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.34);
+  color: #fda4af;
+}
+
+.permissionsBox {
+  border-radius: 14px;
+  border: 1px solid var(--detox-line);
+  background: var(--detox-bg);
+  padding: 11px 13px;
+  font-size: 0.8rem;
+}
+
+.permissionsBox summary {
+  font-weight: 650;
+  color: var(--detox-accent);
+  cursor: pointer;
+}
+
+.permissionsBox ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--detox-text);
+}
+
+.permissionsBox p {
+  margin: 7px 0 0;
+  color: var(--detox-dim);
+}
+
+/* ---------- Mobile compactness on narrow phones (<= 430px) ---------- */
+@media (max-width: 430px) {
+  .summaryCard {
+    padding: 15px 15px 14px;
+    border-radius: 20px;
+  }
+
+  .cardFace {
+    min-height: 186px;
+    padding: 14px 15px 13px;
+    border-radius: 20px;
+  }
+
+  .embossedAddress {
+    font-size: 11.5px;
+    letter-spacing: 0.075em;
+  }
+
+  .chainName {
+    font-size: 13px;
+  }
+
+  .topPill {
+    font-size: 10px;
+    padding: 3px 8px;
+  }
+
+  .holderLabel {
+    font-size: 12.5px;
+    max-width: 175px;
+  }
+
+  .cardMonogram {
+    font-size: 74px;
+  }
+
+  .previewSlot:not(:first-child) {
+    margin-top: -136px;
+  }
+
+  .billButton {
+    padding: 13px 14px 24px;
+    border-radius: 18px;
+  }
+}
+
+/* ---------- Animations ---------- */
+@keyframes cardDealIn {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheetReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mobileSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(42px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fadeBackdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deckSlot,
+  .billSlot,
+  .previewSlot,
+  .inspectorCard,
+  .mobileSheet,
+  .mobileBackdrop {
+    animation: none !important;
+  }
+  .deckSlot,
+  .billSlot,
+  .previewSlot,
+  .cardFace,
+  .billButton {
+    transition: none !important;
+  }
+}

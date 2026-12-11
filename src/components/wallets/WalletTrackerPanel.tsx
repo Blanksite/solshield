@@ -13,6 +13,9 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  Layers,
+  LayoutGrid,
+  List,
   Loader2,
   Plus,
   RefreshCw,
@@ -49,6 +52,14 @@ import {
   WalletActivityTimeline,
   WalletRoleAvatar,
 } from "./WalletWatchPrimitives";
+import {
+  EmptyWalletPreviewDeck,
+  WalletCardDeck,
+} from "./WalletCardDeck";
+import {
+  extractPresentChains,
+  getWalletChainCardTheme,
+} from "@/lib/wallet-card-themes";
 
 const TAG_PILL_OPTIONS: Array<{ id: TrackedWalletItem["tag"]; label: string }> = [
   { id: "early_buyer", label: "Early Buyer" },
@@ -93,7 +104,8 @@ const DEMO_SAMPLE_WALLETS: Array<{
   },
 ];
 
-type ChainFilter = "all" | "solana" | "evm";
+type ChainFilter = "all" | "solana" | "evm" | WatchWalletChain;
+type WalletViewMode = "deck" | "grid" | "list";
 
 interface WalletTierInfo {
   id: string;
@@ -125,6 +137,7 @@ export default function WalletTrackerPanel() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const [chainFilter, setChainFilter] = useState<ChainFilter>("all");
+  const [viewMode, setViewMode] = useState<WalletViewMode>("deck");
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
@@ -306,10 +319,13 @@ export default function WalletTrackerPanel() {
     };
   }, [wallets, newMovesById]);
 
+  const presentChains = useMemo(() => extractPresentChains(wallets), [wallets]);
+
   const filteredWallets = useMemo(() => {
     let list = wallets;
     if (chainFilter === "solana") list = list.filter((w) => w.chain === "solana");
     else if (chainFilter === "evm") list = list.filter((w) => w.chain !== "solana");
+    else if (chainFilter !== "all") list = list.filter((w) => w.chain === chainFilter);
 
     const q = searchQuery.trim().toLowerCase();
     if (q) {
@@ -343,26 +359,26 @@ export default function WalletTrackerPanel() {
 
         {/* Sticky Top Header */}
         <header className="border-b border-white/[0.08] bg-[#0A0C12]/92 backdrop-blur-xl sticky top-0 z-30">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <Magnet padding={20} magnetStrength={4}>
                 <Link
                   href="/buildcheck"
-                  className="inline-flex items-center gap-1.5 text-sm text-slate-300 hover:text-white transition-colors shrink-0"
+                  className="inline-flex items-center gap-1 text-xs sm:text-sm text-slate-300 hover:text-white transition-colors shrink-0"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>BuildCheck</span>
                 </Link>
               </Magnet>
-              <span className="text-white/20">/</span>
-              <div className="flex items-center gap-2 min-w-0">
+              <span className="text-white/20 shrink-0">/</span>
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <img
                   src="/logo.png?v=2"
                   alt={walletLabel("SolShield Logo")}
                   className="w-7 h-7 rounded-md border border-white/15 shrink-0 hidden sm:block"
                 />
-                <Eye className="w-4 h-4 text-[#84A7FF] shrink-0 sm:hidden" />
-                <span className="font-semibold tracking-tight text-sm sm:text-base whitespace-nowrap">
+                <Eye className="w-3.5 h-3.5 text-[#84A7FF] shrink-0 sm:hidden" />
+                <span className="font-semibold tracking-tight text-xs sm:text-base truncate">
                   <span className="hidden sm:inline">{translate("Wallets to Watch")}</span>
                   <span className="sm:hidden">{translate("Watchlist")}</span>
                 </span>
@@ -379,12 +395,12 @@ export default function WalletTrackerPanel() {
               ><WalletLabel value={"Dev Lineage"} /></Link>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => void refreshLiveActivity()}
                 disabled={isRefreshingAll || wallets.length === 0}
-                className="px-3.5 min-h-[38px] rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 shrink-0 transition-colors shadow-[0_6px_18px_rgba(41,52,255,0.28)]"
+                className="px-2.5 sm:px-3.5 min-h-[36px] sm:min-h-[38px] rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 shrink-0 transition-colors shadow-[0_6px_18px_rgba(41,52,255,0.28)]"
               >
                 {isRefreshingAll ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -396,7 +412,7 @@ export default function WalletTrackerPanel() {
                   <span className="sm:hidden">{translate("Refresh")}</span>
                 </span>
               </button>
-              <ThemeToggleButton className="h-[38px] w-[38px]" />
+              <ThemeToggleButton className="h-[36px] w-[36px] sm:h-[38px] sm:w-[38px]" />
             </div>
           </div>
         </header>
@@ -633,25 +649,89 @@ export default function WalletTrackerPanel() {
                     <WalletLabel value={cf.label} />
                   </button>
                 ))}
+                {presentChains
+                  .filter((c) => c !== "solana")
+                  .map((chainKey) => {
+                    const theme = getWalletChainCardTheme(chainKey);
+                    const active = chainFilter === chainKey;
+                    return (
+                      <button
+                        key={chainKey}
+                        type="button"
+                        onClick={() => setChainFilter(active ? "all" : chainKey)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono border cursor-pointer transition-colors ${
+                          active
+                            ? "border-[#2934FF]/55 bg-[#2934FF]/20 text-white"
+                            : "border-white/[0.08] bg-[#07080D] text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: theme.accentHex }}
+                          aria-hidden="true"
+                        />
+                        <span>{theme.networkLabel}</span>
+                      </button>
+                    );
+                  })}
               </div>
 
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={translate("Search label, ticker, or wallet...")}
-                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#07080D] border border-white/[0.09] focus:border-[#2934FF]/60 outline-none text-xs font-mono text-white placeholder:text-slate-500"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="inline-flex items-center rounded-lg border border-white/[0.09] bg-[#07080D] p-0.5"
+                  role="group"
+                  aria-label={walletLabel("Wallet view mode")}
+                >
+                  {(
+                    [
+                      { id: "deck", label: "Card Deck", icon: Layers },
+                      { id: "grid", label: "Card Grid", icon: LayoutGrid },
+                      { id: "list", label: "List Feed", icon: List },
+                    ] as const
+                  ).map((mode) => {
+                    const Icon = mode.icon;
+                    const active = viewMode === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setViewMode(mode.id)}
+                        aria-pressed={active}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono cursor-pointer transition-colors ${
+                          active
+                            ? "bg-[#2934FF] text-white font-semibold"
+                            : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span><WalletLabel value={mode.label} /></span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="relative w-full sm:w-56">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={translate("Search label, ticker, or wallet...")}
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#07080D] border border-white/[0.09] focus:border-[#2934FF]/60 outline-none text-xs font-mono text-white placeholder:text-slate-500"
+                  />
+                </div>
               </div>
             </div>
 
             {filteredWallets.length === 0 ? (
-              <div className="p-10 text-center space-y-4">
-                <div className="w-11 h-11 rounded-2xl border border-[#2934FF]/35 bg-[#2934FF]/12 flex items-center justify-center mx-auto text-[#84A7FF]">
-                  <Wallet className="w-5 h-5" />
-                </div>
+              <div className="p-8 sm:p-10 text-center space-y-5">
+                {wallets.length === 0 ? (
+                  <EmptyWalletPreviewDeck />
+                ) : (
+                  <div className="w-11 h-11 rounded-2xl border border-[#2934FF]/35 bg-[#2934FF]/12 flex items-center justify-center mx-auto text-[#84A7FF]">
+                    <Wallet className="w-5 h-5" />
+                  </div>
+                )}
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-white">
                     {wallets.length === 0
@@ -684,6 +764,18 @@ export default function WalletTrackerPanel() {
                   </Link>
                 </div>
               </div>
+            ) : viewMode !== "list" ? (
+              <WalletCardDeck
+                wallets={filteredWallets}
+                snapshots={snapshots}
+                newMovesById={newMovesById}
+                copiedKey={copiedKey}
+                layoutMode={viewMode}
+                eip7702AlertsEnabled={Boolean(tierInfo?.eip7702DriftAlerts)}
+                onCopy={handleCopy}
+                onRefreshSingle={(w) => void refreshLiveActivity([w])}
+                onRemove={(w) => removeLocalWatchedWallet(w.address, w.chain)}
+              />
             ) : (
               <div className="divide-y divide-white/[0.06]">
                 {filteredWallets.map((w) => {

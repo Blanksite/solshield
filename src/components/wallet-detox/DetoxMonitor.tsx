@@ -9,6 +9,14 @@ import { monitorText, type DetoxMonitorKey } from "./DetoxMonitorCopy";
 import { walletDetoxHref } from "@/lib/wallet-terminal-links";
 import { DEFAULT_REMINDER, REMINDER_UNITS, type ReminderPreferences } from "@/lib/detox-monitor/preferences";
 import WalletDetoxShell, { DETOX_REMINDERS, DETOX_WATCHLIST } from "./WalletDetoxShell";
+import {
+  DetoxPreviewCardStack,
+  DetoxPreviewRemindersStack,
+  DetoxRemindersScheduleStack,
+  DetoxWatchlistDeck,
+  DetoxWatchlistSummary,
+  type DetoxMonitorWalletRow,
+} from "./DetoxMonitorCards";
 import styles from "./DetoxMonitor.module.css";
 
 const NETWORKS = {
@@ -114,6 +122,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
   const [emailInput, setEmailInput] = useState("");
   const [editingEmail, setEditingEmail] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"deck" | "list">("deck");
   const [phantomLink, setPhantomLink] = useState<string | null>(null);
   const sync = useCallback(async () => {
     const next = await request<Dashboard>();
@@ -198,6 +207,55 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
   const hasPending = !!state?.wallets.some(w => !w.paused && w.reviewedAt === null);
 
   const watchlist = view === "watchlist";
+  const networkName = (net: string) => NETWORKS[net as Network] ?? net;
+
+  const startEditReminder = (w: DetoxMonitorWalletRow) => {
+    setAdding(false);
+    setConfirmRemoval(null);
+    setReminder(draftReminder(w.reminder));
+    setEditingReminder(w.id);
+  };
+
+  const startConfirmRemove = (w: DetoxMonitorWalletRow) => {
+    setEditingReminder(null);
+    setConfirmRemoval(w.id);
+  };
+
+  const renderEditReminderForm = (w: DetoxMonitorWalletRow) =>
+    editingReminder === w.id && !w.paused && w.reviewedAt === null ? (
+      <form className={styles.addForm} onSubmit={e => {
+        e.preventDefault();
+        void act("reminder", async () => {
+          await request({ action: "update-reminder", id: w.id, reminder: selectedReminder() });
+          setEditingReminder(null);
+          await sync();
+        }, "reminderSaved");
+      }}>
+        <p>{t("editHelp")}</p>
+        <ReminderFields value={reminder} onChange={setReminder} t={t} disabled={!!busy} editing />
+        <div className={styles.buttons}>
+          <button className={styles.primary} disabled={!!busy} type="submit">
+            {busy === "reminder" && spin}{t("saveReminder")}
+          </button>
+          <button type="button" className={styles.textButton} disabled={!!busy} onClick={() => setEditingReminder(null)}>
+            {t("cancel")}
+          </button>
+        </div>
+      </form>
+    ) : null;
+
+  const renderRemoveConfirmBox = (w: DetoxMonitorWalletRow) =>
+    confirmRemoval === w.id ? (
+      <div className={styles.confirm}>
+        <span>{t("confirmRemove")}</span>
+        <div className={styles.buttons}>
+          <button type="button" className={styles.secondary} disabled={!!busy} onClick={() => void act("remove", async () => {
+            await request({ action: "remove-wallet", id: w.id }); setConfirmRemoval(null); await sync();
+          }, "removed")}>{t("remove")}</button>
+          <button type="button" className={styles.textButton} disabled={!!busy} onClick={() => setConfirmRemoval(null)}>{t("cancel")}</button>
+        </div>
+      </div>
+    ) : null;
 
   return <WalletDetoxShell section={view}>
     <main className={`${styles.page} ${styles.main}`}>
@@ -227,121 +285,166 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
         {!state ? <div className={styles.loading} role="status">{initialError ? <>
           {t("fail")} <button type="button" disabled={!!busy} onClick={() => void act("reload", sync)}>{t("retry")}</button>
         </> : <>{spin} {t("loading")}</>}</div>
-        : !state.holder ? <section className={styles.gate}>
-          <div className={styles.gateIcon}><ShieldCheck size={27} aria-hidden="true" /></div>
-          <div className={styles.gateBody}><h2>{t("access")}</h2><p>{t("watchLimit")}</p>
-            <p className={styles.muted}>{t(phantomLink ? "phantomHint" : "proof")}</p></div>
-          <div className={styles.gateActions}>
-            {phantomLink ? <a className={styles.primary} href={phantomLink}><Wallet size={16} aria-hidden="true" />{t("openPhantom")}</a>
-              : <button className={styles.primary} disabled={!!busy} type="button" onClick={() => void act("login", signIn)}>
-              {busy === "login" ? spin : <Wallet size={16} aria-hidden="true" />}{t("connect")}
-            </button>}
-            <Link href="/wallet-detox" className={styles.textLink}>{t("readOnly")} <ChevronRight size={15} /></Link>
-          </div>
-        </section> : <div className={styles.layout}>
-          {watchlist ? <section className={styles.panel}>
-            <div className={styles.panelHead}><div className={styles.inline}><h2>{t("wallets")}</h2>
-              <span className={styles.count}>{state.wallets.filter(w => !w.paused).length} / {state.limit}</span></div>
-              {!adding && !full && <button type="button" disabled={!!busy} className={styles.secondary}
-                onClick={() => { setAdding(true); setEditingReminder(null); setConfirmRemoval(null); setReminder(draftReminder(DEFAULT_REMINDER)); }}>{t("add")}</button>}
+        : !state.holder ? <div className={styles.gateWrap}>
+          <section className={styles.gate}>
+            <div className={styles.gateIcon}><ShieldCheck size={27} aria-hidden="true" /></div>
+            <div className={styles.gateBody}><h2>{t("access")}</h2><p>{t("watchLimit")}</p>
+              <p className={styles.muted}>{t(phantomLink ? "phantomHint" : "proof")}</p></div>
+            <div className={styles.gateActions}>
+              {phantomLink ? <a className={styles.primary} href={phantomLink}><Wallet size={16} aria-hidden="true" />{t("openPhantom")}</a>
+                : <button className={styles.primary} disabled={!!busy} type="button" onClick={() => void act("login", signIn)}>
+                {busy === "login" ? spin : <Wallet size={16} aria-hidden="true" />}{t("connect")}
+              </button>}
+              <Link href="/wallet-detox" className={styles.textLink}>{t("readOnly")} <ChevronRight size={15} /></Link>
             </div>
+          </section>
+          <div className={styles.gatePreview}>
+            {watchlist ? (
+              <DetoxPreviewCardStack t={t} formatDuration={duration} networkLabel={networkName} />
+            ) : (
+              <DetoxPreviewRemindersStack t={t} formatDuration={duration} networkLabel={networkName} />
+            )}
+          </div>
+        </div> : <div className={watchlist && viewMode === "deck" ? styles.layoutWide : styles.layout}>
+          {watchlist ? <div className={styles.stackFlow}>
+            <DetoxWatchlistSummary
+              wallets={state.wallets}
+              limit={state.limit}
+              email={state.email}
+              emailVerified={state.emailVerified}
+              viewMode={viewMode}
+              adding={adding}
+              full={full}
+              busy={busy}
+              t={t}
+              formatDate={date}
+              onAddClick={() => {
+                setAdding(true);
+                setEditingReminder(null);
+                setConfirmRemoval(null);
+                setReminder(draftReminder(DEFAULT_REMINDER));
+              }}
+              onViewModeChange={setViewMode}
+            />
+
             {full && <p className={styles.muted}>{t(state.limit === 2 ? "freeFull" : "full")}</p>}
-            {adding && !full && <form className={styles.addForm} onSubmit={e => {
-              e.preventDefault();
-              void act("add", async () => {
-                await request({ action: "add-wallet", network, address: address.trim(), label: label.trim(), reminder: selectedReminder() });
-                setAddress(""); setLabel(""); setAdding(false); await sync();
-              }, "saved");
-            }}>
-              <p>{t("addHelp")}</p>
-              <label>{t("net")}<select value={network} onChange={e => setNetwork(e.target.value as Network)}>
-                {Object.entries(NETWORKS).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
-              </select></label>
-              <label>{t("addr")}<input autoFocus required name="address" value={address} onChange={e => setAddress(e.target.value)}
-                maxLength={64} autoCapitalize="none" autoComplete="off" spellCheck={false} className={styles.mono} /></label>
-              <label>{t("label")}<input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} placeholder={t("labelExample")} /></label>
-              <ReminderFields value={reminder} onChange={setReminder} t={t} disabled={!!busy} />
-              <div className={styles.buttons}><button className={styles.primary} disabled={!!busy || !address.trim()} type="submit">
-                {busy === "add" && spin}{t("saveWallet")}</button><button type="button" className={styles.textButton} disabled={!!busy}
-                onClick={() => setAdding(false)}>{t("cancel")}</button></div>
-            </form>}
-            {state.wallets.length === 0 && !adding ? <div className={styles.empty}><ListChecks size={25} aria-hidden="true" /><p>{t("empty")}</p></div> : null}
-            <ul className={styles.list}>{state.wallets.map(w => <li key={w.id}>
-              <div className={styles.walletHead}><div>
-                <p className={styles.walletName}>{w.label || short(w.address)} <span>{NETWORKS[w.network] ?? w.network}</span></p>
-                {w.paused && <p className={styles.muted}>{t("paused")}</p>}
-                <Link className={styles.address} href={walletDetoxHref(w)}>{w.address}</Link>
-              </div>
-              <div className={styles.walletActions}>
-                {!w.paused && w.reviewedAt === null && editingReminder !== w.id && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => {
-                  setAdding(false); setConfirmRemoval(null); setReminder(draftReminder(w.reminder)); setEditingReminder(w.id);
-                }}>{t("editReminder")}</button>}
-                {confirmRemoval !== w.id && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => {
-                  setEditingReminder(null); setConfirmRemoval(w.id);
-                }}>{t("remove")}</button>}
-              </div></div>
-              <div className={styles.walletDetails}>
-                <span>{t("recorded")} <strong>{w.permissionCount}</strong></span>
-                <span>{t(w.reviewedAt ? "reviewed" : "due")} <strong><time dateTime={new Date(w.reviewedAt ?? w.dueAt).toISOString()}>{date(w.reviewedAt ?? w.dueAt)}</time></strong></span>
-                <span>{duration(w.reminder)} · {t(scopeLabel(w.reminder.scope))}</span>
-              </div>
-              <details className={styles.findings}>
-                <summary>{t(w.reviewedAt ? "active" : "baseline")} · {w.activeCount ?? w.permissionCount}</summary>
-                {w.permissions.length > 0
-                  ? <ul>{w.permissions.map(p => <li key={p.key}>{p.label}</li>)}</ul>
-                  : <p>{t(w.reviewedAt ? "noneAtReview" : "noRecords")}</p>}
-              </details>
-              {editingReminder === w.id && w.reviewedAt === null && <form className={styles.addForm} onSubmit={e => {
+
+            {adding && !full && <section className={styles.panel}>
+              <form className={styles.addFormStandalone} onSubmit={e => {
                 e.preventDefault();
-                void act("reminder", async () => {
-                  await request({ action: "update-reminder", id: w.id, reminder: selectedReminder() });
-                  setEditingReminder(null);
-                  await sync();
-                }, "reminderSaved");
+                void act("add", async () => {
+                  await request({ action: "add-wallet", network, address: address.trim(), label: label.trim(), reminder: selectedReminder() });
+                  setAddress(""); setLabel(""); setAdding(false); await sync();
+                }, "saved");
               }}>
-                <p>{t("editHelp")}</p>
-                <ReminderFields value={reminder} onChange={setReminder} t={t} disabled={!!busy} editing />
-                <div className={styles.buttons}><button className={styles.primary} disabled={!!busy} type="submit">
-                  {busy === "reminder" && spin}{t("saveReminder")}</button>
-                  <button type="button" className={styles.textButton} disabled={!!busy} onClick={() => setEditingReminder(null)}>{t("cancel")}</button>
+                <p>{t("addHelp")}</p>
+                <label>{t("net")}<select value={network} onChange={e => setNetwork(e.target.value as Network)}>
+                  {Object.entries(NETWORKS).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
+                </select></label>
+                <label>{t("addr")}<input autoFocus required name="address" value={address} onChange={e => setAddress(e.target.value)}
+                  maxLength={64} autoCapitalize="none" autoComplete="off" spellCheck={false} className={styles.mono} /></label>
+                <label>{t("label")}<input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} placeholder={t("labelExample")} /></label>
+                <ReminderFields value={reminder} onChange={setReminder} t={t} disabled={!!busy} />
+                <div className={styles.buttons}><button className={styles.primary} disabled={!!busy || !address.trim()} type="submit">
+                  {busy === "add" && spin}{t("saveWallet")}</button><button type="button" className={styles.textButton} disabled={!!busy}
+                  onClick={() => setAdding(false)}>{t("cancel")}</button></div>
+              </form>
+            </section>}
+
+            {state.wallets.length === 0 && !adding ? <section className={styles.panel}>
+              <div className={styles.emptyPreviewWrap}>
+                <DetoxPreviewCardStack t={t} formatDuration={duration} networkLabel={networkName} />
+                <div className={styles.empty}><ListChecks size={25} aria-hidden="true" /><p>{t("empty")}</p></div>
+              </div>
+            </section> : state.wallets.length > 0 && viewMode === "deck" ? (
+              <DetoxWatchlistDeck
+                wallets={state.wallets}
+                t={t}
+                formatDate={date}
+                formatDuration={duration}
+                networkLabel={networkName}
+                busy={busy}
+                editingId={editingReminder}
+                confirmRemovalId={confirmRemoval}
+                renderEditForm={renderEditReminderForm}
+                renderRemoveConfirm={renderRemoveConfirmBox}
+                onStartEdit={startEditReminder}
+                onStartRemove={startConfirmRemove}
+              />
+            ) : state.wallets.length > 0 ? <section className={styles.panel}>
+              <ul className={styles.list}>{state.wallets.map(w => <li key={w.id}>
+                <div className={styles.walletHead}><div>
+                  <p className={styles.walletName}>{w.label || short(w.address)} <span>{NETWORKS[w.network] ?? w.network}</span></p>
+                  {w.paused && <p className={styles.muted}>{t("paused")}</p>}
+                  <Link className={styles.address} href={walletDetoxHref(w)}>{w.address}</Link>
                 </div>
-              </form>}
-              {confirmRemoval === w.id && <div className={styles.confirm}><span>{t("confirmRemove")}</span><div className={styles.buttons}>
-                <button type="button" className={styles.secondary} disabled={!!busy} onClick={() => void act("remove", async () => {
-                  await request({ action: "remove-wallet", id: w.id }); setConfirmRemoval(null); await sync();
-                }, "removed")}>{t("remove")}</button><button type="button" className={styles.textButton} disabled={!!busy} onClick={() => setConfirmRemoval(null)}>{t("cancel")}</button>
-              </div></div>}
-            </li>)}</ul>
+                <div className={styles.walletActions}>
+                  {!w.paused && w.reviewedAt === null && editingReminder !== w.id && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => startEditReminder(w)}>{t("editReminder")}</button>}
+                  {confirmRemoval !== w.id && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => startConfirmRemove(w)}>{t("remove")}</button>}
+                </div></div>
+                <div className={styles.walletDetails}>
+                  <span>{t("recorded")} <strong>{w.permissionCount}</strong></span>
+                  <span>{t(w.reviewedAt ? "reviewed" : "due")} <strong><time dateTime={new Date(w.reviewedAt ?? w.dueAt).toISOString()}>{date(w.reviewedAt ?? w.dueAt)}</time></strong></span>
+                  <span>{duration(w.reminder)} · {t(scopeLabel(w.reminder.scope))}</span>
+                </div>
+                <details className={styles.findings}>
+                  <summary>{t(w.reviewedAt ? "active" : "baseline")} · {w.activeCount ?? w.permissionCount}</summary>
+                  {w.permissions.length > 0
+                    ? <ul>{w.permissions.map(p => <li key={p.key}>{p.label}</li>)}</ul>
+                    : <p>{t(w.reviewedAt ? "noneAtReview" : "noRecords")}</p>}
+                </details>
+                {renderEditReminderForm(w)}
+                {renderRemoveConfirmBox(w)}
+              </li>)}</ul>
+            </section> : null}
             {hasPending && <Link href={DETOX_REMINDERS} className={styles.panelLink}><Bell size={15} aria-hidden="true" />{t("mailTitle")}<ChevronRight size={15} aria-hidden="true" /></Link>}
-          </section> :
-          <section className={styles.panel} aria-labelledby="email-reminders"><div className={styles.mailHead}><Bell size={19} aria-hidden="true" /><h2 id="email-reminders" tabIndex={-1}>{t("mailTitle")}</h2></div>
-            <p className={styles.muted}>{t("mailIntro")}</p>
-            {!hasPending && <p className={styles.muted}>{t("walletNeeded")}</p>}
-            <Link href={DETOX_WATCHLIST} className={styles.textLink}>{t("watchlistTab")} <ChevronRight size={15} aria-hidden="true" /></Link>
-            {state.deliveryUnconfirmed && <p className={styles.danger}>{t("deliveryUnknown")}</p>}
-            {state.email && <div className={styles.mailStatus}><strong>{state.email}</strong>
-              <span>{state.emailVerified && <Check size={14} aria-hidden="true" />}{t(state.emailVerified ? "verified" : "pending")}</span></div>}
-            {(!state.email && hasPending) || editingEmail ? <form className={styles.emailForm} onSubmit={e => {
-              e.preventDefault(); void act("email", () => enrollEmail(emailInput.trim()));
-            }}>
-              <label>{t("email")}<input name="email" type="email" autoComplete="email" required disabled={!hasPending} maxLength={254} value={emailInput} onChange={e => setEmailInput(e.target.value)} /></label>
-              <div className={styles.buttons}><button type="submit" disabled={!!busy || !hasPending} className={styles.secondary}>{busy === "email" && spin}{t("verify")}</button>
-                {editingEmail && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => setEditingEmail(false)}>{t("cancel")}</button>}</div>
-            </form> : state.email && <div className={styles.buttons}>
-              {!state.emailVerified && <button type="button" className={styles.secondary} disabled={!!busy || !hasPending} onClick={() => {
-                const email = state.email;
-                if (email) void act("resend", () => enrollEmail(email));
-              }}>{t("resend")}</button>}
-              <button type="button" disabled={!!busy || !hasPending} className={styles.textButton} onClick={() => { setEmailInput(state.email ?? ""); setEditingEmail(true); }}>{t("changeEmail")}</button>
-              <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => setConfirmRemoval("email")}>{t("off")}</button>
-            </div>}
-            {confirmRemoval === "email" && <div className={styles.confirm}><span>{t("offConfirm")}</span><div className={styles.buttons}>
-              <button type="button" disabled={!!busy} className={styles.secondary} onClick={() => void act("off", async () => {
-                await request({ action: "remove-email" }); setConfirmRemoval(null); setEmailInput(""); setEditingEmail(false); await sync();
-              }, "stopped")}>{t("off")}</button><button type="button" className={styles.textButton} disabled={!!busy} onClick={() => setConfirmRemoval(null)}>{t("cancel")}</button>
-            </div></div>}
-            <Link className={styles.privacy} href="/privacy">{t("privacy")}</Link>
-          </section>}
+          </div> :
+          <div className={styles.stackFlow}>
+            <DetoxRemindersScheduleStack
+              wallets={state.wallets}
+              email={state.email}
+              emailVerified={state.emailVerified}
+              t={t}
+              formatDate={date}
+              formatDuration={duration}
+              networkLabel={networkName}
+              busy={busy}
+              editingId={editingReminder}
+              confirmRemovalId={confirmRemoval}
+              renderEditForm={renderEditReminderForm}
+              renderRemoveConfirm={renderRemoveConfirmBox}
+              onStartEdit={startEditReminder}
+              onStartRemove={startConfirmRemove}
+            />
+            <section className={styles.panel} aria-labelledby="email-reminders"><div className={styles.mailHead}><Bell size={19} aria-hidden="true" /><h2 id="email-reminders" tabIndex={-1}>{t("mailTitle")}</h2></div>
+              <p className={styles.muted}>{t("mailIntro")}</p>
+              {!hasPending && <p className={styles.muted}>{t("walletNeeded")}</p>}
+              <Link href={DETOX_WATCHLIST} className={styles.textLink}>{t("watchlistTab")} <ChevronRight size={15} aria-hidden="true" /></Link>
+              {state.deliveryUnconfirmed && <p className={styles.danger}>{t("deliveryUnknown")}</p>}
+              {state.email && <div className={styles.mailStatus}><strong>{state.email}</strong>
+                <span>{state.emailVerified && <Check size={14} aria-hidden="true" />}{t(state.emailVerified ? "verified" : "pending")}</span></div>}
+              {(!state.email && hasPending) || editingEmail ? <form className={styles.emailForm} onSubmit={e => {
+                e.preventDefault(); void act("email", () => enrollEmail(emailInput.trim()));
+              }}>
+                <label>{t("email")}<input name="email" type="email" autoComplete="email" required disabled={!hasPending} maxLength={254} value={emailInput} onChange={e => setEmailInput(e.target.value)} /></label>
+                <div className={styles.buttons}><button type="submit" disabled={!!busy || !hasPending} className={styles.secondary}>{busy === "email" && spin}{t("verify")}</button>
+                  {editingEmail && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => setEditingEmail(false)}>{t("cancel")}</button>}</div>
+              </form> : state.email && <div className={styles.buttons}>
+                {!state.emailVerified && <button type="button" className={styles.secondary} disabled={!!busy || !hasPending} onClick={() => {
+                  const email = state.email;
+                  if (email) void act("resend", () => enrollEmail(email));
+                }}>{t("resend")}</button>}
+                <button type="button" disabled={!!busy || !hasPending} className={styles.textButton} onClick={() => { setEmailInput(state.email ?? ""); setEditingEmail(true); }}>{t("changeEmail")}</button>
+                <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => setConfirmRemoval("email")}>{t("off")}</button>
+              </div>}
+              {confirmRemoval === "email" && <div className={styles.confirm}><span>{t("offConfirm")}</span><div className={styles.buttons}>
+                <button type="button" disabled={!!busy} className={styles.secondary} onClick={() => void act("off", async () => {
+                  await request({ action: "remove-email" }); setConfirmRemoval(null); setEmailInput(""); setEditingEmail(false); await sync();
+                }, "stopped")}>{t("off")}</button><button type="button" className={styles.textButton} disabled={!!busy} onClick={() => setConfirmRemoval(null)}>{t("cancel")}</button>
+              </div></div>}
+              <Link className={styles.privacy} href="/privacy">{t("privacy")}</Link>
+            </section>
+          </div>}
         </div>}
       </>}
     </main>

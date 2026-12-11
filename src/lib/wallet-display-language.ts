@@ -697,6 +697,20 @@ const labels: Readonly<Record<string, Translations>> = {
   "Hygiene Warning(s)": ["Peringatan Hygiene", "Hygiene-waarschuwing(en)", "Avertissement(s) Hygiene"],
   "Harmonic Aristotle Verified": ["Terverifikasi Harmonic Aristotle", "Geverifieerd door Harmonic Aristotle", "Vérifié par Harmonic Aristotle"],
   "Harmonic Aristotle Rust Kernels": ["Kernel Rust Harmonic Aristotle", "Harmonic Aristotle Rust-kernels", "Noyaux Rust Harmonic Aristotle"],
+  "Card Deck": ["Tumpukan Kartu", "Kaartstapel", "Cartes empilées"],
+  "Card Grid": ["Grid Kartu", "Kaartraster", "Grille de cartes"],
+  "List Feed": ["Daftar Feed", "Lijstweergave", "Liste"],
+  "Wallet view mode": ["Mode tampilan wallet", "Weergavemodus voor wallets", "Mode d’affichage des portefeuilles"],
+  "Watched Wallet": ["Wallet Dipantau", "Gevolgde wallet", "Portefeuille suivi"],
+  "Wallet Card Details": ["Detail Kartu Wallet", "Details van walletkaart", "Détails de la carte"],
+  "Close card details": ["Tutup detail kartu", "Kaartdetails sluiten", "Fermer les détails de la carte"],
+  "Full On-Chain Address": ["Alamat On-Chain Lengkap", "Volledig on-chain adres", "Adresse on-chain complète"],
+  "Tap any card to inspect live moves": ["Klik kartu mana saja untuk inspeksi aktivitas live", "Tik op een kaart om live activiteit te bekijken", "Cliquez sur une carte pour inspecter l’activité en direct"],
+  "cards": ["kartu", "kaarten", "cartes"],
+  "Incident Trace": ["Lacak Insiden", "Incident traceren", "Tracer l’incident"],
+  "Remove": ["Hapus", "Verwijderen", "Supprimer"],
+  "Copy": ["Salin", "Kopiëren", "Copier"],
+  "Copied": ["Disalin", "Gekopieerd", "Copié"],
 };
 const column = { id: 0, nl: 1, fr: 2 } as const;
 

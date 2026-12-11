@@ -25,15 +25,25 @@
 .heading p {max-width: 640px; margin-top: .9rem; color: var(--muted);}
 .identity {flex-wrap: wrap; padding: 5px 0; font-size: .8rem; white-space: nowrap;}
 .identity span {font-family: var(--font-mono); color: var(--muted); gap: 5px;}
-.gate, .panel, .linkBox {background: var(--surface); border: 1px solid var(--line); border-radius: 17px;}
-.gate {display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 22px; padding: clamp(20px, 4vw, 35px);}
-.gateIcon {color: var(--accent); background: var(--wash); width: 58px; height: 58px; display: grid; place-items: center; border-radius: 16px; align-self: start;}
-.gateBody {max-width: 600px;}
+.gate, .panel, .linkBox {background: var(--surface); border: 1px solid var(--line); border-radius: 20px;}
+.gateWrap {display: grid; gap: 22px; align-items: start; max-width: 980px;}
+.gatePreview {display: flex; justify-content: center; min-width: 0;}
+@media (min-width: 900px) {
+  .gateWrap {grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); gap: 28px; align-items: center;}
+}
+.gate {display: grid; align-items: start; grid-template-columns: auto minmax(0,1fr); gap: 18px; padding: clamp(20px, 3.6vw, 32px);}
+.gateIcon {color: var(--accent); background: var(--wash); width: 54px; height: 54px; display: grid; place-items: center; border-radius: 16px; align-self: start;}
+.gateBody {max-width: 560px;}
 .gateBody p {margin-top: 9px;}
 .gateBody .muted {font-size: .83rem;}
-.gateActions {display: grid; justify-items: center; gap: 13px;}
+.gateActions {grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px;}
 .textLink {display: inline-flex; align-items: center; gap: 3px; font-size: .8rem;}
 .layout {max-width: 780px;}
+.layoutWide {max-width: 1020px;}
+.stackFlow {display: grid; gap: 16px;}
+.emptyPreviewWrap {display: grid; gap: 10px;}
+.addFormStandalone {display: grid; gap: 13px;}
+.addFormStandalone p {color: var(--muted); font-size: .88rem; margin: 0;}
 .panel {padding: clamp(18px, 2.4vw, 26px); min-width: 0;}
 .panelHead, .walletHead {display: flex; align-items: start; justify-content: space-between; gap: 14px;}
 .panelHead, .mailHead {align-items: center;}
@@ -94,14 +104,15 @@
 .spin {animation: spin .8s linear infinite;}
 @keyframes spin {to {transform: rotate(360deg);}}
 @media(prefers-reduced-motion: reduce) {.spin {animation: none;}}
-@media (max-width: 760px) {
-  .gate {grid-template-columns: auto minmax(0,1fr); gap: 13px;}
-  .gateActions {grid-column: 1 / -1; justify-items: start;}
-  .heading {display: grid; gap: 10px; margin: 0 0 22px;}
+@media (max-width: 800px) {
+  .main {padding: 18px 0 calc(92px + env(safe-area-inset-bottom));}
+  .heading {display: grid; gap: 8px; margin: 0 0 18px;}
+  .page h1 {font-size: clamp(1.85rem, 7vw, 2.35rem);}
+  .heading p {margin-top: .5rem; font-size: .88rem;}
 }
 @media (max-width: 480px) {
-  .gate {display: grid; grid-template-columns: 1fr;}
-  .gateIcon {width: 41px; height: 41px; border-radius: 10px;}
+  .gate {display: grid; grid-template-columns: 1fr; gap: 12px;}
+  .gateIcon {width: 44px; height: 44px; border-radius: 12px;}
   .gateActions {display: flex; flex-wrap: wrap;}
   .page input, .page select {font-size: 16px;}
   .panelHead {gap: 8px;}
