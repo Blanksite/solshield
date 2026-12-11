@@ -10,23 +10,23 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowUpRight,
-  CheckCircle2,
   Copy,
-  Flame,
   LoaderCircle,
   Lock,
   Search,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import {
   SHIELD_TIERS,
+  getShieldTierRateMultiplier,
   type ShieldHolderVerification,
   type ShieldSupplyTelemetry,
 } from "@/lib/shield-tier";
 import { SHIELD_LAUNCH_MINT } from "@/lib/token-config";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import ShieldBurnPanel from "@/components/shield/ShieldBurnPanel";
+
+const unlockAt = "2027-03-23T17:00:00Z";
 
 const mintCopy = {
   en: {
@@ -35,7 +35,16 @@ const mintCopy = {
     copy: "Copy address",
     copied: "Address copied.",
     copyError: "Select the address to copy it manually.",
-    legacyNotice: "Holder tier checks below use the previous $SHIELD mint.",
+    intro: "Check the balance of the current $SHIELD mint in your wallet. Basic project and wallet checks are free.",
+    locked: "Team token lock",
+    unlock: "Scheduled unlock (UTC)",
+    total: "Total token supply",
+    contract: "View Streamflow contract",
+    tiers: "Compare holder tiers",
+    wallets: "Wallet Tracker slots",
+    projects: "Watchdog projects",
+    rate: "API rate multiplier",
+    detox: "Wallet Detox Monitor supports up to 20 wallets and sends email reminders for active permissions. The planned holder threshold is 1,000,000 $SHIELD.",
   },
   id: {
     title: "$SHIELD di Solana",
@@ -43,7 +52,16 @@ const mintCopy = {
     copy: "Salin alamat",
     copied: "Alamat disalin.",
     copyError: "Pilih teks alamat untuk menyalinnya secara manual.",
-    legacyNotice: "Pemeriksaan tier holder di bawah memakai mint $SHIELD sebelumnya.",
+    intro: "Cek saldo mint $SHIELD saat ini di wallet kamu. Pemeriksaan dasar proyek dan wallet gratis.",
+    locked: "Token tim yang dikunci",
+    unlock: "Jadwal buka (UTC)",
+    total: "Total suplai token",
+    contract: "Lihat kontrak Streamflow",
+    tiers: "Bandingkan tier holder",
+    wallets: "Slot Wallet Tracker",
+    projects: "Proyek Watchdog",
+    rate: "Pengali batas API",
+    detox: "Wallet Detox Monitor mendukung hingga 20 wallet dan mengirim pengingat email untuk izin aktif. Syarat saldo yang direncanakan adalah 1.000.000 $SHIELD.",
   },
   nl: {
     title: "$SHIELD op Solana",
@@ -51,7 +69,16 @@ const mintCopy = {
     copy: "Adres kopiëren",
     copied: "Adres gekopieerd.",
     copyError: "Selecteer het adres om het handmatig te kopiëren.",
-    legacyNotice: "De tiercontrole hieronder gebruikt de vorige $SHIELD-mint.",
+    intro: "Controleer het saldo van de huidige $SHIELD-mint in je wallet. Basiscontroles voor projecten en wallets zijn gratis.",
+    locked: "Tokenvergrendeling van het team",
+    unlock: "Vrijgave gepland (UTC)",
+    total: "Totale tokenvoorraad",
+    contract: "Bekijk het Streamflow-contract",
+    tiers: "Vergelijk houderniveaus",
+    wallets: "Wallet Tracker-plaatsen",
+    projects: "Watchdog-projecten",
+    rate: "Factor voor API-limiet",
+    detox: "Wallet Detox Monitor ondersteunt maximaal 20 wallets en mailt herinneringen voor actieve machtigingen. De geplande saldodrempel is 1.000.000 $SHIELD.",
   },
   fr: {
     title: "$SHIELD sur Solana",
@@ -59,7 +86,16 @@ const mintCopy = {
     copy: "Copier l’adresse",
     copied: "Adresse copiée.",
     copyError: "Sélectionnez l’adresse pour la copier manuellement.",
-    legacyNotice: "La vérification des niveaux ci-dessous utilise l’ancien mint $SHIELD.",
+    intro: "Consultez le solde du mint $SHIELD actuel dans votre portefeuille. Les vérifications de base des projets et des portefeuilles sont gratuites.",
+    locked: "Jetons bloqués par l’équipe",
+    unlock: "Déblocage prévu (UTC)",
+    total: "Offre totale de jetons",
+    contract: "Voir le contrat Streamflow",
+    tiers: "Comparer les niveaux",
+    wallets: "Places Wallet Tracker",
+    projects: "Projets Watchdog",
+    rate: "Multiplicateur de limite API",
+    detox: "Wallet Detox Monitor suit jusqu’à 20 portefeuilles et envoie des rappels par e-mail pour les autorisations actives. Le seuil prévu est de 1 000 000 $SHIELD.",
   },
 } as const;
 
@@ -100,6 +136,7 @@ export default function ShieldHubClient({
     }
     setLoading(true);
     setError(null);
+    setResult(null);
     try {
       const res = await fetch("/api/shield-tier", {
         method: "POST",
@@ -211,62 +248,30 @@ export default function ShieldHubClient({
           </div>
         </section>
 
-        <ShieldBurnPanel />
 
         <section className="rounded-2xl border border-emerald-500/25 bg-[#0c1118] p-6 sm:p-8 space-y-5">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300 uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" /> {translate("Non-Custodial Holder Utility")}
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-[11px] font-mono font-semibold text-sky-300 uppercase tracking-wider">
-                <CheckCircle2 className="w-3.5 h-3.5" /> {translate("Live Backend Enforced")}
-              </span>
-            </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
               {translate("$SHIELD Utility & Tier Verifier")}
             </h2>
-            <p className="text-sm font-medium text-slate-200">{mintText.legacyNotice}</p>
-            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-              {translate("Core safety tools on SolShield stay free forever. Holding")}{" "}
-              <code className="text-emerald-300">$SHIELD</code> {translate("in your own wallet (zero staking lockups, read-only RPC check) unlocks expanded Watchdog & wallet slots (up to 50), custom Lean 4 Mainnet replays, higher")}{" "}
-              <code className="text-emerald-300">@usesolshield/mcp</code> {translate("API rate limits (up to 20×), and priority Telegram alerts via")}{" "}
-              <code className="text-emerald-300">/linkwallet</code>.
-            </p>
+            <p className="max-w-2xl text-sm leading-relaxed text-slate-300">{mintText.intro}</p>
           </div>
 
-          {/* Live On-Chain Telemetry Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
-            <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
-              <div className="text-[11px] font-mono text-slate-400 uppercase">
-                {translate("Circulating Supply")}
-              </div>
-              <div className="text-lg font-mono font-bold text-white mt-1">
-                {fmtNum(supply.currentSupply)}
-              </div>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/5 p-4">
+              <dt className="flex items-center gap-2 text-xs text-emerald-200"><Lock size={14} />{mintText.locked}</dt>
+              <dd className="mt-2 font-mono font-semibold tabular-nums">{(18_988_324.291340).toLocaleString(locale, { minimumFractionDigits: 6 })} $SHIELD</dd>
+              <dd><a className="mt-3 inline-flex items-center gap-1 text-sm text-emerald-300 underline" href="https://app.streamflow.finance/contract/solana/mainnet/6eSiWeakW5JNhp1UqjtibwuYhCavQD3Bz29PKKsR7vTi" target="_blank" rel="noreferrer">{mintText.contract} <ArrowUpRight size={14} /></a></dd>
             </div>
-            <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
-              <div className="text-[11px] font-mono text-slate-400 uppercase flex items-center gap-1">
-                <Flame className="w-3.5 h-3.5 text-orange-400" /> {translate("Permanently Burned")}
-              </div>
-              <div className="text-lg font-mono font-bold text-orange-300 mt-1">
-                {supply.burnedAmount !== null
-                  ? `${fmtNum(supply.burnedAmount)} (${fmtNum(supply.burnedPct)}%)`
-                  : "—"}
-              </div>
+            <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+              <dt className="text-xs text-slate-300">{mintText.unlock}</dt>
+              <dd className="mt-2 font-mono font-semibold"><time dateTime={unlockAt}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(unlockAt))}</time></dd>
             </div>
-            <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
-              <div className="text-[11px] font-mono text-slate-400 uppercase">
-                {translate("Mint & Freeze Authority")}
-              </div>
-              <div className="text-sm font-mono font-semibold text-emerald-300 mt-1.5 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" />
-                {supply.mintAuthorityRevoked && supply.freezeAuthorityRevoked
-                  ? <WalletLabel value={"REVOKED (Immutable)"} />
-                  : <WalletLabel value={"Checking RPC..."} />}
-              </div>
+            <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+              <dt className="text-xs text-slate-300">{mintText.total}</dt>
+              <dd className="mt-2 font-mono font-semibold">{fmtNum(supply.currentSupply)}</dd>
             </div>
-          </div>
+          </dl>
 
           {/* Read-Only Wallet Verification Form */}
           <form onSubmit={onSubmit} className="flex flex-col sm:flex-row gap-2.5 pt-2">
@@ -388,51 +393,31 @@ export default function ShieldHubClient({
           )}
         </section>
 
-        {/* Tier Matrix */}
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {SHIELD_TIERS.map((t) => {
-            const active = result?.tier.id === t.id;
-            return (
-              <div
-                key={t.id}
-                className={`rounded-2xl border p-5 flex flex-col justify-between space-y-4 ${
-                  active
-                    ? "border-emerald-400 bg-emerald-500/10"
-                    : "border-white/10 bg-[#0c1017]"
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300">
-                      {t.id}
-                    </span>
-                    {active && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-bold"><WalletLabel value={"ACTIVE"} /></span>
-                    )}
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-white">{t.label}</h2>
-                    <div className="text-sm font-mono text-slate-300 mt-0.5">
-                      {t.minTokens === 0
-                        ? <WalletLabel value={"0 $SHIELD (Free)"} />
-                        : `${fmtNum(t.minTokens)}+ $SHIELD`}
-                    </div>
-                  </div>
-                  <ul className="space-y-2 text-xs text-slate-300">
-                    {t.perks.map((perk) => (
-                      <li key={perk} className="flex items-start gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                        <span><WalletLabel value={perk} /></span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="pt-3 border-t border-white/10 text-[11px] font-mono text-slate-400">
-                  {t.maxWatchedWallets}{" "}<WalletLabel value={"wallets ·"} />{" "}{t.apiRpm}{" "}<WalletLabel value={"req/min"} /></div>
-              </div>
-            );
-          })}
+        <section aria-labelledby="tier-heading" className="space-y-4">
+          <h2 id="tier-heading" className="text-2xl font-bold">{mintText.tiers}</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {SHIELD_TIERS.map(tier => {
+              const active = result?.tier.id === tier.id;
+              return (
+                <article key={tier.id} className={`rounded-xl border p-4 ${active ? "border-emerald-400 bg-emerald-500/10" : "border-white/10 bg-[#0c1118]"}`}>
+                  <h3 className="flex items-center justify-between font-semibold">{tier.label}{active && <span className="text-xs text-emerald-300"><WalletLabel value="ACTIVE" /></span>}</h3>
+                  <p className="mt-1 font-mono text-sm text-emerald-300">{tier.minTokens === 0 ? <WalletLabel value="0 $SHIELD (Free)" /> : `${fmtNum(tier.minTokens)}+ $SHIELD`}</p>
+                  <dl className="mt-4 space-y-2 border-t border-white/10 pt-4 text-sm text-slate-300">
+                    <div className="flex justify-between gap-2"><dt>{mintText.wallets}</dt><dd>{tier.maxWatchedWallets}</dd></div>
+                    <div className="flex justify-between gap-2"><dt>{mintText.projects}</dt><dd>{tier.maxWatchedProjects}</dd></div>
+                    <div className="flex justify-between gap-2"><dt>{mintText.rate}</dt><dd>{getShieldTierRateMultiplier(tier.id)}×</dd></div>
+                  </dl>
+                </article>
+              );
+            })}
+          </div>
+          <aside className="rounded-xl border border-white/10 p-4 text-sm text-slate-300">
+            <Link href="/wallet-detox/monitor" className="inline-flex items-center gap-1 font-semibold text-emerald-300 hover:underline">Wallet Detox Monitor <ArrowUpRight size={14} /></Link>
+            <p className="mt-1">{mintText.detox}</p>
+          </aside>
         </section>
+
+        <ShieldBurnPanel />
 
         <footer className="text-xs text-slate-500 flex items-center gap-2 pt-2">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
