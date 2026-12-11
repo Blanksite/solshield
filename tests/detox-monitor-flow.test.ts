@@ -120,46 +120,50 @@ describe("private dashboard via its local HTTP handlers", () => {
     expect(mainnet.finalizedMainnetRpc).not.toHaveBeenCalled();
   });
 
-  it("denies old-mint and sub-threshold balances and distinguishes unavailable RPC", async () => {
-    balances = [{mint:"CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx",raw:"999999999999999"}];
-    const legacy = await signIn();
-    expect(legacy.status).toBe(403);
-    expect(legacy.headers.has("set-cookie")).toBe(false);
-    balances.push({mint:SHIELD_LAUNCH_MINT,raw:"999999999999"});
-    expect(await (await signIn()).json()).toMatchObject({code:"holder_required"});
+  it("opens a free two-wallet monitor for zero, legacy and sub-threshold balances, including RPC outages", async () => {
+    balances = [];
+    const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
+    expect(await dashboard(cookie)).toMatchObject({limit:2,holder:signer.address});
+    balances = [{mint:"CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx",raw:"999999999999999"},
+      {mint:SHIELD_LAUNCH_MINT,raw:"999999999999"}];
+    const add = (address:string) => post("add-wallet",{network:"solana",address},cookie);
+    expect((await add(signer.address)).status).toBe(200);
+    expect((await add(second.address)).status).toBe(200);
+    expect(await (await add(third.address)).json()).toMatchObject({code:"wallet_limit"});
     balanceReadFails = true;
-    const failed = await signIn();
-    expect(failed.status).toBe(503);
-    expect(await failed.json()).toMatchObject({code:"balance_unavailable"});
+    expect(await dashboard(cookie)).toMatchObject({limit:2});
+    balanceReadFails = false;
+    balances = [{mint:SHIELD_LAUNCH_MINT,raw:"1000000000000"}];
+    expect(await dashboard(cookie)).toMatchObject({limit:20});
+    expect((await add(third.address)).status).toBe(200);
   });
 
-  it("rechecks signed sessions and scheduled reminders when a holder drops below the threshold", async () => {
+  it("keeps two wallets active after a downgrade, sends their reminder, then resumes the third on upgrade", async () => {
     const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
-    const wallet = await store.addWallet(signer.address, {network:"solana",address:second.address,label:"Savings"}, [{key:"p",label:"Approval"}]);
+    const due = Date.now() + storage.REVIEW_AFTER_MS + 1000;
+    for (const w of [signer,second,third]) await store.addWallet(signer.address,
+      {network:"solana",address:w.address,label:"Savings"}, [{key:"p",label:"Approval"}]);
     const pending = await store.requestEmail(signer.address,"holder@example.test");
     await store.verifyEmail(pending!.token);
     balances = [];
-    expect(await dashboard(cookie)).toMatchObject({code:"holder_required"});
-    expect((await GET(new NextRequest(endpoint+"?view=terminal", {headers:{cookie}}))).status).toBe(403);
-    for (const action of ["set-email","update-reminder","add-wallet"]) {
-      expect((await post(action,{holder:second.address},cookie)).status).toBe(403);
-    }
-    let now = wallet.dueAt + 1;
-    const io = { now:()=>now, check:vi.fn().mockResolvedValue([{key:"p",label:"Approval"}]),send:vi.fn() };
+    const free = await dashboard(cookie);
+    expect(free.wallets).toHaveLength(3);
+    const paused = free.wallets.filter((w:{paused:boolean})=>w.paused);
+    expect(paused).toHaveLength(1);
+    const io = { now:()=>due,check:vi.fn().mockResolvedValue([{key:"p",label:"Approval"}]),send:vi.fn() };
     expect(await runDetoxReview(store,io)).toBe(true);
-    expect(io.check).not.toHaveBeenCalled();
-    expect(io.send).not.toHaveBeenCalled();
+    expect(io.check).toHaveBeenCalledTimes(2);
+    expect(io.send.mock.calls[0][0].batch.lines).toHaveLength(2);
+    expect(io.send.mock.calls[0][0].batch.lines.map((l:{walletId:string})=>l.walletId)).not.toContain(paused[0].id);
     balances = [{mint:SHIELD_LAUNCH_MINT,raw:"1000000000000"}];
-    expect((await dashboard(cookie)).wallets).toHaveLength(1);
-    now += storage.RETRY_MS + 1;
     expect(await runDetoxReview(store,io)).toBe(true);
-    expect(io.send).toHaveBeenCalledTimes(1);
+    expect(io.send.mock.calls[1][0].batch.lines[0].walletId).toBe(paused[0].id);
   });
 
   it("signs in, confirms consent explicitly, and emails one 30-day digest of only surviving permissions", async () => {
     const response = await signIn();
     expect(response.status).toBe(200);
-    expect(mainnet.finalizedMainnetRpc).toHaveBeenCalledWith("getTokenAccountsByOwner", [signer.address, {mint:SHIELD_LAUNCH_MINT}, {encoding:"jsonParsed",commitment:"finalized"}]);
+    expect(mainnet.finalizedMainnetRpc).not.toHaveBeenCalled();
     const cookieHeader = response.headers.get("set-cookie")!;
     expect(cookieHeader).toContain("HttpOnly");
     expect(cookieHeader).toMatch(/samesite=strict/i);

@@ -2,11 +2,11 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 import { postgresDatabase, sqliteDatabase, type DetoxDatabase, type DetoxQuery } from "./db";
-import { DEFAULT_REMINDER, REMINDER_DAY_MS, parseReminderPreferences, reminderDueAt, sameReminder, type ReminderPreferences } from "./preferences";
+import { MAX_MONITORED_WALLETS, DEFAULT_REMINDER, REMINDER_DAY_MS, parseReminderPreferences, reminderDueAt, sameReminder, type ReminderPreferences } from "./preferences";
 
 const DAY = REMINDER_DAY_MS;
 export const REVIEW_AFTER_MS = DEFAULT_REMINDER.interval * DAY;
-export const MAX_MONITORED_WALLETS = 20;
+export { MAX_MONITORED_WALLETS } from "./preferences";
 const LEASE_MS = 5 * 60_000;
 const VERIFY_TTL = DAY;
 export const RETRY_MS = 15 * 60_000;
@@ -106,6 +106,11 @@ export class DetoxStore {
     const rows = await client.all("SELECT * FROM detox_wallets WHERE owner=? ORDER BY due,id", owner) as unknown as WalletRow[];
     return rows.map(fromRow);
   }
+  async activeWalletIds(owner: string, limit: number) {
+    // A stable order keeps the same slots active when a reminder date changes.
+    const rows = await this.db.all("SELECT id FROM detox_wallets WHERE owner=? ORDER BY id LIMIT ?", owner, limit);
+    return new Set(rows.map(row => String(row.id)));
+  }
   async terminalWallets(owner: string) {
     return (await this.watchedWallets(this.db, owner)).map(({baseline, ...wallet}) => ({...wallet, baselinePermissions: baseline}));
   }
@@ -118,7 +123,7 @@ export class DetoxStore {
         deliveryUnconfirmed: Boolean(profile?.uncertain) };
     });
   }
-  async addWallet(owner: string, input: WalletInput, permissions: readonly MonitorPermission[], now = Date.now(), reminder: ReminderPreferences = DEFAULT_REMINDER) {
+  async addWallet(owner: string, input: WalletInput, permissions: readonly MonitorPermission[], now = Date.now(), reminder: ReminderPreferences = DEFAULT_REMINDER, limit = MAX_MONITORED_WALLETS) {
     if (!input.network || !input.address || input.label.length > 64 || /[\x00-\x1f\x7f]/.test(input.label)) {
       throw new MonitorStoreError(400, "Invalid wallet or label.");
     }
@@ -130,8 +135,8 @@ export class DetoxStore {
         throw new MonitorStoreError(409, "This wallet is already monitored on this network.");
       }
       const count = await tx.get("SELECT COUNT(*) AS n FROM detox_wallets WHERE owner=?", owner);
-      if (Number(count?.n) >= MAX_MONITORED_WALLETS) {
-        throw new MonitorStoreError(409, "You can monitor up to 20 wallets.");
+      if (Number(count?.n) >= limit) {
+        throw new MonitorStoreError(409, `You can monitor up to ${limit} wallets.`);
       }
       const id = randomUUID();
       await tx.run("INSERT INTO detox_wallets(id,owner,network,address,label,baseline,due,reminder) VALUES (?,?,?,?,?,?,?,?)",
@@ -254,7 +259,7 @@ export class DetoxStore {
       return true;
     });
   }
-  async claim(now = Date.now()) {
+  async claim(now = Date.now()): Promise<ReviewJob | null> {
     return this.db.transaction(async tx => {
       await this.pruneExpired(tx, now);
       const row = await tx.get(`SELECT owner,batch FROM detox_profiles p WHERE lease_until<=?
@@ -281,6 +286,17 @@ export class DetoxStore {
     // An ambiguous attempt must retain the identical provider payload.
     await client.run(`UPDATE detox_profiles SET lease=NULL,lease_until=0,next_try=?,
       batch=CASE WHEN attempted IS NULL THEN NULL ELSE batch END WHERE owner=? AND lease=?`, now+delay,job.owner,job.lease);
+  }
+  async cancelOverQuotaBatch(job: ReviewJob, now: number) {
+    await this.db.transaction(async tx => {
+      if (!await this.extend(job, now, tx)) return;
+      const profile = await tx.get("SELECT attempted FROM detox_profiles WHERE owner=?", job.owner);
+      await this.invalidate(tx, job.owner);
+      if (profile?.attempted != null) {
+        await this.finishEmailIfDone(tx, job.owner);
+        await tx.run("UPDATE detox_profiles SET uncertain=1 WHERE owner=?", job.owner);
+      }
+    });
   }
   async prepare(job: ReviewJob, batch: ReviewBatch, now: number) {
     return this.db.transaction(async tx => {

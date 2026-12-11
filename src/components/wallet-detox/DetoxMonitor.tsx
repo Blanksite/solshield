@@ -17,7 +17,7 @@ const NETWORKS = {
 } as const;
 type Network = keyof typeof NETWORKS;
 type WalletRow = {
-  id: string; address: string; network: Network; label: string;
+  id: string; paused: boolean; address: string; network: Network; label: string;
   permissionCount: number; dueAt: number; reviewedAt: number | null;
   permissions: { key: string; label: string }[]; activeCount: number | null; reminder: ReminderPreferences;
 };
@@ -48,8 +48,6 @@ async function request<T>(body?: Record<string, unknown>): Promise<T> {
   if (response.ok && data.ok) return data;
   const code = String(data.code ?? "").toLowerCase();
   if (/token|link/.test(code) && (body?.action === "verify-email" || body?.action === "unsubscribe")) throw new MonitorError("invalidLink");
-  if (code === "holder_required") throw new MonitorError("holderRequired");
-  if (code === "balance_unavailable") throw new MonitorError("balanceUnavailable");
   if (response.status === 401) throw new MonitorError("expiredSession");
   if (response.status === 429) throw new MonitorError("rateLimit");
   if (/limit|capacity/.test(code) && body?.action === "add-wallet") throw new MonitorError("full");
@@ -139,13 +137,8 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
     request<Dashboard>().then(next => { if (live) setState(next); })
       .catch(error => {
         if (!live) return;
-        if (error instanceof MonitorError && error.reason === "holderRequired") {
-          setState({ holder: null, wallets: [], email: null, emailVerified: false, limit: 20 });
-          setNotice({ key: error.reason, error: true });
-        } else {
-          setInitialError(true);
-          if (error instanceof MonitorError) setNotice({ key: error.reason, error: true });
-        }
+        setInitialError(true);
+        if (error instanceof MonitorError) setNotice({ key: error.reason, error: true });
       });
     return () => { live = false; };
   }, [link, initialTarget, view]);
@@ -161,8 +154,8 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
     } catch (error) {
       const code = error && typeof error === "object" && "code" in error ? error.code : null;
       const key = error instanceof MonitorError ? error.reason : code === 4001 ? "refused" : "fail";
-      if (key === "expiredSession" || key === "holderRequired") {
-        setState({ holder: null, wallets: [], email: null, emailVerified: false, limit: 20 });
+      if (key === "expiredSession") {
+        setState({ holder: null, wallets: [], email: null, emailVerified: false, limit: 2 });
       }
       setNotice({ key, error: true });
     } finally {
@@ -202,7 +195,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
     {notice && <p className={notice.error ? styles.danger : styles.message}>{t(notice.key)}</p>}
   </div>;
   const full = !!state && state.wallets.length >= state.limit;
-  const hasPending = !!state?.wallets.some(w => w.reviewedAt === null);
+  const hasPending = !!state?.wallets.some(w => !w.paused && w.reviewedAt === null);
 
   const watchlist = view === "watchlist";
 
@@ -248,11 +241,11 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
         </section> : <div className={styles.layout}>
           {watchlist ? <section className={styles.panel}>
             <div className={styles.panelHead}><div className={styles.inline}><h2>{t("wallets")}</h2>
-              <span className={styles.count}>{state.wallets.length} / {state.limit}</span></div>
+              <span className={styles.count}>{state.wallets.filter(w => !w.paused).length} / {state.limit}</span></div>
               {!adding && !full && <button type="button" disabled={!!busy} className={styles.secondary}
                 onClick={() => { setAdding(true); setEditingReminder(null); setConfirmRemoval(null); setReminder(draftReminder(DEFAULT_REMINDER)); }}>{t("add")}</button>}
             </div>
-            {full && <p className={styles.muted}>{t("full")}</p>}
+            {full && <p className={styles.muted}>{t(state.limit === 2 ? "freeFull" : "full")}</p>}
             {adding && !full && <form className={styles.addForm} onSubmit={e => {
               e.preventDefault();
               void act("add", async () => {
@@ -276,10 +269,11 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
             <ul className={styles.list}>{state.wallets.map(w => <li key={w.id}>
               <div className={styles.walletHead}><div>
                 <p className={styles.walletName}>{w.label || short(w.address)} <span>{NETWORKS[w.network] ?? w.network}</span></p>
+                {w.paused && <p className={styles.muted}>{t("paused")}</p>}
                 <Link className={styles.address} href={walletDetoxHref(w)}>{w.address}</Link>
               </div>
               <div className={styles.walletActions}>
-                {w.reviewedAt === null && editingReminder !== w.id && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => {
+                {!w.paused && w.reviewedAt === null && editingReminder !== w.id && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => {
                   setAdding(false); setConfirmRemoval(null); setReminder(draftReminder(w.reminder)); setEditingReminder(w.id);
                 }}>{t("editReminder")}</button>}
                 {confirmRemoval !== w.id && <button type="button" disabled={!!busy} className={styles.textButton} onClick={() => {

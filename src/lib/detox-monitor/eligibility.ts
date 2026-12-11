@@ -2,17 +2,12 @@ import { TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { finalizedMainnetRpc } from "../rings-receipt";
 import { SHIELD_LAUNCH_MINT } from "../token-config";
 
+import { FREE_MONITOR_LIMIT, MAX_MONITORED_WALLETS } from "./preferences";
+
 // The relaunched Token-2022 mint has six decimal places.
 const REQUIRED_RAW = 1_000_000n * 1_000_000n;
 
-export class MonitorAccessError extends Error {
-  constructor(readonly code: "holder_required" | "balance_unavailable") {
-    super(code === "holder_required" ? "Wallet Detox Monitor requires 1,000,000 $SHIELD."
-      : "Could not verify your $SHIELD balance. Please retry.");
-  }
-}
-
-export async function requireMonitorHolder(owner: string): Promise<void> {
+export async function monitorWalletLimit(owner: string): Promise<number> {
   let raw = 0n;
   try {
     // Include every token account owned by the signed-in wallet, including non-ATAs.
@@ -29,7 +24,8 @@ export async function requireMonitorHolder(owner: string): Promise<void> {
       raw += BigInt(info.tokenAmount.amount);
     }
   } catch {
-    throw new MonitorAccessError("balance_unavailable");
+    // Only the extra holder slots depend on a successful mainnet read.
+    return FREE_MONITOR_LIMIT;
   }
-  if (raw < REQUIRED_RAW) throw new MonitorAccessError("holder_required");
+  return raw >= REQUIRED_RAW ? MAX_MONITORED_WALLETS : FREE_MONITOR_LIMIT;
 }

@@ -29,7 +29,7 @@ Solana mainnet mint: `5eNT7qZhqq9veRX5wySTJ2z2JE9TPHJqJ2JQ8u5Apump`
 | [Wallet Incident Check](https://sol-shield.xyz/wallet-incident) | Start with a wallet, transaction, or public X post and follow transfers on Solana and supported EVM networks. |
 | [Browser Guard](https://sol-shield.xyz/browser-guard) | Review supported Solana wallet requests in Chrome before they reach the wallet. Try the [signing demo](https://sol-shield.xyz/demos/browser-guard/index.html) with a mock wallet. |
 | [Wallet Detox](https://sol-shield.xyz/wallet-detox) | Find active Solana delegates and EVM spending approvals. Review a revoke transaction in your wallet before signing it. |
-| [Wallet Detox watchlist](https://sol-shield.xyz/wallet-detox/monitor) | Hold at least 1,000,000 of the current $SHIELD to monitor up to 20 Solana or supported EVM wallets and receive email reminders for approvals that are still active. |
+| [Wallet Detox watchlist](https://sol-shield.xyz/wallet-detox/monitor) | Monitor 2 wallets for free, or up to 20 with at least 1,000,000 of the current $SHIELD, and receive email reminders for approvals that are still active. |
 | [Tx Firewall](https://sol-shield.xyz/tx-firewall) | Decode and simulate a Solana transaction before signing. |
 | [SolShield MCP](https://sol-shield.xyz/agent-firewall) | Give an MCP client read-only access to SolShield security checks. |
 | [Lean 4 Proofs](https://sol-shield.xyz/proofs) | Inspect machine-checked policy properties and the sBPF verification results. |

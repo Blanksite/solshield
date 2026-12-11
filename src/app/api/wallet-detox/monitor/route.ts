@@ -5,11 +5,11 @@ import {
   DetoxAuthError, SESSION_COOKIE, endHolderSession, issueHolderChallenge,
   openHolderSession, readHolderSession,
 } from "@/lib/detox-monitor/auth";
-import { requireMonitorHolder, MonitorAccessError } from "@/lib/detox-monitor/eligibility";
+import { monitorWalletLimit } from "@/lib/detox-monitor/eligibility";
 import { sendVerificationEmail } from "@/lib/detox-monitor/mail";
 import { normalizeWatchTarget, snapshotPermissions } from "@/lib/detox-monitor/permissions";
-import { parseReminderPreferences, reminderDueAt } from "@/lib/detox-monitor/preferences";
-import { detoxStore, MAX_MONITORED_WALLETS, MonitorStoreError } from "@/lib/detox-monitor/store";
+import { FREE_MONITOR_LIMIT, parseReminderPreferences, reminderDueAt } from "@/lib/detox-monitor/preferences";
+import { detoxStore, MonitorStoreError } from "@/lib/detox-monitor/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ const ok = (data: Record<string, unknown> = {}) => NextResponse.json({ ok: true,
 const fail = (status: number, code: string, error: string) =>
   NextResponse.json({ ok: false, code, error }, { status, headers: privateHeaders });
 
-const emptyWatchlist = { holder: null, wallets: [], limit: MAX_MONITORED_WALLETS };
+const emptyWatchlist = { holder: null, wallets: [], limit: FREE_MONITOR_LIMIT };
 const anonymous = { ...emptyWatchlist, email: null, emailVerified: false };
 const loginRequired = () => fail(401, "session_required", "Sign in with your Solana wallet.");
 const text = (data: Record<string, unknown>, name: string) =>
@@ -53,7 +53,6 @@ function trustedOrigin(req: NextRequest): string | undefined {
 }
 
 function problem(error: unknown) {
-  if (error instanceof MonitorAccessError) return fail(error.code === "holder_required" ? 403 : 503, error.code, error.message);
   if (error instanceof DetoxAuthError || error instanceof MonitorStoreError) {
     return fail(error.status, "monitor_error", error.message);
   }
@@ -77,9 +76,10 @@ export async function GET(req: NextRequest) {
     const store = await detoxStore();
     const holder = await readHolderSession(store.db, token);
     if (!holder) return ok(guest);
-    await requireMonitorHolder(holder);
-    if (terminal) return ok({holder, limit: MAX_MONITORED_WALLETS, wallets: await store.terminalWallets(holder)});
-    return ok({ holder, limit: MAX_MONITORED_WALLETS, ...await store.dashboard(holder) });
+    const limit = await monitorWalletLimit(holder);
+    const data = terminal ? { wallets: await store.terminalWallets(holder) } : await store.dashboard(holder);
+    const activeIds = await store.activeWalletIds(holder, limit);
+    return ok({ ...data, holder, limit, wallets: data.wallets.map(w => ({ ...w, paused: !activeIds.has(w.id) })) });
   } catch (error) { return problem(error); }
 }
 
@@ -106,12 +106,6 @@ export async function POST(req: NextRequest) {
       const holder = text(data, "holder");
       const token = await openHolderSession(store.db, { holder, origin,
         nonce: text(data, "nonce"), signature: text(data, "signature") });
-      try {
-        await requireMonitorHolder(holder);
-      } catch (error) {
-        await endHolderSession(store.db, token);
-        throw error;
-      }
       if (session) await endHolderSession(store.db, session);
       return setSession(ok(), token, origin);
     }
@@ -134,7 +128,6 @@ export async function POST(req: NextRequest) {
       return fail(400, "action", "Unknown monitor action.");
     }
 
-    await requireMonitorHolder(holder);
     if (action === "set-email") {
       const email = text(data, "email");
       if (email.length > 254 || !/^[^\s@<>(),;:]+@[^\s@<>(),;:]+\.[^\s@<>(),;:]+$/.test(email)) {
@@ -155,10 +148,12 @@ export async function POST(req: NextRequest) {
     if (!reminder || (action === "update-reminder" && data.reminder === undefined) || reminderDueAt(reminder, Date.now()) === null) {
       return fail(400, "invalid_reminder", "Choose a positive whole number of days, weeks, or months.");
     }
+    const limit = await monitorWalletLimit(holder);
     const { wallets } = await store.dashboard(holder);
     if (action === "update-reminder") {
       const previous = wallets.find(wallet => wallet.id === text(data, "id"));
       if (!previous) return fail(404, "wallet_missing", "Wallet not found.");
+      if (!(await store.activeWalletIds(holder,limit)).has(previous.id)) return fail(409,"wallet_limit","This wallet is paused.");
       const conflict = () => fail(409, "reminder_conflict", "The wallet review changed or is being sent. Refresh before editing.");
       if (previous.reviewedAt !== null) return conflict();
       const permissions = previous.reminder.scope === reminder.scope ? undefined : await snapshotPermissions({ ...previous, reminder });
@@ -171,10 +166,10 @@ export async function POST(req: NextRequest) {
     const label = text(data, "label");
     if (label.length > 64 || /[\u0000-\u001f\u007f]/.test(label)) return fail(400, "label", "Use a label of up to 64 characters.");
     if (wallets.some(w => w.network === target.network && w.address === target.address)) return fail(409, "duplicate", "This wallet is already monitored.");
-    if (wallets.length >= MAX_MONITORED_WALLETS) return fail(409, "wallet_limit", "You can monitor up to 20 wallets.");
+    if (wallets.length >= limit) return fail(409, "wallet_limit", `You can monitor up to ${limit} wallets.`);
     const permissions = await snapshotPermissions({ ...target, reminder });
     if (await readHolderSession(store.db, session) !== holder) return loginRequired();
-    const wallet = await store.addWallet(holder, { ...target, label }, permissions, Date.now(), reminder);
+    const wallet = await store.addWallet(holder, { ...target, label }, permissions, Date.now(), reminder, limit);
     return ok({ wallet });
   } catch (error) { return problem(error); }
 }

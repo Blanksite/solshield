@@ -44,7 +44,7 @@ const mintCopy = {
     wallets: "Wallet Tracker slots",
     projects: "Watchdog projects",
     rate: "API rate multiplier",
-    detox: "Wallet Detox Monitor supports up to 20 wallets and sends email reminders for active permissions. Access requires 1,000,000 $SHIELD.",
+    detox: "Monitor 2 wallets for free, or up to 20 with at least 1,000,000 $SHIELD. Email reminders are available on both plans.",
   },
   id: {
     title: "$SHIELD di Solana",
@@ -61,7 +61,7 @@ const mintCopy = {
     wallets: "Slot Wallet Tracker",
     projects: "Proyek Watchdog",
     rate: "Pengali batas API",
-    detox: "Wallet Detox Monitor mendukung hingga 20 wallet dan mengirim pengingat email untuk izin aktif. Syarat saldo minimum adalah 1.000.000 $SHIELD.",
+    detox: "Pantau 2 wallet gratis, atau hingga 20 dengan minimal 1.000.000 $SHIELD. Keduanya mendapat pengingat email.",
   },
   nl: {
     title: "$SHIELD op Solana",
@@ -78,7 +78,7 @@ const mintCopy = {
     wallets: "Wallet Tracker-plaatsen",
     projects: "Watchdog-projecten",
     rate: "Factor voor API-limiet",
-    detox: "Wallet Detox Monitor ondersteunt maximaal 20 wallets en mailt herinneringen voor actieve machtigingen. De vereiste minimumhoeveelheid is 1.000.000 $SHIELD.",
+    detox: "Volg gratis 2 wallets, of maximaal 20 met minstens 1.000.000 $SHIELD. E-mailherinneringen zijn bij beide inbegrepen.",
   },
   fr: {
     title: "$SHIELD sur Solana",
@@ -95,7 +95,7 @@ const mintCopy = {
     wallets: "Places Wallet Tracker",
     projects: "Projets Watchdog",
     rate: "Multiplicateur de limite API",
-    detox: "Wallet Detox Monitor suit jusqu’à 20 portefeuilles et envoie des rappels par e-mail pour les autorisations actives. Le solde minimum requis est de 1 000 000 $SHIELD.",
+    detox: "Suivez 2 wallets gratuitement, ou jusqu’à 20 avec au moins 1 000 000 de $SHIELD. Les deux formules incluent les rappels par e-mail.",
   },
 } as const;
 
