@@ -1,0 +1,630 @@
+/* Interactive Apple Wallet / Worthful-inspired Multi-Chain Card Deck */
+
+.stage {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  padding: 20px;
+}
+
+@media (min-width: 1024px) {
+  .stage {
+    grid-template-columns: minmax(360px, 430px) 1fr;
+    align-items: start;
+    gap: 28px;
+    padding: 24px;
+  }
+}
+
+.deckColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.deckMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #94a3b8;
+}
+
+:global(html:not(.dark)) .deckMetaRow,
+:global(html[data-theme="light"]) .deckMetaRow {
+  color: #475569;
+}
+
+/* Stacked Apple Wallet vertical deck */
+.deckStack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+
+.deckSlot {
+  position: relative;
+  width: 100%;
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 320ms ease;
+  animation: cardDealIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 55ms);
+  will-change: transform;
+}
+
+.deckSlot:not(:first-child) {
+  margin-top: -152px;
+}
+
+@media (max-width: 639px) {
+  .deckSlot:not(:first-child) {
+    margin-top: -132px;
+  }
+}
+
+/* Hover / focus peek lift for stacked cards (hover-capable pointers only) */
+@media (hover: hover) {
+  .deckSlot:hover,
+  .deckSlot:focus-within {
+    transform: translateY(-28px) scale(1.015);
+    z-index: 40 !important;
+  }
+
+  .deckSlot:last-child:hover,
+  .deckSlot:last-child:focus-within {
+    transform: translateY(-10px) scale(1.015);
+  }
+}
+
+.deckSlotSelected {
+  transform: translateY(-18px) scale(1.012);
+}
+
+.deckSlotSelected:last-child {
+  transform: translateY(-6px) scale(1.012);
+}
+
+/* Fanned grid view option */
+.gridShowcase {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 18px;
+  padding: 20px;
+}
+
+.gridItem {
+  animation: cardDealIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 45ms);
+}
+
+/* Physical credit-card geometry (ISO/IEC 7810 ID-1 1.586:1 ratio) */
+.cardButton {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  border-radius: 20px;
+  perspective: 1100px;
+}
+
+.cardButton:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 4px;
+}
+
+.cardFace {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.586 / 1;
+  min-height: 206px;
+  border-radius: 20px;
+  overflow: hidden;
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.22));
+  background: var(--card-bg, #0d1018);
+  color: var(--ink-primary, #ffffff) !important;
+  box-shadow:
+    0 -2px 10px rgba(0, 0, 0, 0.36),
+    0 18px 36px -14px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms ease,
+    border-color 260ms ease;
+  transform-style: preserve-3d;
+  user-select: none;
+}
+
+.cardFaceSelected {
+  box-shadow:
+    0 0 0 2px var(--card-accent, #60a5fa),
+    0 24px 48px -14px var(--card-glow, rgba(41, 52, 255, 0.45)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+/* Keep card typography immune to light-mode .solshield-subpage text overrides */
+.cardFace,
+.cardFace * {
+  box-sizing: border-box;
+}
+
+/* Specular foil sheen layer reacting to pointer --mx / --my */
+.cardSheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: var(--sheen-opacity, 0.16);
+  background:
+    radial-gradient(
+      260px circle at var(--mx, 78%) var(--my, 20%),
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.06) 36%,
+      transparent 72%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 22%,
+      rgba(255, 255, 255, 0.07) 46%,
+      transparent 66%
+    );
+  transition: opacity 260ms ease;
+}
+
+.cardMotif {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cardMonogram {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 92px;
+  line-height: 0.85;
+  letter-spacing: -0.05em;
+  color: rgba(255, 255, 255, 0.075) !important;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cardLayer {
+  position: relative;
+  z-index: 3;
+}
+
+.cardTopRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.chainHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chainTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chainDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--card-accent, #60a5fa);
+  box-shadow: 0 0 10px var(--card-accent, #60a5fa);
+  flex-shrink: 0;
+}
+
+.chainName {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+}
+
+.tierCode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary, rgba(255, 255, 255, 0.74)) !important;
+}
+
+.balancePill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--pill-bg, rgba(0, 0, 0, 0.48)) !important;
+  border: 1px solid var(--pill-border, rgba(255, 255, 255, 0.25)) !important;
+  color: var(--pill-text, #ffffff) !important;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardMidRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.chipGroup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.statusBadges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.cardStatusPill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(6px);
+}
+
+.statusLive {
+  background: rgba(16, 185, 129, 0.24) !important;
+  border: 1px solid rgba(52, 211, 153, 0.55) !important;
+  color: #a7f3d0 !important;
+}
+
+.statusDrift {
+  background: rgba(244, 63, 94, 0.28) !important;
+  border: 1px solid rgba(251, 113, 133, 0.65) !important;
+  color: #ffe4e6 !important;
+  animation: pulseAlert 2.2s ease-in-out infinite;
+}
+
+.statusToken {
+  background: rgba(15, 23, 42, 0.55) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #f1f5f9 !important;
+}
+
+.cardBottom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.embossedAddress {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ink-primary, #ffffff) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.cardFooterRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.holderBlock {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.holderCaption {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-secondary, rgba(255, 255, 255, 0.72)) !important;
+}
+
+.holderLabel {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 230px;
+}
+
+.roleTagOnCard {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.36) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: var(--ink-primary, #ffffff) !important;
+  white-space: nowrap;
+}
+
+/* Desktop Frosted Inspector Detail Sheet */
+.inspectorPanel {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 14, 22, 0.82);
+  backdrop-filter: blur(20px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: sheetReveal 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:global(html:not(.dark)) .inspectorPanel,
+:global(html[data-theme="light"]) .inspectorPanel {
+  background: rgba(255, 253, 246, 0.94);
+  border-color: rgba(23, 33, 59, 0.12);
+  box-shadow: 0 18px 42px -18px rgba(23, 33, 59, 0.16);
+}
+
+.heroCardStage {
+  max-width: 400px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Mobile slide-up frosted drawer */
+.mobileBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(5, 7, 13, 0.68);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  animation: fadeBackdrop 220ms ease-out both;
+}
+
+@media (min-width: 1024px) {
+  .mobileBackdrop {
+    display: none;
+  }
+}
+
+.mobileSheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 15, 23, 0.95);
+  backdrop-filter: blur(24px);
+  padding: 16px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72);
+  animation: mobileSheetUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:global(html:not(.dark)) .mobileSheet,
+:global(html[data-theme="light"]) .mobileSheet {
+  background: rgba(250, 249, 245, 0.96);
+  border-color: rgba(23, 33, 59, 0.15);
+}
+
+.sheetHandle {
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.45);
+  margin: 0 auto 2px;
+}
+
+/* Empty-state mini preview fan */
+.previewFan {
+  position: relative;
+  height: 235px;
+  max-width: 460px;
+  width: 100%;
+  margin: 0 auto 8px;
+  overflow: hidden;
+}
+
+.previewCard {
+  position: absolute;
+  left: 50%;
+  width: 280px;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.previewLeft {
+  top: 26px;
+  transform: translateX(-82%) rotate(-9deg) scale(0.88);
+  z-index: 1;
+}
+
+.previewRight {
+  top: 26px;
+  transform: translateX(-18%) rotate(9deg) scale(0.88);
+  z-index: 1;
+}
+
+.previewCenter {
+  top: 10px;
+  transform: translateX(-50%) scale(0.95);
+  z-index: 2;
+}
+
+.previewFan:hover .previewLeft {
+  transform: translateX(-92%) rotate(-13deg) translateY(-6px) scale(0.9);
+}
+
+.previewFan:hover .previewRight {
+  transform: translateX(-8%) rotate(13deg) translateY(-6px) scale(0.9);
+}
+
+.previewFan:hover .previewCenter {
+  transform: translateX(-50%) translateY(-10px) scale(0.98);
+}
+
+@media (max-width: 520px) {
+  .stage {
+    padding: 14px;
+    gap: 18px;
+  }
+  .gridShowcase {
+    grid-template-columns: 1fr;
+    padding: 14px;
+    gap: 14px;
+  }
+  .cardFace {
+    min-height: 188px;
+    padding: 14px 16px 13px;
+    border-radius: 18px;
+  }
+  .embossedAddress {
+    font-size: 11.5px;
+    letter-spacing: 0.075em;
+  }
+  .balancePill {
+    font-size: 10px;
+    padding: 3px 8px;
+    max-width: 136px;
+  }
+  .holderLabel {
+    font-size: 12.5px;
+    max-width: 175px;
+  }
+  .cardMonogram {
+    font-size: 74px;
+  }
+  .mobileSheet {
+    padding: 14px 15px calc(22px + env(safe-area-inset-bottom));
+  }
+  .previewCard {
+    width: 210px;
+  }
+  .previewLeft {
+    transform: translateX(-68%) rotate(-8deg) scale(0.84);
+  }
+  .previewRight {
+    transform: translateX(-32%) rotate(8deg) scale(0.84);
+  }
+  .previewCenter {
+    transform: translateX(-50%) scale(0.92);
+  }
+  .previewFan {
+    height: 196px;
+  }
+}
+
+@keyframes cardDealIn {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheetReveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mobileSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(48px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fadeBackdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulseAlert {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deckSlot,
+  .gridItem,
+  .inspectorPanel,
+  .mobileSheet,
+  .mobileBackdrop,
+  .statusDrift {
+    animation: none !important;
+  }
+  .deckSlot,
+  .cardFace,
+  .previewCard {
+    transition: none !important;
+  }
+  .deckSlot:hover,
+  .deckSlot:focus-within {
+    transform: translateY(-10px);
+  }
+}
