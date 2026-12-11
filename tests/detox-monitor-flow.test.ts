@@ -7,7 +7,10 @@ import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "../src/app/api/wallet-detox/monitor/route";
+import { GET as scanWallet } from "../src/app/api/wallet-detox/route";
+import * as scanner from "../src/lib/wallet-detox";
 import { resetApiGuardState } from "../src/lib/api-guard";
+import { SHIELD_LAUNCH_MINT } from "../src/lib/token-config";
 import { SESSION_COOKIE } from "../src/lib/detox-monitor/auth";
 import { recheckPermissions } from "../src/lib/detox-monitor/permissions";
 import { DEFAULT_REMINDER, REMINDER_DAY_MS } from "../src/lib/detox-monitor/preferences";
@@ -33,6 +36,8 @@ const signer = wallet(), second = wallet(), third = wallet(), delegate = wallet(
 const atas = new Map([signer, second, third].map(owner => [owner.address, wallet().address]));
 let store: storage.DetoxStore;
 let mailbox: string;
+let balances: { mint: string; raw: string }[];
+let balanceReadFails: boolean;
 let revoked: Set<string>;
 let delegation: Map<string, string>;
 function account(owner: string, mint: string, details: object) {
@@ -60,6 +65,8 @@ beforeEach(async () => {
   store = new storage.DetoxStore(":memory:");
   await store.ready;
   vi.spyOn(storage, "detoxStore").mockResolvedValue(store);
+  balances = [{mint: SHIELD_LAUNCH_MINT, raw:"400000000000"}, {mint: SHIELD_LAUNCH_MINT, raw:"600000000000"}];
+  balanceReadFails = false;
   revoked = new Set<string>();
   delegation = new Map();
   mailbox = mkdtempSync(join(tmpdir(), "detox-flow-"));
@@ -71,7 +78,13 @@ beforeEach(async () => {
   vi.mocked(mainnet.finalizedMainnetRpc).mockClear().mockImplementation(async (method, params) => {
     const owner = params[0] as string;
     if (method === "getTokenAccountsByOwner") {
-      const filter = params[1] as {programId?:string};
+      const filter = params[1] as {programId?:string; mint?:string};
+      if (filter.mint) {
+        if (balanceReadFails) throw new Error("RPC offline");
+        return {result:{value: balances.filter(b => b.mint === filter.mint).map(b => ({
+          account:{ ...account(owner,b.mint,{tokenAmount:{amount:b.raw,decimals:6}}), owner:newer }
+        }))}};
+      }
       if (filter.programId === newer) return {result:{value:[]}};
       if (filter.programId === standard && atas.has(owner)) return {result:{value:[{pubkey:atas.get(owner),
         account:account(owner,usdc,{delegate,delegatedAmount:{amount:delegation.get(owner) ?? "1000000"}})}]}};
@@ -95,10 +108,58 @@ afterEach(async () => {
 });
 
 describe("private dashboard via its local HTTP handlers", () => {
+  it("runs a free single-wallet scan without a holder session or balance check", async () => {
+    const audit = scanner.auditWalletApprovals;
+    vi.spyOn(scanner,"auditWalletApprovals").mockImplementation((address,options) => audit(address,{
+      ...options,loadWalletSnapshot:async () => ({slot:100,solLamports:0,accounts:[]})
+    }));
+    balances = [];
+    const response = await scanWallet(new NextRequest(origin + "/api/wallet-detox?address=" + second.address, {headers:{origin,referer:origin+"/wallet-detox"}}));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ok:true,report:{walletConnectionRequired:false}});
+    expect(mainnet.finalizedMainnetRpc).not.toHaveBeenCalled();
+  });
+
+  it("denies old-mint and sub-threshold balances and distinguishes unavailable RPC", async () => {
+    balances = [{mint:"CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx",raw:"999999999999999"}];
+    const legacy = await signIn();
+    expect(legacy.status).toBe(403);
+    expect(legacy.headers.has("set-cookie")).toBe(false);
+    balances.push({mint:SHIELD_LAUNCH_MINT,raw:"999999999999"});
+    expect(await (await signIn()).json()).toMatchObject({code:"holder_required"});
+    balanceReadFails = true;
+    const failed = await signIn();
+    expect(failed.status).toBe(503);
+    expect(await failed.json()).toMatchObject({code:"balance_unavailable"});
+  });
+
+  it("rechecks signed sessions and scheduled reminders when a holder drops below the threshold", async () => {
+    const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
+    const wallet = await store.addWallet(signer.address, {network:"solana",address:second.address,label:"Savings"}, [{key:"p",label:"Approval"}]);
+    const pending = await store.requestEmail(signer.address,"holder@example.test");
+    await store.verifyEmail(pending!.token);
+    balances = [];
+    expect(await dashboard(cookie)).toMatchObject({code:"holder_required"});
+    expect((await GET(new NextRequest(endpoint+"?view=terminal", {headers:{cookie}}))).status).toBe(403);
+    for (const action of ["set-email","update-reminder","add-wallet"]) {
+      expect((await post(action,{holder:second.address},cookie)).status).toBe(403);
+    }
+    let now = wallet.dueAt + 1;
+    const io = { now:()=>now, check:vi.fn().mockResolvedValue([{key:"p",label:"Approval"}]),send:vi.fn() };
+    expect(await runDetoxReview(store,io)).toBe(true);
+    expect(io.check).not.toHaveBeenCalled();
+    expect(io.send).not.toHaveBeenCalled();
+    balances = [{mint:SHIELD_LAUNCH_MINT,raw:"1000000000000"}];
+    expect((await dashboard(cookie)).wallets).toHaveLength(1);
+    now += storage.RETRY_MS + 1;
+    expect(await runDetoxReview(store,io)).toBe(true);
+    expect(io.send).toHaveBeenCalledTimes(1);
+  });
+
   it("signs in, confirms consent explicitly, and emails one 30-day digest of only surviving permissions", async () => {
     const response = await signIn();
     expect(response.status).toBe(200);
-    expect(mainnet.finalizedMainnetRpc).not.toHaveBeenCalled();
+    expect(mainnet.finalizedMainnetRpc).toHaveBeenCalledWith("getTokenAccountsByOwner", [signer.address, {mint:SHIELD_LAUNCH_MINT}, {encoding:"jsonParsed",commitment:"finalized"}]);
     const cookieHeader = response.headers.get("set-cookie")!;
     expect(cookieHeader).toContain("HttpOnly");
     expect(cookieHeader).toMatch(/samesite=strict/i);
@@ -148,7 +209,7 @@ describe("private dashboard via its local HTTP handlers", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("allows a signed wallet without a balance lookup and isolates each account", async () => {
+  it("isolates signed holder accounts and checks the request origin", async () => {
     expect((await post("add-wallet",{address:signer.address,network:"solana",holder:signer.address})).status).toBe(401);
     expect((await post("challenge",{holder:signer.address},"","https://example.org")).status).toBe(403);
     const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];

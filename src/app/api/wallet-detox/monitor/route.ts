@@ -5,6 +5,7 @@ import {
   DetoxAuthError, SESSION_COOKIE, endHolderSession, issueHolderChallenge,
   openHolderSession, readHolderSession,
 } from "@/lib/detox-monitor/auth";
+import { requireMonitorHolder, MonitorAccessError } from "@/lib/detox-monitor/eligibility";
 import { sendVerificationEmail } from "@/lib/detox-monitor/mail";
 import { normalizeWatchTarget, snapshotPermissions } from "@/lib/detox-monitor/permissions";
 import { parseReminderPreferences, reminderDueAt } from "@/lib/detox-monitor/preferences";
@@ -52,6 +53,7 @@ function trustedOrigin(req: NextRequest): string | undefined {
 }
 
 function problem(error: unknown) {
+  if (error instanceof MonitorAccessError) return fail(error.code === "holder_required" ? 403 : 503, error.code, error.message);
   if (error instanceof DetoxAuthError || error instanceof MonitorStoreError) {
     return fail(error.status, "monitor_error", error.message);
   }
@@ -75,6 +77,7 @@ export async function GET(req: NextRequest) {
     const store = await detoxStore();
     const holder = await readHolderSession(store.db, token);
     if (!holder) return ok(guest);
+    await requireMonitorHolder(holder);
     if (terminal) return ok({holder, limit: MAX_MONITORED_WALLETS, wallets: await store.terminalWallets(holder)});
     return ok({ holder, limit: MAX_MONITORED_WALLETS, ...await store.dashboard(holder) });
   } catch (error) { return problem(error); }
@@ -100,8 +103,15 @@ export async function POST(req: NextRequest) {
     const session = req.cookies.get(SESSION_COOKIE)?.value ?? "";
     if (action === "challenge") return ok(await issueHolderChallenge(store.db, text(data, "holder"), origin));
     if (action === "login") {
-      const token = await openHolderSession(store.db, { holder: text(data, "holder"), origin,
+      const holder = text(data, "holder");
+      const token = await openHolderSession(store.db, { holder, origin,
         nonce: text(data, "nonce"), signature: text(data, "signature") });
+      try {
+        await requireMonitorHolder(holder);
+      } catch (error) {
+        await endHolderSession(store.db, token);
+        throw error;
+      }
       if (session) await endHolderSession(store.db, session);
       return setSession(ok(), token, origin);
     }
@@ -124,6 +134,7 @@ export async function POST(req: NextRequest) {
       return fail(400, "action", "Unknown monitor action.");
     }
 
+    await requireMonitorHolder(holder);
     if (action === "set-email") {
       const email = text(data, "email");
       if (email.length > 254 || !/^[^\s@<>(),;:]+@[^\s@<>(),;:]+\.[^\s@<>(),;:]+$/.test(email)) {

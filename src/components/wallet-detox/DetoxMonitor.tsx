@@ -48,6 +48,8 @@ async function request<T>(body?: Record<string, unknown>): Promise<T> {
   if (response.ok && data.ok) return data;
   const code = String(data.code ?? "").toLowerCase();
   if (/token|link/.test(code) && (body?.action === "verify-email" || body?.action === "unsubscribe")) throw new MonitorError("invalidLink");
+  if (code === "holder_required") throw new MonitorError("holderRequired");
+  if (code === "balance_unavailable") throw new MonitorError("balanceUnavailable");
   if (response.status === 401) throw new MonitorError("expiredSession");
   if (response.status === 429) throw new MonitorError("rateLimit");
   if (/limit|capacity/.test(code) && body?.action === "add-wallet") throw new MonitorError("full");
@@ -135,7 +137,16 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
       setPhantomLink("https://phantom.com/ul/browse/" + encodeURIComponent(next.href) + "?ref=" + encodeURIComponent(window.location.origin));
     } else setPhantomLink(null);
     request<Dashboard>().then(next => { if (live) setState(next); })
-      .catch(() => { if (live) setInitialError(true); });
+      .catch(error => {
+        if (!live) return;
+        if (error instanceof MonitorError && error.reason === "holderRequired") {
+          setState({ holder: null, wallets: [], email: null, emailVerified: false, limit: 20 });
+          setNotice({ key: error.reason, error: true });
+        } else {
+          setInitialError(true);
+          if (error instanceof MonitorError) setNotice({ key: error.reason, error: true });
+        }
+      });
     return () => { live = false; };
   }, [link, initialTarget, view]);
 
@@ -150,7 +161,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
     } catch (error) {
       const code = error && typeof error === "object" && "code" in error ? error.code : null;
       const key = error instanceof MonitorError ? error.reason : code === 4001 ? "refused" : "fail";
-      if (key === "expiredSession") {
+      if (key === "expiredSession" || key === "holderRequired") {
         setState({ holder: null, wallets: [], email: null, emailVerified: false, limit: 20 });
       }
       setNotice({ key, error: true });
