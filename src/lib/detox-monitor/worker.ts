@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { requireMonitorHolder } from "./eligibility";
 import { MailError, deliverMonitorMail, digestMail } from "./mail";
 import { type Delivery, type DetoxStore, type MonitorPermission, type ReviewBatch, type ReviewLine, type Watched } from "./store";
 
@@ -16,6 +17,7 @@ export async function runDetoxReview(store: DetoxStore, io: ReviewServices): Pro
   const job = await store.claim(io.now());
   if (!job) return false;
   try {
+    await requireMonitorHolder(job.owner);
     if (!job.batch) {
       const lines: ReviewLine[] = [];
       // Do not mail a partial digest. A transient RPC failure keeps the complete cohort pending.

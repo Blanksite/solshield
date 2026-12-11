@@ -5,6 +5,7 @@ import { GET as cron } from "../src/app/api/cron/wallet-detox/route";
 import * as auth from "../src/lib/detox-monitor/auth";
 import * as permissions from "../src/lib/detox-monitor/permissions";
 import * as storage from "../src/lib/detox-monitor/store";
+import * as eligibility from "../src/lib/detox-monitor/eligibility";
 import * as worker from "../src/lib/detox-monitor/worker";
 import { digestMail } from "../src/lib/detox-monitor/mail";
 
@@ -44,6 +45,7 @@ it.runIf(Boolean(url))("runs authenticated 30-day reviews once across independen
     vi.stubEnv("SOLSHIELD_DETOX_MAIL_FROM", "reminders@example.test");
     vi.spyOn(storage, "detoxStore").mockResolvedValueOnce(webStore).mockResolvedValue(scheduledStore);
     vi.spyOn(permissions, "recheckPermissions").mockImplementation(async wallet => wallet.address.endsWith("one") ? [active] : []);
+    vi.spyOn(eligibility, "requireMonitorHolder").mockResolvedValue();
     const send = vi.spyOn(worker, "sendDigest").mockResolvedValue();
     const request = (secret?: string) => new Request(origin + "/api/cron/wallet-detox", {
       headers: secret ? { authorization: "Bearer " + secret } : {},

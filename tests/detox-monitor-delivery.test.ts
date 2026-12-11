@@ -7,6 +7,8 @@ import { deliverMonitorMail, digestMail, MailError, sendVerificationEmail } from
 import { runDetoxReview, type ReviewServices } from "../src/lib/detox-monitor/worker";
 import { DEFAULT_REMINDER, reminderDueAt, type ReminderPreferences } from "../src/lib/detox-monitor/preferences";
 
+vi.mock("../src/lib/detox-monitor/eligibility", () => ({ requireMonitorHolder: vi.fn().mockResolvedValue(undefined) }));
+
 const day = 86_400_000, start = Date.UTC(2026,11,7,10), due = start + REVIEW_AFTER_MS;
 const permission = (s: string) => ({key:s,label:s+" permission"});
 const add = (s:DetoxStore,address:string, now=start, owner="holder") =>
