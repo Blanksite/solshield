@@ -45,7 +45,7 @@ it.runIf(Boolean(url))("runs authenticated 30-day reviews once across independen
     vi.stubEnv("SOLSHIELD_DETOX_MAIL_FROM", "reminders@example.test");
     vi.spyOn(storage, "detoxStore").mockResolvedValueOnce(webStore).mockResolvedValue(scheduledStore);
     vi.spyOn(permissions, "recheckPermissions").mockImplementation(async wallet => wallet.address.endsWith("one") ? [active] : []);
-    vi.spyOn(eligibility, "requireMonitorHolder").mockResolvedValue();
+    vi.spyOn(eligibility, "monitorWalletLimit").mockResolvedValue(20);
     const send = vi.spyOn(worker, "sendDigest").mockResolvedValue();
     const request = (secret?: string) => new Request(origin + "/api/cron/wallet-detox", {
       headers: secret ? { authorization: "Bearer " + secret } : {},

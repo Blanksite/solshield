@@ -1,3 +1,6 @@
+export const FREE_MONITOR_LIMIT = 2;
+export const MAX_MONITORED_WALLETS = 20;
+
 export const REMINDER_UNITS = ["days", "weeks", "months"] as const;
 export const REMINDER_SCOPES = ["all", "unlimited"] as const;
 export type ReminderPreferences = {

@@ -7,7 +7,7 @@ import { deliverMonitorMail, digestMail, MailError, sendVerificationEmail } from
 import { runDetoxReview, type ReviewServices } from "../src/lib/detox-monitor/worker";
 import { DEFAULT_REMINDER, reminderDueAt, type ReminderPreferences } from "../src/lib/detox-monitor/preferences";
 
-vi.mock("../src/lib/detox-monitor/eligibility", () => ({ requireMonitorHolder: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../src/lib/detox-monitor/eligibility", () => ({ monitorWalletLimit: async () => 20 }));
 
 const day = 86_400_000, start = Date.UTC(2026,11,7,10), due = start + REVIEW_AFTER_MS;
 const permission = (s: string) => ({key:s,label:s+" permission"});
@@ -85,6 +85,14 @@ describe("enrollment and control",() => {
     expect((await b.removeWallet("other",first))).toBe(false);
     expect((await b.removeWallet("holder",first))).toBe(true);
     await expect(add(a,"another")).resolves.toBeDefined();
+  });
+  it("allows only one concurrent addition to the last free slot", async () => {
+    const path=join(temp(),"free.sqlite"), a=make(path), b=make(path);
+    const addFree=(store: DetoxStore,address: string) => store.addWallet("owner",{network:"solana",address,label:""},[],start,DEFAULT_REMINDER,2);
+    await addFree(a,"first");
+    const attempts=await Promise.allSettled([addFree(a,"second"),addFree(b,"third")]);
+    expect(attempts.filter(attempt=>attempt.status==="fulfilled")).toHaveLength(1);
+    expect((await a.dashboard("owner")).wallets).toHaveLength(2);
   });
   it("stores a single-use hash, expires pending emails, and permits retry after a rejected send", async () => {
     const s=make(); await add(s,"wallet"); const req=(await s.requestEmail("holder","x@example.com", start))!;
