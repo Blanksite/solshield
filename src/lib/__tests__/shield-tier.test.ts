@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   resolveShieldTierForBalance,
-  SHIELD_INITIAL_SUPPLY,
   verifyShieldHolderTier,
 } from "../shield-tier";
+
+import { SHIELD_LAUNCH_MINT } from "../token-config";
 
 describe("shield-tier", () => {
   it("resolves exact tier boundaries and next-tier progress", () => {
@@ -28,10 +29,11 @@ describe("shield-tier", () => {
     expect(sentinel.progressToNextTierPct).toBe(100);
   });
 
-  it("verifies live RPC balance and calculates burn telemetry", async () => {
+  it("checks the relaunched mint and does not infer burns from supply", async () => {
     const mockFetch: typeof fetch = (async (_url, init) => {
       const body = JSON.parse(String(init?.body ?? "{}"));
       if (body.method === "getAccountInfo") {
+        expect(body.params[0]).toBe(SHIELD_LAUNCH_MINT);
         return new Response(
           JSON.stringify({
             jsonrpc: "2.0",
@@ -55,6 +57,7 @@ describe("shield-tier", () => {
         );
       }
       if (body.method === "getTokenAccountsByOwner") {
+        expect(body.params[1].mint).toBe(SHIELD_LAUNCH_MINT);
         return new Response(
           JSON.stringify({
             jsonrpc: "2.0",
@@ -92,10 +95,10 @@ describe("shield-tier", () => {
     expect(res.balanceUi).toBe(650_000);
     expect(res.supply.mintAuthorityRevoked).toBe(true);
     expect(res.supply.freezeAuthorityRevoked).toBe(true);
-    expect(res.supply.burnedAmount).toBeCloseTo(
-      SHIELD_INITIAL_SUPPLY - 977_447_288.48,
-      1
-    );
+    expect(res.mint).toBe(SHIELD_LAUNCH_MINT);
+    expect(res.supply.currentSupply).toBe(977_447_288.48);
+    expect(res.supply.burnedAmount).toBeNull();
+    expect(res.supply.burnedPct).toBeNull();
   });
 
   it("rejects invalid Solana wallet addresses", async () => {

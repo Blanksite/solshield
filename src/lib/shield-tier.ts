@@ -2,12 +2,12 @@
  * $SHIELD On-Chain Holder Utility & Tier Verifier
  *
  * Non-custodial, read-only Solana RPC balance verification against the official
- * $SHIELD SPL mint (`CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx`).
+ * current $SHIELD mint.
  * Core security remains 100% free; verified $SHIELD holders unlock higher
  * Watchdog wallet slots, Forensic Dossier exports, and elevated MCP/API quotas.
  */
 
-import { DEFAULT_TOKEN_CA, validateSolanaMintAddress } from "./token-config";
+import { SHIELD_LAUNCH_MINT, validateSolanaMintAddress } from "./token-config";
 import { resolveOwnerSingleMintBalance } from "./solana-token-lookup";
 
 export const SHIELD_INITIAL_SUPPLY = 1_000_000_000;
@@ -374,7 +374,7 @@ async function solanaRpcPost<T>(
 
 export async function fetchShieldSupplyTelemetry(
   fetchImpl: typeof fetch = fetch,
-  mint = DEFAULT_TOKEN_CA
+  mint = SHIELD_LAUNCH_MINT
 ): Promise<ShieldSupplyTelemetry> {
   const info = await solanaRpcPost<{
     value?: {
@@ -398,22 +398,14 @@ export async function fetchShieldSupplyTelemetry(
     rawSupply !== null
       ? Number((Number(rawSupply) / 10 ** decimals).toFixed(2))
       : null;
-  const burnedAmount =
-    currentSupply !== null
-      ? Math.max(0, Number((SHIELD_INITIAL_SUPPLY - currentSupply).toFixed(2)))
-      : null;
-  const burnedPct =
-    burnedAmount !== null
-      ? Number(((burnedAmount / SHIELD_INITIAL_SUPPLY) * 100).toFixed(2))
-      : null;
-
   return {
     mint,
     decimals,
     initialSupply: SHIELD_INITIAL_SUPPLY,
     currentSupply,
-    burnedAmount,
-    burnedPct,
+    // Supply alone does not establish burn history. Keep the nullable API fields.
+    burnedAmount: null,
+    burnedPct: null,
     mintAuthorityRevoked: parsed ? parsed.mintAuthority === null : null,
     freezeAuthorityRevoked: parsed ? parsed.freezeAuthority === null : null,
   };
@@ -424,7 +416,7 @@ export async function fetchHolderShieldBalanceUi(
   options?: { fetchImpl?: typeof fetch; mint?: string }
 ): Promise<{ balanceUi: number; balanceRaw: string; rpcOk: boolean }> {
   const fetchImpl = options?.fetchImpl ?? fetch;
-  const mint = options?.mint ?? DEFAULT_TOKEN_CA;
+  const mint = options?.mint ?? SHIELD_LAUNCH_MINT;
   const resolved = await resolveOwnerSingleMintBalance({
     owner: walletAddress,
     mint,
@@ -543,7 +535,7 @@ export async function verifyShieldHolderTier(
   options?: { fetchImpl?: typeof fetch; mint?: string }
 ): Promise<ShieldHolderVerification> {
   const fetchImpl = options?.fetchImpl ?? fetch;
-  const mint = options?.mint ?? DEFAULT_TOKEN_CA;
+  const mint = options?.mint ?? SHIELD_LAUNCH_MINT;
   const trimmed = rawWallet?.trim() ?? "";
 
   let walletAddress: string | null = null;
@@ -562,7 +554,8 @@ export async function verifyShieldHolderTier(
       : Promise.resolve({ balanceUi: 0, balanceRaw: "0", rpcOk: false }),
   ]);
 
-  if (walletAddress && bal.rpcOk) {
+  if (walletAddress && !bal.rpcOk) throw new Error("Wallet balance unavailable. Please retry.");
+  if (walletAddress) {
     cacheShieldHolderBalance(walletAddress, bal.balanceUi);
   }
 
