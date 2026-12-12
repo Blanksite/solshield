@@ -423,8 +423,6 @@ const labels: Readonly<Record<string, Translations>> = {
   "NO LEAN 4 PROOFS FOUND": ["TIDAK DITEMUKAN BUKTI LEAN 4","GEEN LEAN 4-BEWIJZEN GEVONDEN","AUCUNE PREUVE LEAN 4 TROUVÉE"],
   "Verification failed (HTTP {0}).": ["Verifikasi gagal (HTTP {0}).","Verificatie mislukt (HTTP {0}).","Échec de la vérification (HTTP {0})."],
   "Network error while checking repository.": ["Kesalahan jaringan saat memeriksa repositori.","Netwerkfout bij het controleren van de repository.","Erreur réseau lors de la vérification du dépôt."],
-  "Solana Mainnet Sample": ["Contoh mainnet Solana","Voorbeeld op Solana-mainnet","Exemple sur le mainnet Solana"],
-  "ETH Permit2 / Vitalik Sample": ["Contoh ETH Permit2 / Vitalik","Voorbeeld ETH Permit2 / Vitalik","Exemple ETH Permit2 / Vitalik"],
   "Paste any Solana or EVM (0x...) wallet address to scan.": ["Tempel alamat wallet Solana atau EVM (0x…) untuk memulai.","Plak een Solana- of EVM-walletadres (0x…) om te scannen.","Collez une adresse Solana ou EVM (0x…) pour lancer l’analyse."],
   "Wallet detox audit failed (HTTP {0}).": ["Pemeriksaan izin wallet gagal (HTTP {0}).","Machtigingencontrole mislukt (HTTP {0}).","Échec de l’analyse des autorisations (HTTP {0})."],
   "No EVM browser wallet detected (MetaMask / Rabby / Phantom EVM). You can still paste any 0x address above for read-only scanning.": ["Wallet EVM tidak terdeteksi (MetaMask, Rabby, Phantom EVM). Tempel alamat 0x untuk pemeriksaan hanya-baca.","Geen EVM-browserwallet gevonden (MetaMask, Rabby, Phantom EVM). Plak een 0x-adres voor een alleen-lezencontrole.","Aucun portefeuille EVM détecté (MetaMask, Rabby, Phantom EVM). Collez une adresse 0x pour une analyse en lecture seule."],

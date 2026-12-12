@@ -82,23 +82,6 @@ const NETWORK_OPTIONS: Array<{
   { value: "evm:bsc", label: "BNB Smart Chain (56)", family: "evm" },
 ];
 
-const SAMPLE_PUBLIC_WALLETS: Array<{
-  label: string;
-  address: string;
-  target: NetworkTargetOption;
-}> = [
-  {
-    label: "Solana Mainnet Sample",
-    address: "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg",
-    target: "sol:mainnet",
-  },
-  {
-    label: "ETH Permit2 / Vitalik Sample",
-    address: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
-    target: "evm:ethereum",
-  },
-];
-
 function isEvmDetoxReport(
   r: WalletDetoxReport | EvmDetoxReport | null
 ): r is EvmDetoxReport {
@@ -693,24 +676,8 @@ export default function WalletDetoxPanel({
               </div>
             )}
 
-            {/* Quick actions / sample pills */}
-            <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              <span>{translate("Quick test (read-only):")}</span>
-              {SAMPLE_PUBLIC_WALLETS.map((sample) => (
-                <button
-                  key={sample.address}
-                  type="button"
-                  onClick={() => {
-                    setAddressInput(sample.address);
-                    setNetworkTarget(sample.target);
-                    void runAudit(sample.address, sample.target);
-                  }}
-                  className="px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:text-white font-mono transition-colors cursor-pointer"
-                >
-                  <WalletLabel value={sample.label} />
-                </button>
-              ))}
-              {connectedWallet && (
+            {connectedWallet && (
+              <div className="mt-3.5 text-xs">
                 <button
                   type="button"
                   onClick={() => {
@@ -720,8 +687,8 @@ export default function WalletDetoxPanel({
                   className="px-2.5 py-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 font-mono transition-colors cursor-pointer"
                 ><WalletLabel value={"Scan Connected ("} />{shortAddress(connectedWallet)})
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
             <button type="button" onClick={() => setShowKeyInput(prev => !prev)} aria-expanded={showKeyInput}
               className="mt-3 flex min-h-9 items-center gap-1.5 text-xs text-[var(--detox-accent)]">
