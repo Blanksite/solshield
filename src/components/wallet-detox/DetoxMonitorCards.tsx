@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { CardSurfaceMotif, ContactlessSvg, EmvChipSvg } from "@/components/wallets/CardVisualParts";
+import { CountUp } from "@/components/reactbits";
 import {
   extractPresentCardChains,
   formatCardMaskedAddress,
@@ -78,6 +79,40 @@ function formatApprovalBadge(
 
 function shortAddr(address: string): string {
   return address.length > 13 ? `${address.slice(0, 6)}…${address.slice(-5)}` : address;
+}
+
+/**
+ * Computes visual Apple-Wallet slot positions (`0 .. N-1`) where the selected card
+ * glides smoothly to the front slot (`N - 1`) and remaining cards stack neatly behind it.
+ */
+function computeShuffleSlots(
+  items: readonly { id: string }[],
+  activeId: string | null
+): Map<string, { slotIndex: number; isFront: boolean; scale: number }> {
+  const total = items.length;
+  const resolvedActive =
+    activeId && items.some((i) => i.id === activeId)
+      ? activeId
+      : items[total - 1]?.id ?? null;
+
+  const rearItems = items.filter((i) => i.id !== resolvedActive);
+  const map = new Map<string, { slotIndex: number; isFront: boolean; scale: number }>();
+
+  rearItems.forEach((item, idx) => {
+    const depthFromFront = total - 1 - idx;
+    const scale = Number(Math.max(0.92, 1 - depthFromFront * 0.022).toFixed(3));
+    map.set(item.id, { slotIndex: idx, isFront: false, scale });
+  });
+
+  if (resolvedActive) {
+    map.set(resolvedActive, {
+      slotIndex: Math.max(0, total - 1),
+      isFront: true,
+      scale: 1,
+    });
+  }
+
+  return map;
 }
 
 /* ---------- Physical Chain Card for Wallet Detox Monitor ---------- */
@@ -164,6 +199,7 @@ export function DetoxPhysicalCard({
         {theme.monogram}
       </div>
       <div className={styles.cardSheen} aria-hidden="true" />
+      <div className={styles.cardShimmer} aria-hidden="true" />
 
       {/* Top Strip: always visible while stacked in Apple Wallet / Worthful deck */}
       <div className={`${styles.cardLayer} ${styles.cardTopRow}`}>
@@ -172,29 +208,25 @@ export function DetoxPhysicalCard({
             <span className={styles.chainDot} aria-hidden="true" />
             <span className={styles.chainName}>{networkLabel(wallet.network)}</span>
           </div>
-          <span className={styles.tierSub}>{wallet.label ? wallet.label : theme.tierCode}</span>
+          <span className={styles.tierSub}>{displayName}</span>
         </div>
 
         <span className={styles.topPill}>{approvalText}</span>
       </div>
 
-      {/* Middle Row: EMV Chip + Contactless + Email Cadence Chip */}
+      {/* Middle Row: Clean Metallic EMV Chip + Contactless */}
       <div className={`${styles.cardLayer} ${styles.cardMidRow}`}>
         <div className={styles.chipGroup}>
           <EmvChipSvg variant={theme.chipVariant} compact={compactChip} />
           <ContactlessSvg />
         </div>
-        <span className={styles.scheduleChip}>{scheduleBadge}</span>
       </div>
 
-      {/* Bottom Row: Embossed Masked Address + Label + Due Countdown */}
+      {/* Bottom Row: Embossed Masked Address + Schedule + Due Countdown */}
       <div className={`${styles.cardLayer} ${styles.cardBottom}`}>
         <div className={styles.embossedAddress}>{maskedAddr}</div>
         <div className={styles.cardFooterRow}>
-          <div className={styles.holderBlock}>
-            <span className={styles.holderCaption}>{t("walletSlotLabel")}</span>
-            <span className={styles.holderLabel}>{displayName}</span>
-          </div>
+          <span className={styles.scheduleMeta}>{scheduleBadge}</span>
           <span
             className={`${styles.countdownPill} ${
               countdown.tone === "urgent"
@@ -238,7 +270,10 @@ const PREVIEW_SAMPLE_ROWS: DetoxMonitorWalletRow[] = [
     permissionCount: 2,
     dueAt: PREVIEW_BASE_MS + 6 * 86_400_000,
     reviewedAt: null,
-    permissions: [],
+    permissions: [
+      { key: "bsc-1", label: "PancakeSwap Router · Unlimited USDT" },
+      { key: "bsc-2", label: "Venus Core Pool · Unlimited USDC" },
+    ],
     activeCount: null,
     reminder: { interval: 30, unit: "days", scope: "unlimited" },
   },
@@ -250,7 +285,9 @@ const PREVIEW_SAMPLE_ROWS: DetoxMonitorWalletRow[] = [
     permissionCount: 1,
     dueAt: PREVIEW_BASE_MS + 1 * 86_400_000,
     reviewedAt: null,
-    permissions: [],
+    permissions: [
+      { key: "base-1", label: "Aerodrome Universal Router · Unlimited USDC" },
+    ],
     activeCount: null,
     reminder: { interval: 2, unit: "weeks", scope: "all" },
   },
@@ -278,45 +315,144 @@ export function DetoxPreviewCardStack({
   networkLabel(network: string): string;
 }) {
   const [activeId, setActiveId] = useState<string>(PREVIEW_SAMPLE_ROWS[2].id);
+  const [previewSheetOpen, setPreviewSheetOpen] = useState(false);
+
+  const slotMap = useMemo(
+    () => computeShuffleSlots(PREVIEW_SAMPLE_ROWS, activeId),
+    [activeId]
+  );
+
+  const activeRow =
+    PREVIEW_SAMPLE_ROWS.find((r) => r.id === activeId) ?? PREVIEW_SAMPLE_ROWS[2];
+
+  useEffect(() => {
+    if (!previewSheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewSheetOpen]);
 
   return (
     <div className={styles.previewWrap}>
       <div className={styles.previewHeader}>
         <span className={styles.previewTag}>
-          <Sparkles size={12} aria-hidden="true" />
+          <Sparkles size={11} aria-hidden="true" />
           {t("previewBadge")}
         </span>
         <span className={styles.previewCaption}>{t("previewCaption")}</span>
       </div>
-      <div className={styles.previewDeck}>
+
+      <div
+        className={styles.shuffleStage}
+        style={{ "--card-count": PREVIEW_SAMPLE_ROWS.length } as React.CSSProperties}
+      >
+        <div className={styles.shuffleSizer} aria-hidden="true" />
         {PREVIEW_SAMPLE_ROWS.map((row, idx) => {
-          const active = row.id === activeId;
+          const slot = slotMap.get(row.id) ?? {
+            slotIndex: idx,
+            isFront: idx === PREVIEW_SAMPLE_ROWS.length - 1,
+            scale: 1,
+          };
           return (
             <div
               key={row.id}
-              className={`${styles.previewSlot} ${active ? styles.previewSlotActive : ""}`}
+              className={`${styles.shuffleCardSlot} ${!slot.isFront ? styles.shuffleCardRear : ""}`}
               style={
                 {
-                  "--card-index": idx,
-                  zIndex: active ? 10 : idx + 1,
+                  "--slot-index": slot.slotIndex,
+                  "--slot-scale": slot.scale,
+                  "--slot-z": slot.slotIndex + 1,
                 } as React.CSSProperties
               }
             >
-              <DetoxPhysicalCard
-                wallet={row}
-                selected={active}
-                interactiveTilt={active}
-                compactChip
-                nowMs={PREVIEW_BASE_MS}
-                t={t}
-                formatDuration={formatDuration}
-                networkLabel={networkLabel}
-                onSelect={() => setActiveId(row.id)}
-              />
+              <div
+                className={styles.shuffleDealIn}
+                style={{ "--deal-index": idx } as React.CSSProperties}
+              >
+                <DetoxPhysicalCard
+                  wallet={row}
+                  selected={slot.isFront}
+                  interactiveTilt={slot.isFront}
+                  compactChip
+                  nowMs={PREVIEW_BASE_MS}
+                  t={t}
+                  formatDuration={formatDuration}
+                  networkLabel={networkLabel}
+                  onSelect={() => {
+                    if (slot.isFront) {
+                      setPreviewSheetOpen(true);
+                    } else {
+                      setActiveId(row.id);
+                    }
+                  }}
+                />
+              </div>
             </div>
           );
         })}
       </div>
+
+      {previewSheetOpen && (
+        <div
+          className={styles.mobileBackdrop}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewSheetOpen(false);
+          }}
+        >
+          <div className={styles.mobileSheet} role="dialog" aria-modal="true" aria-label={t("walletDetails")}>
+            <div className={styles.sheetHandle} />
+            <div className={styles.sheetTopBar}>
+              <span className={styles.sheetTitle}>{t("walletDetails")}</span>
+              <button
+                type="button"
+                className={styles.sheetCloseBtn}
+                onClick={() => setPreviewSheetOpen(false)}
+                aria-label={t("closeSheet")}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className={styles.previewNoticeBanner}>{t("previewNotice")}</div>
+
+            <div className={styles.detailHeroCard}>
+              <DetoxPhysicalCard
+                wallet={activeRow}
+                selected
+                interactiveTilt
+                nowMs={PREVIEW_BASE_MS}
+                t={t}
+                formatDuration={formatDuration}
+                networkLabel={networkLabel}
+              />
+            </div>
+
+            <details className={styles.permissionsBox} open>
+              <summary>
+                {t("baseline")} · {activeRow.permissionCount}
+              </summary>
+              {activeRow.permissions.length > 0 ? (
+                <ul>
+                  {activeRow.permissions.map((p) => (
+                    <li key={p.key}>{p.label}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{t("noRecords")}</p>
+              )}
+            </details>
+
+            <div className={styles.detailActionRow}>
+              <Link href={walletDetoxHref(activeRow)} className={styles.detailPrimaryLink}>
+                <span>{t("openDetox")}</span>
+                <ExternalLink size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -337,11 +473,24 @@ export function DetoxPreviewRemindersStack({
   formatDuration(reminder: ReminderPreferences): string;
   networkLabel(network: string): string;
 }) {
+  const [previewRowId, setPreviewRowId] = useState<string | null>(null);
+  const activeRow =
+    PREVIEW_REMINDERS_ORDER.find((r) => r.id === previewRowId) ?? null;
+
+  useEffect(() => {
+    if (!previewRowId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewRowId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewRowId]);
+
   return (
     <div className={styles.previewWrap}>
       <div className={styles.previewHeader}>
         <span className={styles.previewTag}>
-          <Sparkles size={12} aria-hidden="true" />
+          <Sparkles size={11} aria-hidden="true" />
           {t("previewBadge")}
         </span>
         <span className={styles.previewCaption}>{t("upcomingSchedule")}</span>
@@ -366,7 +515,12 @@ export function DetoxPreviewRemindersStack({
               className={styles.billSlot}
               style={{ "--card-index": idx, zIndex: idx + 1 } as React.CSSProperties}
             >
-              <div className={styles.billButton} style={rowStyle}>
+              <button
+                type="button"
+                className={styles.billButton}
+                style={rowStyle}
+                onClick={() => setPreviewRowId(w.id)}
+              >
                 <div className={styles.billLeft}>
                   <span className={styles.billIconBadge} aria-hidden="true">
                     {theme.monogram}
@@ -382,11 +536,71 @@ export function DetoxPreviewRemindersStack({
                   <span className={styles.billValue}>{formatApprovalBadge(count, t)}</span>
                   <span className={styles.billCountdown}>{countdown.text}</span>
                 </div>
-              </div>
+              </button>
             </div>
           );
         })}
       </div>
+
+      {activeRow && (
+        <div
+          className={styles.mobileBackdrop}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewRowId(null);
+          }}
+        >
+          <div className={styles.mobileSheet} role="dialog" aria-modal="true" aria-label={t("walletDetails")}>
+            <div className={styles.sheetHandle} />
+            <div className={styles.sheetTopBar}>
+              <span className={styles.sheetTitle}>{t("walletDetails")}</span>
+              <button
+                type="button"
+                className={styles.sheetCloseBtn}
+                onClick={() => setPreviewRowId(null)}
+                aria-label={t("closeSheet")}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className={styles.previewNoticeBanner}>{t("previewNotice")}</div>
+
+            <div className={styles.detailHeroCard}>
+              <DetoxPhysicalCard
+                wallet={activeRow}
+                selected
+                interactiveTilt
+                nowMs={PREVIEW_BASE_MS}
+                t={t}
+                formatDuration={formatDuration}
+                networkLabel={networkLabel}
+              />
+            </div>
+
+            <details className={styles.permissionsBox} open>
+              <summary>
+                {t("baseline")} · {activeRow.permissionCount}
+              </summary>
+              {activeRow.permissions.length > 0 ? (
+                <ul>
+                  {activeRow.permissions.map((p) => (
+                    <li key={p.key}>{p.label}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{t("noRecords")}</p>
+              )}
+            </details>
+
+            <div className={styles.detailActionRow}>
+              <Link href={walletDetoxHref(activeRow)} className={styles.detailPrimaryLink}>
+                <span>{t("openDetox")}</span>
+                <ExternalLink size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -605,12 +819,12 @@ export function DetoxWatchlistSummary({
 
       <div className={styles.heroMetricRow}>
         <div className={styles.heroNumber}>
-          {activeWallets.length}
+          <CountUp to={activeWallets.length} durationMs={550} />
           <span className={styles.heroDenom}>/ {limit}</span>
         </div>
         {pending.length > 0 && (
           <span className={styles.heroPill}>
-            {pending.length} {t("scheduledCount").toLowerCase()}
+            <CountUp to={pending.length} durationMs={550} /> {t("scheduledCount").toLowerCase()}
           </span>
         )}
       </div>
@@ -618,11 +832,11 @@ export function DetoxWatchlistSummary({
       <div className={styles.metricRows}>
         <div className={styles.metricRow}>
           <span>{t("trackedPermissions")}</span>
-          <strong>{totalPermissions}</strong>
+          <strong><CountUp to={totalPermissions} durationMs={550} /></strong>
         </div>
         <div className={styles.metricRow}>
           <span>{t("pendingReviews")}</span>
-          <strong>{pending.length}</strong>
+          <strong><CountUp to={pending.length} durationMs={550} /></strong>
         </div>
         <div className={styles.metricRow}>
           <span>{t("nextReview")}</span>
@@ -696,7 +910,9 @@ export function DetoxWatchlistDeck({
   onStartRemove: (w: DetoxMonitorWalletRow) => void;
 }) {
   const [chainFilter, setChainFilter] = useState<"all" | WatchWalletChain>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(wallets[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    wallets[wallets.length - 1]?.id ?? null
+  );
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const presentChains = useMemo(
@@ -736,12 +952,21 @@ export function DetoxWatchlistDeck({
   }, [mobileSheetOpen]);
 
   const activeWallet =
-    filteredWallets.find((w) => w.id === selectedId) ?? filteredWallets[0] ?? null;
+    filteredWallets.find((w) => w.id === selectedId) ??
+    filteredWallets[filteredWallets.length - 1] ??
+    null;
 
-  const handleCardTap = (wallet: DetoxMonitorWalletRow) => {
+  const slotMap = useMemo(
+    () => computeShuffleSlots(filteredWallets, activeWallet?.id ?? null),
+    [filteredWallets, activeWallet?.id]
+  );
+
+  const handleCardTap = (wallet: DetoxMonitorWalletRow, isFront: boolean) => {
     setSelectedId(wallet.id);
     if (typeof window !== "undefined" && window.innerWidth < 900) {
-      setMobileSheetOpen(true);
+      if (isFront || filteredWallets.length === 1) {
+        setMobileSheetOpen(true);
+      }
     }
   };
 
@@ -790,31 +1015,45 @@ export function DetoxWatchlistDeck({
               <strong>{filteredWallets.length}</strong>
             </div>
 
-            <div className={styles.deckStack} role="list">
+            <div
+              className={styles.shuffleStage}
+              role="list"
+              style={{ "--card-count": filteredWallets.length } as React.CSSProperties}
+            >
+              <div className={styles.shuffleSizer} aria-hidden="true" />
               {filteredWallets.map((w, idx) => {
-                const isSelected = w.id === activeWallet.id;
-                const isFront = idx === filteredWallets.length - 1;
+                const slot = slotMap.get(w.id) ?? {
+                  slotIndex: idx,
+                  isFront: idx === filteredWallets.length - 1,
+                  scale: 1,
+                };
                 return (
                   <div
                     key={w.id}
                     role="listitem"
-                    className={`${styles.deckSlot} ${isSelected ? styles.deckSlotSelected : ""}`}
+                    className={`${styles.shuffleCardSlot} ${!slot.isFront ? styles.shuffleCardRear : ""}`}
                     style={
                       {
-                        "--card-index": idx,
-                        zIndex: isSelected ? filteredWallets.length + 5 : idx + 1,
+                        "--slot-index": slot.slotIndex,
+                        "--slot-scale": slot.scale,
+                        "--slot-z": slot.slotIndex + 1,
                       } as React.CSSProperties
                     }
                   >
-                    <DetoxPhysicalCard
-                      wallet={w}
-                      selected={isSelected}
-                      interactiveTilt={isFront || isSelected}
-                      t={t}
-                      formatDuration={formatDuration}
-                      networkLabel={networkLabel}
-                      onSelect={() => handleCardTap(w)}
-                    />
+                    <div
+                      className={styles.shuffleDealIn}
+                      style={{ "--deal-index": idx } as React.CSSProperties}
+                    >
+                      <DetoxPhysicalCard
+                        wallet={w}
+                        selected={slot.isFront}
+                        interactiveTilt={slot.isFront}
+                        t={t}
+                        formatDuration={formatDuration}
+                        networkLabel={networkLabel}
+                        onSelect={() => handleCardTap(w, slot.isFront)}
+                      />
+                    </div>
                   </div>
                 );
               })}
@@ -953,9 +1192,9 @@ export function DetoxRemindersScheduleStack({
         </div>
 
         <div className={styles.heroMetricRow}>
-          <div className={styles.heroNumber}>{pending.length}</div>
+          <div className={styles.heroNumber}><CountUp to={pending.length} durationMs={550} /></div>
           <span className={styles.heroPill}>
-            {reviewedCount} {t("reviewedCount").toLowerCase()}
+            <CountUp to={reviewedCount} durationMs={550} /> {t("reviewedCount").toLowerCase()}
           </span>
         </div>
 

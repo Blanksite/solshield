@@ -15,28 +15,31 @@
   --accent: #a6b0ff;
 }
 .buttons, .inline, .mailHead, .identity, .identity span {display: flex; align-items: center; gap: 9px;}
-.main {padding: clamp(23px, 4vw, 47px) 0 28px;}
+.main {padding: clamp(16px, 3.2vw, 36px) 0 24px;}
 .textLink, .privacy, .address {color: var(--accent); text-decoration: none;}
 .privacy:hover, .textLink:hover, .address:hover {text-decoration: underline;}
-.heading {display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 0 0 25px;}
-.page h1 {margin: 0; font-size: clamp(2.25rem, 5vw, 3.15rem); font-weight: 650; letter-spacing: -.045em; line-height: 1.05; text-wrap: balance;}
-.page h2 {margin: 0; font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.22; letter-spacing: -.045em; font-weight: 650;}
-.heading p, .gateBody p, .linkBox p, .panel p {line-height: 1.55;}
-.heading p {max-width: 640px; margin-top: .9rem; color: var(--muted);}
+.heading {display: flex; align-items: end; justify-content: space-between; gap: 14px; margin: 0 0 18px;}
+.page h1 {margin: 0; font-size: clamp(1.75rem, 4.4vw, 2.7rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.06; text-wrap: balance;}
+.page h2 {margin: 0; font-size: clamp(1.05rem, 1.8vw, 1.25rem); line-height: 1.22; letter-spacing: -.03em; font-weight: 650;}
+.heading p, .gateBody p, .linkBox p, .panel p {line-height: 1.5;}
+.heading p {max-width: 580px; margin-top: .55rem; color: var(--muted); font-size: .9rem;}
 .identity {flex-wrap: wrap; padding: 5px 0; font-size: .8rem; white-space: nowrap;}
 .identity span {font-family: var(--font-mono); color: var(--muted); gap: 5px;}
 .gate, .panel, .linkBox {background: var(--surface); border: 1px solid var(--line); border-radius: 20px;}
-.gateWrap {display: grid; gap: 22px; align-items: start; max-width: 980px;}
+.gateWrap {display: grid; gap: 16px; align-items: start; max-width: 960px;}
 .gatePreview {display: flex; justify-content: center; min-width: 0;}
 @media (min-width: 900px) {
-  .gateWrap {grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); gap: 28px; align-items: center;}
+  .gateWrap {grid-template-columns: minmax(0, 1fr) minmax(330px, 390px); gap: 28px; align-items: center;}
+  .gate {order: 1;}
+  .gatePreview {order: 2;}
 }
-.gate {display: grid; align-items: start; grid-template-columns: auto minmax(0,1fr); gap: 18px; padding: clamp(20px, 3.6vw, 32px);}
-.gateIcon {color: var(--accent); background: var(--wash); width: 54px; height: 54px; display: grid; place-items: center; border-radius: 16px; align-self: start;}
-.gateBody {max-width: 560px;}
-.gateBody p {margin-top: 9px;}
-.gateBody .muted {font-size: .83rem;}
-.gateActions {grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px;}
+.gate {display: grid; gap: 12px; padding: clamp(16px, 2.8vw, 26px);}
+.gateTop {display: flex; align-items: flex-start; gap: 12px;}
+.gateIcon {color: var(--accent); background: var(--wash); width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; flex-shrink: 0;}
+.gateBody {min-width: 0; max-width: 540px;}
+.gateBody p {margin: 3px 0 0; font-size: .84rem; color: var(--ink);}
+.gateHint {margin: 0; font-size: .79rem; color: var(--muted); line-height: 1.45;}
+.gateActions {display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px;}
 .textLink {display: inline-flex; align-items: center; gap: 3px; font-size: .8rem;}
 .layout {max-width: 780px;}
 .layoutWide {max-width: 1020px;}
@@ -105,15 +108,15 @@
 @keyframes spin {to {transform: rotate(360deg);}}
 @media(prefers-reduced-motion: reduce) {.spin {animation: none;}}
 @media (max-width: 800px) {
-  .main {padding: 18px 0 calc(92px + env(safe-area-inset-bottom));}
-  .heading {display: grid; gap: 8px; margin: 0 0 18px;}
-  .page h1 {font-size: clamp(1.85rem, 7vw, 2.35rem);}
-  .heading p {margin-top: .5rem; font-size: .88rem;}
+  .main {padding: 6px 0 24px;}
+  .heading {display: grid; gap: 6px; margin: 0 0 14px;}
+  .page h1 {font-size: 1.65rem;}
+  .heading p {margin-top: .25rem; font-size: .83rem;}
 }
 @media (max-width: 480px) {
-  .gate {display: grid; grid-template-columns: 1fr; gap: 12px;}
-  .gateIcon {width: 44px; height: 44px; border-radius: 12px;}
-  .gateActions {display: flex; flex-wrap: wrap;}
+  .gate {padding: 15px;}
+  .gateActions .primary {width: 100%; min-height: 42px; border-radius: 11px;}
+  .gateActions {justify-content: center;}
   .page input, .page select {font-size: 16px;}
   .panelHead {gap: 8px;}
 }

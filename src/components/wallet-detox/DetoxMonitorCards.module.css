@@ -290,52 +290,58 @@
   color: var(--detox-dim);
 }
 
-/* ---------- Stacked Apple Wallet / Worthful Physical Cards ---------- */
-.deckStack {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 8px 0 12px;
-}
-
-.deckSlot {
+/* ---------- Stacked Apple Wallet / Worthful Shuffle Deck (GPU 60fps) ---------- */
+.shuffleStage {
+  --peek-step: 58px;
   position: relative;
   width: 100%;
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
-  animation: cardDealIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--card-index, 0) * 55ms);
+  margin: 6px 0 4px;
+}
+
+.shuffleSizer {
+  width: 100%;
+  aspect-ratio: 1.586 / 1;
+  min-height: 196px;
+  margin-bottom: calc((var(--card-count, 1) - 1) * var(--peek-step));
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.shuffleCardSlot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform-origin: 50% 0%;
+  transform: translate3d(0, calc(var(--slot-index, 0) * var(--peek-step)), 0)
+    scale(var(--slot-scale, 1));
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 320ms ease;
+  z-index: var(--slot-z, 1);
   will-change: transform;
 }
 
-.deckSlot:not(:first-child) {
-  margin-top: -156px;
-}
-
-@media (max-width: 520px) {
-  .deckSlot:not(:first-child) {
-    margin-top: -142px;
-  }
+.shuffleCardRear {
+  filter: brightness(0.95);
 }
 
 @media (hover: hover) {
-  .deckSlot:hover,
-  .deckSlot:focus-within {
-    transform: translateY(-24px) scale(1.014);
-    z-index: 40 !important;
-  }
-
-  .deckSlot:last-child:hover,
-  .deckSlot:last-child:focus-within {
-    transform: translateY(-8px) scale(1.012);
+  .shuffleCardRear:hover,
+  .shuffleCardRear:focus-within {
+    transform: translate3d(
+        0,
+        calc(var(--slot-index, 0) * var(--peek-step) - 12px),
+        0
+      )
+      scale(calc(var(--slot-scale, 1) + 0.012));
+    filter: brightness(1.02);
   }
 }
 
-.deckSlotSelected {
-  transform: translateY(-14px) scale(1.01);
-}
-
-.deckSlotSelected:last-child {
-  transform: translateY(-4px) scale(1.01);
+.shuffleDealIn {
+  animation: cardDealIn 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--deal-index, 0) * 60ms);
 }
 
 .cardButton {
@@ -444,6 +450,29 @@
   transition: opacity 240ms ease;
 }
 
+/* Ambient mobile holographic foil sweep on the front active card */
+.cardShimmer {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  background: linear-gradient(
+    108deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.04) 44%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.04) 56%,
+    transparent 64%
+  );
+  transform: translate3d(-120%, 0, 0);
+}
+
+.cardFaceSelected .cardShimmer {
+  opacity: 1;
+  animation: foilSweep 5.6s cubic-bezier(0.22, 1, 0.36, 1) 0.3s infinite;
+}
+
 .cardLayer {
   position: relative;
   z-index: 3;
@@ -530,16 +559,14 @@
   gap: 8px;
 }
 
-.scheduleChip {
-  padding: 3px 8px;
-  border-radius: 999px;
+.scheduleMeta {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 9.5px;
-  font-weight: 650;
-  background: rgba(0, 0, 0, 0.42) !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-  color: var(--ink-primary, #ffffff) !important;
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--ink-secondary, rgba(255, 255, 255, 0.78)) !important;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cardBottom {
@@ -782,7 +809,7 @@
 .previewWrap {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   max-width: 390px;
   margin: 0 auto;
@@ -793,50 +820,34 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 4px;
+  padding: 0 2px;
 }
 
 .previewTag {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.68rem;
+  font-weight: 650;
   background: var(--detox-selected);
-  color: var(--detox-accent);
-}
-
-.previewCaption {
-  font-size: 0.74rem;
   color: var(--detox-dim);
 }
 
-.previewDeck {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 0 4px;
+.previewCaption {
+  font-size: 0.72rem;
+  color: var(--detox-dim);
 }
 
-.previewSlot {
-  position: relative;
-  width: 100%;
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: cardDealIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--card-index, 0) * 70ms);
-}
-
-.previewSlot:not(:first-child) {
-  margin-top: -148px;
-}
-
-.previewSlotActive {
-  transform: translateY(-12px) scale(1.015);
-}
-
-.previewSlotActive:last-child {
-  transform: translateY(-4px) scale(1.015);
+.previewNoticeBanner {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--detox-selected);
+  color: var(--detox-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 /* ---------- Desktop Frosted Inspector Panel ---------- */
@@ -1147,13 +1158,27 @@
     font-size: 74px;
   }
 
-  .previewSlot:not(:first-child) {
-    margin-top: -136px;
+  .shuffleStage {
+    --peek-step: 53px;
+  }
+
+  .shuffleSizer {
+    min-height: 186px;
   }
 
   .billButton {
     padding: 13px 14px 24px;
     border-radius: 18px;
+  }
+}
+
+@keyframes foilSweep {
+  0% {
+    transform: translate3d(-115%, 0, 0);
+  }
+  28%,
+  100% {
+    transform: translate3d(115%, 0, 0);
   }
 }
 
@@ -1201,17 +1226,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .deckSlot,
+  .shuffleDealIn,
   .billSlot,
-  .previewSlot,
+  .cardShimmer,
   .inspectorCard,
   .mobileSheet,
   .mobileBackdrop {
     animation: none !important;
   }
-  .deckSlot,
+  .shuffleCardSlot,
   .billSlot,
-  .previewSlot,
   .cardFace,
   .billButton {
     transition: none !important;

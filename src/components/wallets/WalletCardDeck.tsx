@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -107,6 +107,7 @@ export function PhysicalWalletCard({
         {theme.monogram}
       </div>
       <div className={styles.cardSheen} aria-hidden="true" />
+      <div className={styles.cardShimmer} aria-hidden="true" />
 
       {/* Top Strip (always visible while stacked in Apple Wallet deck) */}
       <div className={`${styles.cardLayer} ${styles.cardTopRow}`}>
@@ -420,7 +421,9 @@ export function WalletCardDeck({
   onRefreshSingle,
   onRemove,
 }: WalletCardDeckProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(wallets[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    wallets[wallets.length - 1]?.id ?? null
+  );
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   useEffect(() => {
@@ -430,7 +433,7 @@ export function WalletCardDeck({
       return;
     }
     if (!selectedId || !wallets.some((w) => w.id === selectedId)) {
-      setSelectedId(wallets[0].id);
+      setSelectedId(wallets[wallets.length - 1].id);
     }
   }, [wallets, selectedId]);
 
@@ -443,12 +446,37 @@ export function WalletCardDeck({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileSheetOpen]);
 
-  const activeWallet = wallets.find((w) => w.id === selectedId) ?? wallets[0] ?? null;
+  const activeWallet =
+    wallets.find((w) => w.id === selectedId) ??
+    wallets[wallets.length - 1] ??
+    null;
 
-  const handleSelectCard = (wallet: TrackedWalletItem) => {
+  const slotMap = useMemo(() => {
+    const total = wallets.length;
+    const resolvedActive = activeWallet?.id ?? null;
+    const rear = wallets.filter((w) => w.id !== resolvedActive);
+    const map = new Map<string, { slotIndex: number; isFront: boolean; scale: number }>();
+    rear.forEach((item, idx) => {
+      const depth = total - 1 - idx;
+      const scale = Number(Math.max(0.92, 1 - depth * 0.022).toFixed(3));
+      map.set(item.id, { slotIndex: idx, isFront: false, scale });
+    });
+    if (resolvedActive) {
+      map.set(resolvedActive, {
+        slotIndex: Math.max(0, total - 1),
+        isFront: true,
+        scale: 1,
+      });
+    }
+    return map;
+  }, [wallets, activeWallet?.id]);
+
+  const handleSelectCard = (wallet: TrackedWalletItem, isFront: boolean) => {
     setSelectedId(wallet.id);
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      setMobileSheetOpen(true);
+      if (isFront || wallets.length === 1) {
+        setMobileSheetOpen(true);
+      }
     }
   };
 
@@ -539,30 +567,44 @@ export function WalletCardDeck({
           </span>
         </div>
 
-        <div className={styles.deckStack} role="list">
+        <div
+          className={styles.shuffleStage}
+          role="list"
+          style={{ "--card-count": wallets.length } as React.CSSProperties}
+        >
+          <div className={styles.shuffleSizer} aria-hidden="true" />
           {wallets.map((w, idx) => {
-            const isSelected = w.id === activeWallet.id;
-            const isFront = idx === wallets.length - 1;
+            const slot = slotMap.get(w.id) ?? {
+              slotIndex: idx,
+              isFront: idx === wallets.length - 1,
+              scale: 1,
+            };
             return (
               <div
                 key={w.id}
                 role="listitem"
-                className={`${styles.deckSlot} ${isSelected ? styles.deckSlotSelected : ""}`}
+                className={`${styles.shuffleCardSlot} ${!slot.isFront ? styles.shuffleCardRear : ""}`}
                 style={
                   {
-                    "--card-index": idx,
-                    zIndex: isSelected ? wallets.length + 5 : idx + 1,
+                    "--slot-index": slot.slotIndex,
+                    "--slot-scale": slot.scale,
+                    "--slot-z": slot.slotIndex + 1,
                   } as React.CSSProperties
                 }
               >
-                <PhysicalWalletCard
-                  wallet={w}
-                  snapshot={snapshots[w.id]}
-                  isNewMove={Boolean(newMovesById[w.id])}
-                  selected={isSelected}
-                  interactiveTilt={isFront || isSelected}
-                  onSelect={() => handleSelectCard(w)}
-                />
+                <div
+                  className={styles.shuffleDealIn}
+                  style={{ "--deal-index": idx } as React.CSSProperties}
+                >
+                  <PhysicalWalletCard
+                    wallet={w}
+                    snapshot={snapshots[w.id]}
+                    isNewMove={Boolean(newMovesById[w.id])}
+                    selected={slot.isFront}
+                    interactiveTilt={slot.isFront}
+                    onSelect={() => handleSelectCard(w, slot.isFront)}
+                  />
+                </div>
               </div>
             );
           })}
