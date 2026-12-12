@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ALL_WATCH_CHAINS,
@@ -13,26 +15,31 @@ import {
 import type { TrackedWalletItem } from "../src/lib/wallet-watch-client";
 
 describe("Multi-Chain Physical Wallet Card Themes", () => {
-  it("assigns a unique surface motif, gradient, and tier code to every supported chain", () => {
+  it("assigns a unique surface motif, gradient, tier code, and existing artwork asset to every supported chain", () => {
     const motifs = new Set<string>();
     const gradients = new Set<string>();
     const tierCodes = new Set<string>();
+    const artworks = new Set<string>();
 
     for (const chain of ALL_WATCH_CHAINS) {
       const theme = getWalletChainCardTheme(chain);
       expect(theme.chain).toBe(chain);
       expect(theme.networkLabel.length).toBeGreaterThan(0);
       expect(theme.monogram.length).toBeGreaterThan(0);
+      expect(theme.artworkUrl).toMatch(/^\/images\/wallet-cards\/[a-z]+\.jpg$/);
+      expect(existsSync(join(process.cwd(), "public", theme.artworkUrl))).toBe(true);
       expect(["silver", "gold", "platinum"]).toContain(theme.chipVariant);
       motifs.add(theme.motif);
       gradients.add(theme.backgroundCss);
       tierCodes.add(theme.tierCode);
+      artworks.add(theme.artworkUrl);
     }
 
     expect(Object.keys(WALLET_CHAIN_CARD_THEMES)).toHaveLength(8);
     expect(motifs.size).toBe(8);
     expect(gradients.size).toBe(8);
     expect(tierCodes.size).toBe(8);
+    expect(artworks.size).toBe(8);
   });
 
   it("formats Solana Base58 and EVM 0x addresses into embossed card digit groups", () => {

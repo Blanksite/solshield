@@ -20,7 +20,7 @@ import {
   getCardBalanceDisplay,
   getWalletChainCardTheme,
 } from "@/lib/wallet-card-themes";
-import { CardSurfaceMotif, ContactlessSvg, EmvChipSvg } from "./CardVisualParts";
+import { ChainGlyphSvg } from "./CardVisualParts";
 import {
   getWatchedWalletExplorerUrl,
   type TrackedWalletItem,
@@ -102,21 +102,28 @@ export function PhysicalWalletCard({
       onPointerLeave={handlePointerLeave}
       data-chain={wallet.chain}
     >
-      <CardSurfaceMotif motif={theme.motif} accent={theme.accentHex} className={styles.cardMotif} />
-      <div className={styles.cardMonogram} aria-hidden="true">
-        {theme.monogram}
-      </div>
+      <img
+        src={theme.artworkUrl}
+        alt=""
+        className={styles.cardArtImg}
+        loading="eager"
+        decoding="async"
+        draggable={false}
+      />
+      <div className={styles.cardArtScrim} aria-hidden="true" />
       <div className={styles.cardSheen} aria-hidden="true" />
       <div className={styles.cardShimmer} aria-hidden="true" />
 
       {/* Top Strip (always visible while stacked in Apple Wallet deck) */}
       <div className={`${styles.cardLayer} ${styles.cardTopRow}`}>
-        <div className={styles.chainHeading}>
-          <div className={styles.chainTitleRow}>
-            <span className={styles.chainDot} aria-hidden="true" />
+        <div className={styles.chainIdentity}>
+          <span className={styles.chainEmblem} aria-hidden="true">
+            <ChainGlyphSvg chain={wallet.chain} size={14} />
+          </span>
+          <div className={styles.chainHeading}>
             <span className={styles.chainName}>{theme.networkLabel}</span>
+            <span className={styles.tierCode}>{wallet.label || theme.tierCode}</span>
           </div>
-          <span className={styles.tierCode}>{theme.tierCode}</span>
         </div>
 
         <span className={styles.balancePill} title={balanceText}>
@@ -124,41 +131,30 @@ export function PhysicalWalletCard({
         </span>
       </div>
 
-      {/* Middle Row: EMV Chip + Contactless + Live Security Beacons */}
-      <div className={`${styles.cardLayer} ${styles.cardMidRow}`}>
-        <div className={styles.chipGroup}>
-          <EmvChipSvg variant={theme.chipVariant} />
-          <ContactlessSvg />
-        </div>
-        <div className={styles.statusBadges}>
-          {hasDrift && (
-            <span className={`${styles.cardStatusPill} ${styles.statusDrift}`}>
-              7702 DRIFT
-            </span>
-          )}
-          {isNewMove && (
-            <span className={`${styles.cardStatusPill} ${styles.statusLive}`}>
-              NEW MOVE
-            </span>
-          )}
-          {wallet.tokenSymbol && (
-            <span className={`${styles.cardStatusPill} ${styles.statusToken}`}>
-              ${wallet.tokenSymbol}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Row: Embossed Masked Address + Cardholder Label + Role */}
+      {/* Bottom Row: Status Beacons + Embossed Masked Address + Role */}
       <div className={`${styles.cardLayer} ${styles.cardBottom}`}>
+        {(hasDrift || isNewMove || wallet.tokenSymbol) && (
+          <div className={styles.statusBadges}>
+            {hasDrift && (
+              <span className={`${styles.cardStatusPill} ${styles.statusDrift}`}>
+                7702 DRIFT
+              </span>
+            )}
+            {isNewMove && (
+              <span className={`${styles.cardStatusPill} ${styles.statusLive}`}>
+                NEW MOVE
+              </span>
+            )}
+            {wallet.tokenSymbol && (
+              <span className={`${styles.cardStatusPill} ${styles.statusToken}`}>
+                ${wallet.tokenSymbol}
+              </span>
+            )}
+          </div>
+        )}
         <div className={styles.embossedAddress}>{maskedAddr}</div>
         <div className={styles.cardFooterRow}>
-          <div className={styles.holderBlock}>
-            <span className={styles.holderCaption}>
-              <WalletLabel value={"Watched Wallet"} />
-            </span>
-            <span className={styles.holderLabel}>{wallet.label}</span>
-          </div>
+          <span className={styles.holderCaption}>{theme.tierCode}</span>
           <span className={styles.roleTagOnCard}>
             <WalletLabel value={roleMeta.label} />
           </span>

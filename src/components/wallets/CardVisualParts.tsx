@@ -1,152 +1,93 @@
 "use client";
 
-import React, { useId } from "react";
-import type { CardChipVariant, CardMotifKind } from "@/lib/wallet-card-themes";
+import React from "react";
+import type { WatchWalletChain } from "@/lib/wallet-watch-client";
 
-export function EmvChipSvg({
-  variant,
-  compact = false,
+/**
+ * Minimalist geometric blockchain glyph rendered inside each wallet card's frosted emblem badge
+ * (replaces bank EMV chips with authentic Web3 chain identity).
+ */
+export function ChainGlyphSvg({
+  chain,
+  size = 15,
 }: {
-  variant: CardChipVariant;
-  compact?: boolean;
+  chain: WatchWalletChain;
+  size?: number;
 }) {
-  const uid = useId().replace(/:/g, "");
-  const stops =
-    variant === "gold"
-      ? ["#f7df9c", "#d6a444", "#a9771d"]
-      : variant === "platinum"
-        ? ["#f1f5f9", "#cbd5e1", "#94a3b8"]
-        : ["#e2e8f0", "#aeb9c9", "#7b8799"];
-  const gradId = `chip-${variant}-${uid}`;
-  const width = compact ? 36 : 42;
-  const height = compact ? 27 : 31;
-
-  return (
-    <svg width={width} height={height} viewBox="0 0 42 31" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="42" y2="31" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={stops[0]} />
-          <stop offset="52%" stopColor={stops[1]} />
-          <stop offset="100%" stopColor={stops[2]} />
-        </linearGradient>
-      </defs>
-      <rect x="0.5" y="0.5" width="41" height="30" rx="5.5" fill={`url(#${gradId})`} stroke="rgba(15,23,42,0.38)" />
-      <path d="M14 1v29M28 1v29M1 11h13M28 11h13M1 20h13M28 20h13M14 15.5h14" stroke="rgba(15,23,42,0.35)" strokeWidth="1" />
-      <rect x="15.5" y="10" width="11" height="11" rx="2" fill="none" stroke="rgba(15,23,42,0.34)" strokeWidth="1" />
-    </svg>
-  );
-}
-
-export function ContactlessSvg() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ opacity: 0.68 }}>
-      <path d="M8.5 16.5a6.5 6.5 0 0 1 0-9" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-      <path d="M12.2 19a10.5 10.5 0 0 1 0-14" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-      <path d="M16 21.2a14.5 14.5 0 0 1 0-18.4" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function CardSurfaceMotif({
-  motif,
-  accent,
-  className,
-}: {
-  motif: CardMotifKind;
-  accent: string;
-  className?: string;
-}) {
-  const uid = useId().replace(/:/g, "");
-
-  switch (motif) {
-    case "aurora-weave":
+  switch (chain) {
+    case "solana":
       return (
-        <svg className={className} viewBox="0 0 380 240" preserveAspectRatio="none" aria-hidden="true">
-          <g stroke="rgba(255,255,255,0.065)" strokeWidth="1">
-            <path d="M-20 200 L160 -20 M30 260 L230 -20 M90 260 L290 -20 M150 260 L350 -20 M210 260 L410 -20" />
-          </g>
-          <path d="M220 240 Q310 155 390 118" fill="none" stroke={accent} strokeOpacity="0.24" strokeWidth="1.5" />
-          <path d="M250 240 Q330 175 390 148" fill="none" stroke="#9945FF" strokeOpacity="0.28" strokeWidth="1.5" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5.5 7.2h11.8l2-2.2H7.5l-2 2.2Z" fill="currentColor" />
+          <path d="M18.5 13.1H6.7l-2-2.2h11.8l2 2.2Z" fill="currentColor" opacity="0.88" />
+          <path d="M5.5 19h11.8l2-2.2H7.5L5.5 19Z" fill="currentColor" />
         </svg>
       );
-    case "gold-batik": {
-      const patternId = `batik-bsc-${uid}`;
+    case "bsc":
       return (
-        <svg className={className} viewBox="0 0 380 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <pattern id={patternId} width="36" height="36" patternUnits="userSpaceOnUse">
-              <path d="M18 2 L34 18 L18 34 L2 18 Z" fill="none" stroke="rgba(253,224,71,0.16)" strokeWidth="1" />
-              <circle cx="18" cy="18" r="5" fill="none" stroke="rgba(250,204,21,0.18)" strokeWidth="1" />
-              <circle cx="18" cy="18" r="1.5" fill="rgba(253,224,71,0.22)" />
-            </pattern>
-          </defs>
-          <rect width="380" height="240" fill={`url(#${patternId})`} />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 3.5 16.8 8.3l-1.9 1.9L12 7.3 9.1 10.2 7.2 8.3 12 3.5Z" fill="currentColor" />
+          <path d="M12 20.5 7.2 15.7l1.9-1.9 2.9 2.9 2.9-2.9 1.9 1.9L12 20.5Z" fill="currentColor" />
+          <path d="M12 9.6 14.4 12 12 14.4 9.6 12 12 9.6Z" fill="currentColor" />
+          <path d="M5.2 10.1 7.1 12 5.2 13.9 3.3 12l1.9-1.9Zm13.6 0L20.7 12l-1.9 1.9L16.9 12l1.9-1.9Z" fill="currentColor" opacity="0.85" />
         </svg>
       );
-    }
-    case "diamond-facets":
+    case "base":
       return (
-        <svg className={className} viewBox="0 0 380 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <g fill="none" stroke="rgba(191,219,254,0.11)" strokeWidth="1">
-            <polygon points="285,20 355,118 285,216 215,118" />
-            <polygon points="285,52 332,118 285,184 238,118" />
-            <line x1="215" y1="118" x2="355" y2="118" />
-            <line x1="285" y1="20" x2="285" y2="216" />
-          </g>
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-5.8 7.1h7.6a.9.9 0 1 1 0 1.8H6.2a5.8 5.8 0 1 0 0-1.8Z"
+            fill="currentColor"
+          />
         </svg>
       );
-    case "cobalt-arcs":
+    case "robinhood":
       return (
-        <svg className={className} viewBox="0 0 380 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <g fill="none" stroke="rgba(255,255,255,0.13)" strokeWidth="1.2">
-            <circle cx="330" cy="40" r="78" />
-            <circle cx="330" cy="40" r="128" />
-            <circle cx="330" cy="40" r="178" />
-          </g>
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M18.8 4.4c-4.8.7-8.7 3.7-10.7 8.1l2.8.8-4.5 6.3 1.4-6.9-2.4-.7c2.1-4.8 6.8-8.1 13.4-7.6Z"
+            fill="currentColor"
+          />
         </svg>
       );
-    case "hex-lattice": {
-      const patternId = `hex-arb-${uid}`;
+    case "ethereum":
       return (
-        <svg className={className} viewBox="0 0 380 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <pattern id={patternId} width="32" height="28" patternUnits="userSpaceOnUse">
-              <path d="M8 1 L24 1 L31 14 L24 27 L8 27 L1 14 Z" fill="none" stroke="rgba(125,211,252,0.12)" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width="380" height="240" fill={`url(#${patternId})`} />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 3.2 6.5 12.2 12 15.4l5.5-3.2L12 3.2Z" fill="currentColor" />
+          <path d="M12 20.8 6.5 13.6 12 16.8l5.5-3.2L12 20.8Z" fill="currentColor" opacity="0.78" />
         </svg>
       );
-    }
-    case "crimson-script":
+    case "arbitrum":
       return (
-        <svg className={className} viewBox="0 0 380 240" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M-10 190 C90 120 210 250 390 85" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="2.2" />
-          <path d="M-10 215 C110 145 230 265 390 120" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1.2" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 3 19.5 7.3v9.4L12 21 4.5 16.7V7.3L12 3Z"
+            stroke="currentColor"
+            strokeWidth="1.9"
+          />
+          <path d="M9.6 15.8 12.2 8.2m1.8 7.6 1.6-4.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       );
-    case "crystal-mesh":
+    case "optimism":
       return (
-        <svg className={className} viewBox="0 0 380 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <g fill="none" stroke="rgba(233,213,255,0.13)" strokeWidth="1">
-            <polygon points="240,18 310,60 310,140 240,182 170,140 170,60" />
-            <polygon points="310,60 375,98 375,178 310,216 240,182 240,100" />
-          </g>
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="9.2" cy="12" r="4.2" stroke="currentColor" strokeWidth="2.4" />
+          <path d="M15.4 16V8.2h2.5a2.3 2.3 0 0 1 0 4.6h-2.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
-    case "emerald-chevron":
-    default: {
-      const patternId = `chev-rh-${uid}`;
+    case "polygon":
+    default:
       return (
-        <svg className={className} viewBox="0 0 380 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <pattern id={patternId} width="44" height="26" patternUnits="userSpaceOnUse">
-              <path d="M0 20 L22 6 L44 20" fill="none" stroke="rgba(74,222,128,0.13)" strokeWidth="1.1" />
-            </pattern>
-          </defs>
-          <rect width="380" height="240" fill={`url(#${patternId})`} />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M8.5 7.2 12 9.2v4l-3.5 2-3.5-2v-4l3.5-2Zm7 1.6 3.5 2v4l-3.5 2-3.5-2v-4l3.5-2Z"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
         </svg>
       );
-    }
   }
 }
