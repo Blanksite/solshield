@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { CardSurfaceMotif, ContactlessSvg, EmvChipSvg } from "@/components/wallets/CardVisualParts";
+import { ChainGlyphSvg } from "@/components/wallets/CardVisualParts";
 import { CountUp } from "@/components/reactbits";
 import {
   extractPresentCardChains,
@@ -120,7 +120,6 @@ export function DetoxPhysicalCard({
   wallet,
   selected = false,
   interactiveTilt = false,
-  compactChip = false,
   nowMs,
   t,
   formatDuration,
@@ -130,7 +129,6 @@ export function DetoxPhysicalCard({
   wallet: DetoxMonitorWalletRow;
   selected?: boolean;
   interactiveTilt?: boolean;
-  compactChip?: boolean;
   nowMs?: number;
   t(key: DetoxMonitorKey): string;
   formatDuration(reminder: ReminderPreferences): string;
@@ -194,32 +192,31 @@ export function DetoxPhysicalCard({
       onPointerLeave={handlePointerLeave}
       data-chain={chain}
     >
-      <CardSurfaceMotif motif={theme.motif} accent={theme.accentHex} className={styles.cardMotif} />
-      <div className={styles.cardMonogram} aria-hidden="true">
-        {theme.monogram}
-      </div>
+      <img
+        src={theme.artworkUrl}
+        alt=""
+        className={styles.cardArtImg}
+        loading="eager"
+        decoding="async"
+        draggable={false}
+      />
+      <div className={styles.cardArtScrim} aria-hidden="true" />
       <div className={styles.cardSheen} aria-hidden="true" />
       <div className={styles.cardShimmer} aria-hidden="true" />
 
       {/* Top Strip: always visible while stacked in Apple Wallet / Worthful deck */}
       <div className={`${styles.cardLayer} ${styles.cardTopRow}`}>
-        <div className={styles.chainHeading}>
-          <div className={styles.chainTitleRow}>
-            <span className={styles.chainDot} aria-hidden="true" />
+        <div className={styles.chainIdentity}>
+          <span className={styles.chainEmblem} aria-hidden="true">
+            <ChainGlyphSvg chain={chain} size={14} />
+          </span>
+          <div className={styles.chainHeading}>
             <span className={styles.chainName}>{networkLabel(wallet.network)}</span>
+            <span className={styles.tierSub}>{displayName}</span>
           </div>
-          <span className={styles.tierSub}>{displayName}</span>
         </div>
 
         <span className={styles.topPill}>{approvalText}</span>
-      </div>
-
-      {/* Middle Row: Clean Metallic EMV Chip + Contactless */}
-      <div className={`${styles.cardLayer} ${styles.cardMidRow}`}>
-        <div className={styles.chipGroup}>
-          <EmvChipSvg variant={theme.chipVariant} compact={compactChip} />
-          <ContactlessSvg />
-        </div>
       </div>
 
       {/* Bottom Row: Embossed Masked Address + Schedule + Due Countdown */}
@@ -375,7 +372,6 @@ export function DetoxPreviewCardStack({
                   wallet={row}
                   selected={slot.isFront}
                   interactiveTilt={slot.isFront}
-                  compactChip
                   nowMs={PREVIEW_BASE_MS}
                   t={t}
                   formatDuration={formatDuration}
@@ -503,7 +499,7 @@ export function DetoxPreviewRemindersStack({
           const countdown = formatCountdownLabel(w.dueAt, w.reviewedAt, t, PREVIEW_BASE_MS);
           const scopeText = w.reminder.scope === "unlimited" ? t("unlimitedShort") : t("allShort");
           const rowStyle = {
-            "--card-bg": theme.backgroundCss,
+            "--card-bg": `linear-gradient(95deg, rgba(6, 9, 18, 0.82) 0%, rgba(6, 9, 18, 0.48) 55%, rgba(6, 9, 18, 0.72) 100%), url("${theme.artworkUrl}") center/cover no-repeat`,
             "--card-border": theme.borderCss,
             "--ink-primary": theme.inkPrimary,
             "--ink-secondary": theme.inkSecondary,
@@ -523,7 +519,7 @@ export function DetoxPreviewRemindersStack({
               >
                 <div className={styles.billLeft}>
                   <span className={styles.billIconBadge} aria-hidden="true">
-                    {theme.monogram}
+                    <ChainGlyphSvg chain={chain} size={17} />
                   </span>
                   <div className={styles.billCopy}>
                     <span className={styles.billTitle}>{w.label}</span>
@@ -1229,7 +1225,7 @@ export function DetoxRemindersScheduleStack({
               const countdown = formatCountdownLabel(w.dueAt, w.reviewedAt, t);
               const scopeText = w.reminder.scope === "unlimited" ? t("unlimitedShort") : t("allShort");
               const rowStyle = {
-                "--card-bg": theme.backgroundCss,
+                "--card-bg": `linear-gradient(95deg, rgba(6, 9, 18, 0.82) 0%, rgba(6, 9, 18, 0.48) 55%, rgba(6, 9, 18, 0.72) 100%), url("${theme.artworkUrl}") center/cover no-repeat`,
                 "--card-border": theme.borderCss,
                 "--ink-primary": theme.inkPrimary,
                 "--ink-secondary": theme.inkSecondary,
@@ -1250,7 +1246,7 @@ export function DetoxRemindersScheduleStack({
                   >
                     <div className={styles.billLeft}>
                       <span className={styles.billIconBadge} aria-hidden="true">
-                        {theme.monogram}
+                        <ChainGlyphSvg chain={chain} size={17} />
                       </span>
                       <div className={styles.billCopy}>
                         <span className={styles.billTitle}>{w.label || shortAddr(w.address)}</span>

@@ -21,6 +21,7 @@ export interface WalletChainCardTheme {
   networkLabel: string;
   tierCode: string;
   monogram: string;
+  artworkUrl: string;
   motif: CardMotifKind;
   chipVariant: CardChipVariant;
   backgroundCss: string;
@@ -51,6 +52,7 @@ export const WALLET_CHAIN_CARD_THEMES: Record<WatchWalletChain, WalletChainCardT
     networkLabel: "Solana",
     tierCode: "SOL · SPL / 2022",
     monogram: "SOL",
+    artworkUrl: "/images/wallet-cards/solana.jpg",
     motif: "aurora-weave",
     chipVariant: "platinum",
     backgroundCss:
@@ -69,6 +71,7 @@ export const WALLET_CHAIN_CARD_THEMES: Record<WatchWalletChain, WalletChainCardT
     networkLabel: "Robinhood L2",
     tierCode: "RH · ORBIT L2",
     monogram: "RH",
+    artworkUrl: "/images/wallet-cards/robinhood.jpg",
     motif: "emerald-chevron",
     chipVariant: "gold",
     backgroundCss:
@@ -87,6 +90,7 @@ export const WALLET_CHAIN_CARD_THEMES: Record<WatchWalletChain, WalletChainCardT
     networkLabel: "Ethereum",
     tierCode: "ETH · MAINNET",
     monogram: "Ξ",
+    artworkUrl: "/images/wallet-cards/ethereum.jpg",
     motif: "diamond-facets",
     chipVariant: "platinum",
     backgroundCss:
@@ -105,6 +109,7 @@ export const WALLET_CHAIN_CARD_THEMES: Record<WatchWalletChain, WalletChainCardT
     networkLabel: "Base",
     tierCode: "BASE · L2",
     monogram: "BASE",
+    artworkUrl: "/images/wallet-cards/base.jpg",
     motif: "cobalt-arcs",
     chipVariant: "silver",
     backgroundCss:
@@ -123,6 +128,7 @@ export const WALLET_CHAIN_CARD_THEMES: Record<WatchWalletChain, WalletChainCardT
     networkLabel: "Arbitrum",
     tierCode: "ARB · ONE L2",
     monogram: "ARB",
+    artworkUrl: "/images/wallet-cards/arbitrum.jpg",
     motif: "hex-lattice",
     chipVariant: "silver",
     backgroundCss:
@@ -141,6 +147,7 @@ export const WALLET_CHAIN_CARD_THEMES: Record<WatchWalletChain, WalletChainCardT
     networkLabel: "Optimism",
     tierCode: "OP · MAINNET",
     monogram: "OP",
+    artworkUrl: "/images/wallet-cards/optimism.jpg",
     motif: "crimson-script",
     chipVariant: "gold",
     backgroundCss:
@@ -159,6 +166,7 @@ export const WALLET_CHAIN_CARD_THEMES: Record<WatchWalletChain, WalletChainCardT
     networkLabel: "Polygon",
     tierCode: "POL · POS",
     monogram: "POL",
+    artworkUrl: "/images/wallet-cards/polygon.jpg",
     motif: "crystal-mesh",
     chipVariant: "platinum",
     backgroundCss:
@@ -177,6 +185,7 @@ export const WALLET_CHAIN_CARD_THEMES: Record<WatchWalletChain, WalletChainCardT
     networkLabel: "BNB Chain",
     tierCode: "BNB · BEP-20",
     monogram: "BNB",
+    artworkUrl: "/images/wallet-cards/bsc.jpg",
     motif: "gold-batik",
     chipVariant: "gold",
     backgroundCss:
