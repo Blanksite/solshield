@@ -37,56 +37,58 @@
   color: #475569;
 }
 
-/* Stacked Apple Wallet vertical deck */
-.deckStack {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding-top: 12px;
-  padding-bottom: 10px;
-}
-
-.deckSlot {
+/* Stacked Apple Wallet GPU Shuffle Deck */
+.shuffleStage {
+  --peek-step: 60px;
   position: relative;
   width: 100%;
+  margin: 6px 0 4px;
+}
+
+.shuffleSizer {
+  width: 100%;
+  aspect-ratio: 1.586 / 1;
+  min-height: 206px;
+  margin-bottom: calc((var(--card-count, 1) - 1) * var(--peek-step));
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.shuffleCardSlot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform-origin: 50% 0%;
+  transform: translate3d(0, calc(var(--slot-index, 0) * var(--peek-step)), 0)
+    scale(var(--slot-scale, 1));
   transition:
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
     filter 320ms ease;
-  animation: cardDealIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--card-index, 0) * 55ms);
+  z-index: var(--slot-z, 1);
   will-change: transform;
 }
 
-.deckSlot:not(:first-child) {
-  margin-top: -152px;
+.shuffleCardRear {
+  filter: brightness(0.95);
 }
 
-@media (max-width: 639px) {
-  .deckSlot:not(:first-child) {
-    margin-top: -132px;
-  }
-}
-
-/* Hover / focus peek lift for stacked cards (hover-capable pointers only) */
 @media (hover: hover) {
-  .deckSlot:hover,
-  .deckSlot:focus-within {
-    transform: translateY(-28px) scale(1.015);
-    z-index: 40 !important;
-  }
-
-  .deckSlot:last-child:hover,
-  .deckSlot:last-child:focus-within {
-    transform: translateY(-10px) scale(1.015);
+  .shuffleCardRear:hover,
+  .shuffleCardRear:focus-within {
+    transform: translate3d(
+        0,
+        calc(var(--slot-index, 0) * var(--peek-step) - 14px),
+        0
+      )
+      scale(calc(var(--slot-scale, 1) + 0.012));
+    filter: brightness(1.02);
   }
 }
 
-.deckSlotSelected {
-  transform: translateY(-18px) scale(1.012);
-}
-
-.deckSlotSelected:last-child {
-  transform: translateY(-6px) scale(1.012);
+.shuffleDealIn {
+  animation: cardDealIn 500ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--deal-index, 0) * 55ms);
 }
 
 /* Fanned grid view option */
@@ -179,6 +181,28 @@
       transparent 66%
     );
   transition: opacity 260ms ease;
+}
+
+.cardShimmer {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  background: linear-gradient(
+    108deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.04) 44%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.04) 56%,
+    transparent 64%
+  );
+  transform: translate3d(-120%, 0, 0);
+}
+
+.cardFaceSelected .cardShimmer {
+  opacity: 1;
+  animation: foilSweep 5.6s cubic-bezier(0.22, 1, 0.36, 1) 0.3s infinite;
 }
 
 .cardMotif {
@@ -511,6 +535,12 @@
     padding: 14px;
     gap: 18px;
   }
+  .shuffleStage {
+    --peek-step: 54px;
+  }
+  .shuffleSizer {
+    min-height: 188px;
+  }
   .gridShowcase {
     grid-template-columns: 1fr;
     padding: 14px;
@@ -609,22 +639,29 @@
   }
 }
 
+@keyframes foilSweep {
+  0% {
+    transform: translate3d(-115%, 0, 0);
+  }
+  28%,
+  100% {
+    transform: translate3d(115%, 0, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .deckSlot,
+  .shuffleDealIn,
   .gridItem,
+  .cardShimmer,
   .inspectorPanel,
   .mobileSheet,
   .mobileBackdrop,
   .statusDrift {
     animation: none !important;
   }
-  .deckSlot,
+  .shuffleCardSlot,
   .cardFace,
   .previewCard {
     transition: none !important;
-  }
-  .deckSlot:hover,
-  .deckSlot:focus-within {
-    transform: translateY(-10px);
   }
 }

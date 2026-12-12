@@ -286,10 +286,22 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
           {t("fail")} <button type="button" disabled={!!busy} onClick={() => void act("reload", sync)}>{t("retry")}</button>
         </> : <>{spin} {t("loading")}</>}</div>
         : !state.holder ? <div className={styles.gateWrap}>
+          <div className={styles.gatePreview}>
+            {watchlist ? (
+              <DetoxPreviewCardStack t={t} formatDuration={duration} networkLabel={networkName} />
+            ) : (
+              <DetoxPreviewRemindersStack t={t} formatDuration={duration} networkLabel={networkName} />
+            )}
+          </div>
           <section className={styles.gate}>
-            <div className={styles.gateIcon}><ShieldCheck size={27} aria-hidden="true" /></div>
-            <div className={styles.gateBody}><h2>{t("access")}</h2><p>{t("watchLimit")}</p>
-              <p className={styles.muted}>{t(phantomLink ? "phantomHint" : "proof")}</p></div>
+            <div className={styles.gateTop}>
+              <div className={styles.gateIcon}><ShieldCheck size={20} aria-hidden="true" /></div>
+              <div className={styles.gateBody}>
+                <h2>{t("access")}</h2>
+                <p>{t("watchLimit")}</p>
+              </div>
+            </div>
+            <p className={styles.gateHint}>{t(phantomLink ? "phantomHint" : "proof")}</p>
             <div className={styles.gateActions}>
               {phantomLink ? <a className={styles.primary} href={phantomLink}><Wallet size={16} aria-hidden="true" />{t("openPhantom")}</a>
                 : <button className={styles.primary} disabled={!!busy} type="button" onClick={() => void act("login", signIn)}>
@@ -298,13 +310,6 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
               <Link href="/wallet-detox" className={styles.textLink}>{t("readOnly")} <ChevronRight size={15} /></Link>
             </div>
           </section>
-          <div className={styles.gatePreview}>
-            {watchlist ? (
-              <DetoxPreviewCardStack t={t} formatDuration={duration} networkLabel={networkName} />
-            ) : (
-              <DetoxPreviewRemindersStack t={t} formatDuration={duration} networkLabel={networkName} />
-            )}
-          </div>
         </div> : <div className={watchlist && viewMode === "deck" ? styles.layoutWide : styles.layout}>
           {watchlist ? <div className={styles.stackFlow}>
             <DetoxWatchlistSummary
