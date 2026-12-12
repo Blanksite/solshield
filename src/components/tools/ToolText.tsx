@@ -75,7 +75,6 @@ const translations = {
   "Connect Wallet": ["Hubungkan wallet","Wallet verbinden","Connecter le portefeuille"],
   "Apply": ["Terapkan","Toepassen","Appliquer"],
   "Optional: Connect Wallet": ["Opsional · Hubungkan wallet","Optioneel · Wallet verbinden","Facultatif · Connecter un portefeuille"],
-  "Quick test (read-only):": ["Tes cepat (hanya-baca)","Snelle controle (alleen lezen)","Test rapide (lecture seule)"],
   "Network Cluster": ["Jaringan","Netwerk","Réseau"],
   "Lean 4 Formal Proofs": ["Bukti formal Lean 4","Formele bewijzen met Lean 4","Preuves formelles avec Lean 4"],
   "Mathematically Proved, Not Just Audited.": ["Diverifikasi dengan bukti matematis.","Geverifieerd met wiskundige bewijzen.","Vérifié par des preuves mathématiques."],

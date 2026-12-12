@@ -26,14 +26,7 @@
 .identity {flex-wrap: wrap; padding: 5px 0; font-size: .8rem; white-space: nowrap;}
 .identity span {font-family: var(--font-mono); color: var(--muted); gap: 5px;}
 .gate, .panel, .linkBox {background: var(--surface); border: 1px solid var(--line); border-radius: 20px;}
-.gateWrap {display: grid; gap: 16px; align-items: start; max-width: 960px;}
-.gatePreview {display: flex; justify-content: center; min-width: 0;}
-@media (min-width: 900px) {
-  .gateWrap {grid-template-columns: minmax(0, 1fr) minmax(330px, 390px); gap: 28px; align-items: center;}
-  .gate {order: 1;}
-  .gatePreview {order: 2;}
-}
-.gate {display: grid; gap: 12px; padding: clamp(16px, 2.8vw, 26px);}
+.gate {display: grid; max-width: 580px; gap: 12px; padding: clamp(16px, 2.8vw, 26px);}
 .gateTop {display: flex; align-items: flex-start; gap: 12px;}
 .gateIcon {color: var(--accent); background: var(--wash); width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; flex-shrink: 0;}
 .gateBody {min-width: 0; max-width: 540px;}
@@ -44,7 +37,6 @@
 .layout {max-width: 780px;}
 .layoutWide {max-width: 1020px;}
 .stackFlow {display: grid; gap: 16px;}
-.emptyPreviewWrap {display: grid; gap: 10px;}
 .addFormStandalone {display: grid; gap: 13px;}
 .addFormStandalone p {color: var(--muted); font-size: .88rem; margin: 0;}
 .panel {padding: clamp(18px, 2.4vw, 26px); min-width: 0;}

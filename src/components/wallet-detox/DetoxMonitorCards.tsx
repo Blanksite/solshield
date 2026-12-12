@@ -11,7 +11,6 @@ import {
   List,
   PencilLine,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -55,10 +54,9 @@ interface SharedCopyHelpers {
 function formatCountdownLabel(
   dueAt: number,
   reviewedAt: number | null,
-  t: (key: DetoxMonitorKey) => string,
-  nowMs?: number
+  t: (key: DetoxMonitorKey) => string
 ): { text: string; tone: "default" | "urgent" | "reviewed" } {
-  const cd = getReviewCountdown(dueAt, reviewedAt, nowMs);
+  const cd = getReviewCountdown(dueAt, reviewedAt);
   if (cd.kind === "reviewed") return { text: t("reviewed"), tone: "reviewed" };
   if (cd.kind === "dueNow") return { text: t("dueNow"), tone: "urgent" };
   if (cd.kind === "tomorrow") return { text: t("tomorrow"), tone: "urgent" };
@@ -120,7 +118,6 @@ export function DetoxPhysicalCard({
   wallet,
   selected = false,
   interactiveTilt = false,
-  nowMs,
   t,
   formatDuration,
   networkLabel,
@@ -129,7 +126,6 @@ export function DetoxPhysicalCard({
   wallet: DetoxMonitorWalletRow;
   selected?: boolean;
   interactiveTilt?: boolean;
-  nowMs?: number;
   t(key: DetoxMonitorKey): string;
   formatDuration(reminder: ReminderPreferences): string;
   networkLabel(network: string): string;
@@ -140,7 +136,7 @@ export function DetoxPhysicalCard({
   const maskedAddr = formatCardMaskedAddress(wallet.address, chain);
   const count = wallet.activeCount ?? wallet.permissionCount;
   const approvalText = formatApprovalBadge(count, t);
-  const countdown = formatCountdownLabel(wallet.dueAt, wallet.reviewedAt, t, nowMs);
+  const countdown = formatCountdownLabel(wallet.dueAt, wallet.reviewedAt, t);
   const scopeText = wallet.reminder.scope === "unlimited" ? t("unlimitedShort") : t("allShort");
   const scheduleBadge = `${formatDuration(wallet.reminder)} · ${scopeText}`;
   const displayName = wallet.label || shortAddr(wallet.address);
@@ -252,352 +248,6 @@ export function DetoxPhysicalCard({
     >
       {face}
     </button>
-  );
-}
-
-/* ---------- Interactive 3-Card Worthful Preview Stack (Signed-Out & Empty) ---------- */
-const PREVIEW_BASE_MS = Date.UTC(2026, 11, 12, 12, 0, 0);
-
-const PREVIEW_SAMPLE_ROWS: DetoxMonitorWalletRow[] = [
-  {
-    id: "preview-bsc",
-    address: "0x8a427f9063ca97ffa7eea68b14c25b111f7d9c21",
-    network: "bsc",
-    label: "BNB DeFi Vault",
-    permissionCount: 2,
-    dueAt: PREVIEW_BASE_MS + 6 * 86_400_000,
-    reviewedAt: null,
-    permissions: [
-      { key: "bsc-1", label: "PancakeSwap Router · Unlimited USDT" },
-      { key: "bsc-2", label: "Venus Core Pool · Unlimited USDC" },
-    ],
-    activeCount: null,
-    reminder: { interval: 30, unit: "days", scope: "unlimited" },
-  },
-  {
-    id: "preview-base",
-    address: "0x5136067ccc0065c20ac16cd7191d08564e19d71e",
-    network: "base",
-    label: "Base Trading",
-    permissionCount: 1,
-    dueAt: PREVIEW_BASE_MS + 1 * 86_400_000,
-    reviewedAt: null,
-    permissions: [
-      { key: "base-1", label: "Aerodrome Universal Router · Unlimited USDC" },
-    ],
-    activeCount: null,
-    reminder: { interval: 2, unit: "weeks", scope: "all" },
-  },
-  {
-    id: "preview-sol",
-    address: "eRFvZSDGxr4PwjEWeKrQtx8UsywjNhsf5pFXNkZtRBH",
-    network: "solana",
-    label: "Main Solana Wallet",
-    permissionCount: 0,
-    dueAt: PREVIEW_BASE_MS + 14 * 86_400_000,
-    reviewedAt: null,
-    permissions: [],
-    activeCount: null,
-    reminder: { interval: 30, unit: "days", scope: "all" },
-  },
-];
-
-export function DetoxPreviewCardStack({
-  t,
-  formatDuration,
-  networkLabel,
-}: {
-  t(key: DetoxMonitorKey): string;
-  formatDuration(reminder: ReminderPreferences): string;
-  networkLabel(network: string): string;
-}) {
-  const [activeId, setActiveId] = useState<string>(PREVIEW_SAMPLE_ROWS[2].id);
-  const [previewSheetOpen, setPreviewSheetOpen] = useState(false);
-
-  const slotMap = useMemo(
-    () => computeShuffleSlots(PREVIEW_SAMPLE_ROWS, activeId),
-    [activeId]
-  );
-
-  const activeRow =
-    PREVIEW_SAMPLE_ROWS.find((r) => r.id === activeId) ?? PREVIEW_SAMPLE_ROWS[2];
-
-  useEffect(() => {
-    if (!previewSheetOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPreviewSheetOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [previewSheetOpen]);
-
-  return (
-    <div className={styles.previewWrap}>
-      <div className={styles.previewHeader}>
-        <span className={styles.previewTag}>
-          <Sparkles size={11} aria-hidden="true" />
-          {t("previewBadge")}
-        </span>
-        <span className={styles.previewCaption}>{t("previewCaption")}</span>
-      </div>
-
-      <div
-        className={styles.shuffleStage}
-        style={{ "--card-count": PREVIEW_SAMPLE_ROWS.length } as React.CSSProperties}
-      >
-        <div className={styles.shuffleSizer} aria-hidden="true" />
-        {PREVIEW_SAMPLE_ROWS.map((row, idx) => {
-          const slot = slotMap.get(row.id) ?? {
-            slotIndex: idx,
-            isFront: idx === PREVIEW_SAMPLE_ROWS.length - 1,
-            scale: 1,
-          };
-          return (
-            <div
-              key={row.id}
-              className={`${styles.shuffleCardSlot} ${!slot.isFront ? styles.shuffleCardRear : ""}`}
-              style={
-                {
-                  "--slot-index": slot.slotIndex,
-                  "--slot-scale": slot.scale,
-                  "--slot-z": slot.slotIndex + 1,
-                } as React.CSSProperties
-              }
-            >
-              <div
-                className={styles.shuffleDealIn}
-                style={{ "--deal-index": idx } as React.CSSProperties}
-              >
-                <DetoxPhysicalCard
-                  wallet={row}
-                  selected={slot.isFront}
-                  interactiveTilt={slot.isFront}
-                  nowMs={PREVIEW_BASE_MS}
-                  t={t}
-                  formatDuration={formatDuration}
-                  networkLabel={networkLabel}
-                  onSelect={() => {
-                    if (slot.isFront) {
-                      setPreviewSheetOpen(true);
-                    } else {
-                      setActiveId(row.id);
-                    }
-                  }}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {previewSheetOpen && (
-        <div
-          className={styles.mobileBackdrop}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPreviewSheetOpen(false);
-          }}
-        >
-          <div className={styles.mobileSheet} role="dialog" aria-modal="true" aria-label={t("walletDetails")}>
-            <div className={styles.sheetHandle} />
-            <div className={styles.sheetTopBar}>
-              <span className={styles.sheetTitle}>{t("walletDetails")}</span>
-              <button
-                type="button"
-                className={styles.sheetCloseBtn}
-                onClick={() => setPreviewSheetOpen(false)}
-                aria-label={t("closeSheet")}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className={styles.previewNoticeBanner}>{t("previewNotice")}</div>
-
-            <div className={styles.detailHeroCard}>
-              <DetoxPhysicalCard
-                wallet={activeRow}
-                selected
-                interactiveTilt
-                nowMs={PREVIEW_BASE_MS}
-                t={t}
-                formatDuration={formatDuration}
-                networkLabel={networkLabel}
-              />
-            </div>
-
-            <details className={styles.permissionsBox} open>
-              <summary>
-                {t("baseline")} · {activeRow.permissionCount}
-              </summary>
-              {activeRow.permissions.length > 0 ? (
-                <ul>
-                  {activeRow.permissions.map((p) => (
-                    <li key={p.key}>{p.label}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p>{t("noRecords")}</p>
-              )}
-            </details>
-
-            <div className={styles.detailActionRow}>
-              <Link href={walletDetoxHref(activeRow)} className={styles.detailPrimaryLink}>
-                <span>{t("openDetox")}</span>
-                <ExternalLink size={14} aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ---------- Interactive Worthful "Bills" Stacked Reminders Preview (Signed-Out Reminders Tab) ---------- */
-const PREVIEW_REMINDERS_ORDER = [
-  PREVIEW_SAMPLE_ROWS[1], // Base · Tomorrow
-  PREVIEW_SAMPLE_ROWS[0], // BNB · 6 days left
-  PREVIEW_SAMPLE_ROWS[2], // Solana · 14 days left
-];
-
-export function DetoxPreviewRemindersStack({
-  t,
-  formatDuration,
-  networkLabel,
-}: {
-  t(key: DetoxMonitorKey): string;
-  formatDuration(reminder: ReminderPreferences): string;
-  networkLabel(network: string): string;
-}) {
-  const [previewRowId, setPreviewRowId] = useState<string | null>(null);
-  const activeRow =
-    PREVIEW_REMINDERS_ORDER.find((r) => r.id === previewRowId) ?? null;
-
-  useEffect(() => {
-    if (!previewRowId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPreviewRowId(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [previewRowId]);
-
-  return (
-    <div className={styles.previewWrap}>
-      <div className={styles.previewHeader}>
-        <span className={styles.previewTag}>
-          <Sparkles size={11} aria-hidden="true" />
-          {t("previewBadge")}
-        </span>
-        <span className={styles.previewCaption}>{t("upcomingSchedule")}</span>
-      </div>
-      <div className={styles.billsStack}>
-        {PREVIEW_REMINDERS_ORDER.map((w, idx) => {
-          const chain = resolveCardChainFromNetwork(w.network);
-          const theme = getWalletChainCardTheme(chain);
-          const count = w.activeCount ?? w.permissionCount;
-          const countdown = formatCountdownLabel(w.dueAt, w.reviewedAt, t, PREVIEW_BASE_MS);
-          const scopeText = w.reminder.scope === "unlimited" ? t("unlimitedShort") : t("allShort");
-          const rowStyle = {
-            "--card-bg": `linear-gradient(95deg, rgba(6, 9, 18, 0.82) 0%, rgba(6, 9, 18, 0.48) 55%, rgba(6, 9, 18, 0.72) 100%), url("${theme.artworkUrl}") center/cover no-repeat`,
-            "--card-border": theme.borderCss,
-            "--ink-primary": theme.inkPrimary,
-            "--ink-secondary": theme.inkSecondary,
-          } as React.CSSProperties;
-
-          return (
-            <div
-              key={w.id}
-              className={styles.billSlot}
-              style={{ "--card-index": idx, zIndex: idx + 1 } as React.CSSProperties}
-            >
-              <button
-                type="button"
-                className={styles.billButton}
-                style={rowStyle}
-                onClick={() => setPreviewRowId(w.id)}
-              >
-                <div className={styles.billLeft}>
-                  <span className={styles.billIconBadge} aria-hidden="true">
-                    <ChainGlyphSvg chain={chain} size={17} />
-                  </span>
-                  <div className={styles.billCopy}>
-                    <span className={styles.billTitle}>{w.label}</span>
-                    <span className={styles.billSubtitle}>
-                      {networkLabel(w.network)} · {formatDuration(w.reminder)} · {scopeText}
-                    </span>
-                  </div>
-                </div>
-                <div className={styles.billRight}>
-                  <span className={styles.billValue}>{formatApprovalBadge(count, t)}</span>
-                  <span className={styles.billCountdown}>{countdown.text}</span>
-                </div>
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {activeRow && (
-        <div
-          className={styles.mobileBackdrop}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPreviewRowId(null);
-          }}
-        >
-          <div className={styles.mobileSheet} role="dialog" aria-modal="true" aria-label={t("walletDetails")}>
-            <div className={styles.sheetHandle} />
-            <div className={styles.sheetTopBar}>
-              <span className={styles.sheetTitle}>{t("walletDetails")}</span>
-              <button
-                type="button"
-                className={styles.sheetCloseBtn}
-                onClick={() => setPreviewRowId(null)}
-                aria-label={t("closeSheet")}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className={styles.previewNoticeBanner}>{t("previewNotice")}</div>
-
-            <div className={styles.detailHeroCard}>
-              <DetoxPhysicalCard
-                wallet={activeRow}
-                selected
-                interactiveTilt
-                nowMs={PREVIEW_BASE_MS}
-                t={t}
-                formatDuration={formatDuration}
-                networkLabel={networkLabel}
-              />
-            </div>
-
-            <details className={styles.permissionsBox} open>
-              <summary>
-                {t("baseline")} · {activeRow.permissionCount}
-              </summary>
-              {activeRow.permissions.length > 0 ? (
-                <ul>
-                  {activeRow.permissions.map((p) => (
-                    <li key={p.key}>{p.label}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p>{t("noRecords")}</p>
-              )}
-            </details>
-
-            <div className={styles.detailActionRow}>
-              <Link href={walletDetoxHref(activeRow)} className={styles.detailPrimaryLink}>
-                <span>{t("openDetox")}</span>
-                <ExternalLink size={14} aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
   );
 }
 

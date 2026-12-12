@@ -818,51 +818,6 @@
   white-space: nowrap;
 }
 
-/* ---------- Signed-Out / Empty Interactive Preview Card Stack ---------- */
-.previewWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  max-width: 390px;
-  margin: 0 auto;
-}
-
-.previewHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 2px;
-}
-
-.previewTag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 650;
-  background: var(--detox-selected);
-  color: var(--detox-dim);
-}
-
-.previewCaption {
-  font-size: 0.72rem;
-  color: var(--detox-dim);
-}
-
-.previewNoticeBanner {
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: var(--detox-selected);
-  color: var(--detox-text);
-  font-size: 0.76rem;
-  font-weight: 600;
-  text-align: center;
-}
-
 /* ---------- Desktop Frosted Inspector Panel ---------- */
 .desktopInspector {
   display: none;

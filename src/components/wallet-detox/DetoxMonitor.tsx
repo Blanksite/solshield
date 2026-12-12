@@ -10,8 +10,6 @@ import { walletDetoxHref } from "@/lib/wallet-terminal-links";
 import { DEFAULT_REMINDER, REMINDER_UNITS, type ReminderPreferences } from "@/lib/detox-monitor/preferences";
 import WalletDetoxShell, { DETOX_REMINDERS, DETOX_WATCHLIST } from "./WalletDetoxShell";
 import {
-  DetoxPreviewCardStack,
-  DetoxPreviewRemindersStack,
   DetoxRemindersScheduleStack,
   DetoxWatchlistDeck,
   DetoxWatchlistSummary,
@@ -285,32 +283,23 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
         {!state ? <div className={styles.loading} role="status">{initialError ? <>
           {t("fail")} <button type="button" disabled={!!busy} onClick={() => void act("reload", sync)}>{t("retry")}</button>
         </> : <>{spin} {t("loading")}</>}</div>
-        : !state.holder ? <div className={styles.gateWrap}>
-          <div className={styles.gatePreview}>
-            {watchlist ? (
-              <DetoxPreviewCardStack t={t} formatDuration={duration} networkLabel={networkName} />
-            ) : (
-              <DetoxPreviewRemindersStack t={t} formatDuration={duration} networkLabel={networkName} />
-            )}
+        : !state.holder ? <section className={styles.gate}>
+          <div className={styles.gateTop}>
+            <div className={styles.gateIcon}><ShieldCheck size={20} aria-hidden="true" /></div>
+            <div className={styles.gateBody}>
+              <h2>{t("access")}</h2>
+              <p>{t("watchLimit")}</p>
+            </div>
           </div>
-          <section className={styles.gate}>
-            <div className={styles.gateTop}>
-              <div className={styles.gateIcon}><ShieldCheck size={20} aria-hidden="true" /></div>
-              <div className={styles.gateBody}>
-                <h2>{t("access")}</h2>
-                <p>{t("watchLimit")}</p>
-              </div>
-            </div>
-            <p className={styles.gateHint}>{t(phantomLink ? "phantomHint" : "proof")}</p>
-            <div className={styles.gateActions}>
-              {phantomLink ? <a className={styles.primary} href={phantomLink}><Wallet size={16} aria-hidden="true" />{t("openPhantom")}</a>
-                : <button className={styles.primary} disabled={!!busy} type="button" onClick={() => void act("login", signIn)}>
-                {busy === "login" ? spin : <Wallet size={16} aria-hidden="true" />}{t("connect")}
-              </button>}
-              <Link href="/wallet-detox" className={styles.textLink}>{t("readOnly")} <ChevronRight size={15} /></Link>
-            </div>
-          </section>
-        </div> : <div className={watchlist && viewMode === "deck" ? styles.layoutWide : styles.layout}>
+          <p className={styles.gateHint}>{t(phantomLink ? "phantomHint" : "proof")}</p>
+          <div className={styles.gateActions}>
+            {phantomLink ? <a className={styles.primary} href={phantomLink}><Wallet size={16} aria-hidden="true" />{t("openPhantom")}</a>
+              : <button className={styles.primary} disabled={!!busy} type="button" onClick={() => void act("login", signIn)}>
+              {busy === "login" ? spin : <Wallet size={16} aria-hidden="true" />}{t("connect")}
+            </button>}
+            <Link href="/wallet-detox" className={styles.textLink}>{t("readOnly")} <ChevronRight size={15} /></Link>
+          </div>
+        </section> : <div className={watchlist && viewMode === "deck" ? styles.layoutWide : styles.layout}>
           {watchlist ? <div className={styles.stackFlow}>
             <DetoxWatchlistSummary
               wallets={state.wallets}
@@ -357,10 +346,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
             </section>}
 
             {state.wallets.length === 0 && !adding ? <section className={styles.panel}>
-              <div className={styles.emptyPreviewWrap}>
-                <DetoxPreviewCardStack t={t} formatDuration={duration} networkLabel={networkName} />
-                <div className={styles.empty}><ListChecks size={25} aria-hidden="true" /><p>{t("empty")}</p></div>
-              </div>
+              <div className={styles.empty}><ListChecks size={25} aria-hidden="true" /><p>{t("empty")}</p></div>
             </section> : state.wallets.length > 0 && viewMode === "deck" ? (
               <DetoxWatchlistDeck
                 wallets={state.wallets}
