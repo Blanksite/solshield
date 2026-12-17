@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { EVM_CHAINS, PERMIT2_SINGLETON } from "../src/lib/evm-security";
-import { fetchLiveEvmSnapshot } from "../src/lib/evm-detox";
-import { normalizeWatchTarget, recheckPermissions, snapshotPermissions } from "../src/lib/detox-monitor/permissions";
+import { ERC20_UNLIMITED_THRESHOLD, fetchLiveEvmSnapshot, PERMIT2_UNLIMITED_THRESHOLD } from "../src/lib/evm-detox";
+import { U64_UNLIMITED_THRESHOLD } from "../src/lib/wallet-detox";
+import { normalizeWatchTarget, recheckPermissions, scanChanges, snapshotPermissions } from "../src/lib/detox-monitor/permissions";
 
 const owner = "11111111111111111111111111111111";
 const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -11,6 +12,8 @@ const delegate = "CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx";
 const program = TOKEN_PROGRAM_ID.toBase58();
 const solTarget = {network:"solana",address:owner};
 const evmTarget = {network:"base",address:"0x"+"12".repeat(20)};
+const reminder = {interval:1, unit:"weeks", scope:"unlimited"} as const;
+const discovered = {blockNumber:129,nativeBalanceWei:0n,accountCode:"0x",scannedTokens:[],allowances:[],discoveryReady:true};
 const spender = "0x"+"34".repeat(20), token = "0x"+"56".repeat(20);
 const word = (val: bigint) => val.toString(16).padStart(64,"0");
 const perm = (kind: string) => ({key:`${kind}:${token}:${spender}`,label:"USDC"});
@@ -51,7 +54,7 @@ describe("Wallet Detox permission snapshots", () => {
     const baseline = await snapshotPermissions(solTarget,services({sol}));
     expect(sol).toHaveBeenCalledTimes(2);
     expect(sol.mock.calls.map(c=>(c[1][1] as {programId:string}).programId)).toContain(TOKEN_2022_PROGRAM_ID.toBase58());
-    expect(baseline).toEqual([{key:solPerm.key,label:expect.stringContaining("USDC")}]);
+    expect(baseline).toEqual([{key:solPerm.key,label:expect.stringContaining("USDC"),amount:"13",unlimited:false}]);
   });
   it("checks an exact saved delegate; removal, a changed delegate, closed accounts, and owner changes are no longer active", async () => {
     for (const [row, expected] of [[tokenAccount(),1], [null,0], [tokenAccount({delegate:undefined}),0],
@@ -99,8 +102,135 @@ describe("Wallet Detox permission snapshots", () => {
       allowances:[{kind:"erc20" as const,tokenAddress:token,spenderAddress:spender,symbol:"USDC",allowanceRaw:"10"}]};
     const empty = services({snapshot:async () => ({...payload,discoveryReady:false})});
     await expect(snapshotPermissions(evmTarget,empty)).rejects.toThrow();
-    const deps = services({snapshot:async () => ({...payload,discoveryReady:true}), call:async () => "0x"+word(7n)});
-    expect(await snapshotPermissions(evmTarget,deps)).toEqual([{key:perm("erc20").key,label:expect.stringContaining("USDC")}]);
+    const deps = services({snapshot:async () => ({...payload,discoveryReady:true}),
+      call:async (_,data) => "0x"+word(data==="0x313ce567" ? 6n : 7n)});
+    expect(await snapshotPermissions(evmTarget,deps)).toEqual([{key:perm("erc20").key,label:expect.stringContaining("USDC"),
+      amount:"7",unlimited:false,decimals:6}]);
+  });
+});
+
+describe("Wallet Changes approval scans", () => {
+  it("keeps exact SPL amounts across both programs and ignores reminder scope", async () => {
+    const second = TOKEN_2022_PROGRAM_ID.toBase58();
+    const secondAccount = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
+    const secondMint = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+    const sol = vi.fn(async (method:string, params:unknown[]) => {
+      expect(method).toBe("getTokenAccountsByOwner");
+      const p = (params[1] as {programId:string}).programId;
+      const change = p === program ? {tokenAmount:{decimals:0}}
+        : {mint:secondMint,delegatedAmount:{amount:U64_UNLIMITED_THRESHOLD.toString(),decimals:6}};
+      return {result:{value:[{pubkey:p===program ? account : secondAccount,account:{...tokenAccount(change),owner:p}}]}};
+    });
+    const target = {...solTarget,reminder};
+    const all = await scanChanges(target,[solPerm],services({sol}));
+    expect(all).toMatchObject([
+      {key:solPerm.key,amount:"13",unlimited:false,decimals:0},
+      {key:`spl:${second}:${secondAccount}:${secondMint}:${delegate}`,amount:U64_UNLIMITED_THRESHOLD.toString(),unlimited:true,decimals:6},
+    ]);
+    expect(await snapshotPermissions(target,services({sol}))).toEqual([all[1]]);
+  });
+
+  it("confirms omitted accounts directly, including a replacement delegate or a closed account", async () => {
+    const responses = (value: unknown[]) => services({sol: async (method, params) => {
+      if (method === "getTokenAccountsByOwner") return {result:{value:[]}};
+      expect(method).toBe("getMultipleAccounts");
+      expect(params).toEqual([[account],{encoding:"jsonParsed",commitment:"finalized"}]);
+      return {result:{value}};
+    }});
+    const scan = (value: unknown[]) => scanChanges(solTarget,[solPerm],responses(value));
+    expect(await scan([tokenAccount()])).toMatchObject([{key:solPerm.key,amount:"13"}]);
+    const replacement = tokenAccount({delegate:mint,delegatedAmount:{amount:"12",decimals:6},tokenAmount:{decimals:9}});
+    expect(await scan([replacement])).toEqual([{key:`spl:${program}:${account}:${mint}:${mint}`,
+      label:expect.any(String),amount:"12",unlimited:false}]);
+    expect(await scan([null])).toEqual([]);
+    expect(await scan([tokenAccount({owner:delegate})])).toEqual([]);
+    for (const bad of [[],[undefined],[{}],[tokenAccount({delegatedAmount:{amount:(1n<<64n).toString()}})]]) {
+      await expect(scan(bad)).rejects.toThrow();
+    }
+  });
+
+  it("rejects a potentially truncated DAS fallback instead of returning a partial result", async () => {
+    vi.stubEnv("SOLANA_DAS_RPC_URL","https://das.invalid");
+    vi.stubGlobal("fetch",vi.fn(async () => Response.json({result:{token_accounts:Array(1000).fill({address:account})}})));
+    try {
+      const sol = vi.fn(async () => ({error:{code:-32601}}));
+      await expect(scanChanges(solTarget,[solPerm],services({sol}))).rejects.toThrow();
+      expect(sol).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("combines new spenders with saved pairs outside the log window and checks each once at one block", async () => {
+    const fresh = "0x"+"ab".repeat(20);
+    const pair = {kind:"erc20" as const,tokenAddress:token,spenderAddress:fresh,symbol:"T",allowanceRaw:"99",decimals:18};
+    const snapshot = vi.fn(async () => ({...discovered,allowances:[pair,pair]}));
+    const amount = (1n<<256n)-1n;
+    const call = vi.fn(async (to:string, data:string, block:unknown) => {
+      expect(to).toBe(token);
+      expect(block).toBe("0x81");
+      if (data==="0x313ce567") return "0x"+word(0n);
+      return "0x"+word(data.endsWith(spender.slice(2)) ? amount : 15n);
+    });
+    const previous = {...perm("erc20"),amount:"1",decimals:18,unlimited:false};
+    const deps = services({snapshot,call});
+    const result = await scanChanges({...evmTarget,reminder},[previous],deps);
+    expect(snapshot).toHaveBeenCalledWith(evmTarget.address,"base",{verifiedRpcUrls:[EVM_CHAINS.base.rpcUrls[0]]});
+    expect(result).toMatchObject([
+      {key:previous.key,amount:amount.toString(),unlimited:true,decimals:0},
+      {key:`erc20:${token}:${fresh}`,amount:"15",unlimited:false,decimals:0},
+    ]);
+    expect(call).toHaveBeenCalledTimes(3);
+    expect(previous.amount).toBe("1");
+    expect(await snapshotPermissions({...evmTarget,reminder},deps)).toEqual([]);
+  });
+
+  it("reports a Permit2 spender's effective allowance, including the backing cap and confirmed expiry", async () => {
+    const expiry = 2_900_000_000;
+    const scan = (limit: bigint, backing: bigint, expiration = expiry) => scanChanges(evmTarget,[perm("permit2")],services({
+      snapshot:async () => discovered,
+      call:async (to,data) => {
+        if (to===PERMIT2_SINGLETON) return "0x"+word(limit)+word(BigInt(expiration))+word(2n);
+        if (data==="0x313ce567") return "0x"+word(37n);
+        expect(data.endsWith(PERMIT2_SINGLETON.slice(2).toLowerCase())).toBe(true);
+        return "0x"+word(backing);
+      }
+    }));
+    const limit = PERMIT2_UNLIMITED_THRESHOLD;
+    expect(await scan(limit,5n)).toEqual([{...perm("permit2"),amount:"5",unlimited:false,expiry}]);
+    expect(await scan(limit,ERC20_UNLIMITED_THRESHOLD)).toEqual([
+      {...perm("permit2"),amount:limit.toString(),unlimited:true,expiry},
+    ]);
+    expect(await scan(limit,0n)).toEqual([]);
+    expect(await scan(limit,5n,1)).toEqual([]);
+    await expect(scan(1n<<160n,5n)).rejects.toThrow();
+    await expect(scan(limit,5n,2**48)).rejects.toThrow();
+  });
+
+  it("uses the same backing read for a Permit2 spender and its matching ERC-20 approval", async () => {
+    const approval = {key:`erc20:${token}:${PERMIT2_SINGLETON.toLowerCase()}`,label:"Permit2"};
+    const call = vi.fn(async (to:string, data:string) => {
+      if (to===PERMIT2_SINGLETON) return "0x"+word(99n)+word(2_900_000_000n)+word(1n);
+      return "0x"+word(data==="0x313ce567" ? 6n : 14n);
+    });
+    const result = await scanChanges(evmTarget,[approval,perm("permit2")],services({call,snapshot:async () => discovered}));
+    expect(result).toMatchObject([{amount:"14",decimals:6},{amount:"14",decimals:6}]);
+    expect(call).toHaveBeenCalledTimes(3);
+  });
+
+  it("requires complete discovery and confirmed prior reads before returning a removal", async () => {
+    const previous = [{...perm("erc20"),amount:"44",decimals:18}];
+    const scan = (opts: Parameters<typeof services>[0]) => scanChanges(evmTarget,previous,services(opts));
+    const snapshot = async () => discovered;
+    const call = async () => "0x"+word(0n);
+    await expect(scan({snapshot,call,chainId:"0x1"})).rejects.toThrow();
+    await expect(scan({snapshot:async () => ({...discovered,discoveryReady:false}),call})).rejects.toThrow();
+    await expect(scan({snapshot:async () => ({...discovered,blockNumber:130}),call})).rejects.toThrow();
+    await expect(scan({snapshot,call:async () => null})).rejects.toThrow();
+    expect(await scan({snapshot,call})).toEqual([]);
+    expect(await scan({snapshot,call:async (_,data) => data==="0x313ce567" ? null : "0x"+word(12n)}))
+      .toEqual([{...perm("erc20"),amount:"12",unlimited:false}]);
   });
 });
 

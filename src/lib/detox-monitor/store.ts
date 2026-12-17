@@ -2,6 +2,8 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 import { postgresDatabase, sqliteDatabase, type DetoxDatabase, type DetoxQuery } from "./db";
+import { initializeChanges, seedChanges, stopChangeAlerts } from "./change-store";
+import { normalizedPermissions, type MonitorPermission } from "./changes";
 import { MAX_MONITORED_WALLETS, DEFAULT_REMINDER, REMINDER_DAY_MS, parseReminderPreferences, reminderDueAt, sameReminder, type ReminderPreferences } from "./preferences";
 
 const DAY = REMINDER_DAY_MS;
@@ -11,13 +13,13 @@ const LEASE_MS = 5 * 60_000;
 const VERIFY_TTL = DAY;
 export const RETRY_MS = 15 * 60_000;
 // Leave a safety margin under Resend's 24-hour idempotency retention.
-const RETRY_DELIVERY_WINDOW = 23 * 60 * 60_000;
+export const RETRY_DELIVERY_WINDOW = 23 * 60 * 60_000;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export class MonitorStoreError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
-export interface MonitorPermission { key: string; label: string }
+export type { MonitorPermission } from "./changes";
 export interface WalletInput { network: string; address: string; label: string }
 export interface MonitorWallet extends WalletInput {
   id: string; dueAt: number; permissionCount: number; reviewedAt: number | null;
@@ -39,10 +41,6 @@ function fromRow(row: WalletRow): Watched {
   return { id: row.id, address: row.address, network: row.network, label: row.label, dueAt: Number(row.due),
     permissionCount: baseline.length, reviewedAt: row.reviewed === null ? null : Number(row.reviewed), permissions,
     activeCount:row.active ? permissions.length : null, baseline, reminder };
-}
-
-function normalizedPermissions(permissions: readonly MonitorPermission[]) {
-  return [...new Map(permissions.map(p => [p.key, { key:p.key, label:p.label }])).values()];
 }
 
 function schedule(reminder: ReminderPreferences, now: number) {
@@ -90,6 +88,7 @@ export class DetoxStore {
         await tx.run("ALTER TABLE detox_wallets ADD COLUMN reminder TEXT");
       }
       await tx.run("CREATE INDEX IF NOT EXISTS detox_wallets_due ON detox_wallets(owner,reviewed,due)");
+      await initializeChanges(tx);
       await tx.run("CREATE TABLE IF NOT EXISTS detox_login_challenge (nonce TEXT PRIMARY KEY, holder TEXT NOT NULL, origin TEXT NOT NULL, message TEXT NOT NULL, expires BIGINT NOT NULL)");
       await tx.run("CREATE INDEX IF NOT EXISTS detox_challenge_expiry ON detox_login_challenge(expires)");
       await tx.run("CREATE TABLE IF NOT EXISTS detox_login_session (hashed TEXT PRIMARY KEY, holder TEXT NOT NULL, expires BIGINT NOT NULL)");
@@ -141,6 +140,8 @@ export class DetoxStore {
       const id = randomUUID();
       await tx.run("INSERT INTO detox_wallets(id,owner,network,address,label,baseline,due,reminder) VALUES (?,?,?,?,?,?,?,?)",
         id,owner,input.network,input.address,input.label,JSON.stringify(baseline),dueAt,JSON.stringify(reminder));
+      // An unlimited-only review doesn't represent the entire wallet.
+      if (reminder.scope === "all") await seedChanges(tx, id, baseline, now);
       return { ...input, id, dueAt, reminder, reviewedAt:null, permissionCount:baseline.length,permissions:baseline,activeCount:null };
     });
   }
@@ -170,6 +171,7 @@ export class DetoxStore {
     for (const line of batch.lines) {
       await client.run("UPDATE detox_wallets SET reviewed=?,active=? WHERE owner=? AND id=? AND reviewed IS NULL",
         batch.checkedAt, JSON.stringify(line.active), owner, line.walletId);
+      await stopChangeAlerts(client, owner, line.walletId);
     }
   }
   private async invalidate(client: DetoxQuery, owner: string) {
@@ -190,6 +192,7 @@ export class DetoxStore {
     });
   }
   private async clearEmail(client: DetoxQuery, owner: string) {
+    await stopChangeAlerts(client, owner);
     await client.run(`UPDATE detox_profiles SET email=NULL,verified=NULL,verify_hash=NULL,verify_exp=NULL,
       requested=NULL,subscription=NULL,unsubscribe_hash=NULL,lease=NULL,lease_until=0,batch=NULL,attempted=NULL,uncertain=0,next_try=0 WHERE owner=?`, owner);
   }
@@ -237,6 +240,14 @@ export class DetoxStore {
   }
   private unsubscribeFor(owner: string, subscription: string) {
     return createHmac("sha256",this.secret).update(owner+"\n"+subscription).digest("base64url");
+  }
+  async changeRecipient(owner: string, walletId: string, lease: string, now: number) {
+    const row = await this.db.get(`SELECT p.email,p.subscription FROM detox_profiles p
+      JOIN detox_wallets w ON w.owner=p.owner JOIN detox_changes c ON c.wallet_id=w.id
+      WHERE p.owner=? AND w.id=? AND w.reviewed IS NULL AND w.due>? AND p.verified IS NOT NULL
+      AND c.next_check IS NOT NULL AND c.lease=? AND c.lease_until>?`, owner,walletId,now,lease,now);
+    if (!row?.subscription || !row.email) return null;
+    return { email:String(row.email), unsubscribeToken:this.unsubscribeFor(owner,String(row.subscription)) };
   }
   async verifyEmail(token: string, now = Date.now()) {
     if (!/^[\w-]{43}$/.test(token)) return false;

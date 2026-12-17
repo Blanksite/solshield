@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type { Delivery } from "./store";
+import type { ChangeNotice } from "./change-store";
 import { DEFAULT_REMINDER, sameReminder } from "./preferences";
 
 export class MailError extends Error {
@@ -129,6 +130,29 @@ export function digestMail(delivery: Delivery, origin?: string): MonitorMail {
     to: delivery.email, subject: custom ? "Your SolShield wallet permission review" : "Your 30-day SolShield wallet permission review",
     key: "detox-digest/" + batch.id,
     ...renderSummary(rows, batch.lines.length, batch.checkedAt, page, page + "?unsubscribe=" + encodeURIComponent(delivery.unsubscribeToken), custom),
+  };
+}
+
+export function changeMail(
+  recipient: { email: string; unsubscribeToken: string },
+  wallet: { address: string; network: string },
+  notice: ChangeNotice,
+): MonitorMail {
+  const page = appOrigin() + "/wallet-detox/monitor";
+  const unsubscribe = page + "?unsubscribe=" + encodeURIComponent(recipient.unsubscribeToken);
+  const subject = "Wallet Detox detected a new or higher spending permission";
+  const title = "A wallet permission changed";
+  const address = wallet.address.slice(0, 7) + "…" + wallet.address.slice(-5);
+  const observed = new Date(notice.observedAt).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  const context = `At ${observed}, SolShield found a new approval or a higher spending limit on ${wallet.network} · ${address}.`;
+  const action = "Select this wallet in Wallet Changes to compare the limits. If you’ve checked again since then, look in History. A permission change alone doesn’t mean funds moved.";
+  return {
+    to: recipient.email, subject, key: "detox-change/" + notice.id,
+    text: [title, context, action, page, "Stop all reminders: " + unsubscribe].join("\n\n"),
+    html: renderMail(`<h1 style="font-size:26px;line-height:1.2">${title}</h1>
+      <p>${escapeHtml(context)}</p><p>${action}</p>
+      <p><a href="${escapeHtml(page)}" style="color:#2843bb">Review Wallet Changes</a></p>
+      <p style="font-size:13px"><a href="${escapeHtml(unsubscribe)}">Stop all reminders</a></p>`),
   };
 }
 

@@ -101,6 +101,7 @@
 
 .heroPill {
   display: inline-flex;
+  gap: 4px;
   align-items: center;
   padding: 3px 9px;
   border-radius: 999px;
@@ -150,6 +151,33 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+/* Keep the comparison close to the top of the watchlist on wider screens. */
+.watchSummary { container-type: inline-size; }
+@container (min-width: 590px) {
+  .watchSummary .overview {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 5%;
+  }
+  .watchSummary .metricRows {
+    display: flex;
+    justify-content: space-around;
+    border-top: none;
+    margin-top: 4px;
+    padding-top: 0;
+  }
+  .watchSummary .metricRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .watchSummary .metricRow strong, .watchSummary .metricRow strong span {
+    font-size: 1.05rem;
+    color: var(--detox-text);
+  }
 }
 
 .addWalletPill {

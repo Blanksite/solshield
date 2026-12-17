@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { runChangeCheck } from "../src/lib/detox-monitor/change-worker";
 import { recheckPermissions } from "../src/lib/detox-monitor/permissions";
 import { detoxStore } from "../src/lib/detox-monitor/store";
 import { runDetoxReview, sendDigest } from "../src/lib/detox-monitor/worker";
@@ -12,7 +13,7 @@ async function main() {
   const services = { check:recheckPermissions,send:sendDigest,now:Date.now };
   try {
     while (!stopping.signal.aborted) {
-      const processed = await runDetoxReview(db,services);
+      const processed = await runDetoxReview(db,services) || await runChangeCheck(db);
       if (!processed && once) break;
       if (!processed) await delay(60_000,undefined,{signal:stopping.signal}).catch(() => undefined);
     }

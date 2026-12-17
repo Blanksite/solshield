@@ -8,6 +8,7 @@ import * as storage from "../src/lib/detox-monitor/store";
 import * as eligibility from "../src/lib/detox-monitor/eligibility";
 import * as worker from "../src/lib/detox-monitor/worker";
 import { digestMail } from "../src/lib/detox-monitor/mail";
+import { claimManual, loadChanges, saveScan, toggleChangeAlerts } from "../src/lib/detox-monitor/change-store";
 
 const url = process.env.DETOX_TEST_POSTGRES_URL;
 
@@ -38,6 +39,17 @@ it.runIf(Boolean(url))("runs authenticated 30-day reviews once across independen
     const { token } = (await webStore.requestEmail(owner, "holder@example.test"))!;
     expect(await scheduledStore.verifyEmail(token)).toBe(true);
     expect(await webStore.verifyEmail(token)).toBe(false);
+
+    const now = Date.now();
+    const watched = await webStore.addWallet(owner, { network: "base", address: "test-wallet-three", label: "" },
+      [{ ...active, amount: "50", unlimited: false }], now);
+    await toggleChangeAlerts(webStore.db, owner, watched.id, true, 20, now);
+    const job = await claimManual(scheduledStore.db, owner, watched.id, 20, now + 1);
+    await saveScan(scheduledStore.db, job, [{ ...active, amount: "9999", unlimited: true }], 20, now + 2, false);
+    const result = await loadChanges(webStore.db, owner, new Set([watched.id]), 20, now + 3);
+    expect(result.get(watched.id)).toMatchObject({ alerts: true, history: [{ changes: [{ kind: "unlimited" }] }] });
+    await toggleChangeAlerts(webStore.db, owner, watched.id, false, 20, now + 4);
+    expect(await webStore.removeWallet(owner, watched.id)).toBe(true);
 
     vi.stubEnv("CRON_SECRET", "test-cron-secret");
     vi.stubEnv("SOLSHIELD_DETOX_MAIL_MODE", "resend");

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import bs58 from "bs58";
-import { ArrowRight, Bell, Check, ChevronRight, ListChecks, LoaderCircle, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowRight, Bell, Check, ChevronRight, LoaderCircle, ShieldCheck, Wallet } from "lucide-react";
 import { useSiteLanguage } from "@/components/SiteLanguage";
 import { monitorText, type DetoxMonitorKey } from "./DetoxMonitorCopy";
+import WalletChangesPanel from "./WalletChangesPanel";
+import type { WalletChanges } from "@/lib/detox-monitor/changes";
 import { walletDetoxHref } from "@/lib/wallet-terminal-links";
 import { DEFAULT_REMINDER, REMINDER_UNITS, type ReminderPreferences } from "@/lib/detox-monitor/preferences";
 import WalletDetoxShell, { DETOX_REMINDERS, DETOX_WATCHLIST } from "./WalletDetoxShell";
@@ -25,13 +27,14 @@ type Network = keyof typeof NETWORKS;
 type WalletRow = {
   id: string; paused: boolean; address: string; network: Network; label: string;
   permissionCount: number; dueAt: number; reviewedAt: number | null;
+  changes?: WalletChanges;
   permissions: { key: string; label: string }[]; activeCount: number | null; reminder: ReminderPreferences;
 };
 type Dashboard = {
   holder: string | null; wallets: WalletRow[]; limit: number; email: string | null; emailVerified: boolean; deliveryUnconfirmed?: boolean;
 };
 type ActionLink = { kind: "verify-email" | "unsubscribe"; token: string };
-type Notice = { key: DetoxMonitorKey; error?: boolean };
+type Notice = { key: DetoxMonitorKey; error?: boolean; changeWalletId?: string };
 type ReminderDraft = Omit<ReminderPreferences, "interval"> & { interval: string };
 type WalletProvider = {
   connect(): Promise<{ publicKey: { toString(): string } }>;
@@ -55,6 +58,11 @@ async function request<T>(body?: Record<string, unknown>): Promise<T> {
   const code = String(data.code ?? "").toLowerCase();
   if (/token|link/.test(code) && (body?.action === "verify-email" || body?.action === "unsubscribe")) throw new MonitorError("invalidLink");
   if (response.status === 401) throw new MonitorError("expiredSession");
+  if (code === "changes_busy") throw new MonitorError("changesBusy");
+  if (code === "changes_unavailable") throw new MonitorError("changesUnavailable");
+  if (code === "changes_conflict" || ((code === "wallet_missing" || code === "wallet_limit") &&
+    (body?.action === "check-changes" || body?.action === "change-alerts"))) throw new MonitorError("changesConflict");
+  if (code === "verify_required") throw new MonitorError("changesVerify");
   if (response.status === 429) throw new MonitorError("rateLimit");
   if (/limit|capacity/.test(code) && body?.action === "add-wallet") throw new MonitorError("full");
   if (/duplicate|exists/.test(code)) throw new MonitorError("duplicate");
@@ -121,6 +129,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
   const [editingEmail, setEditingEmail] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"deck" | "list">("deck");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [phantomLink, setPhantomLink] = useState<string | null>(null);
   const sync = useCallback(async () => {
     const next = await request<Dashboard>();
@@ -150,7 +159,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
     return () => { live = false; };
   }, [link, initialTarget, view]);
 
-  async function act(name: string, action: () => Promise<void>, success?: DetoxMonitorKey) {
+  async function act(name: string, action: () => Promise<void>, success?: DetoxMonitorKey, changeWalletId?: string) {
     if (working.current) return;
     working.current = true;
     setBusy(name);
@@ -164,7 +173,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
       if (key === "expiredSession") {
         setState({ holder: null, wallets: [], email: null, emailVerified: false, limit: 2 });
       }
-      setNotice({ key, error: true });
+      setNotice({ key, error: true, changeWalletId: key === "expiredSession" ? undefined : changeWalletId });
     } finally {
       working.current = false;
       setBusy(null);
@@ -199,12 +208,14 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
   const selectedReminder = () => ({ ...reminder, interval: Number(reminder.interval) });
   const verifyLink = link?.kind === "verify-email";
   const noticeEl = <div className={styles.noticeWrap} role="status" aria-live="polite" aria-atomic="true">
-    {notice && <p className={notice.error ? styles.danger : styles.message}>{t(notice.key)}</p>}
+    {notice && !notice.changeWalletId && <p className={notice.error ? styles.danger : styles.message}>{t(notice.key)}</p>}
   </div>;
   const full = !!state && state.wallets.length >= state.limit;
   const hasPending = !!state?.wallets.some(w => !w.paused && w.reviewedAt === null);
 
   const watchlist = view === "watchlist";
+  const selected = state?.wallets.find(w => w.id === selectedId)
+    ?? state?.wallets.filter(w => !w.paused).at(-1) ?? state?.wallets.at(-1);
   const networkName = (net: string) => NETWORKS[net as Network] ?? net;
 
   const startEditReminder = (w: DetoxMonitorWalletRow) => {
@@ -270,7 +281,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
           {noticeEl}
         </>}
       </section> : <>
-        <div className={styles.heading}><div><h1>{t(watchlist ? "watchlistTab" : "remindersTab")}</h1><p>{t("intro")}</p></div>
+        <div className={styles.heading}><div><h1>{t(watchlist ? "watchlistTab" : "remindersTab")}</h1><p>{t(watchlist ? "changesIntro" : "intro")}</p></div>
           {state?.holder && <div className={styles.identity}>
             <span title={state.holder}><Wallet size={14} aria-hidden="true" />{short(state.holder)}</span>
             <button disabled={!!busy} className={styles.textButton} onClick={() => void act("logout", async () => {
@@ -327,7 +338,8 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
               <form className={styles.addFormStandalone} onSubmit={e => {
                 e.preventDefault();
                 void act("add", async () => {
-                  await request({ action: "add-wallet", network, address: address.trim(), label: label.trim(), reminder: selectedReminder() });
+                  const { wallet } = await request<{ wallet: WalletRow }>({ action: "add-wallet", network, address: address.trim(), label: label.trim(), reminder: selectedReminder() });
+                  setSelectedId(wallet.id);
                   setAddress(""); setLabel(""); setAdding(false); await sync();
                 }, "saved");
               }}>
@@ -345,11 +357,30 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
               </form>
             </section>}
 
-            {state.wallets.length === 0 && !adding ? <section className={styles.panel}>
-              <div className={styles.empty}><ListChecks size={25} aria-hidden="true" /><p>{t("empty")}</p></div>
-            </section> : state.wallets.length > 0 && viewMode === "deck" ? (
+            {(selected || !adding) && <WalletChangesPanel
+              wallets={state.wallets}
+              selected={selected}
+              onSelect={setSelectedId}
+              networkLabel={networkName}
+              emailVerified={state.emailVerified}
+              busy={busy}
+              error={notice?.changeWalletId && notice.changeWalletId === selected?.id ? notice.key : null}
+              onRefresh={() => void act("reload", sync, undefined, selected?.id)}
+              onCheck={id => void act("check-changes:" + id, async () => {
+                await request({ action: "check-changes", id });
+                await sync();
+              }, undefined, id)}
+              onAlerts={(id, enabled) => void act("change-alerts:" + id, async () => {
+                await request({ action: "change-alerts", id, enabled });
+                await sync();
+              }, undefined, id)}
+            />}
+
+            {selected && viewMode === "deck" ? (
               <DetoxWatchlistDeck
                 wallets={state.wallets}
+                selectedId={selected.id}
+                onSelect={setSelectedId}
                 t={t}
                 formatDate={date}
                 formatDuration={duration}

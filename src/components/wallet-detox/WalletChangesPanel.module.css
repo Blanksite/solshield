@@ -1,0 +1,152 @@
+.panel {
+  min-width: 0;
+  padding: 18px;
+  background: var(--detox-panel);
+  border: 1px solid var(--detox-line);
+  border-radius: 22px;
+  color: var(--detox-text);
+  font-size: .875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel svg { flex-shrink: 0; }
+.panel ul { margin: 0; padding: 0; list-style: none; }
+.head, .resultHead, .result, .period, .description {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+}
+.head, .resultHead { justify-content: space-between; }
+.head h2, .alerts strong, .warning, .kind {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.head svg, .alerts strong svg, .kind { color: var(--detox-accent); }
+.head > span, .period, .result span, .empty, .alerts p, .manual {
+  color: var(--detox-dim);
+  font-size: .8125rem;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 14px;
+}
+.panel select {
+  min-height: 44px;
+  height: auto;
+  color: var(--detox-text);
+  background-color: var(--detox-bg);
+  border-color: var(--detox-line);
+  border-radius: 11px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.panel select:hover:not(:disabled) { border-color: var(--detox-accent); }
+.tools select { flex: 10 1 17rem; }
+.tools button { flex: 1 1 auto; border-radius: 11px; min-height: 44px; }
+.panel [role="alert"] { margin-top: 12px; }
+.panel [role="alert"] button { margin-inline-start: 10px; text-decoration: underline; }
+
+.comparison, .empty { margin-top: 15px; }
+.resultHead { row-gap: 10px; }
+.result strong { font-size: 1rem; font-weight: 650; }
+.period { margin-top: 3px; gap: 3px 6px; }
+.panel .history {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--detox-dim);
+}
+.history select { width: auto; max-width: 17rem; min-width: 0; flex: 1 1 auto; }
+
+.row, .manual, .alerts {
+  border-top: 1px solid var(--detox-line);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.row { display: grid; gap: 5px 20px; align-items: center; }
+.description { gap: 3px 10px; }
+.description bdi { font-weight: 550; }
+.kind, .warning { font-size: .8125rem; font-weight: 650; gap: 5px; }
+.warning { color: #9a4708; }
+:global(html.dark) .warning { color: #fcd34d; }
+.values { display: grid; gap: 4px; }
+.transition {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--detox-dim);
+}
+.transition strong { color: var(--detox-text); font-weight: 650; }
+.more summary {
+  margin-top: 5px;
+  width: fit-content;
+  padding-block: 11px;
+  cursor: pointer;
+  color: var(--detox-accent);
+}
+.more summary:focus-visible { outline: 2px solid var(--detox-accent); outline-offset: 2px; }
+.more summary:hover { text-decoration: underline; }
+.more .row:first-child { margin-top: 0; }
+.review {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-block: 4px -8px;
+  color: var(--detox-accent);
+  font-weight: 600;
+}
+.review:hover { text-decoration: underline; }
+
+.alerts { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; }
+.alerts p { margin-top: 4px; max-width: 78ch; }
+.alerts a { margin-top: 3px; min-height: 36px; font-weight: 600; }
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  color: var(--detox-accent);
+}
+.toggle span {
+  display: block;
+  width: 46px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--detox-dim);
+}
+.toggle span::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--detox-panel);
+}
+.toggle[aria-checked="true"] span { background: var(--detox-accent); }
+.toggle[aria-checked="true"] span::before { transform: translateX(20px); }
+.toggle:hover:not(:disabled) span { outline: 3px solid var(--detox-selected); }
+
+@media (min-width: 660px) {
+  .row { grid-template-columns: minmax(0, 1fr) fit-content(54%); }
+  .transition { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toggle span::before { transition: transform 160ms ease-out; }
+}
+@media (forced-colors: active) {
+  .toggle span { background: Canvas; outline: 1px solid ButtonText; }
+  .toggle span::before { background: ButtonText; forced-color-adjust: none; }
+}
