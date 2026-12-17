@@ -104,6 +104,19 @@ All **27 / 27** Rust properties are verified with Harmonic Aristotle alongside L
 
 The public [wallet scan](https://sol-shield.xyz/wallet-detox) works by address without signing in. Revoking an approval always requires a transaction signed by the owning wallet.
 
+### Wallet Changes
+
+Choose a wallet in Watchlist and select **Check now** to compare detected approvals with the previous successful scan. An existing watch or an unlimited-only reminder may need a first full scan. The comparison includes additions, removals, increases, decreases, newly unlimited limits and changes in Permit2 expiry. A failed check leaves the previous result intact. The original scheduled review keeps its own scope, initial approvals and due date.
+
+| Watchlist | Wallets | Visible history | Target interval with alerts on |
+| --- | ---: | ---: | ---: |
+| Free | 2 | 7 days | 24 hours |
+| At least 1,000,000 $SHIELD | 20 | 90 days | Daily on Vercel, 6 hours with a continuous worker |
+
+The timeline keeps the latest result and earlier changes, up to 90 comparisons per wallet. Wallet removal also deletes its snapshots and history. EVM discovery covers a limited set of recent events and allowance probes. Saved approvals are read again even after they leave that window. Changes between scans can go unseen.
+
+After verifying an email in Reminders, turn on **Email alerts** separately for each wallet. The worker checks until the scheduled review and only emails about new approvals, higher limits or newly unlimited access. Manual checks can flag a change for the next automatic check. Turning off email clears pending alerts. Checks remain available manually after the review.
+
 ---
 
 ## Run Locally
@@ -135,6 +148,7 @@ Load `extension/dist` as an unpacked extension in Chrome for local development. 
 - **Local preview:** Set `SOLSHIELD_DETOX_DB_PATH` to a private SQLite path, `SOLSHIELD_DETOX_MAIL_MODE=preview`, `SOLSHIELD_DETOX_MAIL_DIR` to a local output directory, and `SOLSHIELD_DETOX_PUBLIC_ORIGIN` to your local URL. Run `npm run detox:reminders` to process due reviews.
 - **Production:** Configure Postgres (`SOLSHIELD_DETOX_DATABASE_URL`, `DATABASE_URL`, or `POSTGRES_URL`) plus `SOLSHIELD_DETOX_MAIL_MODE=resend`, `RESEND_API_KEY`, `SOLSHIELD_DETOX_MAIL_FROM`, and `SOLSHIELD_DETOX_PUBLIC_ORIGIN`.
 - Vercel triggers the daily reminder check via [`vercel.json`](./vercel.json) protected by `CRON_SECRET`.
+- The daily trigger also picks up due Wallet Changes checks. For subdaily checks and timely retries, run the persistent `npm run detox:reminders` worker against the same database. Only set `SOLSHIELD_DETOX_CONTINUOUS_WORKER=1` on Vercel while this worker is running. Actual delivery depends on worker availability and successful chain reads.
 
 ---
 

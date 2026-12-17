@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { runChangeCheck } from "@/lib/detox-monitor/change-worker";
 import { recheckPermissions } from "@/lib/detox-monitor/permissions";
 import { detoxStore } from "@/lib/detox-monitor/store";
 import { runDetoxReview, sendDigest } from "@/lib/detox-monitor/worker";
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
     const services = { check: recheckPermissions, send: sendDigest, now: Date.now };
     let processed = 0;
     // Give the last cohort time to finish before Vercel's execution limit.
-    while (Date.now() < deadline && await runDetoxReview(store, services)) {
+    while (Date.now() < deadline && (await runDetoxReview(store, services) || await runChangeCheck(store))) {
       processed += 1;
     }
     return Response.json({ ok: true, processed }, { headers: { "Cache-Control": "no-store" } });

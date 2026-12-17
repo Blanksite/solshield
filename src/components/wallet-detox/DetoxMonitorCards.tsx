@@ -454,7 +454,7 @@ export function DetoxWatchlistSummary({
     : "emailOff";
 
   return (
-    <section className={styles.summaryCard} aria-label={t("wallets")}>
+    <section className={`${styles.summaryCard} ${styles.watchSummary}`} aria-label={t("wallets")}>
       <div className={styles.summaryTop}>
         <span className={styles.summaryEyebrow}>{t("wallets")}</span>
         <Link href={DETOX_REMINDERS} className={`${styles.statusChip} ${emailChipClass}`}>
@@ -463,33 +463,34 @@ export function DetoxWatchlistSummary({
         </Link>
       </div>
 
-      <div className={styles.heroMetricRow}>
-        <div className={styles.heroNumber}>
-          <CountUp to={activeWallets.length} durationMs={550} />
-          <span className={styles.heroDenom}>/ {limit}</span>
+      <div className={styles.overview}>
+        <div className={styles.heroMetricRow}>
+          <div className={styles.heroNumber}>
+            <CountUp to={activeWallets.length} durationMs={550} />
+            <span className={styles.heroDenom}>/ {limit}</span>
+          </div>
+          {pending.length > 0 && (
+            <span className={styles.heroPill}>
+              <CountUp to={pending.length} durationMs={550} /> {t("scheduledCount").toLowerCase()}
+            </span>
+          )}
         </div>
-        {pending.length > 0 && (
-          <span className={styles.heroPill}>
-            <CountUp to={pending.length} durationMs={550} /> {t("scheduledCount").toLowerCase()}
-          </span>
-        )}
-      </div>
 
-      <div className={styles.metricRows}>
-        <div className={styles.metricRow}>
-          <span>{t("trackedPermissions")}</span>
-          <strong><CountUp to={totalPermissions} durationMs={550} /></strong>
-        </div>
-        <div className={styles.metricRow}>
-          <span>{t("pendingReviews")}</span>
-          <strong><CountUp to={pending.length} durationMs={550} /></strong>
-        </div>
-        <div className={styles.metricRow}>
-          <span>{t("nextReview")}</span>
-          <strong>{earliestDue ? formatDate(earliestDue) : "—"}</strong>
+        <div className={styles.metricRows}>
+          <div className={styles.metricRow}>
+            <span>{t("trackedPermissions")}</span>
+            <strong><CountUp to={totalPermissions} durationMs={550} /></strong>
+          </div>
+          <div className={styles.metricRow}>
+            <span>{t("pendingReviews")}</span>
+            <strong><CountUp to={pending.length} durationMs={550} /></strong>
+          </div>
+          <div className={styles.metricRow}>
+            <span>{t("nextReview")}</span>
+            <strong>{earliestDue ? formatDate(earliestDue) : "—"}</strong>
+          </div>
         </div>
       </div>
-
       <div className={styles.summaryActions}>
         {!adding && !full ? (
           <button
@@ -534,6 +535,8 @@ export function DetoxWatchlistSummary({
 
 export function DetoxWatchlistDeck({
   wallets,
+  selectedId,
+  onSelect,
   t,
   formatDate,
   formatDuration,
@@ -547,6 +550,8 @@ export function DetoxWatchlistDeck({
   onStartRemove,
 }: SharedCopyHelpers & {
   wallets: DetoxMonitorWalletRow[];
+  selectedId: string;
+  onSelect: (id: string) => void;
   busy: string | null;
   editingId: string | null;
   confirmRemovalId: string | null;
@@ -556,9 +561,6 @@ export function DetoxWatchlistDeck({
   onStartRemove: (w: DetoxMonitorWalletRow) => void;
 }) {
   const [chainFilter, setChainFilter] = useState<"all" | WatchWalletChain>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(
-    wallets[wallets.length - 1]?.id ?? null
-  );
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const presentChains = useMemo(
@@ -572,21 +574,20 @@ export function DetoxWatchlistDeck({
   }, [wallets, chainFilter]);
 
   useEffect(() => {
-    if (chainFilter !== "all" && !presentChains.includes(chainFilter)) {
+    // Picking a wallet in Wallet Changes can take us outside the current chain.
+    if (chainFilter !== "all" && !filteredWallets.some(w => w.id === selectedId)) {
       setChainFilter("all");
     }
-  }, [presentChains, chainFilter]);
+  }, [filteredWallets, selectedId, chainFilter]);
 
-  useEffect(() => {
-    if (!filteredWallets.length) {
-      setSelectedId(null);
-      setMobileSheetOpen(false);
-      return;
+  const filterByChain = (chain: WatchWalletChain) => {
+    const next = chain === chainFilter ? "all" : chain;
+    setChainFilter(next);
+    if (next !== "all") {
+      const matching = wallets.filter(w => resolveCardChainFromNetwork(w.network) === next);
+      if (matching.length && !matching.some(w => w.id === selectedId)) onSelect(matching[0].id);
     }
-    if (!selectedId || !filteredWallets.some((w) => w.id === selectedId)) {
-      setSelectedId(filteredWallets[0].id);
-    }
-  }, [filteredWallets, selectedId]);
+  };
 
   useEffect(() => {
     if (!mobileSheetOpen) return;
@@ -608,7 +609,7 @@ export function DetoxWatchlistDeck({
   );
 
   const handleCardTap = (wallet: DetoxMonitorWalletRow, isFront: boolean) => {
-    setSelectedId(wallet.id);
+    onSelect(wallet.id);
     if (typeof window !== "undefined" && window.innerWidth < 900) {
       if (isFront || filteredWallets.length === 1) {
         setMobileSheetOpen(true);
@@ -635,7 +636,7 @@ export function DetoxWatchlistDeck({
                 key={chain}
                 type="button"
                 className={`${styles.chainChip} ${active ? styles.chainChipActive : ""}`}
-                onClick={() => setChainFilter(active ? "all" : chain)}
+                onClick={() => filterByChain(chain)}
               >
                 <span
                   className={styles.chainChipDot}

@@ -87,13 +87,13 @@ beforeEach(async () => {
       }
       if (filter.programId === newer) return {result:{value:[]}};
       if (filter.programId === standard && atas.has(owner)) return {result:{value:[{pubkey:atas.get(owner),
-        account:account(owner,usdc,{delegate,delegatedAmount:{amount:delegation.get(owner) ?? "1000000"}})}]}};
+        account:account(owner,usdc,{delegate,delegatedAmount:{amount:delegation.get(owner) ?? "1000000",decimals:6}})}]}};
     }
     if (method === "getMultipleAccounts") {
       return {result:{value:(params[0] as string[]).map(a => {
         const owner = [...atas].find(([,ata]) => ata === a)?.[0];
         if (!owner) throw new Error("Unknown test account");
-        return revoked.has(owner) ? account(owner,usdc,{}) : account(owner,usdc,{delegate,delegatedAmount:{amount:delegation.get(owner) ?? "1000000"}});
+        return revoked.has(owner) ? account(owner,usdc,{}) : account(owner,usdc,{delegate,delegatedAmount:{amount:delegation.get(owner) ?? "1000000",decimals:6}});
       })}};
     }
     throw new Error("Unexpected RPC method.");
@@ -230,6 +230,143 @@ describe("private dashboard via its local HTTP handlers", () => {
     expect(getMail()).toHaveLength(0);
   });
 
+  it("limits change history and both change actions to the signed-in owner of the watchlist", async () => {
+    const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
+    const other = (await signIn(second)).headers.get("set-cookie")!.split(";")[0];
+    const {wallet} = await (await post("add-wallet",{address:second.address,network:"solana"},cookie)).json();
+    const input = {id:wallet.id,holder:signer.address,enabled:true};
+    vi.mocked(mainnet.finalizedMainnetRpc).mockClear();
+    for (const action of ["check-changes","change-alerts"]) {
+      expect((await post(action,input)).status).toBe(401);
+      expect((await post(action,input,cookie,"https://example.org")).status).toBe(403);
+      const denied = await post(action,input,other);
+      expect(denied.status).toBe(404);
+      expect(await denied.json()).toMatchObject({code:"wallet_missing"});
+    }
+    expect((await post("check-changes",{},cookie)).status).toBe(400);
+    expect((await post("change-alerts",{...input,enabled:"true"},cookie)).status).toBe(400);
+    expect(vi.mocked(mainnet.finalizedMainnetRpc).mock.calls.every(([,params]) =>
+      (params[1] as {mint?:string}).mint === SHIELD_LAUNCH_MINT)).toBe(true);
+    delegation.set(second.address,"2000000");
+    expect((await post("check-changes",{id:wallet.id},cookie)).status).toBe(200);
+    const response = await GET(new NextRequest(endpoint,{headers:{cookie}}));
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("vary")).toContain("Cookie");
+    expect((await response.json()).wallets[0].changes.history[0].changes).toMatchObject([{kind:"increased"}]);
+    expect((await dashboard(other)).wallets).toEqual([]);
+    expect((await dashboard()).wallets).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("tracks a newly unlimited delegate at the same count, preserves the reminder and retries a failed scan", async () => {
+    const start = Date.now();
+    const clock = vi.spyOn(Date,"now").mockReturnValue(start);
+    const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
+    const reminder = {interval:2,unit:"weeks",scope:"all"};
+    const {wallet} = await (await post("add-wallet",{address:signer.address,network:"solana",reminder},cookie)).json();
+    const check = () => post("check-changes",{id:wallet.id,address:second.address},cookie);
+    const read = async () => (await dashboard(cookie)).wallets[0];
+    const original = await read();
+    expect(original).toMatchObject({permissionCount:1,reminder,changes:{lastCheckedAt:start,history:[],alerts:false}});
+    const amount = "18446744073709551615";
+    const key = `spl:${standard}:${atas.get(signer.address)}:${usdc}:${delegate}`;
+    delegation.set(signer.address,amount);
+    const checkedAt = start + 1000;
+    clock.mockReturnValue(checkedAt);
+    expect((await check()).status).toBe(200);
+    const current = await read();
+    expect(current).toMatchObject({permissionCount:1,permissions:original.permissions,reminder,dueAt:original.dueAt,reviewedAt:null,
+      changes:{lastCheckedAt:checkedAt,history:[{previousAt:start,checkedAt,unchanged:0,changes:[{
+        kind:"unlimited",before:{key,amount:"1000000",unlimited:false,decimals:6},after:{key,amount,unlimited:true,decimals:6},
+      }]}]}});
+    clock.mockReturnValue(checkedAt + 59_999);
+    const busy = await check();
+    expect(busy.status).toBe(409);
+    expect(await busy.json()).toMatchObject({code:"changes_busy"});
+    clock.mockReturnValue(checkedAt + 60_000);
+    delegation.set(signer.address,"invalid");
+    const failed = await check();
+    expect(failed.status).toBe(503);
+    expect(await failed.json()).toMatchObject({code:"changes_unavailable"});
+    expect(await read()).toEqual(current);
+    delegation.set(signer.address,"1000001");
+    expect((await check()).status).toBe(200);
+    expect((await read()).changes.history).toMatchObject([
+      {previousAt:checkedAt,changes:[{kind:"decreased",before:{amount},after:{amount:"1000001"}}]},
+      current.changes.history[0],
+    ]);
+    expect(getMail()).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("establishes a full first reading for an unlimited-only reminder without reporting old approvals as new", async () => {
+    const start = Date.now();
+    const clock = vi.spyOn(Date,"now").mockReturnValue(start);
+    const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
+    const reminder = {interval:2,unit:"weeks",scope:"unlimited"};
+    const {wallet} = await (await post("add-wallet",{address:signer.address,network:"solana",reminder},cookie)).json();
+    const read = async () => (await dashboard(cookie)).wallets[0];
+    expect(await read()).toMatchObject({permissionCount:0,changes:{lastCheckedAt:null,history:[]}});
+    expect((await post("check-changes",{id:wallet.id},cookie)).status).toBe(200);
+    expect(await read()).toMatchObject({permissionCount:0,changes:{lastCheckedAt:start,history:[]}});
+    clock.mockReturnValue(start+60_000);
+    delegation.set(signer.address,"1000001");
+    expect((await post("check-changes",{id:wallet.id},cookie)).status).toBe(200);
+    expect(await read()).toMatchObject({permissionCount:0,permissions:[],reminder,dueAt:wallet.dueAt,
+      changes:{history:[{changes:[{kind:"increased",before:{amount:"1000000"},after:{amount:"1000001"}}]}]}});
+  });
+
+  it("requires verified email for alerts and enforces the live tier on active and paused wallets", async () => {
+    const now = Date.now();
+    vi.spyOn(Date,"now").mockReturnValue(now);
+    const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
+    for (const w of [signer,second,third]) {
+      expect((await post("add-wallet",{network:"solana",address:w.address},cookie)).status).toBe(200);
+    }
+    const alerts = (id:string, enabled:boolean) => post("change-alerts",{id,enabled},cookie);
+    const read = async (id:string) => (await dashboard(cookie)).wallets.find((w:{id:string}) => w.id===id);
+    const holder = await dashboard(cookie);
+    expect(holder.limit).toBe(20);
+    for (const row of holder.wallets) {
+      expect(row).toMatchObject({paused:false,changes:{historyDays:90,intervalHours:6,alerts:false,nextCheckAt:null}});
+    }
+    const id = holder.wallets[0].id;
+    expect((await post("set-email",{email:"holder@example.test"},cookie)).status).toBe(200);
+    const denied = await alerts(id,true);
+    expect(denied.status).toBe(409);
+    expect(await denied.json()).toMatchObject({code:"verify_required"});
+    expect((await read(id)).changes.alerts).toBe(false);
+    const token = getMail()[0].text.match(/\?verify=([\w-]+)/)![1];
+    expect((await post("verify-email",{token})).status).toBe(200);
+    expect((await alerts(id,true)).status).toBe(200);
+    expect((await read(id)).changes).toMatchObject({alerts:true,nextCheckAt:now+REMINDER_DAY_MS/4});
+    expect((await alerts(id,false)).status).toBe(200);
+    expect((await read(id)).changes).toMatchObject({alerts:false,nextCheckAt:null});
+
+    balances = [];
+    const free = await dashboard(cookie);
+    expect(free.limit).toBe(2);
+    const active = free.wallets.filter((w:{paused:boolean}) => !w.paused);
+    expect(active).toHaveLength(2);
+    for (const row of active) expect(row.changes).toMatchObject({historyDays:7,intervalHours:24});
+    const paused = free.wallets.find((w:{paused:boolean}) => w.paused);
+    expect(paused).not.toHaveProperty("changes");
+    for (const action of ["check-changes","change-alerts"]) {
+      const blocked = await post(action,{id:paused.id,enabled:true},cookie);
+      expect(blocked.status).toBe(409);
+      expect(await blocked.json()).toMatchObject({code:"wallet_limit"});
+    }
+    expect((await alerts(active[0].id,true)).status).toBe(200);
+    expect((await read(active[0].id)).changes).toMatchObject({alerts:true,nextCheckAt:now+REMINDER_DAY_MS});
+    expect((await post("remove-email",{},cookie)).status).toBe(200);
+    expect((await read(active[0].id)).changes).toMatchObject({alerts:false,nextCheckAt:null});
+    balances = [{mint:SHIELD_LAUNCH_MINT,raw:"1000000000000"}];
+    expect((await post("check-changes",{id:paused.id},cookie)).status).toBe(200);
+    expect(await read(paused.id)).toMatchObject({paused:false,changes:{history:[{unchanged:1,changes:[]}]}});
+    expect(getMail()).toHaveLength(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("edits the schedule and scope, then delivers a digest only for approvals that still match", async () => {
     const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
     const input = { address:signer.address, network:"solana" };
@@ -272,6 +409,7 @@ describe("private dashboard via its local HTTP handlers", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
     const before = await response.json();
     expect(before).not.toHaveProperty("email");
+    expect(before.wallets[0]).not.toHaveProperty("changes");
     expect(before.wallets[0].activeCount).toBeNull();
     const check = vi.fn(async () => [{key:"first",label:"USDC delegate"}]);
     await runDetoxReview(store,{now:()=>created.dueAt + 1, check, send:vi.fn()});

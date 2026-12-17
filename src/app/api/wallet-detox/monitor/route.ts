@@ -6,8 +6,9 @@ import {
   openHolderSession, readHolderSession,
 } from "@/lib/detox-monitor/auth";
 import { monitorWalletLimit } from "@/lib/detox-monitor/eligibility";
+import { ChangeError, claimManual, loadChanges, release, saveScan, toggleChangeAlerts } from "@/lib/detox-monitor/change-store";
 import { sendVerificationEmail } from "@/lib/detox-monitor/mail";
-import { normalizeWatchTarget, snapshotPermissions } from "@/lib/detox-monitor/permissions";
+import { normalizeWatchTarget, scanChanges, snapshotPermissions } from "@/lib/detox-monitor/permissions";
 import { FREE_MONITOR_LIMIT, parseReminderPreferences, reminderDueAt } from "@/lib/detox-monitor/preferences";
 import { detoxStore, MonitorStoreError } from "@/lib/detox-monitor/store";
 
@@ -53,6 +54,16 @@ function trustedOrigin(req: NextRequest): string | undefined {
 }
 
 function problem(error: unknown) {
+  if (error instanceof ChangeError) {
+    const messages = {
+      wallet_missing: "Wallet not found.",
+      wallet_limit: "This wallet is paused.",
+      changes_busy: "A check is running or just finished. Please wait a minute.",
+      changes_conflict: "The review has changed or ended. Refresh and try again.",
+      verify_required: "Verify an email for this watchlist first.",
+    };
+    return fail(error.code === "wallet_missing" ? 404 : 409, error.code, messages[error.code]);
+  }
   if (error instanceof DetoxAuthError || error instanceof MonitorStoreError) {
     return fail(error.status, "monitor_error", error.message);
   }
@@ -79,7 +90,10 @@ export async function GET(req: NextRequest) {
     const limit = await monitorWalletLimit(holder);
     const data = terminal ? { wallets: await store.terminalWallets(holder) } : await store.dashboard(holder);
     const activeIds = await store.activeWalletIds(holder, limit);
-    return ok({ ...data, holder, limit, wallets: data.wallets.map(w => ({ ...w, paused: !activeIds.has(w.id) })) });
+    const changes = terminal ? null : await loadChanges(store.db, holder, activeIds, limit);
+    return ok({ ...data, holder, limit, wallets: data.wallets.map(w => ({
+      ...w, paused: !activeIds.has(w.id), changes: changes?.get(w.id),
+    })) });
   } catch (error) { return problem(error); }
 }
 
@@ -123,6 +137,31 @@ export async function POST(req: NextRequest) {
     if (action === "remove-email") { await store.removeEmail(holder); return ok(); }
     if (action === "remove-wallet") {
       return await store.removeWallet(holder, text(data, "id")) ? ok() : fail(404, "wallet_missing", "Wallet not found.");
+    }
+    if (action === "check-changes" || action === "change-alerts") {
+      const id = text(data, "id");
+      if (!id || (action === "change-alerts" && typeof data.enabled !== "boolean")) {
+        return fail(400, "invalid_body", "Choose a watched wallet and a valid alert setting.");
+      }
+      const limit = await monitorWalletLimit(holder);
+      if (action === "change-alerts") {
+        await toggleChangeAlerts(store.db, holder, id, data.enabled === true, limit, Date.now());
+        return ok();
+      }
+      const job = await claimManual(store.db, holder, id, limit, Date.now());
+      try {
+        const current = await scanChanges({ network: job.network, address: job.address }, job.previous);
+        if (await readHolderSession(store.db, session) !== holder) {
+          await release(store.db, job, null);
+          return loginRequired();
+        }
+        await saveScan(store.db, job, current, limit, Date.now(), false);
+        return ok();
+      } catch (error) {
+        await release(store.db, job, null);
+        if (error instanceof ChangeError) throw error;
+        return fail(503, "changes_unavailable", "Could not confirm the current permissions. Your last check was kept.");
+      }
     }
     if (action !== "add-wallet" && action !== "update-reminder" && action !== "set-email") {
       return fail(400, "action", "Unknown monitor action.");
