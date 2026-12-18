@@ -29,6 +29,7 @@ export interface EvmTransactionObjectInput {
 
 export interface EvmRpcInspectionInput {
   method: EvmInterceptMethod;
+  accountAccessOnly?: boolean;
   chainId?: string | number;
   transactions?: EvmTransactionObjectInput[];
   typedDataJson?: string;

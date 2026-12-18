@@ -1,6 +1,7 @@
 "use client";
 
 import type { SiteLanguage } from "@/lib/site-language";
+import { browserGuardVersion } from "@/lib/browser-guard-release";
 import { landingCopy } from "./landing-copy";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -268,7 +269,7 @@ export default function SolShieldNavbar({
           href: "/shield",
         },
         {
-          label: "Browser Guard v0.4",
+          label: `Browser Guard v${browserGuardVersion}`,
           desc:
             copy.browserSecurity,
           icon: Globe,

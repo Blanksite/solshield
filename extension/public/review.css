@@ -1,0 +1,100 @@
+.review {
+  width: min(100%, 620px);
+  height: 100dvh;
+  margin: 0 auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  --gutter: 22px;
+}
+.bar { padding-inline: var(--gutter); max-height: 25dvh; overflow: auto; }
+.request { text-align: right; min-width: 0; font-weight: 600; }
+.request code { display: block; font-weight: 400; color: var(--muted); }
+code, pre, input { font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.content { overflow: auto; padding: 0 var(--gutter) 18px; }
+.content:focus-visible { outline-offset: -3px; }
+.site { padding: 14px 0; gap: 4px 12px; flex-wrap: wrap; }
+.site .label { min-width: 0; }
+.site strong { min-width: 0; font-size: 15px; font-weight: 600; }
+.site span { color: var(--tone); font-size: 13px; max-width: 100%; }
+.site svg { color: var(--muted); }
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 32%, var(--surface));
+  border-radius: 13px;
+  padding: 17px;
+}
+.verdict > svg { width: 37px; height: 42px; flex: none; color: var(--tone); }
+h1 { color: var(--tone); font-size: 21px; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
+.verdict p { color: var(--text); margin-top: 4px; font-size: 13px; }
+.score { text-align: right; flex-shrink: 0; margin-left: auto; color: var(--muted); font-size: 12px; }
+.score strong { display: block; font-size: 17px; font-weight: 650; color: var(--tone); }
+section { padding-block: 14px; }
+section + section { border-top: 1px solid var(--line); }
+section h2 { margin-bottom: 8px; }
+section h2:last-child { margin-bottom: 0; }
+section .row + .row { margin-top: 6px; }
+.note { color: var(--warn); margin: 12px 0 2px; font-size: 13px; }
+.amount { font-size: 16px; font-weight: 600; color: var(--tone); text-align: right; }
+.audit { text-align: right; font-weight: 550; color: var(--tone); }
+.facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 13px; }
+.facts dt { color: var(--muted); }
+.facts dd { min-width: 0; }
+.facts code, li code { color: #c7d2ff; }
+ul, ol { padding-inline-start: 20px; }
+li { padding-left: 2px; }
+li + li, ol + ol { margin-top: 6px; }
+li::marker { color: var(--tone); }
+pre { background: #080b14; padding: 12px; border-radius: 8px; }
+details { margin-top: 11px; font-size: 13px; }
+details p { margin-top: 7px; }
+#verification { margin-top: 0; color: var(--muted); font-size: 12px; }
+#verification summary { color: inherit; width: fit-content; }
+#verification summary:hover { color: var(--text); }
+.allow-gate { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--line); }
+.allow-gate strong { color: var(--bad); }
+input {
+  background: #0a0d16;
+  width: 100%;
+  padding: 10px 12px;
+  margin-top: 9px;
+  border: 1px solid #525c79;
+  border-radius: 9px;
+}
+input::placeholder { color: var(--muted); }
+.actions {
+  padding: 15px var(--gutter);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  background: #121622;
+}
+.actions button { min-height: 46px; }
+.actions button:only-child { grid-column: 1 / -1; }
+.actions button:disabled { color: var(--muted); background: transparent; border-color: var(--line); }
+kbd { color: inherit; border: 1px solid currentColor; border-radius: 4px; padding: 1px 4px; font: 11px var(--font); }
+.claim p { color: var(--muted); margin-top: 9px; font-size: 13px; }
+@media (min-width: 500px) {
+  .allow-gate { display: grid; grid-template-columns: minmax(0, 1fr) 145px; gap: 10px; align-items: center; }
+  .allow-gate input { margin: 0; }
+}
+@media (max-width: 470px) {
+  .review { --gutter: 14px; }
+  .brand { flex-shrink: 0; }
+  .site { flex-direction: column; align-items: flex-start; }
+  .site span { padding-left: 27px; }
+  .verdict { padding: 13px; gap: 10px; }
+  h1 { font-size: 18px; }
+  .verdict > svg, kbd { display: none; }
+  .actions { gap: 8px; }
+  .actions button { padding-inline: 7px; }
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .facts dd + dt { margin-top: 5px; }
+}
+@media (max-height: 430px) {
+  .bar { padding-block: 6px; }
+  .actions { padding-block: 8px; }
+}

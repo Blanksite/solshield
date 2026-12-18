@@ -886,13 +886,16 @@ export function buildEvmRpcInterceptInput(
         : undefined,
   };
 
-  if (method === "eth_sendTransaction") {
+  if (method === "eth_requestAccounts") {
+    evmRequest.accountAccessOnly = params === undefined || (Array.isArray(params) && params.length === 0);
+  } else if (method === "eth_sendTransaction") {
     const rawTx = (arr[0] && typeof arr[0] === "object"
       ? arr[0]
       : {}) as EvmTransactionObjectInput;
     evmRequest = {
       ...evmRequest,
-      chainId: rawTx.chainId ?? evmRequest.chainId,
+      // Keep the connected network and the transaction's network independently inspectable.
+      chainId: evmRequest.chainId ?? rawTx.chainId,
       fromAddress: typeof rawTx.from === "string" ? rawTx.from : undefined,
       transactions: [rawTx],
     };

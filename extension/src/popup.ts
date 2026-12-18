@@ -1,151 +1,113 @@
-import type { PopupStateSnapshot, SolShieldSettings } from "./types";
+import type { PopupStateSnapshot, VerdictHistoryEntry } from "./types";
+import { domainLabel, icons, escapeHtml } from "./guard-ui";
 
-function escapeText(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+const el = (id: string) => document.getElementById(id)!;
+const toggle = el("toggle-enabled") as HTMLButtonElement;
+const clear = el("clear-history") as HTMLButtonElement;
+const claimSwitch = el("toggle-claim-only") as HTMLButtonElement;
+
+function historyRow(entry: VerdictHistoryEntry) {
+  const held = entry.claimOnlyStatus === "mismatch" || entry.claimOnlyStatus === "unknown";
+  const tone = held || entry.decision === "BLOCK" ? "bad" : entry.decision === "WARNING" ? "warn" : "good";
+  const riskLabels = { bad: "High risk", warn: "Warning", good: "Low risk" };
+  const verdict = held ? "Claim Only stopped" : `${riskLabels[tone]} · ${entry.riskScore}/99`;
+  const action = entry.userAction !== "APPROVED" ? "Rejected"
+    : entry.decision === "BLOCK" ? "Overridden" : "Allowed";
+  const time = new Date(entry.timestamp);
+  const shortTime = time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return `<div class="history-item" data-tone="${tone}">
+    <svg viewBox="0 0 24 24" class="icon" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[tone]}"/></svg>
+    <strong dir="ltr">${escapeHtml(entry.hostname)}</strong>
+    <span class="result">${escapeHtml(verdict)}</span>
+    <span class="history-meta">${escapeHtml(entry.walletMethod)} · ${action}${!held && entry.timeoutUnverified ? " · Local only" : ""}</span>
+    <time title="${escapeHtml(time.toLocaleString())}">${escapeHtml(shortTime)}</time>
+    ${held ? `<p class="history-reason">${escapeHtml(entry.headline)}</p>` : ""}
+  </div>`;
 }
 
-async function refreshPopup() {
-  const res = await chrome.runtime.sendMessage<{
-    ok: boolean;
-    snapshot?: PopupStateSnapshot;
-  }>({ type: "SOLSHIELD_GET_POPUP_STATE" });
+function render(snapshot: PopupStateSnapshot) {
+  const { settings, history, activeTab } = snapshot;
+  const domain = domainLabel(activeTab.domainEvaluation);
+  toggle.textContent = settings.enabled ? "Active" : "Paused";
+  toggle.setAttribute("aria-checked", String(settings.enabled));
+  el("paused").hidden = settings.enabled;
+  el("active-host").textContent = activeTab.hostname || "No active website";
+  el("active-host").classList.toggle("long", (activeTab.hostname?.length ?? 0) > 24);
+  el("domain-status-pill").textContent = domain.text;
+  el("site").dataset.tone = domain.tone;
+  el("symbol").setAttribute("d", icons[domain.tone]);
 
-  if (!res?.ok || !res.snapshot) return;
-  const { settings, history, activeTab } = res.snapshot;
+  const { tabId, origin, claimOnly } = activeTab;
+  claimSwitch.setAttribute("aria-checked", String(claimOnly));
+  claimSwitch.textContent = claimOnly ? (settings.enabled && origin ? "On" : "Paused") : "Off";
+  claimSwitch.disabled = tabId === null || !origin || (!settings.enabled && !claimOnly);
+  el("claim-scope").textContent = !origin ? "Open a website to use Claim Only."
+    : settings.enabled ? "This tab only. Ends when you close the tab or turn it off."
+    : claimOnly ? "Paused until you turn Browser Guard back on." : "Turn on Browser Guard to use Claim Only.";
+  claimSwitch.onclick = () => void refresh({ type: "SOLSHIELD_SET_CLAIM_ONLY", tabId, origin, enabled: !claimOnly });
 
-  const toggleBtn = document.getElementById("toggle-enabled") as HTMLButtonElement;
-  const endpointBadge = document.getElementById("endpoint-badge") as HTMLElement;
-  const networkBadge = document.getElementById("network-badge") as HTMLElement;
-  const activeHostEl = document.getElementById("active-host") as HTMLElement;
-  const domainPill = document.getElementById("domain-status-pill") as HTMLElement;
-  const chipsContainer = document.getElementById("provider-chips") as HTMLElement;
-  const historyList = document.getElementById("history-list") as HTMLElement;
-
-  toggleBtn.textContent = settings.enabled ? "ACTIVE" : "PAUSED";
-  toggleBtn.className = `toggle-btn ${settings.enabled ? "active" : "off"}`;
-
-  const isLocalApi =
-    settings.apiBaseUrl.includes("localhost") ||
-    settings.apiBaseUrl.includes("127.0.0.1");
-  endpointBadge.textContent = isLocalApi
-    ? "BACKEND: LOCALHOST:3000"
-    : "BACKEND: SOL-SHIELD.XYZ";
-  networkBadge.textContent = settings.network.toUpperCase();
-
-  activeHostEl.textContent = activeTab.hostname || "Internal / Non-HTTP Tab";
-
-  if (activeTab.domainEvaluation) {
-    const st = activeTab.domainEvaluation.status;
-    domainPill.textContent = st;
-    domainPill.className =
-      st === "VERIFIED" || st === "DEV_LOCAL"
-        ? "pill safe"
-        : st === "TYPOSQUAT_CRITICAL"
-        ? "pill block"
-        : "pill warning";
-  } else {
-    domainPill.textContent = "N/A";
-    domainPill.className = "pill";
+  el("network-badge").textContent = settings.network === "mainnet" ? "Solana mainnet" : "Solana devnet";
+  try {
+    el("endpoint-badge").textContent = "API · " + new URL(settings.apiBaseUrl).host;
+  } catch {
+    el("endpoint-badge").textContent = "Check API settings";
   }
+  const p = activeTab.providerStatus;
+  const groups = p ? [
+    [p.legacyProvidersWrapped, "Solana legacy"],
+    [p.walletStandardWrapped, "Wallet Standard"],
+    [p.evmProvidersWrapped || [], "EVM"],
+    [p.frozenProviders, "Limited coverage"],
+  ] as const : [];
+  const providers = groups.flatMap(([names, type]) => names.map(name =>
+    `<div class="row provider${type === "Limited coverage" ? " limited" : ""}">${escapeHtml(name)}<span>${type}</span></div>`
+  ));
+  el("provider-chips").innerHTML = providers.join("") ||
+    '<p class="muted">No Solana or EVM wallet detected on this tab.</p>';
+  const older = history.slice(2);
+  const recent = history.slice(0, 2).map(historyRow).join("");
+  el("history-list").innerHTML = recent
+    ? recent + (older.length ? `<details><summary>Older reviews (${older.length})</summary>${older.map(historyRow).join("")}</details>` : "")
+    : '<p class="muted">Your last 20 requests will appear here on this device.</p>';
+  clear.disabled = !history.length;
+  el("content").hidden = el("connection").hidden = false;
+  toggle.disabled = false;
+}
 
-  const prov = activeTab.providerStatus;
-  if (
-    prov &&
-    (prov.legacyProvidersWrapped.length > 0 ||
-      prov.walletStandardWrapped.length > 0 ||
-      (prov.evmProvidersWrapped && prov.evmProvidersWrapped.length > 0) ||
-      prov.frozenProviders.length > 0)
-  ) {
-    const items: string[] = [];
-    for (const p of prov.legacyProvidersWrapped) {
-      items.push(`<span class="chip">Legacy: ${escapeText(p)}</span>`);
+// Always use the saved state. A failed read must never show an active guard.
+async function refresh(change?: Record<string, unknown>) {
+  toggle.disabled = clear.disabled = true;
+  claimSwitch.disabled = true;
+  el("notice").hidden = true;
+  let failure = "";
+  try {
+    if (change) {
+      const res = await chrome.runtime.sendMessage<{ ok: boolean; error?: string }>(change);
+      if (!res?.ok) failure = res?.error || "Could not save changes.";
     }
-    for (const w of prov.walletStandardWrapped) {
-      items.push(`<span class="chip">Standard: ${escapeText(w)}</span>`);
-    }
-    for (const e of prov.evmProvidersWrapped || []) {
-      items.push(`<span class="chip">EVM: ${escapeText(e)}</span>`);
-    }
-    for (const f of prov.frozenProviders) {
-      items.push(`<span class="chip frozen">Limited: ${escapeText(f)}</span>`);
-    }
-    chipsContainer.innerHTML = items.join("");
-  } else {
-    chipsContainer.innerHTML =
-      '<span class="muted">No Solana or EVM wallet provider detected on this tab yet.</span>';
+    const res = await chrome.runtime.sendMessage<{ ok: boolean; snapshot?: PopupStateSnapshot }>({
+      type: "SOLSHIELD_GET_POPUP_STATE",
+    });
+    if (!res?.ok || !res.snapshot) throw new Error();
+    render(res.snapshot);
+  } catch {
+    el("content").hidden = el("connection").hidden = true;
+    toggle.textContent = "Unavailable";
+    toggle.setAttribute("aria-checked", "false");
+    failure = "Could not read Browser Guard status.";
   }
-
-  if (history.length === 0) {
-    historyList.innerHTML =
-      '<div class="muted">No local transaction audits recorded yet.</div>';
-  } else {
-    historyList.innerHTML = history
-      .map((entry) => {
-        const cls =
-          entry.decision === "BLOCK"
-            ? "block"
-            : entry.decision === "WARNING"
-            ? "warning"
-            : "safe";
-        const timeStr = new Date(entry.timestamp).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        return `<div class="history-item">
-          <div class="history-top">
-            <strong>${escapeText(entry.hostname)}</strong>
-            <span class="pill ${cls}">${escapeText(entry.decision)} (${
-          entry.riskScore
-        })</span>
-          </div>
-          <div class="history-meta">${escapeText(
-            entry.walletMethod
-          )} · ${escapeText(entry.userAction)} · ${timeStr}${
-          entry.timeoutUnverified ? " · Unverified Server" : ""
-        }</div>
-        </div>`;
-      })
-      .join("");
+  if (failure) {
+    el("error-message").textContent = failure;
+    el("notice").hidden = false;
   }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  const versionBadge = document.getElementById("version-badge");
-  if (versionBadge && typeof chrome?.runtime?.getManifest === "function") {
-    const v = chrome.runtime.getManifest()?.version;
-    if (v) versionBadge.textContent = `v${v}`;
-  }
-  void refreshPopup();
-
-  document
-    .getElementById("toggle-enabled")
-    ?.addEventListener("click", async () => {
-      const res = await chrome.runtime.sendMessage<{
-        ok: boolean;
-        snapshot?: PopupStateSnapshot;
-      }>({ type: "SOLSHIELD_GET_POPUP_STATE" });
-      const currentEnabled = res?.snapshot?.settings.enabled ?? true;
-      await chrome.runtime.sendMessage<{
-        ok: boolean;
-        settings?: SolShieldSettings;
-      }>({
-        type: "SOLSHIELD_UPDATE_SETTINGS",
-        settings: { enabled: !currentEnabled },
-      });
-      await refreshPopup();
-    });
-
-  document.getElementById("open-options")?.addEventListener("click", () => {
-    void chrome.runtime.openOptionsPage();
-  });
-
-  document
-    .getElementById("clear-history")
-    ?.addEventListener("click", async () => {
-      await chrome.runtime.sendMessage({ type: "SOLSHIELD_CLEAR_HISTORY" });
-      await refreshPopup();
-    });
+el("version-badge").textContent = "v" + chrome.runtime.getManifest().version;
+toggle.onclick = () => void refresh({
+  type: "SOLSHIELD_UPDATE_SETTINGS",
+  settings: { enabled: toggle.getAttribute("aria-checked") !== "true" },
 });
+clear.onclick = () => void refresh({ type: "SOLSHIELD_CLEAR_HISTORY" });
+el("retry").onclick = () => void refresh();
+el("open-options").onclick = () => void chrome.runtime.openOptionsPage();
+void refresh();
