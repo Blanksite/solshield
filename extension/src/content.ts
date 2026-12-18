@@ -264,6 +264,7 @@ const MAIN_READY_EVENT = "__solshield_main_ready_v1__";
         documentId?: string;
         approvalMac?: string;
         error?: string;
+        errorMessage?: string;
       }>({
         type: "SOLSHIELD_RUN_AUDIT",
         payload,
@@ -281,7 +282,7 @@ const MAIN_READY_EVENT = "__solshield_main_ready_v1__";
         verdict: auditResponse.verdict,
         documentId: allow ? auditResponse.documentId : undefined,
         approvalMac: allow ? auditResponse.approvalMac : undefined,
-        errorMessage: allow ? undefined : "SolShield review declined or expired.",
+        errorMessage: allow ? undefined : auditResponse.errorMessage ?? "SolShield review declined or expired.",
       };
     } catch (err) {
       const msg =

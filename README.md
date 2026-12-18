@@ -38,7 +38,7 @@ SolShield uses the **[Venice AI API](https://venice.ai)** (`https://api.venice.a
 
 ```mermaid
 flowchart LR
-    U["Web App · Chrome Guard v0.5.2<br/>SolShield MCP · X &amp; TG Bots"] --> D["Deterministic Telemetry Engine<br/>Solana Agave v4.5.0 txv1 · Token-2022 · 7 EVM Chains"]
+    U["Web App · Chrome Guard v1.0.0<br/>SolShield MCP · X &amp; TG Bots"] --> D["Deterministic Telemetry Engine<br/>Solana Agave v4.5.0 txv1 · Token-2022 · 7 EVM Chains"]
     D --> V["Venice AI Private Inference<br/>api.venice.ai · Zero-Data-Retention<br/>llama-3.3-70b · Strict JSON Outputs"]
     V --> O["Risk Score (0–100) · Plain-Language Brief<br/>Agentic Evidence Plan · Privacy Attestation"]
     O --> P["Policy &amp; Signing Layer<br/>Anchor Policy Vault (venice_risk_score &lt;= max)<br/>Human / AI Agent Decision"]
@@ -73,7 +73,7 @@ flowchart LR
 | [Wallet Detox Monitor](https://sol-shield.xyz/wallet-detox/monitor) | Mobile-first multi-chain physical wallet card deck &amp; stacked reminder schedule. Monitor Solana &amp; EVM wallets (2 free slots, expandable up to 20) with scheduled email digests for approvals that remain active. |
 | [Wallets to Watch](https://sol-shield.xyz/wallets) | Track smart money, early buyers, and dev wallets across Solana &amp; EVM with chain-differentiated physical cards, live activity timelines, and EIP-7702 delegation drift checks. |
 | [Tx Firewall](https://sol-shield.xyz/tx-firewall) | Decode and simulate Solana transactions (including Agave v4.5.0 `txv1` &amp; Token-2022 `BurnChecked` / `TransferHook`) with Venice AI private risk scoring before signing. |
-| [Browser Guard (v0.5.2)](https://sol-shield.xyz/browser-guard) | Chrome Manifest V3 extension that intercepts and explains supported Solana wallet requests before they reach your wallet. Try the [signing demo](https://sol-shield.xyz/demos/browser-guard/index.html) with a mock wallet. |
+| [Browser Guard (v1.0.0)](https://sol-shield.xyz/browser-guard) | Review supported Solana and EVM wallet requests in Chrome. Optional **Claim Only** lets you share your address while blocking supported EVM spending approvals, signatures and unverified calls in that tab. [Download the ZIP](https://sol-shield.xyz/downloads/solshield-browser-guard-v1.0.0.zip) or try the [signing demo](https://sol-shield.xyz/demos/browser-guard/index.html) with a mock wallet. |
 | [Wallet Incident Check](https://sol-shield.xyz/wallet-incident) | Start from a wallet, transaction signature, or public X post and trace fund movements vs permission changes across Solana and supported EVM networks. |
 | [SolShield MCP](https://sol-shield.xyz/agent-firewall) | Give autonomous AI agents and MCP clients read-only access to SolShield pre-sign and forensic checks (`mcp-server/`). |
 | [Formal Proofs](https://sol-shield.xyz/proofs) | Inspect machine-checked security proofs across **Harmonic Aristotle Rust kernels** and **Lean 4 / sBPF** verification suites. |
@@ -159,7 +159,7 @@ Load `extension/dist` as an unpacked extension in Chrome for local development. 
 | [`src/lib/venice-ai.ts`](./src/lib/venice-ai.ts) | Core Venice AI zero-retention client, transaction auditor, and private DeFi intent parser |
 | [`src/app/`](./src/app) &amp; [`src/lib/`](./src/lib) | Next.js App Router pages, API routes, multi-chain scanners, and Venice synthesis modules |
 | [`src/components/`](./src/components) | Mobile-first physical wallet card decks, Wallet Detox Monitor, BuildCheck UI, and Report Agent |
-| [`extension/`](./extension) | Chrome Browser Guard MV3 extension (`v0.5.2`) |
+| [`extension/`](./extension) | Chrome Browser Guard MV3 extension (`v1.0.0`) |
 | [`mcp-server/`](./mcp-server) | SolShield MCP server for read-only AI agent security guardrails |
 | [`experiments/`](./experiments), [`formal/`](./formal), [`formal-svm/`](./formal-svm) | Harmonic Aristotle Rust verification specs (`27/27 Proved`), Lean 4 proofs, and sBPF artifacts |
 | [`programs/solshield-policy/`](./programs/solshield-policy) | Experimental Anchor Policy Vault program on Solana Devnet (`venice_risk_score` gate) |

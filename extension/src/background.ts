@@ -15,6 +15,7 @@ import {
 } from "../../src/lib/extension-verdict";
 import { analyzeBase64Transaction } from "../../src/lib/solana-parser";
 import { createSolTransferReviewCode } from "../../src/lib/solana-transfer-review";
+import { assessClaimOnly } from "./claim-only-policy";
 import {
   DEFAULT_SETTINGS,
   InterceptRequestPayload,
@@ -37,6 +38,31 @@ interface CachedDomainReputation {
 
 const domainRepCache = new Map<string, CachedDomainReputation>();
 const tabProviderStatus = new Map<number, ProviderProtectionStatus>();
+const changingClaimOnly = new Set<number>();
+
+function claimOnlyKey(tabId: number) {
+  return `solshield_claim_only_${tabId}`;
+}
+
+async function isClaimOnly(tabId: number) {
+  const key = claimOnlyKey(tabId);
+  return (await chrome.storage.session.get(key))[key] === true;
+}
+
+function webOrigin(url?: string): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return ["http:", "https:"].includes(parsed.protocol) ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  tabProviderStatus.delete(tabId);
+  void chrome.storage.session.remove(claimOnlyKey(tabId)).catch(() => undefined);
+});
 
 function base64ToBytes(base64: string): Uint8Array {
   try {
@@ -140,12 +166,11 @@ function selectPrimaryTxForDeepAudit(txs: string[]): string | null {
   return bestTx;
 }
 
-async function runAudit(payload: InterceptRequestPayload) {
-  const settings = await getSettings();
+async function runAudit(payload: InterceptRequestPayload, settings: SolShieldSettings, holdForClaimOnly: boolean) {
   const normalizedHost =
     normalizeHostname(payload.hostname || payload.originUrl) || "unknown.invalid";
 
-  if (!settings.enabled) {
+  if (!settings.enabled || holdForClaimOnly) {
     const fallbackVerdict = buildExtensionVerdict({
       walletMethod: payload.walletMethod,
       hostname: normalizedHost,
@@ -155,7 +180,11 @@ async function runAudit(payload: InterceptRequestPayload) {
       blockedDomains: settings.blockedDomains,
       strictMode: false,
     });
-    return { ok: true, bypass: true, verdict: fallbackVerdict };
+    if (holdForClaimOnly) {
+      fallbackVerdict.decision = "BLOCK";
+      fallbackVerdict.headline = "Stopped by Claim Only";
+    }
+    return { ok: true, bypass: !holdForClaimOnly, verdict: fallbackVerdict };
   }
 
   const domainEval = evaluateDomainSafety(normalizedHost, {
@@ -378,6 +407,8 @@ async function getPopupState(): Promise<PopupStateSnapshot> {
     history,
     activeTab: {
       tabId,
+      origin: webOrigin(activeTab?.url),
+      claimOnly: tabId !== null && await isClaimOnly(tabId),
       hostname,
       domainEvaluation,
       providerStatus,
@@ -395,6 +426,33 @@ const reviews = new Map<string, PendingReview>();
 const reviewingTabs = new Set<number>();
 const approvals = new ApprovalReceipts();
 const reviewPage = chrome.runtime.getURL("review.html");
+const popupPage = chrome.runtime.getURL("popup.html");
+const optionsPage = chrome.runtime.getURL("options.html");
+
+async function setClaimOnly(message: Record<string, unknown>) {
+  const { tabId, origin, enabled } = message;
+  if (typeof tabId !== "number" || !Number.isInteger(tabId) || typeof enabled !== "boolean" ||
+      typeof origin !== "string" || webOrigin(origin) !== origin) {
+    throw new Error("Open the extension on the website you want to review.");
+  }
+  if (reviewingTabs.has(tabId) || changingClaimOnly.has(tabId)) {
+    throw new Error("Finish the pending review or setting change, then try again.");
+  }
+  changingClaimOnly.add(tabId);
+  try {
+    if (enabled && !(await getSettings()).enabled) throw new Error("Turn on Browser Guard first.");
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id !== tabId || webOrigin(tab.url) !== origin) {
+      throw new Error("The active site changed. Reopen the extension on the intended tab.");
+    }
+    const key = claimOnlyKey(tabId);
+    if (enabled) await chrome.storage.session.set({ [key]: true });
+    else await chrome.storage.session.remove(key);
+    return { ok: true };
+  } finally {
+    changingClaimOnly.delete(tabId);
+  }
+}
 
 function requestExtensionReview(
   payload: PendingReview["payload"],
@@ -411,7 +469,7 @@ function requestExtensionReview(
       clearTimeout(timer);
       chrome.windows.onRemoved.removeListener(onClosed);
       closeWindow();
-      resolve(allow);
+      resolve(allow && (!payload.claimOnly || payload.claimOnly.status === "match"));
     };
     const onClosed = (closedId: number) => {
       if (closedId === windowId) finish(false);
@@ -440,7 +498,7 @@ async function auditFromTab(
   const tabId = sender.tab?.id;
   if (sender.id !== chrome.runtime.id || tabId === undefined || !sender.documentId || !sender.url ||
       !/^https?:\/\//i.test(sender.url) || typeof payload?.requestId !== "string" ||
-      reviewingTabs.has(tabId) || reviewingTabs.size >= 4) {
+      reviewingTabs.has(tabId) || changingClaimOnly.has(tabId) || reviewingTabs.size >= 4) {
     return { ok: false, error: "This tab already has a review or cannot start a SolShield review." };
   }
 
@@ -448,10 +506,13 @@ async function auditFromTab(
   const trustedPayload = { ...payload, originUrl: origin.origin, hostname: origin.hostname };
   reviewingTabs.add(tabId);
   try {
-    const audit = await runAudit(trustedPayload);
+    const settings = await getSettings();
+    const claimOnly = settings.enabled && await isClaimOnly(tabId) ? assessClaimOnly(trustedPayload) : undefined;
+    const held = claimOnly !== undefined && claimOnly.status !== "match";
+    const audit = await runAudit(trustedPayload, settings, held);
     const verdict = audit.verdict;
     const isConnect = ["connect", "eth_requestAccounts", "wallet_requestPermissions"].includes(payload.walletMethod);
-    const allow = audit.bypass || (isConnect && verdict.decision === "SAFE" && !verdict.timeoutUnverified) ||
+    const allow = audit.bypass || (!held && isConnect && verdict.decision === "SAFE" && !verdict.timeoutUnverified) ||
       await requestExtensionReview({
         walletName: String(payload.walletName).slice(0, 80),
         walletMethod: payload.walletMethod,
@@ -461,6 +522,7 @@ async function auditFromTab(
         solTransferReviewCode: payload.base64Transactions?.length === 1 && verdict.localReports.length === 1
           ? createSolTransferReviewCode(payload.base64Transactions[0], verdict.localReports[0].instructions)
           : null,
+        claimOnly,
       }, verdict);
     if (!audit.bypass) {
       await appendHistory({
@@ -470,7 +532,8 @@ async function auditFromTab(
         walletMethod: payload.walletMethod,
         decision: verdict.decision,
         riskScore: verdict.riskScore,
-        headline: verdict.headline,
+        headline: held ? claimOnly.summary : verdict.headline,
+        claimOnlyStatus: claimOnly?.status,
         apiVerified: verdict.apiVerified,
         timeoutUnverified: verdict.timeoutUnverified,
         userAction: allow ? "APPROVED" : "REJECTED",
@@ -501,7 +564,7 @@ async function auditFromTab(
         approvalMac,
       };
     }
-    return { ok: true, allow: false, verdict };
+    return { ok: true, allow: false, verdict, errorMessage: held ? `Claim Only: ${claimOnly.summary}` : undefined };
   } finally {
     reviewingTabs.delete(tabId);
   }
@@ -509,6 +572,21 @@ async function auditFromTab(
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const msg = message as Record<string, unknown>;
+
+  if (msg?.type === "SOLSHIELD_SET_CLAIM_ONLY") {
+    if (sender.id !== chrome.runtime.id || sender.url !== popupPage) {
+      sendResponse({ ok: false, error: "Use the Browser Guard popup to change Claim Only." });
+      return false;
+    }
+    setClaimOnly(msg).then(sendResponse).catch((err: unknown) =>
+      sendResponse({ ok: false, error: err instanceof Error ? err.message : "Could not update Claim Only." }));
+    return true;
+  }
+  if (["SOLSHIELD_GET_POPUP_STATE", "SOLSHIELD_UPDATE_SETTINGS", "SOLSHIELD_CLEAR_HISTORY"].includes(String(msg?.type)) &&
+      (sender.id !== chrome.runtime.id || (sender.url !== popupPage && sender.url !== optionsPage))) {
+    sendResponse({ ok: false, error: "Open Browser Guard to access these settings." });
+    return false;
+  }
 
   if (msg?.type === "SOLSHIELD_PROVIDER_STATUS") {
     const tabId = sender.tab?.id;

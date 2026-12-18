@@ -192,7 +192,7 @@ async function runBuild() {
     inject: [path.join(extensionDir, "src", "buffer-shim.ts")],
   });
 
-  for (const staticFile of ["manifest.json", "popup.html", "options.html", "review.html"]) {
+  for (const staticFile of ["manifest.json", "popup.html", "options.html", "review.html", "guard.css", "popup.css", "review.css"]) {
     copyIfExists(path.join(publicDir, staticFile), path.join(distDir, staticFile));
   }
   copyIfExists(
@@ -202,6 +202,11 @@ async function runBuild() {
 
   for (const iconName of ["icon16.png", "icon48.png", "icon128.png"]) {
     copyIfExists(path.join(iconsSrcDir, iconName), path.join(iconsOutDir, iconName));
+  }
+
+  if (process.argv.includes("--unpacked-only")) {
+    console.log(`[SolShield Extension] Local unpacked build ready at ${distDir}`);
+    return;
   }
 
   createZipArchive(distDir, releaseZipPath);

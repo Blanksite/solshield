@@ -1,7 +1,8 @@
 import type { ExtensionVerdict } from "../../src/lib/extension-verdict";
+import { EVM_CHAINS } from "../../src/lib/evm-security";
 import { displayUnits } from "../../src/lib/airdrop-effects";
 import { reviewSolanaInstruction } from "../../src/lib/solana-transfer-review";
-import brandLogoDataUrl from "../public/icons/icon48.png";
+import { domainLabel, icons, escapeHtml } from "./guard-ui";
 import type { ReviewDetails } from "./types";
 
 async function loadReview() {
@@ -15,22 +16,19 @@ async function loadReview() {
     throw new Error("Review unavailable.");
   }
   const allow = await showSolShieldOverlay(response.payload, response.verdict);
-  await chrome.runtime.sendMessage({ type: "SOLSHIELD_REVIEW_FINISH", id, allow });
+  const result = await chrome.runtime.sendMessage<{ ok: boolean }>({ type: "SOLSHIELD_REVIEW_FINISH", id, allow });
+  if (!result?.ok) throw new Error("Review expired.");
   window.close();
 }
 
 void loadReview().catch(() => {
-  document.body.textContent = "This SolShield review has expired. Return to the dApp and try again.";
+  const status = document.getElementById("review-status")!;
+  status.hidden = false;
+  status.querySelector("small")!.textContent = "Review expired. Return to the site to try again.";
+  const close = status.querySelector("button")!;
+  close.hidden = false;
+  close.onclick = () => window.close();
 });
-
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function showSolShieldOverlay(
   payload: ReviewDetails,
@@ -46,67 +44,51 @@ function showSolShieldOverlay(
       "all: initial; position: fixed; inset: 0; z-index: 2147483647;";
 
     const shadow = host.attachShadow({ mode: "closed" });
+    const claim = payload.claimOnly;
+    const held = claim !== undefined && claim.status !== "match";
 
-    const badgeColor =
-      verdict.decision === "BLOCK"
-        ? "#EF4444"
-        : verdict.decision === "WARNING"
-        ? "#F59E0B"
-        : "#10B981";
-    const badgeBg =
-      verdict.decision === "BLOCK"
-        ? "rgba(239, 68, 68, 0.14)"
-        : verdict.decision === "WARNING"
-        ? "rgba(245, 158, 11, 0.14)"
-        : "rgba(16, 185, 129, 0.14)";
-
-    const domainBadgeLabel =
-      verdict.domainEvaluation.status === "VERIFIED"
-        ? `VERIFIED · ${verdict.domainEvaluation.closestVerifiedBrand ?? "Trusted"}`
-        : verdict.domainEvaluation.status === "DEV_LOCAL"
-        ? "DEV LOCALHOST"
-        : verdict.domainEvaluation.status;
-
-    const diffsHtml =
-      verdict.balanceDiffs.length > 0
-        ? verdict.balanceDiffs
-            .map((diff) => {
-              const isIn = diff.direction === "IN";
-              const sign = isIn ? "+" : "-";
-              const color = isIn ? "#34D399" : "#F87171";
-              const tag = diff.isToken2022 ? " [Token-2022]" : "";
-              return `<div class="diff-row">
-                <span class="diff-asset">${escapeHtml(diff.asset + tag)}</span>
-                <span class="diff-amt" style="color:${color}">${sign}${Math.abs(
-                diff.deltaUiAmount
-              ).toFixed(4)}</span>
-              </div>`;
-            })
-            .join("")
-        : `<div class="muted-note">No measurable balance change decoded locally/on-chain.</div>`;
-
-    const tokenAuditHtml =
-      verdict.tokenAudits.length > 0
-        ? `<div class="section">
-            <div class="section-title">Token Mint Security</div>
-            ${verdict.tokenAudits
-              .map(
-                (t) =>
-                  `<div class="token-row">
-                    <span>${escapeHtml(t.symbol || t.mintAddress.slice(0, 8))}</span>
-                    <span class="pill pill-${escapeHtml(
-                      t.classification.toLowerCase()
-                    )}">${escapeHtml(t.classification)} · ${t.riskScore}/100</span>
-                  </div>`
-              )
-              .join("")}
-          </div>`
-        : "";
-
-    const reasonsHtml = verdict.reasons
-      .slice(0, 6)
-      .map((r) => `<li>${escapeHtml(r)}</li>`)
-      .join("");
+    const domain = domainLabel(verdict.domainEvaluation);
+    const tone = held || verdict.decision === "BLOCK" ? "bad" : verdict.decision === "WARNING" ? "warn" : "good";
+    const evm = verdict.evmReport;
+    // Use only the reported chain and a single decoded approval. Never guess the asset on a batch.
+    const chain = evm && Object.values(EVM_CHAINS).find(item => item.chainIdHex === evm.chainIdHex);
+    const network = chain ? `${chain.shortName} (${chain.chainIdHex})` : evm?.chainIdHex || "EVM";
+    const unlimited = evm?.flags.find(flag => flag.code === "UNLIMITED_ERC20_APPROVAL");
+    const approval = evm?.flags.find(flag => flag.code === "ERC20_APPROVAL_REQUEST");
+    const contract = evm?.decodedCalls.length === 1 ? (unlimited || approval)?.tokenContract : undefined;
+    const token = chain?.canonicalTokens.find(item => item.address.toLowerCase() === contract?.toLowerCase());
+    let title = "Low risk detected";
+    let advice = "Confirm the details in your wallet before signing.";
+    if (held) {
+      title = "Claim Only stopped this request";
+      advice = "This request will not reach your wallet.";
+    } else if (tone === "bad") {
+      title = unlimited ? `Unlimited ${token?.symbol || "token"} approval` : "High risk. Request blocked.";
+      advice = unlimited ? "High risk. Guard blocked this request." : "We recommend rejecting this request.";
+    } else if (tone === "warn") {
+      title = approval ? `${token?.symbol || "Token"} approval requested` : "Review before signing";
+      advice = approval ? "Check which address would get spending access." : "Check the request and the findings below.";
+    }
+    const version = chrome.runtime.getManifest().version;
+    const txLabel = `${verdict.txCount} ${verdict.txCount === 1 ? "transaction" : "transactions"}`;
+    const units = new Intl.NumberFormat("en-US", { maximumFractionDigits: 18 });
+    const balances = verdict.balanceDiffs.map(diff => {
+      const incoming = diff.direction === "IN";
+      const value = Math.abs(diff.deltaUiAmount);
+      const amount = value > 0 && value < 1e-18 ? value.toString() : units.format(value);
+      return `<div class="row">
+        <span>${escapeHtml(diff.asset)}${diff.isToken2022 ? " (Token-2022)" : ""}</span>
+        <span class="amount" data-tone="${incoming ? "good" : "bad"}">${incoming ? "+" : "−"}${amount}</span>
+      </div>`;
+    }).join("");
+    const audits = verdict.tokenAudits.map(token => {
+      const color = token.classification === "SAFE" ? "good" : token.classification === "CRITICAL" ? "bad" : "warn";
+      return `<div class="row">
+        <span>${escapeHtml(token.symbol || token.mintAddress)}</span>
+        <span class="audit" data-tone="${color}">${escapeHtml(token.classification)} · ${escapeHtml(String(token.riskScore))}/100</span>
+      </div>`;
+    }).join("");
+    const findings = verdict.reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join("");
 
     let signedFields = "";
     if (payload.walletMethod === "signIn") {
@@ -122,9 +104,6 @@ function showSolShieldOverlay(
           "\n" + JSON.stringify(text) + "\n\n" + signedFields;
       } catch { /* Binary messages are displayed in full as Base64. */ }
     }
-    const signingDetails = signedFields ? `<div class="section"><div class="section-title">Signing request</div>
-      <pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto">${escapeHtml(signedFields)}</pre></div>` : "";
-
     const localSolanaReview = verdict.localReports.map(report => report.instructions.map(instruction => {
       const action = reviewSolanaInstruction(instruction);
       switch (action.kind) {
@@ -138,227 +117,107 @@ function showSolShieldOverlay(
           return `<li>${escapeHtml(instruction.instructionName)} · Effect details unavailable in this local review.</li>`;
       }
     }).join(""));
-    const solanaDetails = localSolanaReview.length ? `<div class="section" style="overflow-wrap:anywhere">
-      <div class="section-title">Local Solana instruction review</div>
+    const solanaDetails = localSolanaReview.length ? `<section>
+      <h2>Solana instructions</h2>
       ${localSolanaReview.map((items, index) => `<ol aria-label="Transaction ${index + 1}">${items || "<li>No instructions decoded.</li>"}</ol>`).join("")}
       ${payload.solTransferReviewCode ? `<details>
         <summary>Compare after the transfer in Wallet Incident</summary>
-        <p class="muted-note">Copy this code before continuing. After the transfer, look up its Solana mainnet signature in <a href="https://sol-shield.xyz/wallet-incident" target="_blank" rel="noreferrer" style="color:#93C5FD">Wallet Incident</a> and paste the code to compare.</p>
-        <input aria-label="Transfer review code" readonly style="width:100%" value="${escapeHtml(payload.solTransferReviewCode)}">
+        <p class="muted">Copy this code before continuing. After the transfer, look up its Solana mainnet signature in <a href="https://sol-shield.xyz/wallet-incident" target="_blank" rel="noreferrer">Wallet Incident</a> and paste the code to compare.</p>
+        <input aria-label="Transfer review code" readonly value="${escapeHtml(payload.solTransferReviewCode)}">
       </details>` : ""}
-    </div>` : "";
+    </section>` : "";
 
-    const veniceBlock = verdict.veniceSummary
-      ? `<div class="section venice-box">
-          <div class="section-title">Venice AI Intelligence Summary</div>
-          <p class="venice-text">${escapeHtml(vericeSafe(verdict.veniceSummary))}</p>
-        </div>`
-      : "";
+    const evmDetails = evm ? `<section>
+      <h2>Wallet request · ${escapeHtml(network)}</h2>
+      <dl class="facts">
+        <dt>Action</dt><dd>${escapeHtml(evm.summary)}</dd>
+        ${contract ? `<dt>Contract</dt><dd><code>${escapeHtml(contract)}</code></dd>` : ""}
+        ${evm.spenderDetected ? `<dt>Spender</dt><dd><code>${escapeHtml(evm.spenderDetected)}</code></dd>` : ""}
+      </dl>
+    </section>` : "";
 
-    const unverifiedBanner = verdict.timeoutUnverified
-      ? `<div class="unverified-banner">
-          Unverified by SolShield server — verdict uses local inspection and Domain Guard checks only.
-        </div>`
-      : "";
-
-    const evmSummaryHtml = verdict.evmReport
-      ? `<div class="section">
-          <div class="section-title">Decoded EVM Payload (${escapeHtml(
-            verdict.evmReport.chainIdHex || "EVM"
-          )})</div>
-          <div class="diff-row">
-            <span>Action</span>
-            <span style="font-family: ui-monospace, monospace; color:#93C5FD;">${escapeHtml(
-              verdict.evmReport.summary.slice(0, 56)
-            )}</span>
-          </div>
-          ${
-            verdict.evmReport.spenderDetected
-              ? `<div class="diff-row">
-                  <span>Spender</span>
-                  <span style="font-family: ui-monospace, monospace; color:#FCA5A5;">${escapeHtml(
-                    verdict.evmReport.spenderDetected
-                  )}</span>
-                </div>`
-              : ""
-          }
-        </div>`
-      : "";
-
-    const allowInputHtml = verdict.requiresTypedConfirmation
-      ? `<div class="allow-gate">
-          <label for="solsh-allow-input">Transaction blocked due to CRITICAL/HIGH risk. Type <strong>ALLOW</strong> to unlock the continue button:</label>
-          <input id="solsh-allow-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type ALLOW" />
-        </div>`
-      : "";
+    const checks = held ? "" : `
+      ${verdict.timeoutUnverified ? `<p class="note">Local checks only. The server could not verify this request.</p>` : ""}
+      ${signedFields ? `<section><h2>Signing request</h2><pre dir="ltr">${escapeHtml(signedFields)}</pre></section>` : ""}
+      ${balances ? `<section>
+        <h2 class="row">Estimated balance changes <span class="muted">${txLabel}</span></h2>
+        ${balances}
+      </section>` : verdict.txCount ? `<section class="muted">${txLabel} · No balance change decoded. Check permissions separately.</section>` : ""}
+      ${solanaDetails}
+      ${audits ? `<section><h2>Token security</h2>${audits}</section>` : ""}
+      <section>
+        <h2>Security findings</h2>
+        ${findings ? `<ul>${findings}</ul>` : '<p class="muted">No additional findings to display.</p>'}
+      </section>
+      ${verdict.veniceSummary ? `<section><h2>Venice AI summary</h2><p>${escapeHtml(verdict.veniceSummary)}</p></section>` : ""}
+    `;
+    const privacy = held ? "Checked locally in Browser Guard." : `${escapeHtml(verdict.privacyAttestation)} · Formal Firewall Model (Lean 4)`;
+    const approve = held ? "" : `<button id="solsh-approve" class="button${tone === "good" ? " primary" : ""}"
+      type="button" ${verdict.requiresTypedConfirmation ? "disabled" : ""}>
+      ${verdict.decision === "BLOCK" ? "Proceed anyway" : "Continue to wallet"}
+    </button>`;
 
     shadow.innerHTML = `
-      <style>
-        * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        .backdrop {
-          position: fixed; inset: 0;
-          background: rgba(4, 7, 15, 0.78);
-          backdrop-filter: blur(8px);
-          display: flex; align-items: center; justify-content: center;
-          padding: 16px;
-        }
-        .modal {
-          width: 100%; max-width: 476px; max-height: 92vh; overflow-y: auto;
-          background: #0B101B;
-          color: #F1F5F9;
-          border: 1px solid ${badgeColor}66;
-          border-radius: 16px;
-          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255,255,255,0.05);
-          padding: 16px 18px;
-        }
-        .header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
-        .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 13.5px; letter-spacing: 0.05em; color: #E2E8F0; }
-        .brand-logo { width: 24px; height: 24px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22); object-fit: cover; background: #09090B; flex-shrink: 0; }
-        .meta-tag { font-size: 11px; font-family: ui-monospace, monospace; background: #141C2E; border: 1px solid #26314A; color: #94A3B8; padding: 4px 8px; border-radius: 999px; }
-        .verdict-card {
-          background: ${badgeBg};
-          border: 1px solid ${badgeColor};
-          border-radius: 12px; padding: 11px 12px; margin-bottom: 10px;
-        }
-        .verdict-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-        .verdict-pill { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: ${badgeColor}; }
-        .risk-score { font-family: ui-monospace, monospace; font-size: 13px; font-weight: 700; color: ${badgeColor}; }
-        .headline { font-size: 13px; font-weight: 600; color: #F8FAFC; line-height: 1.4; }
-        .domain-bar {
-          display: flex; justify-content: space-between; align-items: center;
-          background: #101727; border: 1px solid #1E293B; border-radius: 10px;
-          padding: 7px 11px; margin-bottom: 9px; font-size: 12px;
-        }
-        .domain-host { font-family: ui-monospace, monospace; color: #CBD5E1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
-        .domain-pill { font-size: 11px; font-weight: 700; color: #93C5FD; }
-        .unverified-banner {
-          background: rgba(245, 158, 11, 0.14); border: 1px solid #F59E0B;
-          color: #FCD34D; border-radius: 10px; padding: 8px 11px;
-          font-size: 12px; line-height: 1.4; margin-bottom: 9px;
-        }
-        .section { background: #101727; border: 1px solid #1E293B; border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; }
-        .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #64748B; font-weight: 700; margin-bottom: 5px; }
-        .diff-row, .token-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed rgba(148,163,184,0.14); }
-        .diff-row:last-child, .token-row:last-child { border-bottom: none; }
-        .diff-amt { font-family: ui-monospace, monospace; font-weight: 700; }
-        .muted-note { font-size: 12px; color: #94A3B8; }
-        ul.reasons { margin: 0; padding-left: 16px; font-size: 12px; color: #CBD5E1; line-height: 1.5; }
-        ul.reasons li { margin-bottom: 4px; }
-        .venice-box { border-color: rgba(41, 52, 255, 0.4); }
-        .venice-text { margin: 0; font-size: 12px; color: #CBD5E1; line-height: 1.45; }
-        .pill { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #1E293B; color: #E2E8F0; }
-        .pill-critical { background: rgba(239,68,68,0.2); color: #FCA5A5; }
-        .pill-caution { background: rgba(245,158,11,0.2); color: #FCD34D; }
-        .pill-safe { background: rgba(16,185,129,0.2); color: #6EE7B7; }
-        .allow-gate {
-          background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.5);
-          border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
-        }
-        .allow-gate label { display: block; font-size: 12px; color: #FECACA; margin-bottom: 7px; line-height: 1.4; }
-        .allow-gate input {
-          width: 100%; background: #070B14; border: 1px solid #EF4444;
-          color: #F8FAFC; border-radius: 8px; padding: 8px 10px; font-size: 13px;
-          font-family: ui-monospace, monospace; outline: none;
-        }
-        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-        button {
-          border-radius: 10px; padding: 11px 14px; font-size: 13px; font-weight: 700;
-          cursor: pointer; border: 1px solid transparent; transition: opacity 0.15s;
-        }
-        #solsh-reject {
-          background: #2934FF; color: #FFFFFF;
-        }
-        #solsh-reject:hover { opacity: 0.92; }
-        #solsh-approve {
-          background: #172033; color: #E2E8F0; border-color: #334155;
-        }
-        #solsh-approve.safe-btn {
-          background: #10B981; color: #04130D;
-        }
-        #solsh-approve:disabled {
-          opacity: 0.38; cursor: not-allowed;
-        }
-        .privacy-foot {
-          margin-top: 10px; font-size: 10px; color: #64748B; text-align: center; line-height: 1.4;
-        }
-      </style>
-      <div class="backdrop">
-        <div class="modal" role="dialog" aria-modal="true">
-          <div class="header">
-            <div class="brand">
-              <img class="brand-logo" src="${brandLogoDataUrl}" alt="SolShield" />
-              <span>SOLSHIELD BROWSER GUARD</span>
+      <link rel="stylesheet" href="guard.css">
+      <link rel="stylesheet" href="review.css">
+      <div class="review" role="dialog" aria-modal="true" aria-labelledby="decision" data-tone="${tone}">
+        <header class="bar">
+          <div class="brand">
+            <img src="icons/icon128.png" alt="">
+            <div>SolShield<small>Browser Guard</small></div>
+          </div>
+          <div class="request"><bdi>${escapeHtml(payload.walletName)}</bdi><code>${escapeHtml(payload.walletMethod)}</code></div>
+        </header>
+        <div class="content" tabindex="0" role="region" aria-label="Request details">
+          <div class="row site" data-tone="${domain.tone}">
+            <div class="label">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+              </svg>
+              <strong dir="ltr">${escapeHtml(verdict.domainEvaluation.hostname)}</strong>
             </div>
-            <span class="meta-tag">${escapeHtml(payload.walletName)} · ${escapeHtml(
-      payload.walletMethod
-    )}</span>
+            <span>${escapeHtml(domain.text)}</span>
           </div>
-
-          <div class="verdict-card">
-            <div class="verdict-top">
-              <span class="verdict-pill">${escapeHtml(verdict.decision)}</span>
-              <span class="risk-score">Risk ${verdict.riskScore}/99</span>
-            </div>
-            <div class="headline">${escapeHtml(verdict.headline)}</div>
+          <div class="verdict">
+            <svg viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M16 2C12 5 8 6 3 7v9c0 9 7 15 13 18 6-3 13-9 13-18V7C24 6 20 5 16 2Z"/>
+              <path d="${icons[tone]}" transform="translate(4 5)"/>
+            </svg>
+            <div><h1 id="decision">${escapeHtml(title)}</h1><p>${advice}</p></div>
+            ${held ? "" : `<div class="score">Risk score<strong>${verdict.riskScore}/99</strong></div>`}
           </div>
-
-          <div class="domain-bar">
-            <span class="domain-host">${escapeHtml(
-              verdict.domainEvaluation.hostname
-            )}</span>
-            <span class="domain-pill">${escapeHtml(domainBadgeLabel)}</span>
-          </div>
-
-          ${unverifiedBanner}
-
-          <div class="section">
-            <div class="section-title">Simulated Balance Impact (${
-              verdict.txCount
-            } tx)</div>
-            ${diffsHtml}
-          </div>
-
-          ${tokenAuditHtml}
-          ${evmSummaryHtml}
-          ${solanaDetails}
-
-          <div class="section">
-            <div class="section-title">Security Findings</div>
-            <ul class="reasons">
-              ${
-                reasonsHtml ||
-                "<li>Deterministic instruction scan passed with no critical flags.</li>"
-              }
-            </ul>
-          </div>
-
-          ${signingDetails}
-          ${veniceBlock}
-          ${allowInputHtml}
-
-          <div class="actions">
-            <button id="solsh-reject" type="button" aria-label="Reject transaction and close review">Reject Transaction (Esc)</button>
-            <button id="solsh-approve" type="button" aria-label="Continue to wallet signing" class="${
-              verdict.decision === "SAFE" ? "safe-btn" : ""
-            }" ${verdict.requiresTypedConfirmation ? "disabled" : ""}>
-              ${
-                verdict.decision === "BLOCK"
-                  ? "Proceed Anyway"
-                  : "Continue to wallet"
-              }
-            </button>
-          </div>
-          <div class="privacy-foot">${escapeHtml(
-            verdict.privacyAttestation
-          )} · Formal Firewall Model (Lean 4) · v0.3.3</div>
+          ${claim ? `<section class="claim" id="solsh-claim-assessment" aria-labelledby="solsh-claim-heading">
+              <h2 id="solsh-claim-heading">Claim Only review</h2>
+              <dl class="facts">
+                <dt>Your intent</dt><dd>Claim a reward without sending assets or granting spending access.</dd>
+                <dt>Site request</dt><dd>${escapeHtml(claim.summary)}</dd>
+              </dl>
+              ${claim.detail ? `<p>${escapeHtml(claim.detail)}</p>` : ""}
+            </section>` : ""}
+          ${evmDetails}
+          ${checks}
+          <details id="verification">
+            <summary>Privacy and verification · v${escapeHtml(version)}</summary>
+            <p>${privacy}</p>
+          </details>
+          ${!held && verdict.requiresTypedConfirmation ? `<div class="allow-gate">
+            <label for="solsh-allow-input">To override this block, type <strong>ALLOW</strong>.</label>
+            <input id="solsh-allow-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type ALLOW">
+          </div>` : ""}
         </div>
+        <footer class="actions">
+          <button id="solsh-reject" type="button" class="button${tone !== "good" ? " primary" : ""}" aria-keyshortcuts="Escape">
+            Reject request <kbd aria-hidden="true">Esc</kbd>
+          </button>
+          ${approve}
+        </footer>
       </div>
     `;
 
     const rejectBtn = shadow.getElementById("solsh-reject") as HTMLButtonElement;
     const approveBtn = shadow.getElementById(
       "solsh-approve"
-    ) as HTMLButtonElement;
+    ) as HTMLButtonElement | null;
     const allowInput = shadow.getElementById(
       "solsh-allow-input"
     ) as HTMLInputElement | null;
@@ -366,7 +225,7 @@ function showSolShieldOverlay(
     function cleanup(result: boolean) {
       window.removeEventListener("keydown", onKeyDown, true);
       host.remove();
-      resolve(result);
+      resolve(result && !held);
     }
 
     function onKeyDown(ev: KeyboardEvent) {
@@ -376,16 +235,17 @@ function showSolShieldOverlay(
       }
     }
 
-    if (allowInput) {
+    if (allowInput && approveBtn) {
       allowInput.addEventListener("input", () => {
         approveBtn.disabled = allowInput.value.trim() !== "ALLOW";
       });
     }
+
     const reviewCode = shadow.querySelector<HTMLInputElement>("input[readonly]");
     reviewCode?.addEventListener("focus", () => reviewCode.select());
 
     rejectBtn.addEventListener("click", () => cleanup(false));
-    approveBtn.addEventListener("click", (event) => {
+    approveBtn?.addEventListener("click", (event) => {
       if (!event.isTrusted) return;
       if (verdict.requiresTypedConfirmation) {
         if (!allowInput || allowInput.value.trim() !== "ALLOW") return;
@@ -394,11 +254,8 @@ function showSolShieldOverlay(
     });
 
     window.addEventListener("keydown", onKeyDown, true);
-    (document.body || document.documentElement).appendChild(host);
+    document.getElementById("review-status")!.hidden = true;
+    document.body.appendChild(host);
     rejectBtn.focus({ preventScroll: true });
   });
-}
-
-function vericeSafe(input: string): string {
-  return input.slice(0, 420);
 }

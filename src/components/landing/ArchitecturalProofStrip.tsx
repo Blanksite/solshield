@@ -1,12 +1,13 @@
 "use client";
 
 import type { SiteLanguage } from "@/lib/site-language";
-import { browserGuardStoreUrl } from "@/lib/browser-guard-store";
+import { browserGuardDownloadUrl, browserGuardVersion } from "@/lib/browser-guard-release";
 import { landingCopy } from "./landing-copy";
 
 import Link from "next/link";
 import {
   ArrowUpRight,
+  Download,
   Globe2,
   Layers,
   LockKeyhole,
@@ -69,29 +70,34 @@ export default function ArchitecturalProofStrip({
           <div className="min-w-0">
             <div className="mb-4 flex flex-wrap items-center gap-3">
               <span className={styles.featureIcon}><ShieldCheck aria-hidden="true" size={24} /></span>
-              <span className={styles.eyebrow}>Chrome MV3</span>
+              <span className={styles.eyebrow}>Chrome MV3 · v{browserGuardVersion}</span>
             </div>
             <Heading id="browser-guard-heading" className={styles.browserTitle}>SolShield Browser Guard</Heading>
             <p className={styles.cardDescription}>
               {copy.extensionIntro}
             </p>
+            <p className={styles.cardDescription}>
+              <strong className="text-[var(--suite-text)]">Claim Only</strong> {copy.claimOnly}
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <a
-              href={browserGuardStoreUrl}
-              className={styles.primaryAction}
-            >
-              <ArrowUpRight aria-hidden="true" size={17} />
-              {copy.installChrome}
+          <div className="min-w-0">
+            <a href={browserGuardDownloadUrl} download className={styles.primaryAction}>
+              <Download aria-hidden="true" size={17} />
+              {copy.downloadChrome} v{browserGuardVersion} (ZIP)
             </a>
-            <Link href="/demos/browser-guard/index.html" className={styles.secondaryAction}>
-              {copy.demo}
-              <ArrowUpRight aria-hidden="true" size={15} />
-            </Link>
-            <Link href="/privacy" className={styles.secondaryAction}>
-              {copy.privacyPolicy}
-              <ArrowUpRight aria-hidden="true" size={15} />
-            </Link>
+            <p className={styles.cardDescription}>
+              {copy.unzipChrome} <code className="whitespace-nowrap">chrome://extensions</code>{copy.loadChrome}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <Link href="/demos/browser-guard/index.html" className={styles.secondaryAction}>
+                {copy.demo}
+                <ArrowUpRight aria-hidden="true" size={15} />
+              </Link>
+              <Link href="/privacy" className={styles.secondaryAction}>
+                {copy.privacyPolicy}
+                <ArrowUpRight aria-hidden="true" size={15} />
+              </Link>
+            </div>
           </div>
         </div>
       </div>

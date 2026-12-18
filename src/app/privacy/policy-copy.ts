@@ -2,7 +2,8 @@ import type { SiteLanguage } from "@/lib/site-language";
 
 export const policyCopy = {
   "en": {
-    "updated": "Updated December 8, 2026",
+    "updated": "Updated December 18, 2026",
+    "claimOnly": "**Claim Only (optional).** Browser Guard saves this setting per tab in browser session storage until you turn it off or close the tab. Local review history can include the Claim Only result and a summary of the blocked request.",
     "detoxMonitor": "**Wallet Detox email reminders (optional).** When you enroll, SolShield stores your sign-in wallet address, the wallets and labels you choose, spending permissions and their change history, tracking settings, review dates, and your email if you enable reminders. Blockchain providers receive watched wallet addresses for permission checks. Resend processes the recipient address and email content for verification, scheduled reviews and optional change alerts. You can remove a wallet in the dashboard or stop email reminders. We clear the reminder email when the monitoring batch finishes.",
     "collectionTitle": "1. What Browser Guard Collects",
     "collection1": "**Site and wallet activity.** Browser Guard reads the requesting site's hostname when reviewing a supported wallet request. Opening the popup also uses the active tab's hostname to show its domain status.",
@@ -30,11 +31,12 @@ export const policyCopy = {
     "limited1": "SolShield handles Browser Guard user data in accordance with the [[Chrome Web Store User Data Policy and its Limited Use requirements]]. We use this data to provide, secure, and improve the wallet request review feature. We do not sell it or use it for advertising, creditworthiness assessments, or lending decisions.",
     "contactTitle": "6. Source Transparency & Contact",
     "contact1": "Every line of SolShield's parser, provider wrapper, and API is open-source MIT software. For privacy questions, security disclosures, or data deletion requests, contact us via [[GitHub Issues]] or [[@usesolshield]].",
-    "download": "Add Browser Guard to Chrome",
+    "download": "Download Browser Guard",
     "inspect": "Inspect Extension Source"
   },
   "id": {
-    "updated": "Diperbarui 8 Desember 2026",
+    "updated": "Diperbarui 18 Desember 2026",
+    "claimOnly": "**Claim Only (opsional).** Browser Guard menyimpan pengaturan ini per tab dalam penyimpanan sesi browser sampai Anda menonaktifkannya atau menutup tab. Riwayat lokal dapat mencakup hasil Claim Only dan ringkasan permintaan yang diblokir.",
     "detoxMonitor": "**Pengingat email Wallet Detox (opsional).** Saat Anda mendaftar, SolShield menyimpan alamat wallet yang digunakan untuk masuk, dompet dan label yang dipilih, izin belanja beserta riwayat perubahannya, pengaturan pemantauan dan tanggal pemeriksaan, serta alamat email jika Anda mengaktifkan pengingat. Penyedia blockchain menerima alamat wallet yang dipantau untuk memeriksa izin. Resend memproses alamat penerima dan isi email untuk verifikasi, pengingat terjadwal, dan notifikasi perubahan opsional. Anda bisa menghapus dompet melalui dasbor atau menghentikan email. Kami menghapus alamat email pengingat setelah seluruh pemeriksaan terjadwal selesai.",
     "collectionTitle": "1. Data yang dikumpulkan Browser Guard",
     "collection1": "**Aktivitas situs dan dompet.** Saat meninjau permintaan dompet yang didukung, Browser Guard membaca nama host situs yang mengirimkannya. Saat Anda membuka panel ekstensi, Browser Guard juga menggunakan nama host tab aktif untuk menampilkan status domainnya.",
@@ -62,11 +64,12 @@ export const policyCopy = {
     "limited1": "SolShield menangani data pengguna Browser Guard sesuai dengan [[Kebijakan Data Pengguna Chrome Web Store dan ketentuan Penggunaan Terbatas]]. Kami menggunakan data tersebut untuk menyediakan, mengamankan, dan meningkatkan pemeriksaan permintaan dompet. Kami tidak menjualnya atau menggunakannya untuk iklan, penilaian kelayakan kredit, atau keputusan pemberian pinjaman.",
     "contactTitle": "6. Keterbukaan kode sumber dan kontak",
     "contact1": "Seluruh kode pengurai, lapisan integrasi penyedia dompet, dan API SolShield tersedia sebagai perangkat lunak sumber terbuka berlisensi MIT. Untuk pertanyaan privasi, pelaporan kerentanan keamanan, atau permintaan penghapusan data, hubungi kami melalui [[GitHub Issues]] atau [[@usesolshield]].",
-    "download": "Tambahkan Browser Guard ke Chrome",
+    "download": "Unduh Browser Guard",
     "inspect": "Lihat kode sumber ekstensi"
   },
   "nl": {
-    "updated": "Bijgewerkt op 8 december 2026",
+    "updated": "Bijgewerkt op 18 december 2026",
+    "claimOnly": "**Claim Only (optioneel).** Browser Guard bewaart deze instelling per tabblad in de sessieopslag van je browser tot je de functie uitschakelt of het tabblad sluit. De lokale geschiedenis kan het resultaat van Claim Only en een samenvatting van het geblokkeerde verzoek bevatten.",
     "detoxMonitor": "**E-mailherinneringen van Wallet Detox (optioneel).** Bij aanmelding bewaart SolShield het adres van de wallet waarmee je inlogt, de gekozen wallets en labels, de gevonden bestedingsrechten en hun wijzigingsgeschiedenis, de instellingen en controledatums en je e-mailadres als je herinneringen inschakelt. Blockchainproviders ontvangen adressen van gevolgde wallets om rechten te controleren. Resend verwerkt het e-mailadres van de ontvanger en de inhoud van het bericht voor verificatie, herinneringen en optionele meldingen over wijzigingen. Je kunt wallets verwijderen op het dashboard of e-mails uitzetten. Na de laatste geplande controle verwijderen we het e-mailadres voor herinneringen.",
     "collectionTitle": "1. Welke gegevens verzamelt Browser Guard?",
     "collection1": "**Activiteit van websites en wallets.** Bij het beoordelen van een ondersteund walletverzoek leest Browser Guard de hostnaam van de aanvragende site. Als je het extensievenster opent, gebruikt Browser Guard ook de hostnaam van het actieve tabblad om de domeinstatus te tonen.",
@@ -94,11 +97,12 @@ export const policyCopy = {
     "limited1": "SolShield verwerkt gebruikersgegevens van Browser Guard overeenkomstig het [[Chrome Web Store-beleid voor gebruikersgegevens en de bijbehorende eisen voor beperkt gebruik]]. We gebruiken deze gegevens om de beoordeling van walletverzoeken te leveren, te beveiligen en te verbeteren. We verkopen deze gegevens niet en gebruiken ze niet voor advertenties, kredietwaardigheidsbeoordelingen of kredietbeslissingen.",
     "contactTitle": "6. Openbaarheid van de broncode en contact",
     "contact1": "Alle code van de parser, de integratielaag voor walletproviders en de API van SolShield is opensourcesoftware onder de MIT-licentie. Neem voor privacyvragen, meldingen van beveiligingsproblemen of verzoeken om gegevens te verwijderen contact op via [[GitHub Issues]] of [[@usesolshield]].",
-    "download": "Voeg Browser Guard toe aan Chrome",
+    "download": "Download Browser Guard",
     "inspect": "Broncode van de extensie bekijken"
   },
   "fr": {
-    "updated": "Mis à jour le 8 décembre 2026",
+    "updated": "Mis à jour le 18 décembre 2026",
+    "claimOnly": "**Claim Only (facultatif).** Browser Guard conserve ce réglage par onglet dans le stockage de session du navigateur jusqu’à sa désactivation ou à la fermeture de l’onglet. L’historique local peut inclure le résultat de Claim Only et un résumé de la demande bloquée.",
     "detoxMonitor": "**Rappels Wallet Detox par e-mail (facultatifs).** Lors de votre inscription, SolShield conserve l’adresse du wallet utilisé pour vous connecter, les portefeuilles et libellés choisis, les autorisations de dépense détectées et leur historique, les paramètres et dates de vérification et votre adresse e-mail si vous activez les rappels. Les fournisseurs blockchain reçoivent les adresses des wallets suivis pour vérifier les autorisations. Resend traite l’adresse du destinataire et le contenu des messages de vérification, des rappels et des alertes facultatives de changement. Vous pouvez supprimer un portefeuille dans le tableau de bord ou arrêter les e-mails. Nous supprimons l’adresse e-mail des rappels après la dernière vérification prévue.",
     "collectionTitle": "1. Quelles données Browser Guard recueille-t-il ?",
     "collection1": "**Activité des sites et des portefeuilles.** Lors de l’examen d’une demande prise en charge, Browser Guard lit le nom d’hôte du site qui l’a envoyée au portefeuille. À l’ouverture du panneau de l’extension, il utilise aussi le nom d’hôte de l’onglet actif pour afficher l’état du domaine.",
@@ -126,7 +130,7 @@ export const policyCopy = {
     "limited1": "SolShield traite les données des utilisateurs de Browser Guard conformément au [[règlement du Chrome Web Store sur les données des utilisateurs et à ses exigences en matière d’utilisation limitée]]. Nous utilisons ces données pour fournir, sécuriser et améliorer la vérification des demandes de portefeuille. Nous ne les vendons pas et ne les utilisons pas à des fins publicitaires, pour évaluer la solvabilité ou pour décider de l’octroi d’un prêt.",
     "contactTitle": "6. Transparence du code source et contact",
     "contact1": "Tout le code de l’analyseur, de la couche d’intégration des fournisseurs de portefeuilles et de l’API de SolShield est disponible en open source sous licence MIT. Pour toute question de confidentialité, tout signalement de sécurité ou toute demande d’effacement de données, contactez-nous via [[GitHub Issues]] ou [[@usesolshield]].",
-    "download": "Ajouter Browser Guard à Chrome",
+    "download": "Télécharger Browser Guard",
     "inspect": "Consulter le code source de l’extension"
   }
 } satisfies Record<SiteLanguage, Record<string, string>>;

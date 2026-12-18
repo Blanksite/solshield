@@ -1,4 +1,5 @@
 import type { DomainEvaluation } from "../../src/lib/domain-guard";
+import type { ClaimOnlyAssessment } from "./claim-only-policy";
 import type { EvmRpcInspectionInput } from "../../src/lib/evm-tx-parser";
 import type {
   ExtensionRequestKind,
@@ -46,6 +47,7 @@ export interface VerdictHistoryEntry {
   timeoutUnverified: boolean;
   userAction: "APPROVED" | "REJECTED";
   txCount: number;
+  claimOnlyStatus?: ClaimOnlyAssessment["status"];
 }
 
 export interface InterceptRequestPayload {
@@ -64,7 +66,7 @@ export interface InterceptRequestPayload {
 
 export type ReviewDetails = Pick<InterceptRequestPayload,
   "walletName" | "walletMethod" | "signInInput" | "signMessageBytesBase64" | "signMessageFormat"
-> & { solTransferReviewCode?: string | null };
+> & { claimOnly?: ClaimOnlyAssessment; solTransferReviewCode?: string | null };
 
 export interface InterceptDecisionResponse {
   requestId: string;
@@ -81,6 +83,8 @@ export interface PopupStateSnapshot {
   history: VerdictHistoryEntry[];
   activeTab: {
     tabId: number | null;
+    origin: string | null;
+    claimOnly: boolean;
     hostname: string | null;
     domainEvaluation: DomainEvaluation | null;
     providerStatus: ProviderProtectionStatus | null;

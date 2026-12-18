@@ -3,7 +3,7 @@ import BrowserGuardPageContent from "@/components/landing/BrowserGuardPageConten
 
 export const metadata: Metadata = {
   title: "Browser Guard | SolShield",
-  description: "Review Solana and EVM wallet requests in Chrome, install Browser Guard, or try the signing demo.",
+  description: "Download Browser Guard for Chrome to review Solana and EVM wallet requests. Turn on Claim Only for a tab to block supported EVM spending requests.",
   alternates: { canonical: "/browser-guard" },
 };
 

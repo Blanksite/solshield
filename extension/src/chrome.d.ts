@@ -36,6 +36,7 @@ declare namespace chrome {
       set(items: Record<string, unknown>): Promise<void>;
       remove(keys: string | string[]): Promise<void>;
     };
+    const session: typeof local;
     const onChanged: {
       addListener(
         callback: (
@@ -62,6 +63,9 @@ declare namespace chrome {
   }
 
   namespace tabs {
+    const onRemoved: {
+      addListener(callback: (tabId: number) => void): void;
+    };
     interface Tab {
       id?: number;
       url?: string;

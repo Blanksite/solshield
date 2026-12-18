@@ -31,7 +31,7 @@ export interface EvmChainConfig {
   goPlusSupported: boolean;
   honeypotSupported: boolean;
   popularSpenders: Array<{ address: string; label: string; trusted: boolean }>;
-  canonicalTokens: Array<{ address: string; symbol: string; name: string }>;
+  canonicalTokens: Array<{ address: string; symbol: string; name: string; decimals?: number }>;
 }
 
 export const PERMIT2_SINGLETON =
@@ -110,6 +110,7 @@ export const EVM_CHAINS: Record<EvmChainKey, EvmChainConfig> = {
         address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
         symbol: "USDC",
         name: "USD Coin",
+        decimals: 6,
       },
       {
         address: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
@@ -169,6 +170,7 @@ export const EVM_CHAINS: Record<EvmChainKey, EvmChainConfig> = {
         address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         symbol: "USDC",
         name: "USD Coin",
+        decimals: 6,
       },
       {
         address: "0x4200000000000000000000000000000000000006",
@@ -322,6 +324,7 @@ export const EVM_CHAINS: Record<EvmChainKey, EvmChainConfig> = {
         address: "0x55d398326f99059fF775485246999027B3197955",
         symbol: "USDT",
         name: "Tether USD",
+        decimals: 18,
       },
       {
         address: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",

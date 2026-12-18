@@ -1,5 +1,5 @@
 import PolicyText from "./PolicyText";
-import { browserGuardStoreUrl } from "@/lib/browser-guard-store";
+import { browserGuardDownloadUrl, browserGuardVersion } from "@/lib/browser-guard-release";
 import { ToolText } from "@/components/ToolText";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -58,6 +58,7 @@ export default function PrivacyPolicyPage() {
               <li><PolicyText line="collection3" /></li>
               <li><PolicyText line="collection4" /></li>
               <li><PolicyText line="collection5" /></li>
+              <li><PolicyText line="claimOnly" /></li>
             </ul>
           </section>
 
@@ -101,11 +102,12 @@ export default function PrivacyPolicyPage() {
             <p className="mb-3"><PolicyText line="contact1" /></p>
             <div className="flex flex-wrap gap-3">
               <a
-                href={browserGuardStoreUrl}
+                href={browserGuardDownloadUrl}
+                download
                 className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#2934FF] text-white text-[13px] font-mono uppercase tracking-[0.06em] hover:opacity-95 transition-opacity"
               >
                 <Download className="w-4 h-4" />
-                <span><PolicyText line="download" /></span>
+                <span><PolicyText line="download" /> v{browserGuardVersion} (ZIP)</span>
               </a>
               <a
                 href="https://github.com/Blanksite/solshield/tree/main/extension"

@@ -1,8 +1,8 @@
-# SolShield Browser Guard — Chrome Web Store Submission Kit (v0.5.2)
+# SolShield Browser Guard — Chrome Web Store Submission Kit (v1.0.0)
 
 ## 1. Upload Package
 - **CWS-Compliant ZIP (Upload THIS file to Chrome Web Store Developer Dashboard):**
-  `extension/store-assets/solshield-browser-guard-cws-v0.5.2.zip`
+  `extension/store-assets/solshield-browser-guard-cws-v1.0.0.zip`
   - Built automatically by `node extension/scripts/build.mjs`
   - Developer `"key"` removed (required by Chrome Web Store)
   - `http://localhost/*` and `http://127.0.0.1/*` host permissions stripped
@@ -26,7 +26,9 @@
 ```text
 SolShield Browser Guard is an open-source, non-custodial pre-sign transaction firewall, anti-bookmarklet & address-poisoning shield, and phishing domain guard for Solana and EVM wallets (Phantom, Solflare, Backpack, Wallet Standard, and injected EIP-1193 wallets).
 
-Before any dApp signing prompt reaches your wallet, SolShield intercepts and simulates the payload in an isolated review window so you never blind-sign a wallet drainer.
+Review supported requests in a separate extension window. See the site, recipient or spender, and available balance changes before deciding whether to continue to your wallet.
+
+Turn on Claim Only for a tab when a site only needs your address. On supported EVM wallets, only a simple account request can pass through to normal checks. Signatures, transfers, approvals and unverified calls are stopped, including legitimate claims requiring a transaction. The setting follows the tab until you close it or switch it off. Solana requests still use the standard review.
 
 KEY PROTECTIONS
 • Pre-Sign Drainer Blocking: Decodes raw Solana Legacy, Versioned V0, and Agave v4.5.0 (txv1) transactions plus EVM calldata (including EIP-7702 & Permit2) before signing — flagging SPL Token SetAuthority (AccountOwner / CloseAccount hijacks), unlimited ERC-20 / SPL ApproveChecked allowances, Token-2022 BurnChecked / CloseAccount, and Token-2022 TransferHook / PermanentDelegate traps.

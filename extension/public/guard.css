@@ -1,0 +1,74 @@
+/* Shared by the toolbar and the isolated signing review. */
+:root, :host {
+  color-scheme: dark;
+  --surface: #0e111b;
+  --raised: #181d2c;
+  --line: #2b3142;
+  --muted: #a4afc7;
+  --text: #f2f5ff;
+  --blue: #aebeff;
+  --primary: #4354df;
+  --good: #6ae2bc;
+  --warn: #ffd189;
+  --bad: #ff989f;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --mono: "SFMono-Regular", Consolas, monospace;
+  --tone: var(--blue);
+}
+* { box-sizing: border-box; scrollbar-color: #535e7c transparent; scrollbar-width: thin; }
+body, .review {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 14px/1.45 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  caret-color: var(--blue);
+}
+h1, h2, p, ul, ol, dl, dd, pre { margin: 0; }
+h2 { font-size: 15px; font-weight: 600; letter-spacing: -.015em; }
+a { color: var(--blue); text-underline-offset: 3px; }
+a:hover { color: var(--text); }
+::selection { background: #4555c2; color: white; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; padding: 0; border: 0; background: transparent; }
+button:disabled { color: var(--muted); cursor: default; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+summary { cursor: pointer; color: var(--blue); }
+summary:hover { color: var(--text); }
+[data-tone="neutral"] { --tone: var(--blue); }
+[data-tone="good"] { --tone: var(--good); }
+[data-tone="bad"] { --tone: var(--bad); }
+[data-tone="warn"] { --tone: var(--warn); }
+.bar, .row, .brand, .label, .button { display: flex; align-items: center; gap: 9px; }
+.row, .bar { justify-content: space-between; }
+.bar { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.brand { font-size: 16px; font-weight: 650; line-height: 1.16; letter-spacing: -.025em; }
+.brand img { width: 34px; height: 34px; border-radius: 9px; }
+.brand small { display: block; font-size: 12px; font-weight: 450; letter-spacing: 0; color: var(--muted); margin-top: 2px; }
+.muted { color: var(--muted); font-size: 13px; }
+.button {
+  justify-content: center;
+  text-decoration: none;
+  border: 1px solid #383f55;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 7px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--raised);
+}
+.button:not(:disabled):hover { background: #232a40; }
+.button.primary { background: var(--primary); border-color: #6876ef; color: white; }
+.button.primary:not(:disabled):hover { background: #5162e4; }
+.button:not(:disabled):active { filter: brightness(.88); }
+[hidden] { display: none; }
+.icon { width: 18px; height: 18px; flex-shrink: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .button { transition: background .16s ease-out; }
+}
+@media (forced-colors: active) {
+  button { border: 1px solid ButtonText; }
+  :focus-visible { outline-color: Highlight; }
+}
