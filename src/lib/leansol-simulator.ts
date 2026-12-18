@@ -15,7 +15,7 @@
  * - Only mounts our SHA-256 verified `solshield_policy.so` when `usePolicyGuardProgram` is set
  *   (never accepts arbitrary user-supplied `.so` paths).
  * - Degrades gracefully on platforms where `leansol` is not installed (or forwards securely
- *   from Vercel to the Railway Linux x86-64 container via `SOLSHIELD_API_SECRET`).
+ *   from Vercel to the configured Linux x86-64 worker via `SOLSHIELD_API_SECRET`).
  */
 
 import { execFile } from "node:child_process";
@@ -38,8 +38,11 @@ export const LEANSOL_PINNED_VERSION = "v0.19.0";
 export const LEANSOL_PINNED_SHA256 =
   "e7555412c5e9b8c78414be79181c7f0e8fa2eae8c0ed3bab5125e8b43631d157";
 export const LEANSOL_PROXY_HOP_HEADER = "x-solshield-leansol-proxy";
-const DEFAULT_RAILWAY_LEANSOL_ORIGIN =
-  "https://solshield-web-production.up.railway.app";
+export function remoteLeansolLabel(origin: string) {
+  return origin === "https://leansol.sol-shield.xyz"
+    ? "sumopod-linux-x86_64" as const
+    : "remote-linux-x86_64" as const;
+}
 
 const SYSTEM_PROGRAM_ID = "11111111111111111111111111111111";
 const BASE58_PUBKEY_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -101,7 +104,7 @@ export interface LeansolShadowSimReport {
   engine: string;
   pinnedVersion: string;
   pinnedSha256: string;
-  executionOrigin?: "local-linux-x86_64" | "railway-linux-x86_64" | "unavailable";
+  executionOrigin?: "local-linux-x86_64" | ReturnType<typeof remoteLeansolLabel> | "unavailable";
   mode: "rpc-snapshot" | "sandbox" | "policy-guard-sbpf";
   cluster: "mainnet-beta" | "devnet";
   resolvedFromSignature?: string | null;
@@ -568,7 +571,7 @@ export async function shadowSimulateWithLeansol(params: {
       parity: null,
       policyGuard: null,
       reason:
-        "leansol-x86_64-linux binary is not installed in this runtime (enabled automatically on Linux x86_64 Docker / Railway deployments).",
+        "LeanSol is unavailable. Install the Linux x86_64 binary or configure LEANSOL_REMOTE_URL.",
       latencyMs: Math.max(1, Date.now() - startedAt),
     };
   }
@@ -713,16 +716,12 @@ export function resolveRemoteLeansolWorkerOrigin(
   alreadyProxied = false
 ): string | null {
   if (alreadyProxied) return null;
-  const configured = process.env.LEANSOL_REMOTE_URL?.trim();
-  const base =
-    configured ||
-    (process.env.VERCEL === "1" || process.env.RAILWAY_ENVIRONMENT
-      ? DEFAULT_RAILWAY_LEANSOL_ORIGIN
-      : "");
+  // Never forward the service secret to a former hosting provider by default.
+  const base = process.env.LEANSOL_REMOTE_URL?.trim();
   if (!base) return null;
   try {
     const parsed = new URL(base);
-    if (parsed.protocol !== "https:") return null;
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
     if (currentHostname && parsed.hostname === currentHostname) return null;
     return parsed.origin;
   } catch {
@@ -732,7 +731,7 @@ export function resolveRemoteLeansolWorkerOrigin(
 
 /**
  * Unified executor used by `/api/simulate-lean`, `/api/mcp`, `/api/audit`, and bots:
- * runs local `leansol` when present, or securely forwards to the Railway Linux worker
+ * runs local `leansol` when present, or securely forwards to the configured Linux worker
  * via `SOLSHIELD_API_SECRET` when running on serverless Vercel.
  */
 export async function executeLeansolShadowSimulation(params: {
@@ -761,6 +760,7 @@ export async function executeLeansolShadowSimulation(params: {
       try {
         const upstream = await fetch(`${remoteOrigin}/api/simulate-lean`, {
           method: "POST",
+          redirect: "error",
           headers: {
             "content-type": "application/json",
             authorization: `Bearer ${apiSecret}`,
@@ -788,7 +788,7 @@ export async function executeLeansolShadowSimulation(params: {
         if (upstream.ok && upstreamData) {
           return {
             ...upstreamData,
-            executionOrigin: "railway-linux-x86_64",
+            executionOrigin: remoteLeansolLabel(remoteOrigin),
           };
         }
         if (upstreamData?.error) {
