@@ -20,6 +20,7 @@ import {
   LEANSOL_PINNED_SHA256,
   LEANSOL_PINNED_VERSION,
   LEANSOL_PROXY_HOP_HEADER,
+  remoteLeansolLabel,
   resolveLeansolBinaryPath,
   resolveRemoteLeansolWorkerOrigin,
   resolveVerifiedPolicyGuardSoPath,
@@ -107,6 +108,7 @@ export async function GET(req: NextRequest) {
       const timer = setTimeout(() => controller.abort(), 3000);
       const upstream = await fetch(`${remoteOrigin}/api/simulate-lean`, {
         headers: { [LEANSOL_PROXY_HOP_HEADER]: "1" },
+        redirect: "error",
         cache: "no-store",
         signal: controller.signal,
       }).finally(() => clearTimeout(timer));
@@ -119,7 +121,7 @@ export async function GET(req: NextRequest) {
           return corsJson(
             {
               available: true,
-              executionOrigin: "railway-linux-x86_64",
+              executionOrigin: remoteLeansolLabel(remoteOrigin),
               policyGuardReady: Boolean(data.policyGuardReady),
               policyGuardSha256: SOLSHIELD_POLICY_SBPF_SHA256,
               engine: "MidTermDev/lean-Solana-client (leansol tx)",
