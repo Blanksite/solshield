@@ -10,11 +10,16 @@ import {
 } from "../src/lib/token-config";
 
 describe("Token Launch Config (Pre-Launch & Live CA)", () => {
-  it("keeps the static landing address in sync with the published mint", () => {
+  it("hides the published $SHIELD CA from the public landing page and /shield UI", () => {
     const homepage = readFileSync("public/evidence/home.html", "utf8");
-    const displayedMint = homepage.match(/<code id="shield-contract-address">([^<]+)<\/code>/)?.[1];
-    expect(displayedMint).toBe(SHIELD_LAUNCH_MINT);
-    expect(validateSolanaMintAddress(displayedMint)).toBe(SHIELD_LAUNCH_MINT);
+    const shieldHub = readFileSync("src/app/shield/ShieldHubClient.tsx", "utf8");
+    const burnPanel = readFileSync("src/components/shield/ShieldBurnPanel.tsx", "utf8");
+    expect(homepage).not.toContain(SHIELD_LAUNCH_MINT);
+    expect(homepage).not.toContain('id="shield-contract-address"');
+    expect(shieldHub).not.toContain("SHIELD_LAUNCH_MINT");
+    expect(shieldHub).not.toContain(SHIELD_LAUNCH_MINT);
+    expect(burnPanel).not.toContain("SHIELD_LAUNCH_MINT");
+    expect(burnPanel).not.toContain("5eNT");
   });
 
   it("stays cleanly in pre-launch mode when no CA or an invalid CA is configured", () => {

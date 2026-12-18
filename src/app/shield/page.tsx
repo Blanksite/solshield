@@ -5,9 +5,9 @@ import ShieldHubClient from "./ShieldHubClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "$SHIELD Solana Contract Address & Holder Utility | SolShield®",
+  title: "$SHIELD Holder Utility & Tier Verifier | SolShield®",
   description:
-    "Find the $SHIELD Solana mint and its Pump.fun and Solscan links. Check existing $SHIELD holder tiers by public wallet address.",
+    "Check existing $SHIELD holder tiers by public wallet address (zero custody, read-only).",
   alternates: { canonical: "/shield" },
 };
 
