@@ -17,7 +17,7 @@ import {
   base64ToUint8Array,
   type DeterministicSimulationReport,
 } from "@/lib/solana-parser";
-import { formatShortAddress, SHIELD_LAUNCH_MINT } from "@/lib/token-config";
+import { formatShortAddress } from "@/lib/token-config";
 
 interface SolanaBrowserProvider {
   isPhantom?: boolean;
@@ -63,7 +63,7 @@ const burnCopy = {
     badge: "TOKEN-2022 SAFE INCINERATOR",
     title: "Safe $SHIELD Token-2022 Burn",
     subtitle:
-      "Burn unwanted or excess Token-2022 $SHIELD (5eNT...pump) directly from your own wallet using a single audited BurnChecked instruction — helpful when third-party incinerators hide newer Token-2022 mints.",
+      "Burn unwanted or excess Token-2022 $SHIELD directly from your own wallet using a single audited BurnChecked instruction — helpful when third-party incinerators hide newer Token-2022 mints.",
     connectWallet: "Connect Phantom / Wallet",
     disconnectWallet: "Disconnect",
     checkBalance: "Check Balance",
@@ -100,7 +100,7 @@ const burnCopy = {
     badge: "INCINERATOR AMAN TOKEN-2022",
     title: "Bakar Aman $SHIELD Token-2022",
     subtitle:
-      "Bakar token $SHIELD Token-2022 (5eNT...pump) langsung dari dompet Anda memakai satu instruksi BurnChecked teraudit — solusi saat incinerator pihak ketiga menyembunyikan token Token-2022.",
+      "Bakar token $SHIELD Token-2022 langsung dari dompet Anda memakai satu instruksi BurnChecked teraudit — solusi saat incinerator pihak ketiga menyembunyikan token Token-2022.",
     connectWallet: "Hubungkan Phantom / Wallet",
     disconnectWallet: "Putuskan",
     checkBalance: "Cek Saldo",
@@ -137,7 +137,7 @@ const burnCopy = {
     badge: "VEILIGE TOKEN-2022 VERBRANDER",
     title: "Veilig $SHIELD Token-2022 verbranden",
     subtitle:
-      "Verbrand $SHIELD (Token-2022, 5eNT...pump) rechtstreeks vanuit je eigen wallet met één gecontroleerde BurnChecked-instructie — ideaal als externe incinerators Token-2022 verbergen.",
+      "Verbrand $SHIELD (Token-2022) rechtstreeks vanuit je eigen wallet met één gecontroleerde BurnChecked-instructie — ideaal als externe incinerators Token-2022 verbergen.",
     connectWallet: "Phantom / Wallet verbinden",
     disconnectWallet: "Ontkoppelen",
     checkBalance: "Saldo controleren",
@@ -174,7 +174,7 @@ const burnCopy = {
     badge: "INCINÉRATEUR SÉCURISÉ TOKEN-2022",
     title: "Brûler $SHIELD Token-2022 en sécurité",
     subtitle:
-      "Brûlez vos jetons $SHIELD Token-2022 (5eNT...pump) directement depuis votre wallet avec une seule instruction BurnChecked auditée.",
+      "Brûlez vos jetons $SHIELD Token-2022 directement depuis votre wallet avec une seule instruction BurnChecked auditée.",
     connectWallet: "Connecter Phantom / Wallet",
     disconnectWallet: "Déconnecter",
     checkBalance: "Vérifier le solde",
@@ -553,7 +553,7 @@ export default function ShieldBurnPanel({
       <form onSubmit={handleBuildPreflight} className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="shield-burn-amount" className="text-xs font-mono text-slate-300">
-            {t.amountLabel} · <span className="text-slate-400">{formatShortAddress(SHIELD_LAUNCH_MINT)}</span>
+            {t.amountLabel}
           </label>
           {balanceInfo && BigInt(balanceInfo.balanceRaw || "0") > 0n && (
             <div className="flex items-center gap-1.5 text-[11px] font-mono">

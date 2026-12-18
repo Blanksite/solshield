@@ -10,7 +10,6 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowUpRight,
-  Copy,
   LoaderCircle,
   Lock,
   Search,
@@ -22,7 +21,6 @@ import {
   type ShieldHolderVerification,
   type ShieldSupplyTelemetry,
 } from "@/lib/shield-tier";
-import { SHIELD_LAUNCH_MINT } from "@/lib/token-config";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import ShieldBurnPanel from "@/components/shield/ShieldBurnPanel";
 
@@ -114,7 +112,6 @@ export default function ShieldHubClient({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ShieldHolderVerification | null>(null);
   const [supply, setSupply] = useState(initialSupply);
-  const [copyState, setCopyState] = useState<"copied" | "copyError" | null>(null);
 
   useEffect(() => {
     try {
@@ -189,15 +186,6 @@ export default function ShieldHubClient({
     void checkWallet(wallet);
   }
 
-  async function copyLaunchMint() {
-    try {
-      await navigator.clipboard.writeText(SHIELD_LAUNCH_MINT);
-      setCopyState("copied");
-    } catch {
-      setCopyState("copyError");
-    }
-  }
-
   return (
     <main className="solshield-subpage min-h-screen bg-[#07090d] text-slate-100 px-4 py-8 sm:px-6">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -230,30 +218,11 @@ export default function ShieldHubClient({
           </div>
         </header>
 
-        <section id="shield-mint" aria-labelledby="shield-mint-heading" className="rounded-2xl border border-white/15 bg-[#0c1118] p-5 sm:p-7 space-y-4">
-          <h1 id="shield-mint-heading" className="text-2xl sm:text-3xl font-bold tracking-tight">{mintText.title}</h1>
-          <div>
-            <p className="mb-2 text-sm text-slate-300">{mintText.address}</p>
-            <div className="flex flex-wrap items-center gap-3">
-              <code className="max-w-full select-all rounded-lg border border-white/15 bg-black/25 px-3 py-3 text-sm [overflow-wrap:anywhere]">{SHIELD_LAUNCH_MINT}</code>
-              <button type="button" onClick={copyLaunchMint} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 px-3 text-sm font-semibold hover:border-emerald-400/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-                <Copy aria-hidden="true" className="size-4" /> {mintText.copy}
-              </button>
-            </div>
-            <p role="status" className="text-xs text-slate-300">{copyState && mintText[copyState]}</p>
-          </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-emerald-300">
-            <a href={`https://pump.fun/coin/${SHIELD_LAUNCH_MINT}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 hover:underline">Pump.fun <ArrowUpRight aria-hidden="true" className="size-4" /></a>
-            <a href={`https://solscan.io/token/${SHIELD_LAUNCH_MINT}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 hover:underline">Solscan <ArrowUpRight aria-hidden="true" className="size-4" /></a>
-          </div>
-        </section>
-
-
         <section className="rounded-2xl border border-emerald-500/25 bg-[#0c1118] p-6 sm:p-8 space-y-5">
           <div className="space-y-2">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
               {translate("$SHIELD Utility & Tier Verifier")}
-            </h2>
+            </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-slate-300">{mintText.intro}</p>
           </div>
 
