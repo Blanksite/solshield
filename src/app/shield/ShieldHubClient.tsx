@@ -10,8 +10,9 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowUpRight,
+  Check,
+  Copy,
   LoaderCircle,
-  Lock,
   Search,
   ShieldCheck,
 } from "lucide-react";
@@ -21,23 +22,22 @@ import {
   type ShieldHolderVerification,
   type ShieldSupplyTelemetry,
 } from "@/lib/shield-tier";
+import { SHIELD_LAUNCH_MINT } from "@/lib/token-config";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import ShieldBurnPanel from "@/components/shield/ShieldBurnPanel";
 
-const unlockAt = "2027-03-23T17:00:00Z";
-
 const mintCopy = {
   en: {
-    title: "$SHIELD on Solana",
-    address: "Contract address (mint)",
-    copy: "Copy address",
-    copied: "Address copied.",
-    copyError: "Select the address to copy it manually.",
+    address: "Contract (Solana)",
+    copy: "Copy",
+    copied: "Copied",
+    copyError: "Select to copy",
     intro: "Check the balance of the current $SHIELD mint in your wallet. Basic project and wallet checks are free.",
-    locked: "Team token lock",
-    unlock: "Scheduled unlock (UTC)",
-    total: "Total token supply",
-    contract: "View Streamflow contract",
+    mintAuth: "Mint authority",
+    freezeAuth: "Freeze authority",
+    revoked: "Revoked",
+    active: "Active",
+    total: "Circulating supply",
     tiers: "Compare holder tiers",
     wallets: "Wallet Tracker slots",
     projects: "Watchdog projects",
@@ -45,16 +45,16 @@ const mintCopy = {
     detox: "Monitor 2 wallets for free, or up to 20 with at least 1,000,000 $SHIELD. Email reminders are available on both plans.",
   },
   id: {
-    title: "$SHIELD di Solana",
-    address: "Alamat kontrak (mint)",
-    copy: "Salin alamat",
-    copied: "Alamat disalin.",
-    copyError: "Pilih teks alamat untuk menyalinnya secara manual.",
+    address: "Kontrak (Solana)",
+    copy: "Salin",
+    copied: "Disalin",
+    copyError: "Pilih untuk salin",
     intro: "Cek saldo mint $SHIELD saat ini di wallet kamu. Pemeriksaan dasar proyek dan wallet gratis.",
-    locked: "Token tim yang dikunci",
-    unlock: "Jadwal buka (UTC)",
-    total: "Total suplai token",
-    contract: "Lihat kontrak Streamflow",
+    mintAuth: "Otoritas mint",
+    freezeAuth: "Otoritas freeze",
+    revoked: "Dicabut",
+    active: "Aktif",
+    total: "Suplai beredar",
     tiers: "Bandingkan tier holder",
     wallets: "Slot Wallet Tracker",
     projects: "Proyek Watchdog",
@@ -62,16 +62,16 @@ const mintCopy = {
     detox: "Pantau 2 wallet gratis, atau hingga 20 dengan minimal 1.000.000 $SHIELD. Keduanya mendapat pengingat email.",
   },
   nl: {
-    title: "$SHIELD op Solana",
-    address: "Contractadres (mint)",
-    copy: "Adres kopiëren",
-    copied: "Adres gekopieerd.",
-    copyError: "Selecteer het adres om het handmatig te kopiëren.",
+    address: "Contract (Solana)",
+    copy: "Kopiëren",
+    copied: "Gekopieerd",
+    copyError: "Selecteer om te kopiëren",
     intro: "Controleer het saldo van de huidige $SHIELD-mint in je wallet. Basiscontroles voor projecten en wallets zijn gratis.",
-    locked: "Tokenvergrendeling van het team",
-    unlock: "Vrijgave gepland (UTC)",
-    total: "Totale tokenvoorraad",
-    contract: "Bekijk het Streamflow-contract",
+    mintAuth: "Mint-autoriteit",
+    freezeAuth: "Freeze-autoriteit",
+    revoked: "Ingetrokken",
+    active: "Actief",
+    total: "Circulerende voorraad",
     tiers: "Vergelijk houderniveaus",
     wallets: "Wallet Tracker-plaatsen",
     projects: "Watchdog-projecten",
@@ -79,16 +79,16 @@ const mintCopy = {
     detox: "Volg gratis 2 wallets, of maximaal 20 met minstens 1.000.000 $SHIELD. E-mailherinneringen zijn bij beide inbegrepen.",
   },
   fr: {
-    title: "$SHIELD sur Solana",
-    address: "Adresse du contrat (mint)",
-    copy: "Copier l’adresse",
-    copied: "Adresse copiée.",
-    copyError: "Sélectionnez l’adresse pour la copier manuellement.",
+    address: "Contrat (Solana)",
+    copy: "Copier",
+    copied: "Copié",
+    copyError: "Sélectionner pour copier",
     intro: "Consultez le solde du mint $SHIELD actuel dans votre portefeuille. Les vérifications de base des projets et des portefeuilles sont gratuites.",
-    locked: "Jetons bloqués par l’équipe",
-    unlock: "Déblocage prévu (UTC)",
-    total: "Offre totale de jetons",
-    contract: "Voir le contrat Streamflow",
+    mintAuth: "Autorité de mint",
+    freezeAuth: "Autorité de gel",
+    revoked: "Révoquée",
+    active: "Active",
+    total: "Offre en circulation",
     tiers: "Comparer les niveaux",
     wallets: "Places Wallet Tracker",
     projects: "Projets Watchdog",
@@ -112,6 +112,7 @@ export default function ShieldHubClient({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ShieldHolderVerification | null>(null);
   const [supply, setSupply] = useState(initialSupply);
+  const [copyState, setCopyState] = useState<"copied" | "copyError" | null>(null);
 
   useEffect(() => {
     try {
@@ -186,6 +187,16 @@ export default function ShieldHubClient({
     void checkWallet(wallet);
   }
 
+  async function copyMintAddress() {
+    try {
+      await navigator.clipboard.writeText(SHIELD_LAUNCH_MINT);
+      setCopyState("copied");
+      window.setTimeout(() => setCopyState(null), 2000);
+    } catch {
+      setCopyState("copyError");
+    }
+  }
+
   return (
     <main className="solshield-subpage min-h-screen bg-[#07090d] text-slate-100 px-4 py-8 sm:px-6">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -227,18 +238,29 @@ export default function ShieldHubClient({
           </div>
 
           <dl className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/5 p-4">
-              <dt className="flex items-center gap-2 text-xs text-emerald-200"><Lock size={14} />{mintText.locked}</dt>
-              <dd className="mt-2 font-mono font-semibold tabular-nums">{(18_988_324.291340).toLocaleString(locale, { minimumFractionDigits: 6 })} $SHIELD</dd>
-              <dd><a className="mt-3 inline-flex items-center gap-1 text-sm text-emerald-300 underline" href="https://app.streamflow.finance/contract/solana/mainnet/6eSiWeakW5JNhp1UqjtibwuYhCavQD3Bz29PKKsR7vTi" target="_blank" rel="noreferrer">{mintText.contract} <ArrowUpRight size={14} /></a></dd>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-black/25 p-4">
-              <dt className="text-xs text-slate-300">{mintText.unlock}</dt>
-              <dd className="mt-2 font-mono font-semibold"><time dateTime={unlockAt}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(unlockAt))}</time></dd>
-            </div>
             <div className="rounded-xl border border-white/10 bg-black/25 p-4">
               <dt className="text-xs text-slate-300">{mintText.total}</dt>
-              <dd className="mt-2 font-mono font-semibold">{fmtNum(supply.currentSupply)}</dd>
+              <dd className="mt-2 font-mono font-semibold tabular-nums">{fmtNum(supply.currentSupply)}</dd>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+              <dt className="text-xs text-slate-300">{mintText.mintAuth}</dt>
+              <dd className="mt-2 font-mono font-semibold text-emerald-300">
+                {supply.mintAuthorityRevoked === null
+                  ? "—"
+                  : supply.mintAuthorityRevoked
+                    ? mintText.revoked
+                    : mintText.active}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+              <dt className="text-xs text-slate-300">{mintText.freezeAuth}</dt>
+              <dd className="mt-2 font-mono font-semibold text-emerald-300">
+                {supply.freezeAuthorityRevoked === null
+                  ? "—"
+                  : supply.freezeAuthorityRevoked
+                    ? mintText.revoked
+                    : mintText.active}
+              </dd>
             </div>
           </dl>
 
@@ -387,6 +409,49 @@ export default function ShieldHubClient({
         </section>
 
         <ShieldBurnPanel />
+
+        {/* Subtle, low-profile CA reference (exclusively on /shield) */}
+        <div
+          id="shield-mint"
+          className="rounded-xl border border-white/10 bg-black/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs text-slate-400"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="text-slate-500 shrink-0">{mintText.address}:</span>
+            <code className="font-mono text-[11px] text-slate-300 select-all [overflow-wrap:anywhere]">
+              {SHIELD_LAUNCH_MINT}
+            </code>
+            <button
+              type="button"
+              onClick={() => void copyMintAddress()}
+              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] hover:bg-white/10 px-2 py-1 text-[11px] text-slate-300 transition cursor-pointer"
+            >
+              {copyState === "copied" ? (
+                <Check aria-hidden="true" className="w-3 h-3 text-emerald-400" />
+              ) : (
+                <Copy aria-hidden="true" className="w-3 h-3" />
+              )}
+              <span>{copyState ? mintText[copyState] : mintText.copy}</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-3 text-[11px] text-slate-400">
+            <a
+              href={`https://bond.rip/t/${SHIELD_LAUNCH_MINT}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 hover:text-emerald-300 transition"
+            >
+              Bond <ArrowUpRight aria-hidden="true" className="w-3 h-3" />
+            </a>
+            <a
+              href={`https://solscan.io/token/${SHIELD_LAUNCH_MINT}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 hover:text-emerald-300 transition"
+            >
+              Solscan <ArrowUpRight aria-hidden="true" className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
 
         <footer className="text-xs text-slate-500 flex items-center gap-2 pt-2">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />

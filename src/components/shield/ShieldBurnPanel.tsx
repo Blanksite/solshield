@@ -60,10 +60,10 @@ interface PreparedBurnState {
 
 const burnCopy = {
   en: {
-    badge: "TOKEN-2022 SAFE INCINERATOR",
-    title: "Safe $SHIELD Token-2022 Burn",
+    badge: "SAFE $SHIELD INCINERATOR",
+    title: "Safe $SHIELD Burn",
     subtitle:
-      "Burn unwanted or excess Token-2022 $SHIELD directly from your own wallet using a single audited BurnChecked instruction — helpful when third-party incinerators hide newer Token-2022 mints.",
+      "Burn unwanted or excess $SHIELD directly from your own wallet using a single audited BurnChecked instruction verified by SolShield pre-flight checks.",
     connectWallet: "Connect Phantom / Wallet",
     disconnectWallet: "Disconnect",
     checkBalance: "Check Balance",
@@ -71,7 +71,7 @@ const burnCopy = {
     noWalletDetected:
       "No Solana browser wallet detected. Install or unlock Phantom / Solflare, or paste a wallet address to inspect an unsigned burn transaction.",
     walletBalanceLabel: "Available $SHIELD Balance",
-    ataLabel: "Token-2022 ATA",
+    ataLabel: "Token Account (ATA)",
     programLabel: "Program",
     amountLabel: "Amount to Burn ($SHIELD)",
     amountPlaceholder: "e.g. 1000 or 3130000",
@@ -92,15 +92,15 @@ const burnCopy = {
     statusConfirmed: "Confirmed on-chain (tokens permanently burned)",
     statusFailed: "Transaction failed on-chain",
     viewSolscan: "View on Solscan",
-    zeroBalanceHint: "Connected wallet currently holds 0 Token-2022 $SHIELD.",
+    zeroBalanceHint: "Connected wallet currently holds 0 $SHIELD.",
     connectCanceled: "Wallet connection was cancelled or rejected.",
     signCanceled: "Wallet signature was cancelled or rejected.",
   },
   id: {
-    badge: "INCINERATOR AMAN TOKEN-2022",
-    title: "Bakar Aman $SHIELD Token-2022",
+    badge: "INCINERATOR AMAN $SHIELD",
+    title: "Bakar Aman $SHIELD",
     subtitle:
-      "Bakar token $SHIELD Token-2022 langsung dari dompet Anda memakai satu instruksi BurnChecked teraudit — solusi saat incinerator pihak ketiga menyembunyikan token Token-2022.",
+      "Bakar token $SHIELD langsung dari dompet Anda memakai satu instruksi BurnChecked teraudit yang diverifikasi oleh pre-flight firewall SolShield.",
     connectWallet: "Hubungkan Phantom / Wallet",
     disconnectWallet: "Putuskan",
     checkBalance: "Cek Saldo",
@@ -108,7 +108,7 @@ const burnCopy = {
     noWalletDetected:
       "Ekstensi wallet Solana tidak terdeteksi. Buka Phantom / Solflare, atau tempel alamat wallet untuk memeriksa transaksi burn tanpa tanda tangan.",
     walletBalanceLabel: "Saldo $SHIELD Tersedia",
-    ataLabel: "ATA Token-2022",
+    ataLabel: "Akun Token (ATA)",
     programLabel: "Program",
     amountLabel: "Jumlah yang Dibakar ($SHIELD)",
     amountPlaceholder: "mis. 1000 atau 3130000",
@@ -129,15 +129,15 @@ const burnCopy = {
     statusConfirmed: "Terkonfirmasi on-chain (token berhasil dibakar permanen)",
     statusFailed: "Transaksi gagal on-chain",
     viewSolscan: "Lihat di Solscan",
-    zeroBalanceHint: "Saldo $SHIELD Token-2022 pada dompet ini saat ini 0.",
+    zeroBalanceHint: "Saldo $SHIELD pada dompet ini saat ini 0.",
     connectCanceled: "Koneksi dompet dibatalkan.",
     signCanceled: "Penandatanganan di dompet dibatalkan atau ditolak.",
   },
   nl: {
-    badge: "VEILIGE TOKEN-2022 VERBRANDER",
-    title: "Veilig $SHIELD Token-2022 verbranden",
+    badge: "VEILIGE $SHIELD VERBRANDER",
+    title: "Veilig $SHIELD verbranden",
     subtitle:
-      "Verbrand $SHIELD (Token-2022) rechtstreeks vanuit je eigen wallet met één gecontroleerde BurnChecked-instructie — ideaal als externe incinerators Token-2022 verbergen.",
+      "Verbrand $SHIELD rechtstreeks vanuit je eigen wallet met één gecontroleerde BurnChecked-instructie, geverifieerd door SolShield pre-flight checks.",
     connectWallet: "Phantom / Wallet verbinden",
     disconnectWallet: "Ontkoppelen",
     checkBalance: "Saldo controleren",
@@ -145,7 +145,7 @@ const burnCopy = {
     noWalletDetected:
       "Geen Solana-browserwallet gevonden. Open Phantom / Solflare of plak een walletadres om een ongetekende transactie te inspecteren.",
     walletBalanceLabel: "Beschikbaar $SHIELD-saldo",
-    ataLabel: "Token-2022 ATA",
+    ataLabel: "Tokenaccount (ATA)",
     programLabel: "Programma",
     amountLabel: "Te verbranden aantal ($SHIELD)",
     amountPlaceholder: "bijv. 1000 of 3130000",
@@ -166,15 +166,15 @@ const burnCopy = {
     statusConfirmed: "Bevestigd on-chain (tokens definitief verbrand)",
     statusFailed: "Transactie mislukt on-chain",
     viewSolscan: "Bekijk op Solscan",
-    zeroBalanceHint: "Deze wallet bevat momenteel 0 Token-2022 $SHIELD.",
+    zeroBalanceHint: "Deze wallet bevat momenteel 0 $SHIELD.",
     connectCanceled: "Walletverbinding geannuleerd.",
     signCanceled: "Ondertekening in wallet geannuleerd of geweigerd.",
   },
   fr: {
-    badge: "INCINÉRATEUR SÉCURISÉ TOKEN-2022",
-    title: "Brûler $SHIELD Token-2022 en sécurité",
+    badge: "INCINÉRATEUR SÉCURISÉ $SHIELD",
+    title: "Brûler $SHIELD en sécurité",
     subtitle:
-      "Brûlez vos jetons $SHIELD Token-2022 directement depuis votre wallet avec une seule instruction BurnChecked auditée.",
+      "Brûlez vos jetons $SHIELD directement depuis votre wallet avec une seule instruction BurnChecked auditée et vérifiée par SolShield.",
     connectWallet: "Connecter Phantom / Wallet",
     disconnectWallet: "Déconnecter",
     checkBalance: "Vérifier le solde",
@@ -182,7 +182,7 @@ const burnCopy = {
     noWalletDetected:
       "Aucun wallet Solana détecté dans le navigateur. Ouvrez Phantom / Solflare ou collez une adresse pour inspecter la transaction.",
     walletBalanceLabel: "Solde $SHIELD disponible",
-    ataLabel: "ATA Token-2022",
+    ataLabel: "Compte jeton (ATA)",
     programLabel: "Programme",
     amountLabel: "Montant à brûler ($SHIELD)",
     amountPlaceholder: "ex. 1000 ou 3130000",
@@ -203,7 +203,7 @@ const burnCopy = {
     statusConfirmed: "Confirmée on-chain (jetons brûlés définitivement)",
     statusFailed: "La transaction a échoué on-chain",
     viewSolscan: "Voir sur Solscan",
-    zeroBalanceHint: "Ce wallet détient actuellement 0 $SHIELD Token-2022.",
+    zeroBalanceHint: "Ce wallet détient actuellement 0 $SHIELD.",
     connectCanceled: "Connexion au wallet annulée.",
     signCanceled: "Signature annulée ou refusée dans le wallet.",
   },
@@ -537,7 +537,7 @@ export default function ShieldBurnPanel({
           <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
             <div className="text-[11px] font-mono text-slate-400 uppercase">{t.programLabel}</div>
             <div className="text-sm font-mono font-semibold text-emerald-300 mt-1">
-              Token-2022 ({formatShortAddress(balanceInfo.tokenProgramId)})
+              {balanceInfo.tokenProgram === "spl-token" ? "SPL Token" : "Token-2022"} ({formatShortAddress(balanceInfo.tokenProgramId)})
             </div>
           </div>
           <div className="rounded-xl bg-black/35 border border-white/10 p-3.5">
