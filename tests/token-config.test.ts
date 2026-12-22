@@ -10,14 +10,18 @@ import {
 } from "../src/lib/token-config";
 
 describe("Token Launch Config (Pre-Launch & Live CA)", () => {
-  it("hides the published $SHIELD CA from the public landing page and /shield UI", () => {
+  it("keeps the $SHIELD CA off the homepage and shows the Bond CA subtly only on /shield", () => {
     const homepage = readFileSync("public/evidence/home.html", "utf8");
     const shieldHub = readFileSync("src/app/shield/ShieldHubClient.tsx", "utf8");
     const burnPanel = readFileSync("src/components/shield/ShieldBurnPanel.tsx", "utf8");
+    expect(SHIELD_LAUNCH_MINT).toBe("CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx");
     expect(homepage).not.toContain(SHIELD_LAUNCH_MINT);
+    expect(homepage).not.toContain("5eNT7");
     expect(homepage).not.toContain('id="shield-contract-address"');
-    expect(shieldHub).not.toContain("SHIELD_LAUNCH_MINT");
-    expect(shieldHub).not.toContain(SHIELD_LAUNCH_MINT);
+    expect(shieldHub).toContain("SHIELD_LAUNCH_MINT");
+    expect(shieldHub).toContain("https://bond.rip/t/${SHIELD_LAUNCH_MINT}");
+    expect(shieldHub).not.toContain("5eNT7");
+    expect(shieldHub).not.toContain("6eSiWeakW5JNhp1UqjtibwuYhCavQD3Bz29PKKsR7vTi");
     expect(burnPanel).not.toContain("SHIELD_LAUNCH_MINT");
     expect(burnPanel).not.toContain("5eNT");
   });
@@ -68,6 +72,9 @@ describe("Token Launch Config (Pre-Launch & Live CA)", () => {
     expect(defaultCfg.ca).toBe(expectedCa);
     expect(defaultCfg.shortCa).toBe("CMYb1B...2Sqx");
     expect(defaultCfg.symbol).toBe("$SHIELD");
+    expect(defaultCfg.links.bond).toBe(
+      `https://bond.rip/t/${expectedCa}`
+    );
     expect(defaultCfg.links.pumpfun).toBe(
       `https://pump.fun/coin/${expectedCa}`
     );

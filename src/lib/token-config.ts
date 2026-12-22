@@ -5,7 +5,7 @@ import { SOLSHIELD_PROGRAM_ID } from "./anchor-idl";
  * Existing holder-tier mint. The Studio config accepts a build-time override.
  */
 export const DEFAULT_TOKEN_CA = "CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx";
-export const SHIELD_LAUNCH_MINT = "5eNT7qZhqq9veRX5wySTJ2z2JE9TPHJqJ2JQ8u5Apump";
+export const SHIELD_LAUNCH_MINT = DEFAULT_TOKEN_CA;
 
 export const DEFAULT_TOKEN_SYMBOL = "$SHIELD";
 export const DEFAULT_X_HANDLE = "@usesolshield";
@@ -24,6 +24,7 @@ export interface SolShieldTokenConfig {
     github: string;
     mainnetProgram: string;
     devnetProgram: string;
+    bond: string | null;
     pumpfun: string | null;
     dexscreener: string | null;
     solscan: string | null;
@@ -97,6 +98,7 @@ export function getSolShieldTokenConfig(overrides?: {
       github: GITHUB_REPO_URL,
       mainnetProgram: `https://explorer.solana.com/address/${SOLSHIELD_PROGRAM_ID.toBase58()}`,
       devnetProgram: `https://explorer.solana.com/address/${SOLSHIELD_PROGRAM_ID.toBase58()}?cluster=devnet`,
+      bond: isLive ? `https://bond.rip/t/${ca}` : null,
       pumpfun: isLive ? customPump || `https://pump.fun/coin/${ca}` : null,
       dexscreener: isLive
         ? customDex || `https://dexscreener.com/solana/${ca}`

@@ -163,4 +163,50 @@ describe("Token-2022 Safe $SHIELD Burn builder", () => {
     expect(prepared.preflight.deterministicClassification).toBe("SAFE");
     expect(TOKEN_PROGRAM_ID.toBase58()).not.toBe(prepared.tokenProgramId);
   });
+
+  it("constructs and inspects an SPL Token BurnChecked tx for the Bond $SHIELD mint", async () => {
+    const splAta = deriveBurnTokenAccount(sampleOwner, SHIELD_LAUNCH_MINT, "spl-token");
+    const rpcFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            value: [
+              {
+                owner: TOKEN_PROGRAM_ID.toBase58(),
+                data: { parsed: { info: { decimals: 6 } } },
+              },
+              null,
+              {
+                owner: TOKEN_PROGRAM_ID.toBase58(),
+                data: {
+                  parsed: {
+                    info: {
+                      mint: SHIELD_LAUNCH_MINT,
+                      owner: sampleOwner,
+                      tokenAmount: { amount: "250000000" },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )
+    ) as unknown as typeof fetch;
+
+    const prepared = await prepareSafeShieldBurnTransaction({
+      owner: sampleOwner,
+      amountUi: "250",
+      rpcUrl: "https://rpc.example",
+      fetchImpl: rpcFetch,
+      blockhashOverride: sampleBlockhash,
+    });
+    expect(prepared.tokenProgram).toBe("spl-token");
+    expect(prepared.tokenProgramId).toBe(TOKEN_PROGRAM_ID.toBase58());
+    expect(prepared.tokenAccount).toBe(splAta);
+    expect(prepared.preflight.deterministicClassification).toBe("SAFE");
+  });
 });

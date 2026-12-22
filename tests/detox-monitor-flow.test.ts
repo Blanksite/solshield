@@ -82,7 +82,7 @@ beforeEach(async () => {
       if (filter.mint) {
         if (balanceReadFails) throw new Error("RPC offline");
         return {result:{value: balances.filter(b => b.mint === filter.mint).map(b => ({
-          account:{ ...account(owner,b.mint,{tokenAmount:{amount:b.raw,decimals:6}}), owner:newer }
+          account:{ ...account(owner,b.mint,{tokenAmount:{amount:b.raw,decimals:6}}), owner:standard }
         }))}};
       }
       if (filter.programId === newer) return {result:{value:[]}};
@@ -124,7 +124,7 @@ describe("private dashboard via its local HTTP handlers", () => {
     balances = [];
     const cookie = (await signIn()).headers.get("set-cookie")!.split(";")[0];
     expect(await dashboard(cookie)).toMatchObject({limit:2,holder:signer.address});
-    balances = [{mint:"CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx",raw:"999999999999999"},
+    balances = [{mint:"5eNT7qZhqq9veRX5wySTJ2z2JE9TPHJqJ2JQ8u5Apump",raw:"999999999999999"},
       {mint:SHIELD_LAUNCH_MINT,raw:"999999999999"}];
     const add = (address:string) => post("add-wallet",{network:"solana",address},cookie);
     expect((await add(signer.address)).status).toBe(200);
