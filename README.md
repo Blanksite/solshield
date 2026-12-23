@@ -18,6 +18,7 @@
 <p align="center">
   <a href="https://sol-shield.xyz/"><strong>Live App</strong></a> ·
   <a href="https://sol-shield.xyz/tools">All Tools</a> ·
+  <a href="https://sol-shield.xyz/phishing-check">Phishing Vision</a> ·
   <a href="https://sol-shield.xyz/wallet-detox/monitor">Wallet Detox Monitor</a> ·
   <a href="https://sol-shield.xyz/buildcheck">BuildCheck</a> ·
   <a href="https://sol-shield.xyz/proofs">Formal Proofs</a> ·
@@ -34,13 +35,13 @@ SolShield is an open-source, non-custodial security suite for inspecting public 
 
 Pre-sign transaction ASTs, unsigned wallet payloads, active token approvals, deployer graphs, and wallet incident traces are sensitive financial security telemetry. Sending them to centralized LLM APIs that retain prompts or train on user inputs breaks the exact privacy guarantees security-conscious crypto users expect.
 
-SolShield uses the **[Venice AI API](https://venice.ai)** (`https://api.venice.ai/api/v1/chat/completions`, default model `llama-3.3-70b`) with `venice_parameters: { include_venice_system_prompt: false }` and `cache: "no-store"` across **8 live production modules** — plus an onchain Anchor policy gate that consumes `venice_risk_score` directly. Every Venice call is paired with strict JSON schema validation and a deterministic local fallback engine so security checks remain reliable even offline or without an API key.
+SolShield uses the **[Venice AI API](https://venice.ai)** (`https://api.venice.ai/api/v1/chat/completions`, `@VeniceAI`) with `venice_parameters: { include_venice_system_prompt: false }` and `cache: "no-store"` across **9 live production modules** routed over **4 zero-data-retention private model lanes** (`fast`, `deep`, `code`, `vision`) — plus an onchain Anchor policy gate that consumes `venice_risk_score` directly. Every Venice call is paired with strict JSON schema validation, automatic primary→fallback model failover, and a deterministic local fallback engine so security checks remain reliable even offline or without an API key.
 
 ```mermaid
 flowchart LR
-    U["Web App · Chrome Guard v1.0.0<br/>SolShield MCP · X &amp; TG Bots"] --> D["Deterministic Telemetry Engine<br/>Solana Agave v4.5.0 txv1 · Token-2022 · 7 EVM Chains"]
-    D --> V["Venice AI Private Inference<br/>api.venice.ai · Zero-Data-Retention<br/>llama-3.3-70b · Strict JSON Outputs"]
-    V --> O["Risk Score (0–100) · Plain-Language Brief<br/>Agentic Evidence Plan · Privacy Attestation"]
+    U["Web App · Chrome Guard v1.0.0<br/>SolShield MCP · X &amp; TG Bots"] --> D["Deterministic Telemetry Engine<br/>Solana Agave v4.5.0 txv1 · Token-2022 · 7 EVM Chains · Domain Guard"]
+    D --> V["Venice AI Multi-Model Security Router<br/>api.venice.ai · Zero-Data-Retention (@VeniceAI)<br/>fast · deep · code · vision Private Lanes"]
+    V --> O["Risk Score (0–100) · Plain-Language Brief<br/>Vision OCR Phishing Check · Privacy Attestation"]
     O --> P["Policy &amp; Signing Layer<br/>Anchor Policy Vault (venice_risk_score &lt;= max)<br/>Human / AI Agent Decision"]
 ```
 
@@ -48,6 +49,8 @@ flowchart LR
 
 | Capability | Role of Venice AI | Source |
 | --- | --- | --- |
+| **Multi-Model Security Router (4 Private Lanes)** | Routes security tasks across verified `privacy: "private"` Venice models (`fast`: `deepseek-v4-1-flash-1017-uncensored`, `deep`: `kimi-k3`, `code`: `deepseek-v4-pro-0813`, `vision`: `qwen-3-8-27b` → `qwen3-vl-235b-a22b`) with automatic failover and routing telemetry. | [`src/lib/venice-router.ts`](./src/lib/venice-router.ts) |
+| **Venice Vision Phishing Scanner (Module #9)** | Inspects uploaded/pasted wallet popups, fake airdrop sites, and support DM screenshots (`PNG/JPEG/WebP/GIF`, zero persistence, `cacheKey: null`), fusing Venice Vision OCR with deterministic Domain Guard &amp; prompt-injection floor defense. | [`src/lib/phishing-vision.ts`](./src/lib/phishing-vision.ts) · [`/phishing-check`](https://sol-shield.xyz/phishing-check) |
 | **Pre-Sign Tx Firewall Audit** | Analyzes decoded Solana transaction ASTs (Agave v4.5.0 `txv1`, Token-2022 `BurnChecked` &amp; `TransferHook`, balance deltas, threat flags) into structured `riskScore`, `classification`, `recommendedAction`, and `privacyAttestation`. | [`src/lib/venice-ai.ts`](./src/lib/venice-ai.ts) (`auditTransactionWithVenice`) |
 | **Private DeFi Intent Parser** | Translates natural-language swap intents into guarded Jupiter swap parameters before policy enforcement. | [`src/lib/venice-ai.ts`](./src/lib/venice-ai.ts) (`parseDeFiIntentWithVenice`) |
 | **Agentic Report Review Planner** | Plans evidence-reading order for the **Airdrop Review** (`claim`) and **Wallet Incident Analyst** (`incident`) agents based on live onchain signals. | [`src/lib/report-agent-plan.ts`](./src/lib/report-agent-plan.ts) (`planReview`) |
@@ -59,8 +62,8 @@ flowchart LR
 | **Onchain Policy Vault Gate** | Experimental Anchor instruction `verify_and_record_execution` enforces `venice_risk_score <= policy.max_allowed_risk_score` onchain alongside a 24h lamport cap. | [`programs/solshield-policy/`](./programs/solshield-policy) · [`src/lib/anchor-idl.ts`](./src/lib/anchor-idl.ts) |
 
 ### Planned Expansion on Venice
-- **Multi-model Venice routing:** Pair ultra-low-latency Venice models for real-time Chrome Browser Guard &amp; MCP tool triage with deeper reasoning models for multi-hop incident forensics and BuildCheck code/repo audits.
-- **Multimodal security explainers:** Leverage Venice's unified API across text and visual/audio briefing pipelines for mobile Wallet Detox alerts and interactive agent reports.
+- **Voice &amp; audio security briefings:** Leverage Venice's unified API for private TTS security briefings and mobile Wallet Detox alert summaries.
+- **Browser Guard live DOM + Vision guardrails:** Pair real-time Chrome Browser Guard interception directly with the `fast` and `vision` private Venice lanes for instant overlay warnings.
 
 ---
 
@@ -73,6 +76,7 @@ flowchart LR
 | [Wallet Detox Monitor](https://sol-shield.xyz/wallet-detox/monitor) | Mobile-first multi-chain physical wallet card deck &amp; stacked reminder schedule. Monitor Solana &amp; EVM wallets (2 free slots, expandable up to 20) with scheduled email digests for approvals that remain active. |
 | [Wallets to Watch](https://sol-shield.xyz/wallets) | Track smart money, early buyers, and dev wallets across Solana &amp; EVM with chain-differentiated physical cards, live activity timelines, and EIP-7702 delegation drift checks. |
 | [Tx Firewall](https://sol-shield.xyz/tx-firewall) | Decode and simulate Solana transactions (including Agave v4.5.0 `txv1` &amp; Token-2022 `BurnChecked` / `TransferHook`) with Venice AI private risk scoring before signing. |
+| [Phishing Vision](https://sol-shield.xyz/phishing-check) | Upload or paste any suspicious wallet popup, fake airdrop page, or support DM screenshot for zero-retention Venice AI Vision phishing inspection fused with Domain Guard &amp; prompt-injection defense. |
 | [Browser Guard (v1.0.0)](https://sol-shield.xyz/browser-guard) | Review supported Solana and EVM wallet requests in Chrome. Optional **Claim Only** lets you share your address while blocking supported EVM spending approvals, signatures and unverified calls in that tab. [Download the ZIP](https://sol-shield.xyz/downloads/solshield-browser-guard-v1.0.0.zip) or try the [signing demo](https://sol-shield.xyz/demos/browser-guard/index.html) with a mock wallet. |
 | [Wallet Incident Check](https://sol-shield.xyz/wallet-incident) | Start from a wallet, transaction signature, or public X post and trace fund movements vs permission changes across Solana and supported EVM networks. |
 | [SolShield MCP](https://sol-shield.xyz/agent-firewall) | Give autonomous AI agents and MCP clients read-only access to SolShield pre-sign and forensic checks (`mcp-server/`). |

@@ -150,6 +150,12 @@ const titles = [
     "id": "SolShield® BuildCheck · Laporan bukti dan audit browser",
     "nl": "SolShield® BuildCheck · Onderzoeksbewijs en browseraudit",
     "fr": "SolShield® BuildCheck · Rapport de preuves et d’audit du navigateur"
+  },
+  {
+    "en": "Venice Vision Phishing Scanner | SolShield®",
+    "id": "Pemindai Phishing Venice Vision · SolShield®",
+    "nl": "Venice Vision Phishingscanner · SolShield®",
+    "fr": "Scanner Anti-Phishing Venice Vision · SolShield®"
   }
 ];
 

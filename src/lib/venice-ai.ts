@@ -1,5 +1,10 @@
 import { responseLanguageInstruction, type SiteLanguage } from "./site-language";
 import { DeterministicSimulationReport } from "./solana-parser";
+import {
+  callVeniceRoutedChat,
+  type VeniceRoutingLane,
+  type VeniceRoutingTelemetry,
+} from "./venice-router";
 
 export interface VeniceSecurityAuditResult {
   riskScore: number;
@@ -18,12 +23,14 @@ export interface VeniceSecurityAuditResult {
   privacyAttestation: string;
   inferenceMode: "venice-live-api" | "deterministic-fallback";
   modelUsed: string;
+  routing?: VeniceRoutingTelemetry;
 }
 
 export interface VeniceAuditOptions {
   lang?: SiteLanguage;
   apiKey?: string;
   model?: string;
+  routingLane?: VeniceRoutingLane;
   maxAllowedRiskScore?: number;
   maxDailyLamports?: number;
   blockUnknownTransferHooks?: boolean;
@@ -101,6 +108,128 @@ export async function auditTransactionWithVenice(
 
   if (!apiKey) {
     return fallbackResult;
+  }
+
+  const useMultiModelRouter =
+    Boolean(options.routingLane) ||
+    process.env.VENICE_ENABLE_MULTI_MODEL_ROUTER === "true";
+
+  if (useMultiModelRouter) {
+    const lane: VeniceRoutingLane =
+      options.routingLane ??
+      (report.deterministicRiskScore >= 70 || report.hasUnverifiedTransferHook
+        ? "deep"
+        : "fast");
+
+    const routed = await callVeniceRoutedChat({
+      lane,
+      apiKey,
+      overrideModel: options.model,
+      temperature: 0.1,
+      maxTokens: 600,
+      timeoutMs,
+      fetchImpl,
+      messages: [
+        {
+          role: "system",
+          content:
+            SOLANA_AUDITOR_SYSTEM_PROMPT.replace(
+              "plain-English",
+              "plain-language"
+            ) + responseLanguageInstruction(options.lang),
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            feePayer: report.feePayer,
+            estimatedSpendLamports: report.estimatedSpendLamports,
+            hasUnverifiedTransferHook: report.hasUnverifiedTransferHook,
+            deterministicRiskScore: report.deterministicRiskScore,
+            threatFlags: report.threatFlags,
+            balanceDeltas: report.balanceDeltas,
+            instructions: report.instructions.map((ix) => ({
+              index: ix.index,
+              programId: ix.programId,
+              programName: ix.programName,
+              isVerifiedProgram: ix.isVerifiedProgram,
+              instructionName: ix.instructionName,
+              warnings: ix.warnings,
+            })),
+          }),
+        },
+      ],
+    });
+
+    if (!routed.ok) {
+      return {
+        ...fallbackResult,
+        routing: routed.routing,
+        technicalFindings: [
+          ...fallbackResult.technicalFindings,
+          `Note: Venice multi-model router (${lane}) fell back to deterministic security engine.`,
+        ],
+      };
+    }
+
+    const jsonMatch = routed.content.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return { ...fallbackResult, routing: routed.routing };
+    }
+
+    try {
+      const parsed = JSON.parse(jsonMatch[0]);
+      const finalRiskScore = Math.max(
+        report.deterministicRiskScore,
+        typeof parsed.riskScore === "number"
+          ? Math.min(100, Math.max(0, Math.round(parsed.riskScore)))
+          : report.deterministicRiskScore
+      );
+      const classification: "SAFE" | "WARNING" | "CRITICAL" =
+        finalRiskScore >= 70
+          ? "CRITICAL"
+          : finalRiskScore >= 35
+            ? "WARNING"
+            : "SAFE";
+      const recommendedAction =
+        classification === "CRITICAL"
+          ? "BLOCK_IMMEDIATELY"
+          : classification === "WARNING"
+            ? "PROCEED_WITH_CAUTION"
+            : "ALLOW_SIGNING";
+      const policyVerdict = evaluateOnChainPolicy(report, finalRiskScore, {
+        maxAllowedRiskScore,
+        maxDailyLamports,
+        blockUnknownHooks,
+        emergencyLocked,
+      });
+
+      return {
+        riskScore: finalRiskScore,
+        summaryLanguage:
+          typeof parsed.executiveSummary === "string" &&
+          parsed.executiveSummary.length > 0
+            ? (options.lang ?? "en")
+            : "en",
+        classification,
+        recommendedAction,
+        executiveSummary:
+          typeof parsed.executiveSummary === "string" &&
+          parsed.executiveSummary.length > 0
+            ? parsed.executiveSummary
+            : fallbackResult.executiveSummary,
+        technicalFindings: Array.isArray(parsed.technicalFindings)
+          ? parsed.technicalFindings.map(String)
+          : fallbackResult.technicalFindings,
+        policyGuardVerdict: policyVerdict,
+        privacyAttestation:
+          "Audited via Venice AI Private Inference (Zero Data Retention — wallet pubkeys & transaction intent are never logged or used for model training).",
+        inferenceMode: "venice-live-api",
+        modelUsed: routed.routing.modelUsed,
+        routing: routed.routing,
+      };
+    } catch {
+      return { ...fallbackResult, routing: routed.routing };
+    }
   }
 
   try {
