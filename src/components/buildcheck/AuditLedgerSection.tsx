@@ -12,6 +12,8 @@ import {
   formatRelativeTime,
   formatSignedPct,
   type AuditLedgerFilter,
+  isUncheckedLedgerVerdict,
+  ledgerBuildScore,
 } from "../../lib/buildcheck/war-room-metrics";
 import type { ScannedTokenSummary } from "../../lib/scanned-token-types";
 
@@ -173,11 +175,15 @@ export function AuditLedgerSection({
                     </div>
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      {typeof tok.buildScore === "number" ? (
+                      {isUncheckedLedgerVerdict(tok) ? (
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] border ${tierBadgeCls}`}>{bt("Needs new scan")}</span>
+                      ) : tok.buildCheckId && ledgerBuildScore(tok) === null ? (
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] border ${tierBadgeCls}`}>{bt("Not scored")}</span>
+                      ) : ledgerBuildScore(tok) !== null ? (
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border ${tierBadgeCls}`}
                         >
-                          {copy.score} {tok.buildScore}
+                          {copy.score} {ledgerBuildScore(tok)}
                         </span>
                       ) : (
                         <span
@@ -207,7 +213,7 @@ export function AuditLedgerSection({
                       {deltaPct !== null ? `${formatSignedPct(deltaPct, locale)} ${copy.base}` : "—"}
                     </span>
                   </div>
-                  {tok.buildVerdict && (
+                  {tok.buildVerdict && !isUncheckedLedgerVerdict(tok) && (
                     <p className="text-[10px] font-medium text-slate-300">
                       {bt(tok.buildVerdict.replaceAll("_", " "))}
                     </p>

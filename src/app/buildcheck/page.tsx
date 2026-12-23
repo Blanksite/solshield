@@ -1,5 +1,6 @@
+import { isBrowserConfigured } from "../../lib/buildcheck/browser-agent";
 import type { Metadata } from "next";
-import { assessmentLabel } from "@/lib/buildcheck/report-presentation";
+import { assessmentLabel, shownBuildScore } from "@/lib/buildcheck/report-presentation";
 import BuildCheckWorkbench from "@/components/buildcheck/BuildCheckWorkbench";
 import {
   getBuildCheckReportPermalink,
@@ -10,9 +11,9 @@ import type { BuildCheckReport } from "@/lib/buildcheck/types";
 export const dynamic = "force-dynamic";
 
 const DEFAULT_TITLE =
-  "SolShield® BuildCheck — Live Browser Agent & Venice AI Proof Auditor";
+  "SolShield® BuildCheck — Check Project Claims Against Code & Onchain Activity";
 const DEFAULT_DESC =
-  "Paste any Solana token CA, X post, website, or GitHub repo. Watch a real Chromium browser verify code velocity, on-chain mint authorities, and domain age with Zero-Retention Venice AI.";
+  "Paste any Solana token CA, X post, website, or GitHub repo. BuildCheck compares its claims with public code, onchain activity and the live site, and shows what it could not verify.";
 
 interface BuildCheckPageProps {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -55,9 +56,10 @@ export async function generateMetadata({
   }
 
   const label = resolveTargetLabel(report);
+  const score = shownBuildScore(report);
   const verdict = assessmentLabel(report) ?? report.verdict.replace(/_/g, " ");
   return {
-    title: `SolShield® BuildCheck — ${label} (${report.authenticityScore}/100 · ${verdict})`,
+    title: `SolShield® BuildCheck — ${label} (${score === null ? verdict : `${score}/100 · ${verdict}`})`,
     description: report.headline || DEFAULT_DESC,
   };
 }
@@ -88,6 +90,7 @@ export default async function BuildCheckPage({
       initialReport={initialReport}
       initialTarget={initialTarget}
       initialReportMissingId={initialReportMissingId}
+      browserAvailable={isBrowserConfigured()}
     />
   );
 }

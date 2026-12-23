@@ -1,3 +1,4 @@
+import { SERIAL_LAUNCH_COUNT, summarizeBuildCheckEvidence } from "./evidence";
 import type {
   BuildCheckReport,
   BuildCheckVerdict,
@@ -5,7 +6,7 @@ import type {
   TokenDeepMarketStats,
 } from "./types";
 import type { ScannedTokenExtraMetadata } from "../scanned-token-types";
-import { assessmentLabel } from "./report-presentation";
+import { shownBuildScore, assessmentLabel } from "./report-presentation";
 
 export type AxisTone = "emerald" | "amber" | "rose" | "slate";
 
@@ -22,7 +23,7 @@ export interface DeployerTrackRecordSummary {
   priorMintsCount: number;
   alertCount: number;
   burnsCount: number;
-  label: "CLEAN HISTORY" | "PRIOR ALERTS" | "SINGLE DEPLOYMENT" | "UNKNOWN";
+  label: "CLEAN HISTORY" | "PRIOR ALERTS" | "SERIAL LAUNCHER" | "SINGLE DEPLOYMENT" | "UNKNOWN";
   tone: AxisTone;
   summaryText: string;
 }
@@ -71,6 +72,7 @@ export interface AuditLedgerEntryLike {
   buildCheckId?: string | null;
   buildScore?: number | null;
   buildVerdict?: BuildCheckVerdict | null;
+  buildEvidence?: { linkChecked?: boolean };
   marketCapUsd?: number | null;
   priceUsd?: number | null;
   liquidityUsd?: number | null;
@@ -123,16 +125,18 @@ export function computeDualAxisSummary(report: BuildCheckReport): DualAxisSummar
   const { codeProof, domainProof, chainProof, holdersProof, claimAlignment } =
     report.componentScores;
 
+  const assessment = assessmentLabel(report);
   const buildAvg = weightedAverage([
     { label: "Code", score: codeProof, weight: 0.4 },
     { label: "Domain", score: domainProof, weight: 0.3 },
-    { label: "Claims", score: claimAlignment, weight: 0.3 },
+    // This pillar repeats the overall score, so it is hidden together with it.
+    { label: "Claims", score: assessment === "Insufficient evidence" ? null : claimAlignment, weight: 0.3 },
   ]);
 
   const buildScore = report.evidenceVersion
     ? clampScore(report.authenticityScore)
     : buildAvg.score ?? clampScore(claimAlignment);
-  const assessment = assessmentLabel(report);
+  const shownScore = assessment === "Insufficient evidence" ? null : buildScore;
   const buildTone: AxisTone = assessment === "Insufficient evidence" ? "slate" : assessment === "Claim contradicted" ? "rose"
     : buildScore >= 70 ? "emerald" : buildScore >= 42 ? "amber" : "rose";
   const buildLabel = assessment?.toUpperCase() ?? (report.evidenceVersion
@@ -155,6 +159,9 @@ export function computeDualAxisSummary(report: BuildCheckReport): DualAxisSummar
     { label: "Holders", score: effectiveHoldersScore, weight: 0.55 },
   ]);
 
+  // A clean contract with no exit, or from a bulk launcher, is not a clean position to hold.
+  const marketCaution = Boolean(report.chain && report.browser && report.target) &&
+    Boolean(summarizeBuildCheckEvidence(report).tokenRiskReason);
   let holderPosture: DualAxisGaugeMetric;
   if (holderAvg.score === null) {
     holderPosture = {
@@ -165,7 +172,7 @@ export function computeDualAxisSummary(report: BuildCheckReport): DualAxisSummar
       pillars: [],
     };
   } else {
-    const hScore = holderAvg.score;
+    const hScore = marketCaution ? Math.min(holderAvg.score, 69) : holderAvg.score;
     holderPosture = {
       score: hScore,
       label:
@@ -194,6 +201,9 @@ export function computeDualAxisSummary(report: BuildCheckReport): DualAxisSummar
     if (alertCount > 0) {
       label = "PRIOR ALERTS";
       tone = "rose";
+    } else if (priorMintsCount >= SERIAL_LAUNCH_COUNT) {
+      label = "SERIAL LAUNCHER";
+      tone = "amber";
     } else if (priorMintsCount <= 1) {
       label = priorMintsCount === 1 ? "SINGLE DEPLOYMENT" : "UNKNOWN";
       tone = priorMintsCount === 1 ? "emerald" : "slate";
@@ -220,7 +230,7 @@ export function computeDualAxisSummary(report: BuildCheckReport): DualAxisSummar
 
   return {
     buildIntegrity: {
-      score: buildScore,
+      score: shownScore,
       label: buildLabel,
       tone: buildTone,
       breakdown: formatBreakdown(buildAvg.pillars),
@@ -275,12 +285,14 @@ export function toScannedTokenExtraFromReport(
     extractMarketSnapshotFromReport(report);
   return {
     buildCheckId: report.id || null,
-    buildScore: report.authenticityScore,
+    buildScore: shownBuildScore(report),
     buildVerdict: report.verdict,
     buildEvidence: report.evidenceCoverage && {
       observed: report.evidenceCoverage.observed,
       browserLabel: report.evidenceCoverage.browserLabel,
       tokenRiskLabel: report.evidenceCoverage.tokenRiskLabel,
+      ...(report.evidenceCoverage.tokenRiskReason ? { tokenRiskReason: report.evidenceCoverage.tokenRiskReason } : {}),
+      linkChecked: report.projectLink !== undefined,
     },
     priceUsd,
     marketCapUsd,
@@ -434,14 +446,24 @@ export function computeMarketPulse(input: MarketPulseInput): MarketTelemetryPuls
   };
 }
 
+export const isUncheckedLedgerVerdict = (entry: Pick<AuditLedgerEntryLike, "buildVerdict" | "buildEvidence">) =>
+  entry.buildVerdict === "VERIFIED_BUILD" && entry.buildEvidence?.linkChecked !== true;
+
+/** Old entries stored a number even when the scan had too little evidence to score. */
+export function ledgerBuildScore(entry: Pick<AuditLedgerEntryLike, "buildScore" | "buildEvidence">): number | null {
+  return entry.buildEvidence?.linkChecked === true && typeof entry.buildScore === "number" ? entry.buildScore : null;
+}
+
 /**
  * Classifies an audited ledger token into SolShield directory filter buckets.
  */
 export function classifyLedgerTier(
-  entry: Pick<AuditLedgerEntryLike, "buildScore" | "buildVerdict" | "classification">
+  entry: Pick<AuditLedgerEntryLike, "buildScore" | "buildVerdict" | "classification" | "buildEvidence">
 ): Exclude<AuditLedgerFilter, "all"> {
+  // Entries saved before the token link check could be verified through someone else's repository.
+  const needsRecheck = isUncheckedLedgerVerdict(entry);
   if (entry.classification === "CRITICAL" || entry.buildVerdict === "HIGH_FABRICATION_RISK") return "critical";
-  if (entry.classification === "CAUTION" || entry.buildVerdict === "UNPROVEN_HYPE") return "watchlist";
+  if (needsRecheck || entry.classification === "CAUTION" || entry.buildVerdict === "UNPROVEN_HYPE") return "watchlist";
   if (typeof entry.buildScore === "number" && Number.isFinite(entry.buildScore)) {
     if (entry.buildScore < 42) {
       return "critical";

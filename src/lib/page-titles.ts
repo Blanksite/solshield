@@ -140,10 +140,10 @@ const titles = [
     "fr": "Surveillance des projets après lancement · SolShield"
   },
   {
-    "en": "SolShield® BuildCheck — Live Browser Agent & Venice AI Proof Auditor",
-    "id": "SolShield® BuildCheck · Pemeriksaan bukti dengan browser dan Venice AI",
-    "nl": "SolShield® BuildCheck · Bewijscontrole met de browser en Venice AI",
-    "fr": "SolShield® BuildCheck · Vérification des preuves avec le navigateur et Venice AI"
+    "en": "SolShield® BuildCheck — Check Project Claims Against Code & Onchain Activity",
+    "id": "SolShield® BuildCheck · Cek klaim proyek dengan kode dan data onchain",
+    "nl": "SolShield® BuildCheck · Toets projectclaims aan code en onchain-activiteit",
+    "fr": "SolShield® BuildCheck · Comparez les promesses d’un projet au code et à l’activité onchain"
   },
   {
     "en": "SolShield® BuildCheck — Forensic Proof & Browser Audit Report",

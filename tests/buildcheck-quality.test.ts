@@ -210,7 +210,8 @@ describe("public BuildCheck findings", () => {
   });
 });
 
-function withRuntime(chain: ChainTokenIntelReport, stop = page()): Partial<VeniceBuildCheckInput> {
+// The project page names its own token. Without that reference the site proves nothing about it.
+function withRuntime(chain: ChainTokenIntelReport, stop = page({ mentionedAddresses: [chain.mintAddress] })): Partial<VeniceBuildCheckInput> {
   return { chain, domain: domain(), browser: browser("local-chromium", [stop]) };
 }
 
@@ -244,6 +245,7 @@ const cases: Array<{
   { name: "Solana RPC unavailable", evidence: { chain: { ...solana(), tokenReport: null, error: "RPC unavailable" } }, verdict: "UNPROVEN_HYPE" },
   { name: "Solana flagged critical", evidence: { github: repository(), chain: solana({ classification: "CRITICAL", riskScore: 90 }) }, verdict: "HIGH_FABRICATION_RISK" },
   { name: "Solana token with first-party runtime evidence", evidence: withRuntime(solana()), verdict: "VERIFIED_BUILD", observedChain: "Solana" },
+  { name: "runtime evidence from a site that never names the token", evidence: withRuntime(solana(), page()), verdict: "UNPROVEN_HYPE", observedChain: "Solana" },
   { name: "challenge traffic is insufficient as a token proof", evidence: withRuntime(solana(), blockedPage), verdict: "UNPROVEN_HYPE", browserLabel: "Blocked" },
   { name: "Robinhood source attribution", evidence: withRuntime(evm()), verdict: "VERIFIED_BUILD", observedChain: "Robinhood Chain L2" },
   { name: "Ethereum source attribution", evidence: withRuntime(evm({ chainKey: "ethereum", chainId: 1, networkName: "Ethereum" })), verdict: "VERIFIED_BUILD", observedChain: "Ethereum" },

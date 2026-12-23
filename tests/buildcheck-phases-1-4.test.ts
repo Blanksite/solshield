@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
@@ -50,7 +51,7 @@ import {
   computeOneClipDumpImpact,
 } from "../src/lib/buildcheck/war-room-metrics";
 import { GUARD_COOKIE_NAME, signGuardToken } from "../src/lib/guard-token";
-import { clearScanCache } from "../src/lib/scan-cache";
+import { clearScanCache, getScanCacheDir } from "../src/lib/scan-cache";
 
 function makeFixtureReport(
   id = "bc_phase_test1",
@@ -67,6 +68,7 @@ function makeFixtureReport(
       chainFamily: "solana",
     },
     evidenceVersion: 3,
+    projectLink: { website: "confirmed", repository: "confirmed", evidence: "The README names this token address." },
     evidenceCoverage: {
       observed: 4,
       browserLabel: "Chromium",
@@ -436,6 +438,18 @@ describe("BuildCheck Phases 1–4 upgrades", () => {
     );
     expect(feedJson.tally.totalReports).toBeGreaterThanOrEqual(1);
 
+    // A report saved before the token link check stays listed but loses its verified label and score.
+    await saveBuildCheckReportPermalink(makeFixtureReport("bc_arch_old", { projectLink: undefined, verdict: "UNPROVEN_HYPE", authenticityScore: 69 }));
+    const archive = new DatabaseSync(path.join(getScanCacheDir(), "buildcheck-archive.sqlite"));
+    archive.prepare("UPDATE reports SET verdict='VERIFIED_BUILD', display_verdict='VERIFIED_BUILD', display_label='VERIFIED BUILD', build_score=92 WHERE id='bc_arch_old'").run();
+    archive.close();
+    const listed = async (query: string) => ((await (await getFeedHandler(
+      new NextRequest("http://localhost:3000/api/buildcheck/feed?" + query))).json()) as { items: Array<Record<string, unknown>> }).items;
+    expect((await listed("sort=highest")).find((item) => item.id === "bc_arch_old"))
+      .toMatchObject({ verdict: "UNPROVEN_HYPE", displayVerdict: "PARTIAL_PROOF", displayLabel: "NEEDS NEW SCAN", buildScore: null });
+    expect((await listed("verdict=VERIFIED_BUILD")).map((item) => item.id)).toEqual(["bc_arch_001"]);
+    expect((await listed("sort=highest"))[0].id).toBe("bc_arch_001");
+
     // Regression: client default params with verdict=all / kind=all / chain=all must return archived rows
     const feedAllRes = await getFeedHandler(
       new NextRequest(
@@ -465,7 +479,7 @@ describe("BuildCheck Phases 1–4 upgrades", () => {
     expect(devJson.items[0]).toMatchObject({
       address: "DevAddr111111111111111111111111111111111111",
       verifiedCount: 1,
-      checkedCount: 1,
+      checkedCount: 2,
     });
   });
 

@@ -190,7 +190,7 @@ describe("BuildCheck Permalink Store, API & X Reply Links", () => {
     const target = parseBuildCheckInput(input);
     const report = { ...makeSampleReport(), target };
     const { primaryKey } = buildBuildCheckCacheKeys(target, false);
-    await setCachedEntry("buildcheck-evidence-v6", primaryKey, projectPublicBuildCheckReport(report), 60_000);
+    await setCachedEntry("buildcheck-evidence-v7", primaryKey, projectPublicBuildCheckReport(report), 60_000);
     const events: string[] = [];
     const reused = await runBuildCheckInvestigation(input, {
       enableBrowser: false, requireReuse: true, onEvent: event => events.push(event.type),

@@ -79,7 +79,7 @@ export interface RunBuildCheckOptions extends VeniceBuildCheckOptions {
   onEvent?: (event: BuildCheckStreamEvent) => void;
 }
 
-const BUILDCHECK_CACHE_NAMESPACE = "buildcheck-evidence-v6";
+const BUILDCHECK_CACHE_NAMESPACE = "buildcheck-evidence-v7";
 const DEFAULT_BUILDCHECK_CACHE_TTL_MS = 30 * 60_000; // 30 minutes
 const DEGRADED_VENICE_CACHE_TTL_MS = 2 * 60_000; // 2 minutes if Venice transiently fell back
 
@@ -626,7 +626,7 @@ async function executeFreshBuildCheckInvestigation(
     stepId: "browser",
     elapsedMs: elapsed(),
     phase: "browser",
-    title: "Launching real headless browser session",
+    title: "Inspecting the project site",
     detail:
       browserUrls.length > 0
         ? `Opening ${browserUrls[0].url} to observe live DOM, XHR calls & visuals...`

@@ -1,6 +1,6 @@
 import { hasObservedChainDeployment, isEvmChainEvidence, stakingUsageLabel, summarizeBuildCheckEvidence } from "../src/lib/buildcheck/evidence";
 import { resolveDisplayTarget } from "../src/lib/buildcheck/proof-dispatch";
-import { claimSummary, primaryClaim } from "../src/lib/buildcheck/report-presentation";
+import { claimSummary, primaryClaim, shownBuildScore } from "../src/lib/buildcheck/report-presentation";
 import type { BuildCheckReport } from "../src/lib/buildcheck/types";
 
 const browserFindings = {
@@ -26,10 +26,10 @@ export function summarizeXReport(report: BuildCheckReport) {
     : github?.exists ? "We found a public repo." : revoked ? "Mint and freeze authorities are revoked."
     : chainSeen ? "The on-chain deployment was observed." : "Public code and on-chain deployment are unverified.";
   if (evidence.tokenRiskLabel === "Critical" || evidence.tokenRiskLabel === "Caution") {
-    lead = `Token checks flagged ${evidence.tokenRiskLabel === "Critical" ? "critical risk" : "a caution signal"}.`;
+    lead = `Token checks flagged ${evidence.tokenRiskLabel === "Critical" ? "critical risk" : evidence.tokenRiskReason?.toLowerCase() ?? "a caution signal"}.`;
   }
   const claim = primaryClaim(report);
-  const risk = evidence.tokenRiskLabel === "Critical" || evidence.tokenRiskLabel === "Caution";
+  const risk = evidence.tokenRiskLabel === "Critical" || (evidence.tokenRiskLabel === "Caution" && !evidence.tokenRiskReason);
   const lean = github?.leanAudit;
   const leanNote =
     lean?.detected && lean.status === "ZERO_SORRY_PROVED"
@@ -48,6 +48,6 @@ export function summarizeXReport(report: BuildCheckReport) {
       ? `${baseExplanation}${leanNote}`
       : baseExplanation;
   return {
-    ticker, score: Math.round(report.authenticityScore), explanation,
+    ticker, score: shownBuildScore(report), explanation,
   };
 }

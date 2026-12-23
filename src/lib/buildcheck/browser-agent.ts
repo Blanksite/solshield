@@ -28,6 +28,7 @@ import {
   type SafeInteractiveCtaCandidate,
 } from "./browser-receipts";
 import { isAccessLimitedBrowserStop } from "./evidence";
+import { extractMentionedAddresses } from "./project-link";
 
 const PLACEHOLDER_RE =
   /lorem ipsum|coming soon|replace_me|example\.com|todo:|sample dashboard|demo only/i;
@@ -433,6 +434,7 @@ async function captureStop(
         outboundX: entities.xUrls,
         outboundSolanaAddresses: entities.solanaAddresses,
         outboundEvmAddresses: entities.evmAddresses,
+        mentionedAddresses: extractMentionedAddresses(await page.content().catch(() => domData.textExcerpt)),
         networkHosts: Array.from(networkHosts).slice(0, 8),
         xhrCount,
         loadTimeMs: Date.now() - startMs,
@@ -619,6 +621,7 @@ async function captureHttpStop(
         outboundGithub: extracted.outboundGithub,
         outboundX: extracted.outboundX,
         outboundSolanaAddresses: extracted.outboundSolanaAddresses,
+        mentionedAddresses: extractMentionedAddresses(html),
         networkHosts: host ? [host] : [],
         xhrCount: 0,
         loadTimeMs: Date.now() - startMs,
@@ -828,6 +831,11 @@ export async function runHttpFallbackObservation(
   };
 }
 
+/** Whether this server has a browser to inspect sites with. It does not prove that the browser answers. */
+export function isBrowserConfigured(): boolean {
+  return Boolean(process.env.BUILDCHECK_BROWSER_WS_ENDPOINT?.trim()) || findLocalChromiumExecutable() !== null;
+}
+
 /**
  * Runs a headless Chromium session (local Chromium or remote CDP) or SSRF-guarded
  * HTTP HTML fallback to inspect target pages, extract outbound repo/social claims,
@@ -897,7 +905,10 @@ export async function runLiveBrowserObservation(
     } finally {
       await page.close().catch(() => {});
     }
-  } catch {
+  } catch (error) {
+    // The endpoint carries its access token, so keep the address out of the log.
+    const reason = (error instanceof Error ? error.message : "unknown error").replace(/wss?:\/\/\S+/gi, "[browser endpoint]");
+    console.warn(`[buildcheck] ${remoteWs ? "Remote" : "Local"} browser unavailable, using HTML only: ${reason}`);
     options.onNote?.("Chromium could not start a sandboxed scan. Switching to public HTTP inspection.");
   } finally {
     deadline.removeEventListener("abort", closeContext);

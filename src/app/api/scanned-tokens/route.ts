@@ -25,12 +25,17 @@ const VALID_BUILD_VERDICTS = new Set([
 
 function parseBuildEvidence(raw: unknown): ScannedTokenBuildEvidence | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const { observed, browserLabel, tokenRiskLabel } = raw as Record<string, unknown>;
+  const { observed, browserLabel, tokenRiskLabel, tokenRiskReason, linkChecked } = raw as Record<string, unknown>;
   if (typeof observed !== "number" || !Number.isInteger(observed) || observed < 0 || observed > 4) return undefined;
   if (browserLabel !== "Chromium" && browserLabel !== "HTML only" && browserLabel !== "Blocked" && browserLabel !== "Unavailable") return undefined;
   if (tokenRiskLabel !== "Unverified" && tokenRiskLabel !== "Low detected risk" &&
       tokenRiskLabel !== "Caution" && tokenRiskLabel !== "Critical" && tokenRiskLabel !== "N/A") return undefined;
-  return { observed, browserLabel, tokenRiskLabel };
+  return {
+    observed, browserLabel, tokenRiskLabel,
+    ...(tokenRiskReason === "Very thin liquidity" || tokenRiskReason === "No live market found" ||
+      tokenRiskReason === "Serial token launcher" ? { tokenRiskReason } : {}),
+    ...(linkChecked === true ? { linkChecked } : {}),
+  };
 }
 
 function optPositiveNum(raw: unknown): number | null {

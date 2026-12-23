@@ -231,7 +231,8 @@ export function StarBorder({
   className?: string;
 }) {
   return (
-    <div className={`relative p-[1px] overflow-hidden ${className}`}>
+    // Clip, not hidden: a hidden box still scrolls, and focusing a long address slid the whole form sideways.
+    <div className={`relative p-[1px] overflow-clip ${className}`}>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -inset-[120%] rb-border-spin"

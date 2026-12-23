@@ -3,7 +3,7 @@ import type { SiteLanguage } from "../../lib/site-language";
 import { holderMetric } from "../../lib/holder-concentration";
 import type { BuildCheckReport } from "@/lib/buildcheck/types";
 import { summarizeBuildCheckEvidence } from "@/lib/buildcheck/evidence";
-import { assessmentLabel, caSource, claimSummary, holderExclusions, holderReference, primaryClaim } from "@/lib/buildcheck/report-presentation";
+import { assessmentLabel, caSource, claimSummary, holderExclusions, holderReference, primaryClaim, shownBuildScore } from "@/lib/buildcheck/report-presentation";
 
 function wrapTextLines(
   ctx: CanvasRenderingContext2D,
@@ -80,7 +80,9 @@ export async function generateBuildCheckEvidencePng(
       rh?.chainFamily === "evm"
   );
   const isHoodChain = rhStatus === "ROBINHOOD_CHAIN_NATIVE";
-  const hasGithub = Boolean(report.github?.exists);
+  // Someone else's repository must not decorate this token's card.
+  const hasGithub = Boolean(report.github?.exists) && report.projectLink?.repository !== "unconfirmed";
+  const shownScore = shownBuildScore(report);
   const score = Math.max(0, Math.min(100, Math.round(report.authenticityScore || 0)));
 
   const cardLabel = assessmentLabel(report);
@@ -391,15 +393,15 @@ export async function generateBuildCheckEvidencePng(
   ctx.fillText(buildTechnicalText(lang, "BUILD INTEGRITY"), scX + 16, scY + 22);
 
   ctx.fillStyle = accentColor;
-  ctx.font = "800 44px 'Space Grotesk', sans-serif";
-  const scoreStr = String(score);
+  ctx.font = shownScore === null ? "700 26px 'Space Grotesk', sans-serif" : "800 44px 'Space Grotesk', sans-serif";
+  const scoreStr = shownScore === null ? buildTechnicalText(lang, "Not scored") : String(shownScore);
   ctx.fillText(scoreStr, scX + 16, scY + 66);
   const scoreStrW = ctx.measureText(scoreStr).width;
   ctx.fillStyle = "#64748B";
   ctx.font = "700 14px 'JetBrains Mono', monospace";
-  ctx.fillText("/ 100", scX + 22 + scoreStrW, scY + 64);
+  if (shownScore !== null) ctx.fillText("/ 100", scX + 22 + scoreStrW, scY + 64);
 
-  const filledTicks = Math.max(0, Math.min(10, Math.round(score / 10)));
+  const filledTicks = Math.max(0, Math.min(10, Math.round((shownScore ?? 0) / 10)));
   for (let i = 0; i < 10; i++) {
     ctx.fillStyle = i < filledTicks ? accentColor : "rgba(255,255,255,0.10)";
     ctx.beginPath();
@@ -448,6 +450,10 @@ export async function generateBuildCheckEvidencePng(
       (report.github.uniqueAuthorCount || 1) > 1 ? "s" : ""
     }${ageStr}`;
     row1Color = report.github.ageDays !== null && report.github.ageDays <= 3 ? "#F59E0B" : "#10B981";
+  } else if (report.github?.exists) {
+    row1Val = "Not linked";
+    row1Sub = "Repo never names this token";
+    row1Color = "#F59E0B";
   } else if (hasProjectApi) {
     row1Val = "API observed";
     row1Sub = "First-party JSON response captured";

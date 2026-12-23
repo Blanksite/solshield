@@ -415,7 +415,7 @@ export function BuildCheckFeedClient({
                         </span>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200">
-                        {item.buildScore}/100
+                        {item.buildScore === null ? "—" : `${item.buildScore}/100`}
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300">
                         {item.holderScore !== null ? `${item.holderScore}/100` : "—"}
@@ -497,7 +497,7 @@ export function BuildCheckFeedClient({
                     </div>
                     <p className="text-xs text-slate-300 line-clamp-2"><BuildEvidence text={item.headline} /></p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06] font-mono text-[11px] text-slate-400">
-                      <span>{bt("Build ")}<strong className="text-white">{item.buildScore}</strong>
+                      <span>{bt("Build ")}<strong className="text-white">{item.buildScore ?? "—"}</strong>
                         {item.holderScore !== null && (
                           <>
                             {" "}{bt("· Holders ")}<strong className="text-white">{item.holderScore}</strong>

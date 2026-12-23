@@ -705,11 +705,10 @@ async function analyzeHoldersAndCabal(params: {
       status: snipersPct >= 15 ? "flag" : "watch",
     });
   } else {
-    checks.push({
-      label: "Low launch sniper overlap",
-      value: `${snipersPct}%`,
-      status: "clear",
-    });
+    // Only wallets with a short history expose their first transaction, and sold-out snipers are no longer holders.
+    checks.push(freshCount < 2
+      ? { label: "Launch snipers", value: "Not measured", status: "watch" }
+      : { label: "No same-moment wallets among current top holders", value: `${freshCount}/${tracedHolders.length}`, status: "clear" });
   }
 
   if (freshCount >= 5) {
@@ -727,7 +726,8 @@ async function analyzeHoldersAndCabal(params: {
     });
   }
 
-  if (topOwners.length < 10) {
+  // Few indexed wallets can hide small holders, but never a large share that was already seen.
+  if (topOwners.length < 10 && top10NonPoolPct < 35) {
     checks.push({ label: "Top 10 non-pool concentration", value: "Insufficient indexed wallets", status: "watch" });
   } else if (top10NonPoolPct >= 35) {
     score -= 18;

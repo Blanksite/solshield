@@ -74,6 +74,12 @@ Lalu di **Vercel Environment Variables** project `solshield`, tambahkan:
 - `GITHUB_TOKEN=...`
 - `BUILDCHECK_BROWSER_WS_ENDPOINT=wss://cdp.sol-shield.xyz?token=YOUR_CDP_AUTH_TOKEN`
 
+Pastikan browsernya benar-benar menjawab sebelum deploy. Pakai nilai yang sama dengan di Vercel:
+```bash
+BUILDCHECK_BROWSER_WS_ENDPOINT="wss://cdp.sol-shield.xyz?token=YOUR_CDP_AUTH_TOKEN" npm run cdp:check
+```
+Kalau hasilnya "Browser works (remote-cdp)", scan akan memakai browser. Kalau tidak, halaman BuildCheck menampilkan "HTML only".
+
 Terakhir jalankan deploy web ke Vercel saat sudah siap:
 ```bash
 npx vercel --prod
