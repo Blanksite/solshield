@@ -190,10 +190,13 @@ describe("Deterministic Phishing & Prompt-Injection Guard", () => {
     const report = await inspectPhishingScreenshotWithVenice({
       imageDataUrl: VALID_PNG_DATA_URL,
       claimedUrl: "https://sol-shield.xyz/tools",
+      intelligenceMode: "flagship",
       apiKey: "venice_test_key",
       fetchImpl: cleanVisionFetch as unknown as typeof fetch,
     });
 
+    expect(report.intelligenceMode).toBe("flagship");
+    expect(report.routing.lane).toBe("flagship");
     expect(report.classification).toBe("SAFE");
     expect(report.riskScore).toBe(4);
     expect(report.deterministicFloorScore).toBe(0);
@@ -215,7 +218,8 @@ describe("/api/phishing-vision Route Handler", () => {
     expect(data.ok).toBe(true);
     expect(data.zeroRetention).toBe(true);
     expect(data.storagePersisted).toBe(false);
-    expect(data.router.lanes).toHaveLength(4);
+    expect(data.router.lanes).toHaveLength(5);
+    expect(data.router.tts.primaryModel).toBe("tts-kokoro");
   });
 
   it("rejects SVG uploads with HTTP 400, blocks anonymous POSTs, and never caches authenticated POST responses", async () => {

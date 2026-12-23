@@ -14,6 +14,7 @@ import { languageNames, type SiteLanguage } from "./site-language";
 
 import { Connection, PublicKey, ParsedTransactionWithMeta } from "@solana/web3.js";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
+import { resolveVeniceLaneConfig } from "./venice-router";
 
 /* ── Constants ─────────────────────────────────────────────── */
 
@@ -817,7 +818,8 @@ export async function synthesizeLineageWithVenice(
   modelUsed: string;
 }> {
   const apiKey = options?.apiKey || process.env.VENICE_API_KEY || "";
-  const model = options?.model || DEFAULT_VENICE_MODEL;
+  const model =
+    options?.model || resolveVeniceLaneConfig("deep").primaryModel || DEFAULT_VENICE_MODEL;
 
   if (!apiKey) {
     return {

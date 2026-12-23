@@ -829,8 +829,9 @@ export async function scanSolanaTokenMint(
           report.executiveSummary = summary;
           report.summaryLanguage = options?.lang ?? "en";
           report.inferenceMode = "venice-live-api";
-          report.privacyAttestation =
-            "Verified via Solana Mainnet RPC + Venice AI Zero-Retention Inference (`llama-3.3-70b`).";
+          report.privacyAttestation = `Verified via Solana Mainnet RPC + Venice AI Zero-Retention Inference (\`${
+            data?.model || DEFAULT_VENICE_MODEL
+          }\`).`;
         }
       }
     } catch {

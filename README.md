@@ -35,13 +35,13 @@ SolShield is an open-source, non-custodial security suite for inspecting public 
 
 Pre-sign transaction ASTs, unsigned wallet payloads, active token approvals, deployer graphs, and wallet incident traces are sensitive financial security telemetry. Sending them to centralized LLM APIs that retain prompts or train on user inputs breaks the exact privacy guarantees security-conscious crypto users expect.
 
-SolShield uses the **[Venice AI API](https://venice.ai)** (`https://api.venice.ai/api/v1/chat/completions`, `@VeniceAI`) with `venice_parameters: { include_venice_system_prompt: false }` and `cache: "no-store"` across **9 live production modules** routed over **4 zero-data-retention private model lanes** (`fast`, `deep`, `code`, `vision`) — plus an onchain Anchor policy gate that consumes `venice_risk_score` directly. Every Venice call is paired with strict JSON schema validation, automatic primary→fallback model failover, and a deterministic local fallback engine so security checks remain reliable even offline or without an API key.
+SolShield uses the **[Venice AI API](https://venice.ai)** (`https://api.venice.ai/api/v1/chat/completions` &amp; `/audio/speech`, `@VeniceAI`) with `venice_parameters: { include_venice_system_prompt: false }` and `cache: "no-store"` across **10 live production modules** routed over **5 flagship zero-data-retention private lanes** (`fast`, `deep`, `code`, `vision`, `flagship`) plus **Private Zero-Retention TTS** — and an onchain Anchor policy gate that consumes `venice_risk_score` directly. Every Venice call supports native strict JSON Schema validation, live Venice Web Search Citations, automatic primary→fallback failover, and a deterministic local fallback engine so security checks remain reliable even offline or without an API key.
 
 ```mermaid
 flowchart LR
     U["Web App · Chrome Guard v1.0.0<br/>SolShield MCP · X &amp; TG Bots"] --> D["Deterministic Telemetry Engine<br/>Solana Agave v4.5.0 txv1 · Token-2022 · 7 EVM Chains · Domain Guard"]
-    D --> V["Venice AI Multi-Model Security Router<br/>api.venice.ai · Zero-Data-Retention (@VeniceAI)<br/>fast · deep · code · vision Private Lanes"]
-    V --> O["Risk Score (0–100) · Plain-Language Brief<br/>Vision OCR Phishing Check · Privacy Attestation"]
+    D --> V["Venice AI 5-Lane Flagship Router + Private TTS<br/>api.venice.ai · Zero-Data-Retention (@VeniceAI)<br/>Grok-4.7 · Grok-4.20 Multi-Agent · Kimi-K3.1 Pro · DeepSeek-V4 · Qwen-3.8 · TTS-Kokoro"]
+    V --> O["Risk Score (0–100) · Live Web Threat Citations<br/>Vision OCR · Reasoning Trace · Spoken Private Briefing"]
     O --> P["Policy &amp; Signing Layer<br/>Anchor Policy Vault (venice_risk_score &lt;= max)<br/>Human / AI Agent Decision"]
 ```
 
@@ -49,21 +49,22 @@ flowchart LR
 
 | Capability | Role of Venice AI | Source |
 | --- | --- | --- |
-| **Multi-Model Security Router (4 Private Lanes)** | Routes security tasks across verified `privacy: "private"` Venice models (`fast`: `deepseek-v4-1-flash-1017-uncensored`, `deep`: `kimi-k3`, `code`: `deepseek-v4-pro-0813`, `vision`: `qwen-3-8-27b` → `qwen3-vl-235b-a22b`) with automatic failover and routing telemetry. | [`src/lib/venice-router.ts`](./src/lib/venice-router.ts) |
-| **Venice Vision Phishing Scanner (Module #9)** | Inspects uploaded/pasted wallet popups, fake airdrop sites, and support DM screenshots (`PNG/JPEG/WebP/GIF`, zero persistence, `cacheKey: null`), fusing Venice Vision OCR with deterministic Domain Guard &amp; prompt-injection floor defense. | [`src/lib/phishing-vision.ts`](./src/lib/phishing-vision.ts) · [`/phishing-check`](https://sol-shield.xyz/phishing-check) |
-| **Pre-Sign Tx Firewall Audit** | Analyzes decoded Solana transaction ASTs (Agave v4.5.0 `txv1`, Token-2022 `BurnChecked` &amp; `TransferHook`, balance deltas, threat flags) into structured `riskScore`, `classification`, `recommendedAction`, and `privacyAttestation`. | [`src/lib/venice-ai.ts`](./src/lib/venice-ai.ts) (`auditTransactionWithVenice`) |
+| **5-Lane Flagship Security Router** | Routes security workloads across verified `privacy: "private"` Venice flagship models (`fast`: `deepseek-v4-1-flash-1017-uncensored`, `deep`: `kimi-k3-1-pro`, `code`: `deepseek-v4-pro-0813`, `vision`: `qwen-3-8-27b`, `flagship`: `grok-4-7` `most_intelligent` → `grok-4-20-multi-agent` 2M ctx) with native strict JSON Schema, live Web Search Citations, reasoning trace extraction, and automatic failover. | [`src/lib/venice-router.ts`](./src/lib/venice-router.ts) |
+| **Venice Vision Phishing Scanner (Module #9)** | Inspects uploaded/pasted wallet popups, fake airdrop sites, and support DM screenshots (`PNG/JPEG/WebP/GIF`, zero persistence, `cacheKey: null`) with selectable **Flagship `grok-4-7`**, **2M Multi-Agent `grok-4-20-multi-agent`**, or **Fast Vision `qwen-3-8-27b`**, live Web Threat Citations, Domain Guard, and anti prompt-injection floor defense. | [`src/lib/phishing-vision.ts`](./src/lib/phishing-vision.ts) · [`/phishing-check`](https://sol-shield.xyz/phishing-check) |
+| **Private Voice Security Briefings (Module #10)** | Synthesizes zero-data-retention spoken verdict briefings directly in the browser via Venice AI Private TTS (`tts-kokoro` → automatic failover `tts-xai-v1`, `Cache-Control: no-store`). | [`src/lib/venice-voice.ts`](./src/lib/venice-voice.ts) · [`/api/venice-voice`](./src/app/api/venice-voice/route.ts) |
+| **Pre-Sign Tx Firewall Audit** | Auto-routes standard Solana tx audits to `fast` (`deepseek-v4-1-flash-1017-uncensored`) and escalates critical / Token-2022 TransferHook threats to `flagship` (`grok-4-7`) for structured `riskScore`, `classification`, and `privacyAttestation`. | [`src/lib/venice-ai.ts`](./src/lib/venice-ai.ts) (`auditTransactionWithVenice`) |
 | **Private DeFi Intent Parser** | Translates natural-language swap intents into guarded Jupiter swap parameters before policy enforcement. | [`src/lib/venice-ai.ts`](./src/lib/venice-ai.ts) (`parseDeFiIntentWithVenice`) |
 | **Agentic Report Review Planner** | Plans evidence-reading order for the **Airdrop Review** (`claim`) and **Wallet Incident Analyst** (`incident`) agents based on live onchain signals. | [`src/lib/report-agent-plan.ts`](./src/lib/report-agent-plan.ts) (`planReview`) |
 | **Solana Wallet Detox Auditor** | Explains active SPL / Token-2022 delegate exposures and revoke priorities in plain language (EN / ID / NL / FR). | [`src/lib/wallet-detox.ts`](./src/lib/wallet-detox.ts) |
 | **Multi-Chain EVM Detox Auditor** | Synthesizes ERC-20 unlimited spending approval findings across Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, and Robinhood Chain L2. | [`src/lib/evm-detox.ts`](./src/lib/evm-detox.ts) |
 | **Token Security Scanner** | Produces grounded briefings on mint/freeze authorities, Token-2022 extensions, and holder risk signals. | [`src/lib/token-scanner.ts`](./src/lib/token-scanner.ts) |
-| **Dev Lineage &amp; Launch Forensics** | Summarizes deployer history and linked sibling launches into concise analyst verdicts and action items. | [`src/lib/dev-lineage.ts`](./src/lib/dev-lineage.ts) |
+| **Dev Lineage &amp; Launch Forensics** | Uses `kimi-k3-1-pro` (`deep` lane) to summarize deployer history and linked sibling launches into concise analyst verdicts and action items. | [`src/lib/dev-lineage.ts`](./src/lib/dev-lineage.ts) |
 | **Privacy Rings Visibility Explainer** | Answers user privacy questions (`participants`, `payment`, `implication`) strictly grounded in observed cryptographic facts. | [`src/lib/rings-explanation.ts`](./src/lib/rings-explanation.ts) (`explainRingVisibility`) |
 | **Onchain Policy Vault Gate** | Experimental Anchor instruction `verify_and_record_execution` enforces `venice_risk_score <= policy.max_allowed_risk_score` onchain alongside a 24h lamport cap. | [`programs/solshield-policy/`](./programs/solshield-policy) · [`src/lib/anchor-idl.ts`](./src/lib/anchor-idl.ts) |
 
 ### Planned Expansion on Venice
-- **Voice &amp; audio security briefings:** Leverage Venice's unified API for private TTS security briefings and mobile Wallet Detox alert summaries.
-- **Browser Guard live DOM + Vision guardrails:** Pair real-time Chrome Browser Guard interception directly with the `fast` and `vision` private Venice lanes for instant overlay warnings.
+- **E2EE Confidential Compute (`e2ee-*`) lane:** Optional end-to-end encrypted TEE inference lane (`e2ee-kimi-k3-1-pro-p`) for institutional treasury and multisig audits.
+- **Browser Guard live DOM + Vision guardrails:** Pair real-time Chrome Browser Guard interception directly with the `fast` and `flagship` private Venice lanes for instant overlay warnings.
 
 ---
 

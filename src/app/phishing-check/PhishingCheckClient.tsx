@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
+  Brain,
   CheckCircle2,
   ClipboardPaste,
   Cpu,
@@ -23,16 +24,23 @@ import {
   KeyRound,
   LoaderCircle,
   Lock,
+  Radio,
   ScanSearch,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Square,
   Trash2,
   Upload,
+  Volume2,
+  Zap,
 } from "lucide-react";
 import { useOptionalSiteLanguage } from "@/components/SiteLanguage";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
-import type { PhishingVisionReport } from "@/lib/phishing-vision";
+import type {
+  PhishingIntelligenceMode,
+  PhishingVisionReport,
+} from "@/lib/phishing-vision";
 import type { SiteLanguage } from "@/lib/site-language";
 import type { PublicVeniceRouterSpec } from "@/lib/venice-router";
 
@@ -128,9 +136,9 @@ const copyByLang: Record<
     noDomains: "No URLs or domains were detected in this submission.",
     addressesHeading: "Extracted Wallet / Contract Addresses",
     ocrHeading: "OCR Text Highlights (Venice Vision)",
-    routerHeading: "Venice Multi-Model Security Router",
+    routerHeading: "Venice Multi-Model Security Router (5 Private Lanes + Private TTS)",
     routerSubtitle:
-      "All 4 specialized private lanes running on zero-data-retention Venice AI models with automatic failover.",
+      "All 5 specialized zero-data-retention Venice AI lanes (Grok-4.7, Grok-4.20 Multi-Agent, Kimi-K3.1 Pro, DeepSeek-V4 Pro/Flash, Qwen-3.8 Vision) plus private TTS audio.",
     activeLaneBadge: "Active Lane",
     fallbackBadge: "Failover Used",
     liveApiBadge: "Venice Live Private API",
@@ -190,9 +198,9 @@ const copyByLang: Record<
     noDomains: "Tidak ada URL atau domain yang terdeteksi.",
     addressesHeading: "Alamat Wallet / Kontrak Terdeteksi",
     ocrHeading: "Cuplikan Teks OCR (Venice Vision)",
-    routerHeading: "Venice Multi-Model Security Router",
+    routerHeading: "Venice Multi-Model Security Router (5 Jalur Privat + Private TTS)",
     routerSubtitle:
-      "Ke-4 jalur privat khusus berjalan di model Venice AI zero-data-retention dengan failover otomatis.",
+      "Ke-5 jalur privat khusus di model Venice AI terbaru (Grok-4.7, Grok-4.20 Multi-Agent, Kimi-K3.1 Pro, DeepSeek-V4 Pro/Flash, Qwen-3.8 Vision) plus audio TTS privat.",
     activeLaneBadge: "Jalur Aktif",
     fallbackBadge: "Failover Dipakai",
     liveApiBadge: "Venice Live Private API",
@@ -567,18 +575,94 @@ export default function PhishingCheckClient({
   const t = copyByLang[locale];
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
   const [imageDataUrl, setImageDataUrl] = useState<string>("");
   const [imageName, setImageName] = useState<string>("");
   const [claimedUrl, setClaimedUrl] = useState<string>("");
   const [contextText, setContextText] = useState<string>("");
+  const [intelligenceMode, setIntelligenceMode] =
+    useState<PhishingIntelligenceMode>("flagship");
+  const [enableWebSearch, setEnableWebSearch] = useState<boolean>(true);
   const [showByok, setShowByok] = useState<boolean>(false);
   const [veniceApiKey, setVeniceApiKey] = useState<string>("");
   const [dragActive, setDragActive] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<PhishingVisionReport | null>(null);
+  const [audioLoading, setAudioLoading] = useState<boolean>(false);
+  const [audioPlaying, setAudioPlaying] = useState<boolean>(false);
+  const [audioModel, setAudioModel] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [routerSpec, setRouterSpec] =
     useState<PublicVeniceRouterSpec>(initialRouterSpec);
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    setAudioPlaying(false);
+  }, []);
+
+  useEffect(() => () => stopAudio(), [stopAudio]);
+
+  const handleSpeakBriefing = useCallback(async () => {
+    if (!report) return;
+    if (audioPlaying) {
+      stopAudio();
+      return;
+    }
+    setAudioLoading(true);
+    setAudioError(null);
+    try {
+      const verdictText = t.verdictText[report.classification];
+      const actionText = t.actionText[report.recommendedAction];
+      const script = `SolShield Phishing Vision verdict: ${verdictText}. Risk score ${report.riskScore} out of 100. ${report.executiveSummary} Recommended action: ${actionText}.`;
+      const res = await fetch("/api/venice-voice", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: script,
+          veniceApiKey: veniceApiKey.trim() || undefined,
+        }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        setAudioError(
+          errJson?.error || `Private TTS failed (HTTP ${res.status}).`
+        );
+        return;
+      }
+      const modelHeader = res.headers.get("X-SolShield-Venice-Model");
+      const blob = await res.blob();
+      stopAudio();
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
+      const el = new Audio(url);
+      audioRef.current = el;
+      el.onended = () => setAudioPlaying(false);
+      el.onerror = () => {
+        setAudioPlaying(false);
+        setAudioError("Could not play Venice audio stream.");
+      };
+      setAudioModel(modelHeader || "tts-kokoro");
+      setAudioPlaying(true);
+      await el.play();
+    } catch (err: unknown) {
+      setAudioError(
+        err instanceof Error ? err.message : "Failed to load audio briefing."
+      );
+    } finally {
+      setAudioLoading(false);
+    }
+  }, [audioPlaying, report, stopAudio, t.actionText, t.verdictText, veniceApiKey]);
 
   const handleFile = useCallback(async (file: File) => {
     setError(null);
@@ -655,6 +739,8 @@ export default function PhishingCheckClient({
 
       setLoading(true);
       setError(null);
+      setAudioError(null);
+      stopAudio();
       try {
         const res = await fetch("/api/phishing-vision", {
           method: "POST",
@@ -665,6 +751,8 @@ export default function PhishingCheckClient({
             claimedUrl: targetUrl || undefined,
             contextText: targetContext || undefined,
             lang: locale,
+            intelligenceMode,
+            enableWebSearch,
             veniceApiKey: veniceApiKey.trim() || undefined,
           }),
         });
@@ -687,7 +775,17 @@ export default function PhishingCheckClient({
         setLoading(false);
       }
     },
-    [claimedUrl, contextText, imageDataUrl, locale, t.emptyInputError, veniceApiKey]
+    [
+      claimedUrl,
+      contextText,
+      enableWebSearch,
+      imageDataUrl,
+      intelligenceMode,
+      locale,
+      stopAudio,
+      t.emptyInputError,
+      veniceApiKey,
+    ]
   );
 
   const handleSubmit = (e: FormEvent) => {
@@ -797,6 +895,103 @@ export default function PhishingCheckClient({
         {/* Form & Uploader */}
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="rounded-2xl border border-white/10 bg-[#0d111a] p-5 sm:p-6 space-y-5">
+            {/* Venice AI Flagship Intelligence Mode Selector */}
+            <div className="space-y-2.5 pb-4 border-b border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                  <Brain className="w-3.5 h-3.5 text-emerald-400" />
+                  Venice AI Private Engine Tier
+                </span>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={enableWebSearch}
+                    onChange={(e) => setEnableWebSearch(e.target.checked)}
+                    className="accent-emerald-400 rounded"
+                  />
+                  <Radio className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Live Venice Web Threat Citations</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIntelligenceMode("flagship");
+                    setEnableWebSearch(true);
+                  }}
+                  className={`text-left rounded-xl border p-3 transition cursor-pointer ${
+                    intelligenceMode === "flagship"
+                      ? "border-emerald-400/70 bg-emerald-500/15"
+                      : "border-white/10 bg-black/30 hover:border-white/25"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Brain className="w-3.5 h-3.5 text-emerald-400" />
+                      Flagship · Grok-4.7
+                    </span>
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-mono text-emerald-200">
+                      Most Intelligent
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    500K ctx private Vision + Deep Reasoning + Live Web Search
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIntelligenceMode("multi-agent");
+                    setEnableWebSearch(true);
+                  }}
+                  className={`text-left rounded-xl border p-3 transition cursor-pointer ${
+                    intelligenceMode === "multi-agent"
+                      ? "border-sky-400/70 bg-sky-500/15"
+                      : "border-white/10 bg-black/30 hover:border-white/25"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                      Multi-Agent · Grok-4.20
+                    </span>
+                    <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-mono text-sky-200">
+                      2M Ctx
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Private 2M-context multi-agent cross-check + Citations
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIntelligenceMode("standard")}
+                  className={`text-left rounded-xl border p-3 transition cursor-pointer ${
+                    intelligenceMode === "standard"
+                      ? "border-amber-400/70 bg-amber-500/10"
+                      : "border-white/10 bg-black/30 hover:border-white/25"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5 text-amber-400" />
+                      Fast Vision · Qwen-3.8
+                    </span>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-mono text-slate-300">
+                      Rapid OCR
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Fast private Vision OCR (`qwen-3-8-27b` → `grok-4-20`)
+                  </p>
+                </button>
+              </div>
+            </div>
+
             {/* 1-click demos */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/10">
               <span className="text-xs font-medium text-slate-400">
@@ -1066,11 +1261,37 @@ export default function PhishingCheckClient({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10 text-xs">
-                <div className="flex items-center gap-2 text-slate-200">
+                <div className="flex flex-wrap items-center gap-2 text-slate-200">
                   <span className="text-slate-400">{t.actionLabel}:</span>
                   <span className="font-semibold">
                     {t.actionText[report.recommendedAction]}
                   </span>
+                  <button
+                    type="button"
+                    disabled={audioLoading}
+                    onClick={() => void handleSpeakBriefing()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/25 transition cursor-pointer disabled:opacity-50"
+                  >
+                    {audioLoading ? (
+                      <LoaderCircle className="w-3.5 h-3.5 animate-spin" />
+                    ) : audioPlaying ? (
+                      <Square className="w-3 h-3 fill-current" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {audioLoading
+                        ? "Synthesizing Private TTS..."
+                        : audioPlaying
+                          ? "Stop Audio"
+                          : "Listen via @VeniceAI Private TTS"}
+                    </span>
+                    {audioModel && (
+                      <span className="font-mono text-[10px] text-emerald-300/80">
+                        ({audioModel})
+                      </span>
+                    )}
+                  </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-300">
                   <span
@@ -1087,6 +1308,11 @@ export default function PhishingCheckClient({
                   <span>
                     {report.routing.modelUsed} · {report.routing.latencyMs}ms
                   </span>
+                  {report.routing.webSearchEnabled && (
+                    <span className="rounded-md px-2 py-0.5 border border-sky-500/35 bg-sky-500/15 text-sky-200">
+                      Web Search ({report.webCitations.length} citations)
+                    </span>
+                  )}
                   {report.imageMeta.provided && (
                     <span>
                       {report.imageMeta.mimeType} ·{" "}
@@ -1095,7 +1321,59 @@ export default function PhishingCheckClient({
                   )}
                 </div>
               </div>
+              {audioError && (
+                <p className="text-[11px] text-amber-300">{audioError}</p>
+              )}
             </div>
+
+            {/* Live Venice Web Citations & Private Reasoning Trace */}
+            {(report.webCitations.length > 0 || report.reasoningSummary) && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {report.webCitations.length > 0 && (
+                  <div className="rounded-2xl border border-sky-500/30 bg-[#0d111a] p-5 space-y-3">
+                    <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <Radio className="w-4 h-4 text-sky-400" />
+                      Live Venice Web Threat Citations ({report.webCitations.length})
+                    </h2>
+                    <ul className="space-y-2">
+                      {report.webCitations.map((cit, i) => (
+                        <li
+                          key={i}
+                          className="rounded-xl border border-white/10 bg-black/30 p-3 space-y-1"
+                        >
+                          <a
+                            href={cit.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 hover:underline break-all"
+                          >
+                            <span>{cit.title}</span>
+                            <ArrowUpRight className="w-3 h-3 shrink-0" />
+                          </a>
+                          {cit.snippet && (
+                            <p className="text-[11px] text-slate-400 leading-relaxed">
+                              {cit.snippet}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {report.reasoningSummary && (
+                  <div className="rounded-2xl border border-emerald-500/25 bg-[#0d111a] p-5 space-y-3">
+                    <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <Brain className="w-4 h-4 text-emerald-400" />
+                      Venice Private Reasoning Trace ({report.routing.modelUsed})
+                    </h2>
+                    <p className="rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs text-slate-300 leading-relaxed font-mono">
+                      {report.reasoningSummary}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Red Flags + Extracted Domains */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1248,7 +1526,7 @@ export default function PhishingCheckClient({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {routerSpec.lanes.map((lane) => {
               const isActive = report?.routing.lane === lane.lane;
               return (

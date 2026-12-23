@@ -9,6 +9,7 @@ import {
   MAX_PHISHING_IMAGE_BYTES,
   inspectPhishingScreenshotWithVenice,
   validatePhishingImageDataUrl,
+  type PhishingIntelligenceMode,
 } from "@/lib/phishing-vision";
 import { isSiteLanguage } from "@/lib/site-language";
 import { getPublicVeniceRouterSpec } from "@/lib/venice-router";
@@ -63,6 +64,15 @@ export async function POST(req: NextRequest) {
       typeof body?.model === "string" && body.model.trim().length > 0
         ? body.model.trim().slice(0, 120)
         : undefined;
+    const intelligenceMode: PhishingIntelligenceMode =
+      body?.intelligenceMode === "flagship" ||
+      body?.intelligenceMode === "multi-agent"
+        ? body.intelligenceMode
+        : "standard";
+    const enableWebSearch =
+      typeof body?.enableWebSearch === "boolean"
+        ? body.enableWebSearch
+        : undefined;
 
     if (!imageDataUrl && !claimedUrl && !contextText) {
       return corsJson(
@@ -113,6 +123,8 @@ export async function POST(req: NextRequest) {
           claimedUrl: claimedUrl || undefined,
           contextText: contextText || undefined,
           lang,
+          intelligenceMode,
+          enableWebSearch,
           apiKey: veniceApiKey,
           model,
         })
