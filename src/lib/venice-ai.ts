@@ -40,8 +40,8 @@ export interface VeniceAuditOptions {
 }
 
 export const VENICE_API_BASE_URL = "https://api.venice.ai/api/v1";
-export const DEFAULT_VENICE_MODEL = "llama-3.3-70b";
-export const DEFAULT_VENICE_TIMEOUT_MS = 12_000;
+export const DEFAULT_VENICE_MODEL = "deepseek-v4-1-flash-1017-uncensored";
+export const DEFAULT_VENICE_TIMEOUT_MS = 14_000;
 
 async function fetchVeniceWithTimeout(
   fetchImpl: typeof fetch,
@@ -111,14 +111,14 @@ export async function auditTransactionWithVenice(
   }
 
   const useMultiModelRouter =
-    Boolean(options.routingLane) ||
-    process.env.VENICE_ENABLE_MULTI_MODEL_ROUTER === "true";
+    options.routingLane !== undefined ||
+    process.env.VENICE_ENABLE_MULTI_MODEL_ROUTER !== "false";
 
   if (useMultiModelRouter) {
     const lane: VeniceRoutingLane =
       options.routingLane ??
       (report.deterministicRiskScore >= 70 || report.hasUnverifiedTransferHook
-        ? "deep"
+        ? "flagship"
         : "fast");
 
     const routed = await callVeniceRoutedChat({

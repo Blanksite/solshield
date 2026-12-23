@@ -24,7 +24,7 @@ import {
   summarizeBuildCheckEvidence,
 } from "./evidence";
 
-export const VENICE_VISION_MODEL = "qwen3-vl-235b-a22b";
+export const VENICE_VISION_MODEL = "qwen-3-8-27b";
 
 export interface VeniceBuildCheckInput {
   id: string;

@@ -23,8 +23,56 @@ import {
   callVeniceRoutedChat,
   extractJsonObject,
   type VeniceChatMessage,
+  type VeniceResponseSchemaSpec,
+  type VeniceRoutingLane,
   type VeniceRoutingTelemetry,
+  type VeniceWebCitation,
 } from "./venice-router";
+
+export type PhishingIntelligenceMode = "standard" | "flagship" | "multi-agent";
+
+const PHISHING_VISION_JSON_SCHEMA: VeniceResponseSchemaSpec = {
+  name: "solshield_phishing_vision_report",
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: [
+      "riskScore",
+      "scamCategory",
+      "impersonatedBrand",
+      "executiveSummary",
+      "visualRedFlags",
+      "observedUrls",
+      "observedAddresses",
+      "ocrHighlights",
+      "promptInjectionAttempt",
+    ],
+    properties: {
+      riskScore: { type: "integer", minimum: 0, maximum: 100 },
+      scamCategory: {
+        type: "string",
+        enum: [
+          "LEGITIMATE",
+          "FAKE_AIRDROP_DRAINER",
+          "SEED_PHRASE_PHISHING",
+          "TYPOSQUAT_DAPP",
+          "FAKE_SUPPORT_DM",
+          "MALICIOUS_SIGN_PROMPT",
+          "QR_CODE_PHISHING",
+          "PROMPT_INJECTION_TRAP",
+          "SUSPICIOUS_UNVERIFIED",
+        ],
+      },
+      impersonatedBrand: { type: ["string", "null"] },
+      executiveSummary: { type: "string" },
+      visualRedFlags: { type: "array", items: { type: "string" } },
+      observedUrls: { type: "array", items: { type: "string" } },
+      observedAddresses: { type: "array", items: { type: "string" } },
+      ocrHighlights: { type: "array", items: { type: "string" } },
+      promptInjectionAttempt: { type: "boolean" },
+    },
+  },
+};
 
 export const ALLOWED_PHISHING_IMAGE_MIMES = [
   "image/png",
@@ -100,6 +148,7 @@ export interface PhishingVisionReport {
   riskScore: number;
   deterministicFloorScore: number;
   visionModelScore: number | null;
+  intelligenceMode: PhishingIntelligenceMode;
   classification: PhishingClassification;
   recommendedAction: PhishingRecommendedAction;
   scamCategory: PhishingScamCategory;
@@ -111,6 +160,8 @@ export interface PhishingVisionReport {
   extractedDomains: DomainEvaluation[];
   extractedAddresses: ExtractedAddressFinding[];
   ocrHighlights: string[];
+  webCitations: VeniceWebCitation[];
+  reasoningSummary: string | null;
   promptInjectionDetected: boolean;
   imageMeta: {
     provided: boolean;
@@ -127,6 +178,8 @@ export interface InspectPhishingInput {
   claimedUrl?: string | null;
   contextText?: string | null;
   lang?: SiteLanguage;
+  intelligenceMode?: PhishingIntelligenceMode;
+  enableWebSearch?: boolean;
   apiKey?: string;
   model?: string;
   timeoutMs?: number;
@@ -811,7 +864,26 @@ export async function inspectPhishingScreenshotWithVenice(
     contextText,
   });
 
-  const lane = validatedImage ? "vision" : "fast";
+  const intelligenceMode: PhishingIntelligenceMode =
+    input.intelligenceMode === "flagship" ||
+    input.intelligenceMode === "multi-agent"
+      ? input.intelligenceMode
+      : "standard";
+
+  const lane: VeniceRoutingLane =
+    intelligenceMode === "flagship" || intelligenceMode === "multi-agent"
+      ? "flagship"
+      : validatedImage
+        ? "vision"
+        : "fast";
+
+  const resolvedOverrideModel =
+    input.model?.trim() ||
+    (intelligenceMode === "multi-agent" ? "grok-4-20-multi-agent" : undefined);
+
+  const webSearchRequested =
+    input.enableWebSearch ??
+    (intelligenceMode === "flagship" || intelligenceMode === "multi-agent");
 
   const userContextSummary = JSON.stringify({
     claimedUrl: claimedUrl || null,
@@ -829,7 +901,11 @@ export async function inspectPhishingScreenshotWithVenice(
     {
       role: "system",
       content:
-        VISION_PHISHING_SYSTEM_PROMPT + responseLanguageInstruction(lang),
+        VISION_PHISHING_SYSTEM_PROMPT +
+        (webSearchRequested
+          ? "\nIf live web search intelligence is available, verify whether any observed domain has active phishing/drainer warnings or belongs to an official project."
+          : "") +
+        responseLanguageInstruction(lang),
     },
     validatedImage
       ? {
@@ -858,10 +934,14 @@ export async function inspectPhishingScreenshotWithVenice(
     lane,
     messages,
     apiKey: input.apiKey,
-    overrideModel: input.model,
+    overrideModel: resolvedOverrideModel,
     temperature: 0.1,
-    maxTokens: 900,
-    timeoutMs: input.timeoutMs ?? 20_000,
+    maxTokens: intelligenceMode === "standard" ? 950 : 1400,
+    timeoutMs:
+      input.timeoutMs ?? (intelligenceMode === "standard" ? 20_000 : 25_000),
+    enableWebSearch: webSearchRequested ? "auto" : "off",
+    enableWebCitations: webSearchRequested,
+    responseSchema: PHISHING_VISION_JSON_SCHEMA,
     fetchImpl: input.fetchImpl,
   });
 
@@ -977,6 +1057,7 @@ export async function inspectPhishingScreenshotWithVenice(
         riskScore: finalRiskScore,
         deterministicFloorScore,
         visionModelScore: rawVisionScore,
+        intelligenceMode,
         classification,
         recommendedAction,
         scamCategory,
@@ -989,6 +1070,8 @@ export async function inspectPhishingScreenshotWithVenice(
         extractedDomains: fusedDeterministic.extractedDomains,
         extractedAddresses: fusedDeterministic.extractedAddresses,
         ocrHighlights,
+        webCitations: routed.webCitations,
+        reasoningSummary: routed.reasoningSummary,
         promptInjectionDetected,
         imageMeta: {
           provided: Boolean(validatedImage),
@@ -1020,6 +1103,7 @@ export async function inspectPhishingScreenshotWithVenice(
     riskScore: fallbackScore,
     deterministicFloorScore: initialDeterministic.floorScore,
     visionModelScore: null,
+    intelligenceMode,
     classification,
     recommendedAction,
     scamCategory:
@@ -1039,6 +1123,8 @@ export async function inspectPhishingScreenshotWithVenice(
     extractedDomains: initialDeterministic.extractedDomains,
     extractedAddresses: initialDeterministic.extractedAddresses,
     ocrHighlights: [],
+    webCitations: [],
+    reasoningSummary: null,
     promptInjectionDetected: initialDeterministic.promptInjectionDetected,
     imageMeta: {
       provided: Boolean(validatedImage),
