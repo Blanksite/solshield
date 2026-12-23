@@ -202,6 +202,12 @@ export default function SolShieldNavbar({
           href: "/tx-firewall",
         },
         {
+          label: "Phishing Vision",
+          desc: copy.phishingVisionDesc,
+          icon: Eye,
+          href: "/phishing-check",
+        },
+        {
           label: "Recipient Check",
           desc: copy.compareRecipient,
           icon: ShieldCheck,

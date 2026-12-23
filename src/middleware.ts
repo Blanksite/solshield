@@ -14,6 +14,7 @@ export const config = {
     "/studio",
     "/token-audit",
     "/tx-firewall",
+    "/phishing-check",
     "/vault",
     "/wallet-detox",
     "/wallet-detox/monitor",
