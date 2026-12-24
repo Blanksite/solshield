@@ -12,6 +12,7 @@ import type { BuildCheckReport } from "../src/lib/buildcheck/types";
 import {
   classifyLedgerTier,
   ledgerBuildScore,
+  ledgerVerdictLabel,
   computeDualAxisSummary,
   computeMarketPulse,
   extractMarketSnapshotFromReport,
@@ -446,6 +447,14 @@ describe("Fase 2 War-Room Metrics, Baselines, Telemetry & Audit Ledger", () => {
     expect(classifyLedgerTier({ ...safeItem, buildEvidence: undefined })).toBe("watchlist");
     expect(ledgerBuildScore(safeItem)).toBe(86);
     expect(ledgerBuildScore({ ...safeItem, buildEvidence: undefined })).toBeNull();
+    // A thin scan is missing evidence. Only a scored scan can say the build is unverified.
+    const hype = { ...safeItem, buildVerdict: "UNPROVEN_HYPE" as const };
+    expect(ledgerVerdictLabel({ ...hype, buildScore: null })).toBe("INSUFFICIENT EVIDENCE");
+    expect(ledgerVerdictLabel({ ...hype, buildEvidence: undefined })).toBe("INSUFFICIENT EVIDENCE");
+    expect(ledgerVerdictLabel({ ...hype, buildScore: 55 })).toBe("BUILD UNVERIFIED");
+    expect(ledgerVerdictLabel({ ...safeItem, buildVerdict: "VERIFIED_BUILD" })).toBe("VERIFIED BUILD");
+    expect(ledgerVerdictLabel({ ...safeItem, buildVerdict: "VERIFIED_BUILD", buildEvidence: undefined })).toBeNull();
+    expect(ledgerVerdictLabel({ ...safeItem, buildVerdict: null })).toBeNull();
     expect(classifyLedgerTier(watchItem)).toBe("watchlist");
     expect(classifyLedgerTier(critItem)).toBe("critical");
 
