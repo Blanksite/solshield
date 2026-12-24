@@ -14,6 +14,7 @@ import {
   type AuditLedgerFilter,
   isUncheckedLedgerVerdict,
   ledgerBuildScore,
+  ledgerVerdictLabel,
 } from "../../lib/buildcheck/war-room-metrics";
 import type { ScannedTokenSummary } from "../../lib/scanned-token-types";
 
@@ -139,6 +140,7 @@ export function AuditLedgerSection({
                   ? "bg-amber-500/12 text-amber-300 border-amber-500/35"
                   : "bg-rose-500/12 text-rose-300 border-rose-500/35";
 
+            const verdictLabel = ledgerVerdictLabel(tok);
             const deltaPct =
               computePctDelta(tok.priceUsd, tok.firstPriceUsd) ??
               computePctDelta(tok.marketCapUsd, tok.firstMarketCapUsd);
@@ -213,9 +215,9 @@ export function AuditLedgerSection({
                       {deltaPct !== null ? `${formatSignedPct(deltaPct, locale)} ${copy.base}` : "—"}
                     </span>
                   </div>
-                  {tok.buildVerdict && !isUncheckedLedgerVerdict(tok) && (
+                  {verdictLabel && (
                     <p className="text-[10px] font-medium text-slate-300">
-                      {bt(tok.buildVerdict.replaceAll("_", " "))}
+                      {bt(verdictLabel)}
                     </p>
                   )}
                   <p className="text-[10px] text-slate-400">
