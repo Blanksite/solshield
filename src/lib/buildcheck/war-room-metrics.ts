@@ -454,6 +454,13 @@ export function ledgerBuildScore(entry: Pick<AuditLedgerEntryLike, "buildScore" 
   return entry.buildEvidence?.linkChecked === true && typeof entry.buildScore === "number" ? entry.buildScore : null;
 }
 
+/** Same wording as the report: a scan with too little evidence is not a finding of hype. */
+export function ledgerVerdictLabel(entry: Pick<AuditLedgerEntryLike, "buildVerdict" | "buildScore" | "buildEvidence">): string | null {
+  if (!entry.buildVerdict || isUncheckedLedgerVerdict(entry)) return null;
+  if (entry.buildVerdict !== "UNPROVEN_HYPE") return entry.buildVerdict.replaceAll("_", " ");
+  return ledgerBuildScore(entry) === null ? "INSUFFICIENT EVIDENCE" : "BUILD UNVERIFIED";
+}
+
 /**
  * Classifies an audited ledger token into SolShield directory filter buckets.
  */
