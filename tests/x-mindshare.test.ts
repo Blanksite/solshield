@@ -860,6 +860,207 @@ describe("X Mindshare & KOL Discourse Pulse", () => {
     }
   });
 
+  describe("promotion is separated from real discussion", () => {
+    const MINT = "CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx";
+    const OTHER_MINT = "56GLyLm9Aix4b55PxoYM6uhY51WPjUYLmjXkNPLepump";
+
+    type FakePost = { author: string; followers: number; views: number; likes?: number; text: string };
+
+    function stubX(posts: FakePost[], options: { venice?: (body: string) => Response } = {}) {
+      const calls = { queries: [] as string[], venice: [] as string[] };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = new URL(typeof input === "string" ? input : input.toString());
+          if (url.hostname === "api.venice.ai") {
+            calls.venice.push(String(init?.body));
+            return options.venice?.(String(init?.body)) ?? new Response("{}", { status: 500 });
+          }
+          if (url.pathname.includes("/users/by/username/")) {
+            return new Response(
+              JSON.stringify({ data: { id: "u_off", username: "usesolshield", name: "SolShield", public_metrics: { followers_count: 480 } } })
+            );
+          }
+          calls.queries.push(url.searchParams.get("query") || "");
+          return new Response(
+            JSON.stringify({
+              data: posts.map((post, index) => ({
+                id: String(5000 + index),
+                author_id: post.author,
+                created_at: new Date().toISOString(),
+                text: post.text,
+                public_metrics: { like_count: post.likes ?? 0, impression_count: post.views },
+              })),
+              includes: {
+                users: posts.map((post) => ({
+                  id: post.author,
+                  username: post.author,
+                  name: post.author,
+                  public_metrics: { followers_count: post.followers },
+                })),
+              },
+            })
+          );
+        })
+      );
+      return calls;
+    }
+
+    const scan = () =>
+      collectSocialMindshare({
+        target: { rawInput: MINT, kind: "token_ca", mintAddress: MINT },
+        chain: SAMPLE_CHAIN,
+        buildIntegrityScore: 95,
+      });
+
+    it.each([
+      ["CALL_PROMO", `2X up from my call on $SHIELD\nCA\n${MINT}`],
+      ["CALL_PROMO", `Watch you entry now on.\n${MINT}`],
+      ["CALL_PROMO", `Cooked 2x on $SHIELD. Dm me TG on https://t.co/a ${MINT}`],
+      ["STREAM_PROMO", `stream is on\n$SHIELD\nCA: ${MINT}`],
+      ["STREAM_PROMO", `devv streamm happening nowww. CA: ${MINT}`],
+      ["PRICE_ALERT", "$SHIELD has advanced from $26K to $84K, approximately 3.2x growth"],
+      ["ADDRESS_ONLY", `$SHIELD ${MINT} https://t.co/a`],
+      ["AIRDROP_BAIT", "Your $SHIELD holdings could count. Check your allocation! View your reward estimate"],
+    ])("flags %s", (flag, text) => {
+      expect(detectShillSignals(text)).toContain(flag);
+    });
+
+    it.each([
+      `Bought the 2 verified ones on their launchpad $SHIELD 5k mc ${MINT}`,
+      `@usesolshield @VeniceAI This is your ca right? On bond site ${MINT}`,
+      "$SOL, $KING, $BONK and $ETH. Phantom was simply showing people how to manage their token list.",
+      "Beware: a fake page asks you to claim your airdrop. Never connect wallet to claim.",
+      "We had our call with the Venice team today, more soon.",
+      "Are you going to stream this live tomorrow?",
+    ])("leaves ordinary posts alone: %s", (text) => {
+      expect(detectShillSignals(text)).toEqual([]);
+    });
+
+    it("does not let call groups buy a score, a KOL count or a conviction label", async () => {
+      process.env.X_BEARER_TOKEN = "test-x-bearer";
+      stubX([
+        { author: "holder_a", followers: 7000, views: 2800, likes: 14, text: `Bought $SHIELD at 5k mc ${MINT}` },
+        ...Array.from({ length: 9 }, (_, index) => ({
+          author: `caller_${index}`,
+          followers: 5000 + index,
+          views: 50,
+          text: `${index + 2}X up from my call on $SHIELD ${MINT}`,
+        })),
+      ]);
+      const social = await scan();
+      expect(social.sentimentBreakdown.shillNoisePct).toBe(90);
+      expect(social.kolCount).toBe(1);
+      expect(social.mindshareScore).toBeLessThan(35);
+      expect(social.quadrantLabel).toBe("QUIET BUILDER");
+      expect(social.quadrantSummary).toContain("promotional");
+      expect(social.posts[0].authorUsername).toBe("holder_a");
+      expect(social.topVoices.every((post) => post.stance !== "SHILL_NOISE")).toBe(true);
+      expect(social.consensusSummary).toContain("9 promotional");
+
+      const { tiles } = buildMindshareArchitectureTiles({ social, lens: "cohorts", timeframe: "7d", weightMode: "posts" });
+      expect(tiles.find((tile) => tile.title === "Promo & Shill Noise")?.postCount).toBe(9);
+    });
+
+    it("does not let unseen spam lower or relabel a project people really discuss", async () => {
+      process.env.X_BEARER_TOKEN = "test-x-bearer";
+      const real = Array.from({ length: 8 }, (_, index) => ({
+        author: `writer_${index}`,
+        followers: 20_000 + index,
+        views: 3000,
+        likes: 40,
+        text: `Tried the $SHIELD extension on Solana today, note ${index}`,
+      }));
+      stubX(real);
+      const clean = await scan();
+      stubX([
+        ...real,
+        ...Array.from({ length: 12 }, (_, index) => ({
+          author: `spam_${index}`,
+          followers: 3,
+          views: 2,
+          text: `devv streamm happening nowww. CA: ${MINT}`,
+        })),
+      ]);
+      const attacked = await scan();
+      expect(attacked.mindshareScore).toBe(clean.mindshareScore);
+      expect(attacked.sentimentBreakdown.shillNoisePct).toBe(60);
+      expect(attacked.quadrantLabel).toBe("CONVICTION ALIGNMENT");
+    });
+
+    it("runs the second search when spam fills the first one, and leaves the brand's own posts out", async () => {
+      process.env.X_BEARER_TOKEN = "test-x-bearer";
+      const calls = stubX(
+        Array.from({ length: 12 }, (_, index) => ({
+          author: `caller_${index}`,
+          followers: 4000,
+          views: 40,
+          text: `join the stream $SHIELD CA: ${MINT} #${index}`,
+        }))
+      );
+      await scan();
+      expect(calls.queries).toHaveLength(2);
+      expect(calls.queries[0]).toContain("-from:usesolshield");
+      expect(calls.queries[1]).toContain(`-${MINT}`);
+    });
+
+    it("ignores posts that borrow the ticker to push another token", async () => {
+      process.env.X_BEARER_TOKEN = "test-x-bearer";
+      stubX([
+        { author: "copycat", followers: 60, views: 300, text: `solana:${OTHER_MINT} the real one behind $SHIELD solana` },
+        { author: "holder_a", followers: 900, views: 200, text: `Comparing $SHIELD ${MINT} with ${OTHER_MINT}` },
+      ]);
+      const social = await scan();
+      expect(social.posts.map((post) => post.authorUsername)).toEqual(["holder_a"]);
+    });
+
+    it("uses a platform handle only for the platform's own token", () => {
+      const anchorsFor = (mintAddress: string) =>
+        extractProjectSocialAnchors({
+          target: { rawInput: mintAddress, kind: "token_ca", mintAddress },
+          browserXUrls: ["https://x.com/JupiterExchange"],
+        });
+      expect(anchorsFor("JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN").officialHandle).toBe("JupiterExchange");
+      expect(anchorsFor(MINT).officialHandle).toBeNull();
+    });
+
+    it("asks Venice without hidden reasoning and only about posts the rules left open", async () => {
+      process.env.X_BEARER_TOKEN = "test-x-bearer";
+      process.env.VENICE_API_KEY = "test-venice-key";
+      const calls = stubX(
+        [
+          { author: "holder_a", followers: 900, views: 200, text: `Bought $SHIELD ${MINT} for the extension` },
+          { author: "caller_a", followers: 5000, views: 50, text: `3X up from my call on $SHIELD ${MINT}` },
+        ],
+        {
+          venice: () =>
+            new Response(
+              JSON.stringify({
+                choices: [{ message: { content: JSON.stringify({ consensusSummary: "One holder likes the extension.", stances: { "0": "B" } }) } }],
+              })
+            ),
+        }
+      );
+      const social = await scan();
+      const body = JSON.parse(calls.venice[0]);
+      expect(body.venice_parameters.disable_thinking).toBe(true);
+      expect(body.messages[1].content).toContain("holder_a");
+      expect(body.messages[1].content).not.toContain("caller_a");
+      expect(social.source).toBe("hybrid");
+      expect(social.posts.map((post) => post.stance)).toEqual(["BULLISH", "SHILL_NOISE"]);
+      expect(social.consensusSummary).toContain("1 of 2 sampled posts look promotional");
+    });
+
+    it("does not call an unscored build proven or unproven", () => {
+      const loud = { mindshareScore: 80, organicSignalPct: 90, skepticalPct: 0, shillNoisePct: 10, totalPostsSampled: 15 };
+      expect(computeMindshareBuildAlignment({ ...loud, buildIntegrityScore: null }).quadrantLabel).toBe("BUILD NOT SCORED");
+      expect(computeMindshareBuildAlignment({ ...loud, buildIntegrityScore: 57 }).quadrantLabel).toBe("HYPE AHEAD OF PROOF");
+      expect(
+        computeMindshareBuildAlignment({ ...loud, mindshareScore: 12, shillNoisePct: 80, buildIntegrityScore: 30 }).quadrantLabel
+      ).toBe("MOSTLY PROMO");
+    });
+  });
+
   it("skips secondary cashtag search and redundant profile lookup when primary search is rich", async () => {
     process.env.X_BEARER_TOKEN = "test-x-bearer";
 

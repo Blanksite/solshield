@@ -687,6 +687,8 @@ export interface SocialMindshareReport {
   totalImpressions: number;
   totalEngagement: number;
   organicSignalPct: number;
+  /** Share of sampled views that went to promotional posts. Missing on older reports. */
+  promoAttentionPct?: number;
   sentimentBreakdown: {
     bullishPct: number;
     neutralPct: number;

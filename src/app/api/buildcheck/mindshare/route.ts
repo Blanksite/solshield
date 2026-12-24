@@ -84,13 +84,14 @@ export async function POST(req: NextRequest) {
       veniceModel,
     });
 
-    let buildIntegrityScore = body.buildIntegrityScore;
+    // null means "not enough evidence to score", which is not the same as a middling build.
+    let buildIntegrityScore: number | null = body.buildIntegrityScore ?? null;
     if (buildIntegrityScore == null && body.report) {
       try {
         const dualAxis = computeDualAxisSummary(body.report as BuildCheckReport);
-        buildIntegrityScore = dualAxis.buildIntegrity.score ?? 50;
+        buildIntegrityScore = dualAxis.buildIntegrity.score;
       } catch {
-        buildIntegrityScore = 50;
+        buildIntegrityScore = null;
       }
     }
 
@@ -99,8 +100,9 @@ export async function POST(req: NextRequest) {
       organicSignalPct: rawSocial.organicSignalPct,
       skepticalPct: rawSocial.sentimentBreakdown.skepticalPct,
       shillNoisePct: rawSocial.sentimentBreakdown.shillNoisePct,
+      promoAttentionPct: rawSocial.promoAttentionPct,
       totalPostsSampled: rawSocial.totalPostsSampled,
-      buildIntegrityScore: buildIntegrityScore ?? 50,
+      buildIntegrityScore,
     });
 
     const finalSocial: SocialMindshareReport = {

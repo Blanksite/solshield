@@ -389,14 +389,32 @@ export function buildMindshareArchitectureTiles(params: {
     }
   };
 
+  // Promo is one block of its own, so it never passes for a topic or a KOL audience.
+  const pushPromo = (post: XMindsharePost) =>
+    pushToBucket(
+      "driver:shill",
+      "Promo & Shill Noise",
+      "Airdrop bait, multi-cashtag spam & promo-flagged mentions",
+      ["Noise Filter", "Promo"],
+      post
+    );
+
   if (lens === "topics") {
     for (const post of scopedPosts) {
+      if (post.stance === "SHILL_NOISE") {
+        pushPromo(post);
+        continue;
+      }
       const meta = resolvePostTopic(post, social.topicCatalog);
       const id = `topic:${meta.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
       pushToBucket(id, meta.name, meta.description, meta.tags, post);
     }
   } else if (lens === "cohorts") {
     for (const post of scopedPosts) {
+      if (post.stance === "SHILL_NOISE") {
+        pushPromo(post);
+        continue;
+      }
       const cohort = classifyPostCohort(post, officialHandle);
       const meta = COHORT_META[cohort];
       pushToBucket(
@@ -440,13 +458,7 @@ export function buildMindshareArchitectureTiles(params: {
           post
         );
       } else if (post.stance === "SHILL_NOISE") {
-        pushToBucket(
-          "driver:shill",
-          "Promo & Shill Noise",
-          "Airdrop bait, multi-cashtag spam & promo-flagged mentions",
-          ["Noise Filter", "Promo"],
-          post
-        );
+        pushPromo(post);
       } else {
         pushToBucket(
           "driver:neutral",
@@ -473,6 +485,10 @@ export function buildMindshareArchitectureTiles(params: {
     >();
 
     for (const post of scopedPosts) {
+      if (post.stance === "SHILL_NOISE") {
+        pushPromo(post);
+        continue;
+      }
       const key = post.authorUsername.toLowerCase();
       const w = postWeight(post, weightMode);
       const existing = byAuthor.get(key);
