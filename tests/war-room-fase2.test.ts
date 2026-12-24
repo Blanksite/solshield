@@ -11,6 +11,7 @@ import { resetApiGuardState } from "../src/lib/api-guard";
 import type { BuildCheckReport } from "../src/lib/buildcheck/types";
 import {
   classifyLedgerTier,
+  ledgerBuildScore,
   computeDualAxisSummary,
   computeMarketPulse,
   extractMarketSnapshotFromReport,
@@ -411,7 +412,8 @@ describe("Fase 2 War-Room Metrics, Baselines, Telemetry & Audit Ledger", () => {
       }),
       "buildcheck",
       "2026-11-16T00:00:00.000Z",
-      { buildScore: 86, buildVerdict: "VERIFIED_BUILD" }
+      { buildCheckId: "bc_ledger01", buildScore: 86, buildVerdict: "VERIFIED_BUILD",
+        buildEvidence: { observed: 4, browserLabel: "Chromium", tokenRiskLabel: "Low detected risk", linkChecked: true } }
     );
     const watchItem = tokenReportToSummary(
       makeTokenReport({
@@ -440,6 +442,10 @@ describe("Fase 2 War-Room Metrics, Baselines, Telemetry & Audit Ledger", () => {
 
     const all = [watchItem, critItem, safeItem];
     expect(classifyLedgerTier(safeItem)).toBe("verified");
+    // Without the token link check, an older verified entry waits for a new scan.
+    expect(classifyLedgerTier({ ...safeItem, buildEvidence: undefined })).toBe("watchlist");
+    expect(ledgerBuildScore(safeItem)).toBe(86);
+    expect(ledgerBuildScore({ ...safeItem, buildEvidence: undefined })).toBeNull();
     expect(classifyLedgerTier(watchItem)).toBe("watchlist");
     expect(classifyLedgerTier(critItem)).toBe("critical");
 

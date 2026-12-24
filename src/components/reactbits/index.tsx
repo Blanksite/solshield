@@ -123,7 +123,8 @@ export function BlurText({ text, delay = 65, className = "" }: BlurTextProps) {
   const words = text.split(" ");
 
   return (
-    <span className={`inline-flex flex-wrap ${className}`}>
+    // Inline, not flex: a flex container drops the spaces between words.
+    <span className={className}>
       {words.map((word, idx) => (
         <React.Fragment key={`${word}-${idx}`}>
           <span

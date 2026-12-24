@@ -3,7 +3,7 @@
 import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import { TokenAvatar } from "./TokenAvatar";
 import { formatHolderPercentage, holderMetric, holderMetricText } from "../../lib/holder-concentration";
-import { assessmentLabel, buildAssessment, caSource, caSourceUrl, claimSummary, primaryClaim, reportVerdictSlug, stakingDepositAmount } from "../../lib/buildcheck/report-presentation";
+import { assessmentLabel, buildAssessment, caSource, caSourceUrl, claimSummary, primaryClaim, reportVerdictSlug, stakingDepositAmount, shownBuildScore, shownBuildScoreText } from "../../lib/buildcheck/report-presentation";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSiteLanguage } from "@/components/SiteLanguage";
@@ -80,6 +80,7 @@ import { DevHistoryPanel } from "./DevHistoryPanel";
 import { generateBuildCheckEvidencePng } from "./evidence-card-canvas";
 import { MarketTelemetryPanel } from "./MarketTelemetryPanel";
 import { MindsharePulsePanel } from "./MindsharePulsePanel";
+import { MobileSection } from "./MobileSection";
 import { ProofDispatchCard } from "./ProofDispatchCard";
 import { RobinhoodAuditCard } from "./RobinhoodAuditCard";
 import { RugAutopsyPanel } from "./RugAutopsyPanel";
@@ -212,7 +213,7 @@ function buildLogsFromReport(
   entries.push({
     id: `perm_verdict_${entries.length}`,
     elapsedMs: report.elapsedMs || 0,
-    title: `${assessmentLabel(report) ?? report.verdict} (${report.authenticityScore}/100)`,
+    title: `${assessmentLabel(report) ?? report.verdict} (${shownBuildScoreText(report)})`,
     detail: report.headline,
     phase: "done",
   });
@@ -223,12 +224,15 @@ export interface BuildCheckWorkbenchProps {
   initialReport?: BuildCheckReport | null;
   initialTarget?: string;
   initialReportMissingId?: string;
+  /** False when this server has no browser, so scans can only read a site's HTML. */
+  browserAvailable?: boolean;
 }
 
 export default function BuildCheckWorkbench({
   initialReport = null,
   initialTarget,
   initialReportMissingId,
+  browserAvailable = true,
 }: BuildCheckWorkbenchProps = {}) {
   const { bt, locale } = useBuildText();
   const { lang } = useSiteLanguage();
@@ -255,6 +259,13 @@ export default function BuildCheckWorkbench({
     buildCollectorsFromReport(initialReport)
   );
   const [report, setReport] = useState<BuildCheckReport | null>(initialReport);
+  // The first two warnings the headline sentence does not already say.
+  const bannerWarnings = report
+    ? (report.keyRedFlags ?? []).filter((flag) => flag !== primaryClaim(report)?.evidence).slice(0, 2)
+    : [];
+  // A configured browser can still be offline, and the latest report shows what really ran.
+  const browserLive = enableBrowser && browserAvailable && report?.browser?.mode !== "http-fallback";
+  const buildScore = report ? shownBuildScore(report) : null;
   const evidenceSummary = report ? summarizeBuildCheckEvidence(report) : null;
 
   const [isExportingPng, setIsExportingPng] = useState(false);
@@ -858,7 +869,7 @@ export default function BuildCheckWorkbench({
             <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
           </div>
           <div className="ml-2 px-2.5 py-1 rounded bg-[#07080D] border border-white/[0.08] text-xs font-mono text-slate-300 truncate flex-1 min-w-0">
-            {activeFrame?.url || bt("Agent preparing Chromium session...")}
+            {activeFrame?.url || bt(browserAvailable && enableBrowser ? "Agent preparing Chromium session..." : "Reading the public pages...")}
           </div>
         </div>
 
@@ -964,11 +975,13 @@ export default function BuildCheckWorkbench({
               <CobaltSphere3D className="w-11 h-11" />
             </div>
             <p className="text-sm font-medium text-white">
-              {enableBrowser
-                ? bt("Opening target inside headless Chromium...")
-                : bt("Collecting on-chain, GitHub & domain telemetry...")}
+              {!enableBrowser
+                ? bt("Collecting on-chain, GitHub & domain telemetry...")
+                : browserAvailable
+                  ? bt("Opening target inside headless Chromium...")
+                  : bt("Reading the public pages...")}
             </p>
-            <p className="text-xs text-slate-400">{bt("Live DOM frames and network activity appear here as each stop completes.")}</p>
+            {browserAvailable && <p className="text-xs text-slate-400">{bt("Live DOM frames and network activity appear here as each stop completes.")}</p>}
           </div>
         )}
 
@@ -1931,19 +1944,19 @@ export default function BuildCheckWorkbench({
               </div>
               <Link
                 href="/wallet-detox"
-                className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-md text-xs text-emerald-300/90 hover:text-white border border-emerald-500/25 hover:border-emerald-400/50 bg-emerald-500/[0.06] transition-colors"
+                className={`${showCompactHeaderSearch ? "hidden 2xl:inline-flex" : "hidden xl:inline-flex"} items-center px-2.5 py-1 rounded-md text-xs text-emerald-300/90 hover:text-white border border-emerald-500/25 hover:border-emerald-400/50 bg-emerald-500/[0.06] transition-colors`}
               >
                 Wallet Detox
               </Link>
               <Link
                 href="/dev-lineage"
-                className="hidden md:inline-flex items-center px-2.5 py-1 rounded-md text-xs text-purple-300/90 hover:text-white border border-purple-500/25 hover:border-purple-400/50 bg-purple-500/[0.06] transition-colors"
+                className={`${showCompactHeaderSearch ? "hidden 2xl:inline-flex" : "hidden xl:inline-flex"} items-center px-2.5 py-1 rounded-md text-xs text-purple-300/90 hover:text-white border border-purple-500/25 hover:border-purple-400/50 bg-purple-500/[0.06] transition-colors`}
               >
                 Dev Lineage
               </Link>
               <Link
                 href="/wallets"
-                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs text-[#BFD0FF] hover:text-white border border-[#2934FF]/35 hover:border-[#2934FF]/60 bg-[#2934FF]/12 transition-colors"
+                className={`${showCompactHeaderSearch ? "hidden 2xl:inline-flex" : "hidden xl:inline-flex"} items-center gap-1.5 px-2.5 py-1 rounded-md text-xs text-[#BFD0FF] hover:text-white border border-[#2934FF]/35 hover:border-[#2934FF]/60 bg-[#2934FF]/12 transition-colors`}
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>{copy.watchlist}{watchedCount > 0 ? ` (${watchedCount})` : ""}</span>
@@ -1957,7 +1970,7 @@ export default function BuildCheckWorkbench({
                   e.preventDefault();
                   void runCheck();
                 }}
-                className="hidden md:flex flex-1 max-w-md items-center gap-1.5 bg-[#07080D] border border-white/[0.1] focus-within:border-[#2934FF]/70 rounded-lg px-2.5 py-1.5"
+                className="hidden md:flex flex-1 min-w-[14rem] max-w-md items-center gap-1.5 bg-[#07080D] border border-white/[0.1] focus-within:border-[#2934FF]/70 rounded-lg px-2.5 py-1.5"
               >
                 <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <input
@@ -1983,40 +1996,41 @@ export default function BuildCheckWorkbench({
                 type="button"
                 onClick={() => setEnableBrowser((prev) => !prev)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                  enableBrowser
+                  browserLive
                     ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
                     : "border-white/12 bg-white/5 text-slate-300"
                 }`}
-                title={copy.toggle}
+                title={enableBrowser && !browserLive ? bt("The live browser is unavailable. Scans read each site's HTML.") : copy.toggle}
+                aria-pressed={enableBrowser}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    enableBrowser ? "bg-emerald-400" : "bg-slate-500"
+                    browserLive ? "bg-emerald-400" : "bg-slate-500"
                   }`}
                 />
                 <Eye className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">
-                  {enableBrowser ? copy.browserOn : copy.apiOnly}
+                  {browserLive ? copy.browserOn : enableBrowser ? bt("HTML only") : copy.apiOnly}
                 </span>
               </button>
 
               <Link
                 href="/buildcheck/feed"
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+                className={`${showCompactHeaderSearch ? "hidden xl:inline-flex" : "hidden lg:inline-flex"} items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap`}
               >
                 <Layers className="w-3.5 h-3.5 text-[#84A7FF]" />
                 <span>{copy.feed}</span>
               </Link>
               <Link
                 href="/buildcheck/pulse"
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+                className={`${showCompactHeaderSearch ? "hidden xl:inline-flex" : "hidden lg:inline-flex"} items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap`}
               >
                 <Radio className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Pulse</span>
               </Link>
               <Link
                 href="/buildcheck/deployers"
-                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+                className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white transition-colors whitespace-nowrap"
               >
                 <Wallet className="w-3.5 h-3.5 text-[#84A7FF]" />
                 <span>{copy.deployers}</span>
@@ -2050,9 +2064,9 @@ export default function BuildCheckWorkbench({
                 <p className="text-xs text-slate-300">{bt("Optional BYOK Venice API key (stored only in browser")}{" "}
                   <code className="font-mono text-[#93C5FD]">sessionStorage</code>{bt("). Enables live")}{" "}
                   <code className="font-mono text-[#93C5FD]">
-                    qwen3-vl-235b-a22b
+                    qwen-3-8-27b
                   </code>{" "}{bt("screenshot vision +")}{" "}
-                  <code className="font-mono text-[#93C5FD]">llama-3.3-70b</code>{" "}{bt("zero-retention reasoning.")}</p>
+                  <code className="font-mono text-[#93C5FD]">deepseek-v4-1-flash</code>{" "}{bt("zero-retention reasoning.")}</p>
                 <div className="flex items-center gap-2 shrink-0">
                   <input
                     type="password"
@@ -2424,7 +2438,7 @@ export default function BuildCheckWorkbench({
 
                   {/* Verdict Banner Strip */}
                   <TiltedCard rotateAmplitude={1.2} scaleOnHover={1.002} showGlare={true}>
-                    <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-5">
+                    <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                       <div className="space-y-2 max-w-2xl">
                         <div className="flex flex-wrap items-center gap-2.5">
                           <span
@@ -2454,12 +2468,22 @@ export default function BuildCheckWorkbench({
                           <BuildEvidence text={featuredClaim ? claimSummary(featuredClaim) : report.executiveSummary} />
                         </p>
                         {featuredClaim && <div className="text-xs text-slate-400"><BuildEvidence text={featuredClaim.claim} /> · {bt(featuredClaim.status)} · {bt(featuredClaim.source?.label)}</div>}
+                        {bannerWarnings.length > 0 && (
+                          <ul className="space-y-1 text-xs sm:text-sm text-amber-200">
+                            {bannerWarnings.map((warning) => (
+                              <li key={warning} className="flex items-start gap-2">
+                                <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                                <span><BuildEvidence text={warning} /></span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         {report.claimReceipt && <a className="text-xs text-blue-300 underline" target="_blank" rel="noopener noreferrer"
                           href={"https://solscan.io/tx/" + encodeURIComponent(report.claimReceipt.signature)}>{bt("View project-linked transaction · slot ")}{report.claimReceipt.slot}
                         </a>}
                         {evidenceSummary && (
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
-                            <span><strong>{copy.risk}</strong> {bt(evidenceSummary.tokenRiskLabel)}</span>
+                            <span><strong>{copy.risk}</strong> {bt(evidenceSummary.tokenRiskLabel)}{evidenceSummary.tokenRiskReason ? ` · ${bt(evidenceSummary.tokenRiskReason)}` : ""}</span>
                             <span><strong>{copy.coverage}</strong> {evidenceSummary.observed}/4 · {bt(evidenceSummary.browserLabel)}</span>
                             {evidenceSummary.missing.length > 0 && (
                               <span className="basis-full text-slate-400">{copy.missing}: {evidenceSummary.missing.join(", ")}</span>
@@ -2471,17 +2495,23 @@ export default function BuildCheckWorkbench({
                         )}
                       </div>
 
-                      <div className="flex flex-col sm:items-end gap-3 shrink-0">
+                      <div className="flex flex-col lg:items-end gap-3 lg:shrink-0">
                         <span className="text-xs font-medium text-slate-300">{copy.integrity}</span>
                         <div className="flex items-baseline gap-1.5">
-                          <CountUp
-                            to={report.authenticityScore}
-                            durationMs={850}
-                            className={`text-4xl sm:text-5xl font-mono tabular-nums font-bold ${verdictStyle.scoreText}`}
-                          />
-                          <span className="text-base font-mono text-slate-500">
-                            / 100
-                          </span>
+                          {buildScore === null ? (
+                            <span className="text-lg font-semibold text-slate-200">{bt("Not scored")}</span>
+                          ) : (
+                            <>
+                              <CountUp
+                                to={buildScore}
+                                durationMs={850}
+                                className={`text-4xl sm:text-5xl font-mono tabular-nums font-bold ${verdictStyle.scoreText}`}
+                              />
+                              <span className="text-base font-mono text-slate-500">
+                                / 100
+                              </span>
+                            </>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           {report.social && (
@@ -2625,7 +2655,7 @@ export default function BuildCheckWorkbench({
                           ]
                         : []),
                       { label: "Domain & Web", val: report.componentScores.domainProof },
-                      { label: "Claim Alignment", val: report.componentScores.claimAlignment },
+                      { label: "Claim Alignment", val: buildScore === null ? null : report.componentScores.claimAlignment },
                     ].map((item) => {
                       const pct = item.val !== null ? Math.max(0, Math.min(100, item.val)) : 0;
                       const barTone =
@@ -2823,7 +2853,9 @@ export default function BuildCheckWorkbench({
               </SpotlightCard>
 
               {/* SolShield Proof Dispatch — Original Structured Narrative & Forensic Balance Sheet */}
-              <ProofDispatchCard report={report} />
+              <MobileSection title={bt("Summary for sharing")}>
+                <ProofDispatchCard report={report} />
+              </MobileSection>
               {report.chain?.chainFamily === "solana" && report.chain.deep?.selling && (
                 <WhoIsSellingPanel sample={report.chain.deep.selling} symbol={tokenSymbol || undefined} />
               )}
@@ -2833,6 +2865,7 @@ export default function BuildCheckWorkbench({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                   {/* Left 8 Columns: TradingView Chart + Integrated Forensic Tabs */}
                   <div className="lg:col-span-8 space-y-5 min-w-0">
+                    <MobileSection title={bt("Price chart")}>
                     <TradingViewTokenChart
                       mintAddress={report.chain.mintAddress}
                       poolAddress={
@@ -2861,30 +2894,14 @@ export default function BuildCheckWorkbench({
                           : "SOL")
                       }
                     />
+                    </MobileSection>
                     {renderForensicTabPanel()}
                   </div>
 
                   {/* Right 4 Columns Sticky Utility Sidebar: Swap + Pulse + Quick Security Specs */}
                   <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4 min-w-0">
-                    <ShieldedSwapPanel
-                      mintAddress={report.chain.mintAddress}
-                      symbol={tokenSymbol}
-                      decimals={report.chain.tokenReport?.decimals ?? 6}
-                      priceUsd={tokenMarket?.priceUsd}
-                      chainFamily={
-                        report.chain.chainFamily ||
-                        (report.chain.mintAddress.startsWith("0x") ? "evm" : "solana")
-                      }
-                      networkName={
-                        report.chain.networkName ||
-                        report.robinhood?.networkName ||
-                        report.chain.deep?.metadata?.launchpad ||
-                        undefined
-                      }
-                      robinhood={report.robinhood || report.chain.robinhood}
-                      dexPairUrl={report.chain.dexPair?.pairUrl}
-                    />
 
+                    <MobileSection title={bt("Market activity")}>
                     {/* Market Telemetry + Delta Since 1st Audit + Audit Checkpoints */}
                     <MarketTelemetryPanel
                       tokenMarket={tokenMarket}
@@ -2895,6 +2912,7 @@ export default function BuildCheckWorkbench({
                         void loadPermalinkReport(reportId)
                       }
                     />
+                    </MobileSection>
 
                     {/* Token Security & Dev Spec Sheet */}
                     <div className="rounded-xl border border-white/[0.08] bg-[#0D1017] overflow-hidden">
@@ -3075,6 +3093,26 @@ export default function BuildCheckWorkbench({
                         </div>
                       </div>
                     </div>
+                    <MobileSection title={bt("Shielded Swap")}>
+                    <ShieldedSwapPanel
+                      mintAddress={report.chain.mintAddress}
+                      symbol={tokenSymbol}
+                      decimals={report.chain.tokenReport?.decimals ?? 6}
+                      priceUsd={tokenMarket?.priceUsd}
+                      chainFamily={
+                        report.chain.chainFamily ||
+                        (report.chain.mintAddress.startsWith("0x") ? "evm" : "solana")
+                      }
+                      networkName={
+                        report.chain.networkName ||
+                        report.robinhood?.networkName ||
+                        report.chain.deep?.metadata?.launchpad ||
+                        undefined
+                      }
+                      robinhood={report.robinhood || report.chain.robinhood}
+                      dexPairUrl={report.chain.dexPair?.pairUrl}
+                    />
+                    </MobileSection>
                   </aside>
                 </div>
               ) : (

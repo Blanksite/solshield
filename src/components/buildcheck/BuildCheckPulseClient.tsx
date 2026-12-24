@@ -453,7 +453,7 @@ export function BuildCheckPulseClient({
                                 <ShieldCheck className="w-3.5 h-3.5" />
                                 <span>{bt(card.existingAudit.displayLabel)}</span>
                               </span>
-                              <span className="text-slate-300 tabular-nums">{bt("Build ")}{card.existingAudit.buildScore}/100 ↗
+                              <span className="text-slate-300 tabular-nums">{bt("Build ")}{card.existingAudit.buildScore === null ? "—" : `${card.existingAudit.buildScore}/100`} ↗
                               </span>
                             </Link>
                           )}

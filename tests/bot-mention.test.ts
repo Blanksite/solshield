@@ -1354,7 +1354,8 @@ describe("@SolShieldScan X Bot Mention Resolution & Safety", () => {
       visionSummary: null, privacyAttestation: "Public evidence",
     };
     const reply = prepareXReportReply(completeReport, TEST_OAUTH_CONFIG, "card-link");
-    expect(reply.shortText).toContain("Build integrity " + report.authenticityScore + "/100");
+    expect(reply.shortText).toContain("Not enough evidence to score the build");
+    expect(reply.shortText).not.toContain(report.authenticityScore + "/100");
     expect(reply.shortText).toContain("No browser evidence was available");
     expect(reply.shortText).toContain("Website only");
     expect(reply.shortText.endsWith("https://sol-shield.xyz/buildcheck?report=bc_demo_card")).toBe(true);
@@ -1819,7 +1820,7 @@ describe("@SolShieldScan X Bot Mention Resolution & Safety", () => {
     expect(tweet).toContain("F3K9mo...YbM2");
 
     const caption = prepareXReportReply(report, TEST_OAUTH_CONFIG, "card-link").shortText;
-    expect(caption).toMatch(/^\$GI · Build integrity/);
+    expect(caption).toMatch(/^\$GI · Not enough evidence to score the build/);
     expect(caption).toContain("Mint and freeze authorities are revoked.");
     expect(caption.endsWith("/buildcheck?report=bc_token_meta_1")).toBe(true);
     expect(caption.match(/https?:\/\//g)).toHaveLength(1);

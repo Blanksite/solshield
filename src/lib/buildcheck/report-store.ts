@@ -24,7 +24,7 @@ interface SharedBuildCheckReference {
 }
 
 function sharedReportKey(cacheKey: string): string {
-  return `solshield:buildcheck:reuse:v3:${createCacheKeyHash(cacheKey)}`;
+  return `solshield:buildcheck:reuse:v4:${createCacheKeyHash(cacheKey)}`;
 }
 
 export async function storeSharedBuildCheckReference(
@@ -130,7 +130,7 @@ export function compactBuildCheckReportForPermalink(
 const PUBLIC_FIELDS = [
   "id", "createdAt", "elapsedMs", "target", "evidenceVersion", "evidenceCoverage",
   "authenticityScore", "verdict", "headline", "contradictionCallout", "executiveSummary",
-  "inferenceMode", "modelsUsed", "inferenceUsage", "visionSummary", "privacyAttestation",
+  "inferenceMode", "inferenceIssue", "projectLink", "modelsUsed", "inferenceUsage", "visionSummary", "privacyAttestation",
   "componentScores", "claimsVsProof", "verifiedSignals", "keyRedFlags", "browser",
   "investigationSubjects", "claimInvestigations",
   "github", "chain", "domain", "xPost", "social", "robinhood", "stakingUsage", "escrowUsage", "contractOrigin", "claimReceipt", "coverScreenshotPath",

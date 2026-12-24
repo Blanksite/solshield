@@ -37,7 +37,8 @@ export interface BuildCheckFeedItem {
   verdict: BuildCheckVerdict;
   displayVerdict: DisplayVerdictCode;
   displayLabel: string;
-  buildScore: number;
+  /** Null when the scan found too little evidence to score. */
+  buildScore: number | null;
   holderScore: number | null;
   combinedScore: number | null;
   oneClipWorstDropPct: number | null;
@@ -433,6 +434,11 @@ function mapRowToFeedItem(row: Record<string, unknown>): BuildCheckFeedItem {
       ? createdRaw.toISOString()
       : String(createdRaw || new Date().toISOString());
 
+  // Saved before the token link check: the verdict may rest on someone else's repository.
+  const recheck = row.display_verdict === "VERIFIED_BUILD" && Boolean(row.link_unchecked);
+  const displayVerdict = recheck ? "PARTIAL_PROOF" : String(row.display_verdict) as DisplayVerdictCode;
+  const scored = !recheck && displayVerdict !== "INSUFFICIENT_EVIDENCE";
+
   return {
     id,
     slug,
@@ -443,16 +449,16 @@ function mapRowToFeedItem(row: Record<string, unknown>): BuildCheckFeedItem {
     symbol: row.symbol ? String(row.symbol) : null,
     name: row.name ? String(row.name) : null,
     headline: String(row.headline || ""),
-    verdict: String(row.verdict) as BuildCheckVerdict,
-    displayVerdict: String(row.display_verdict) as DisplayVerdictCode,
-    displayLabel: String(row.display_label),
-    buildScore: Number(row.build_score ?? 0),
+    verdict: recheck ? "UNPROVEN_HYPE" : String(row.verdict) as BuildCheckVerdict,
+    displayVerdict,
+    displayLabel: recheck ? "NEEDS NEW SCAN" : String(row.display_label),
+    buildScore: scored ? Number(row.build_score ?? 0) : null,
     holderScore:
       row.holder_score !== null && row.holder_score !== undefined
         ? Number(row.holder_score)
         : null,
     combinedScore:
-      row.combined_score !== null && row.combined_score !== undefined
+      scored && row.combined_score !== null && row.combined_score !== undefined
         ? Number(row.combined_score)
         : null,
     oneClipWorstDropPct:
@@ -928,12 +934,15 @@ export async function getArchivedCoverScreenshot(
   }
 }
 
+/** A token report that never recorded the link check. A recorded null means the check did not apply. */
+const LINK_UNCHECKED_SQL = "(target_kind IN ('token_ca', 'evm_contract') AND (report_json -> 'projectLink') IS NULL)";
+
 function buildFeedOrderClause(sort: BuildCheckFeedQuery["sort"]): string {
   if (sort === "asks") {
     return "ORDER BY asks_count DESC, created_at DESC";
   }
   if (sort === "highest") {
-    return "ORDER BY COALESCE(combined_score, build_score) DESC, created_at DESC";
+    return `ORDER BY CASE WHEN display_verdict = 'INSUFFICIENT_EVIDENCE' OR (display_verdict = 'VERIFIED_BUILD' AND ${LINK_UNCHECKED_SQL}) THEN 1 ELSE 0 END, COALESCE(combined_score, build_score) DESC, created_at DESC`;
   }
   if (sort === "critical") {
     return "ORDER BY CASE display_verdict WHEN 'CRITICAL_RISK' THEN 0 WHEN 'CLAIM_CONTRADICTED' THEN 1 WHEN 'UNPROVEN_HYPE' THEN 2 ELSE 3 END ASC, build_score ASC, created_at DESC";
@@ -989,9 +998,10 @@ export async function queryArchivedFeed(
       }
       if (query.verdict && query.verdict.toLowerCase() !== "all") {
         conditions.push(`display_verdict = ${pushParam(query.verdict.toUpperCase())}`);
+        if (query.verdict.toUpperCase() === "VERIFIED_BUILD") conditions.push(`NOT ${LINK_UNCHECKED_SQL}`);
       }
       if (query.preset === "verified") {
-        conditions.push("(display_verdict = 'VERIFIED_BUILD' OR display_verdict = 'PARTIAL_PROOF')");
+        conditions.push(`((display_verdict = 'VERIFIED_BUILD' AND NOT ${LINK_UNCHECKED_SQL}) OR display_verdict = 'PARTIAL_PROOF')`);
       } else if (query.preset === "fair_holders") {
         conditions.push("(holder_score IS NOT NULL AND holder_score >= 65)");
       } else if (query.preset === "hide_critical") {
@@ -1012,7 +1022,8 @@ export async function queryArchivedFeed(
       const rows = await pg.query(
         `SELECT id, slug, target_kind, chain, address, symbol, name, headline,
                 verdict, display_verdict, display_label, build_score, holder_score,
-                combined_score, one_clip_drop, deployer_address, asks_count, cover_url, created_at
+                combined_score, one_clip_drop, deployer_address, asks_count, cover_url, created_at,
+                ${LINK_UNCHECKED_SQL} AS link_unchecked
          FROM buildcheck_reports
          ${whereClause}
          ${orderBy}
@@ -1083,10 +1094,11 @@ export async function queryArchivedFeed(
   }
   if (query.verdict && query.verdict.toLowerCase() !== "all") {
     conditions.push("display_verdict = ?");
+    if (query.verdict.toUpperCase() === "VERIFIED_BUILD") conditions.push(`NOT ${LINK_UNCHECKED_SQL}`);
     params.push(query.verdict.toUpperCase());
   }
   if (query.preset === "verified") {
-    conditions.push("(display_verdict = 'VERIFIED_BUILD' OR display_verdict = 'PARTIAL_PROOF')");
+    conditions.push(`((display_verdict = 'VERIFIED_BUILD' AND NOT ${LINK_UNCHECKED_SQL}) OR display_verdict = 'PARTIAL_PROOF')`);
   } else if (query.preset === "fair_holders") {
     conditions.push("(holder_score IS NOT NULL AND holder_score >= 65)");
   } else if (query.preset === "hide_critical") {
@@ -1107,7 +1119,8 @@ export async function queryArchivedFeed(
       .prepare(
         `SELECT id, slug, target_kind, chain, address, symbol, name, headline,
                 verdict, display_verdict, display_label, build_score, holder_score,
-                combined_score, one_clip_drop, deployer_address, asks_count, has_cover, cover_url, created_at
+                combined_score, one_clip_drop, deployer_address, asks_count, has_cover, cover_url, created_at,
+                ${LINK_UNCHECKED_SQL} AS link_unchecked
          FROM reports
          ${whereClause}
          ${orderBy}

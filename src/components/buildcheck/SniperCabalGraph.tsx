@@ -97,6 +97,7 @@ export function SniperCabalGraph({
     devPct: holders.distribution?.devPct ?? 0,
     retailPct: holders.distribution?.retailPct ?? 100,
   };
+  const snipersUnmeasured = safeChecks.some((c) => c.label === "Launch snipers" && c.value === "Not measured");
   const safeFlagsCount = holders.flagsCount ?? safeChecks.filter((c) => c.status === "flag").length;
   const safeWatchCount = holders.watchCount ?? safeChecks.filter((c) => c.status === "watch").length;
   const safeClearCount = holders.clearCount ?? safeChecks.filter((c) => c.status === "clear").length;
@@ -264,7 +265,7 @@ export function SniperCabalGraph({
           <div className="px-3.5 py-2.5">
             <span className="text-slate-400 block text-[11px]">{bt("Launch Snipers")}</span>
             <span className="font-mono tabular-nums text-amber-300 font-semibold">
-              {safeDist.snipersPct}%
+              {snipersUnmeasured ? bt("Not measured") : `${safeDist.snipersPct}%`}
             </span>
           </div>
           <div className="px-3.5 py-2.5">

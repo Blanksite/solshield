@@ -134,7 +134,7 @@ export function RugAutopsyPanel({
       {/* Key Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {[
-          { k: "Trust Index", v: `${autopsy.authenticityScore}/100` },
+          { k: "Trust Index", v: bt(autopsy.trustIndex) },
           { k: "Liquidity", v: autopsy.metrics.liquidityLabel },
           { k: "Exit / Sell Tax", v: autopsy.metrics.sellTaxLabel },
           { k: "Insiders + Snipers", v: autopsy.metrics.insiderPctLabel },

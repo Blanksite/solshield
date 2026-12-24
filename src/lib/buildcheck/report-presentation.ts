@@ -1,4 +1,4 @@
-import type { BuildCheckReport, ClaimVsProofRow, StakingUsage } from "./types";
+import type { BuildCheckEvidenceSummary, BuildCheckReport, ClaimVsProofRow, StakingUsage } from "./types";
 import { stakingDepositClaim, summarizeBuildCheckEvidence } from "./evidence";
 import { holderMetric, type HolderSnapshot } from "../holder-concentration";
 
@@ -23,6 +23,7 @@ export function primaryClaim(report: BuildCheckReport): ClaimVsProofRow | undefi
   const deposit = stakingDepositClaim(report);
   if (deposit) return deposit;
   return rows.find(row => row.claim === "Payment privacy" && row.source?.label === "Project-linked Solana receipt")
+    ?? rows.find(row => row.source?.label === "Project link check" && row.status === "UNVERIFIED")
     ?? rows.find(row => row.source?.label === "Project website" || row.source?.label === "Project X post")
     ?? rows.find(row => row.source?.label === "BuildCheck cross-check")
     ?? rows.find(row => row.source?.label === "Project website and GitHub")
@@ -31,9 +32,13 @@ export function primaryClaim(report: BuildCheckReport): ClaimVsProofRow | undefi
 
 export function claimSummary(row: ClaimVsProofRow): string {
   if (row.id?.startsWith("staking:") || row.claim === "Mainnet staking" || row.claim === "Payment privacy" || row.source?.label === "Project website and GitHub" || row.source?.label === "BuildCheck cross-check" ||
-    row.source?.label === "Project website" || row.source?.label === "Project X post") return row.evidence;
+    row.source?.label === "Project website" || row.source?.label === "Project X post" || row.source?.label === "Project link check") return row.evidence;
   return row.claim + ". " + row.evidence;
 }
+
+/** A repository that never names the token is not evidence for that token. */
+const hasOwnRepository = (report: BuildCheckReport) =>
+  Boolean(report.github?.exists) && report.projectLink?.repository !== "unconfirmed";
 
 export function assessmentLabel(report: BuildCheckReport): "Insufficient evidence" | "Claim contradicted" | undefined {
   const risk = report.chain?.evmSecurity;
@@ -45,9 +50,29 @@ export function assessmentLabel(report: BuildCheckReport): "Insufficient evidenc
   if (report.verdict === "VERIFIED_BUILD" || (!report.evidenceVersion && report.verdict === "HIGH_FABRICATION_RISK") || !report.browser || !report.target) return;
   const coverage = summarizeBuildCheckEvidence(report);
   const openProductClaim = report.claimsVsProof?.some(row =>
-    row.status === "UNVERIFIED" && (row.source?.label === "Project website" || row.source?.label === "Project X post" || row.claim === "Project runtime evidence"));
-  if ((coverage.browserLabel !== "Chromium" || openProductClaim) && !report.github?.exists && coverage.tokenRiskLabel !== "Critical" &&
-    coverage.tokenRiskLabel !== "Caution" && !report.stakingUsage?.receipt) return "Insufficient evidence";
+    row.status === "UNVERIFIED" && (row.source?.label === "Project link check" || row.source?.label === "Project website" || row.source?.label === "Project X post" || row.claim === "Project runtime evidence"));
+  if ((coverage.browserLabel !== "Chromium" || openProductClaim) && !hasOwnRepository(report) && coverage.tokenRiskLabel !== "Critical" &&
+    // A thin market says nothing about the build, so it must not hide that the evidence is missing.
+    (coverage.tokenRiskLabel !== "Caution" || coverage.tokenRiskReason) && !report.stakingUsage?.receipt) return "Insufficient evidence";
+}
+
+/**
+ * The build score to show people. Null when the scan found too little to score:
+ * a number there would only reflect the formula's ceiling.
+ */
+export function shownBuildScore(report: BuildCheckReport): number | null {
+  return assessmentLabel(report) === "Insufficient evidence"
+    ? null
+    : Math.max(0, Math.min(100, Math.round(report.authenticityScore || 0)));
+}
+
+export function shownBuildScoreText(report: BuildCheckReport): string {
+  const score = shownBuildScore(report);
+  return score === null ? "Not scored" : `${score}/100`;
+}
+
+export function tokenRiskText(evidence: Pick<BuildCheckEvidenceSummary, "tokenRiskLabel" | "tokenRiskReason">): string {
+  return evidence.tokenRiskReason ? `${evidence.tokenRiskLabel} · ${evidence.tokenRiskReason}` : evidence.tokenRiskLabel;
 }
 
 export function buildAssessment(report: BuildCheckReport) {
@@ -180,7 +205,7 @@ export function resolveDisplayVerdict(report: BuildCheckReport): DisplayVerdictI
   }
 
   const hasPartialArtifact =
-    Boolean(report.github?.exists) ||
+    hasOwnRepository(report) ||
     Boolean(report.stakingUsage?.receipt) ||
     report.escrowUsage?.status === "observed" ||
     Boolean(report.claimsVsProof?.some((row) => row.status === "VERIFIED")) ||

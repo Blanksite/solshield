@@ -1,3 +1,4 @@
+import { shownBuildScore, tokenRiskText } from "./report-presentation";
 import { holderMetricText } from "../holder-concentration";
 import { normalizeHostname } from "../domain-guard";
 import { isSocialXHost } from "./input-parser";
@@ -15,7 +16,7 @@ export interface SolShieldProofDispatch {
   subjectLabel: string;
   targetNameForHeader: string;
   shortMint: string | null;
-  indexScore: number;
+  indexScore: number | null;
   verdictLabel: string;
   buildScore: number | null;
   buildLabel: string;
@@ -154,7 +155,7 @@ export function resolveDisplayTarget(report: BuildCheckReport): {
 
   const githubRepo =
     report.target.githubOwnerRepo ||
-    (report.github?.exists ? report.github.fullName : null) ||
+    (report.github?.exists && report.projectLink?.repository !== "unconfirmed" ? report.github.fullName : null) ||
     null;
 
   const domainCandidates = [
@@ -238,7 +239,7 @@ export function buildProofDispatch(
       .map((r) => trimSentence(cleanText(`${r.claim} — ${r.evidence}`, mask), 92)),
   ];
 
-  if (confirmedCandidates.length === 0 && report.github?.exists) {
+  if (confirmedCandidates.length === 0 && report.github?.exists && report.projectLink?.repository !== "unconfirmed") {
     confirmedCandidates.push(
       `Public repository (${report.github.fullName}) with ${report.github.recentCommitCount} recent commits`
     );
@@ -366,7 +367,7 @@ export function buildProofDispatch(
     subjectLabel,
     targetNameForHeader,
     shortMint,
-    indexScore: report.authenticityScore,
+    indexScore: shownBuildScore(report),
     verdictLabel: report.evidenceVersion === 3 && report.verdict === "UNPROVEN_HYPE"
       ? dual.buildIntegrity.label
       : verdictToTag(report.verdict),
@@ -404,7 +405,7 @@ export function formatSolShieldDispatchText(
 
   const evidence = summarizeBuildCheckEvidence(report);
   const sections: string[] = [
-    `${d.subjectLabel} · Build Integrity ${d.indexScore}/100 · [${d.verdictLabel}]\nToken Risk ${evidence.tokenRiskLabel} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})\n${axisLine}`,
+    `${d.subjectLabel} · Build Integrity ${d.indexScore === null ? "not scored" : `${d.indexScore}/100`} · [${d.verdictLabel}]\nToken Risk ${tokenRiskText(evidence)} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})\n${axisLine}`,
   ];
 
   if (d.leadBrief) {
@@ -466,7 +467,7 @@ export function formatSolShieldThreadReplies(
   });
 
   const evidence = summarizeBuildCheckEvidence(report);
-  const header = `[${d.verdictLabel}] Build Integrity ${d.indexScore}/100 — ${trimSentence(d.targetNameForHeader, options.sourceLine ? 30 : 48)}\nToken Risk ${evidence.tokenRiskLabel} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})` +
+  const header = `[${d.verdictLabel}] Build Integrity ${d.indexScore === null ? "not scored" : `${d.indexScore}/100`} — ${trimSentence(d.targetNameForHeader, options.sourceLine ? 30 : 48)}\nToken Risk ${tokenRiskText(evidence)} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})` +
     (options.sourceLine ? "\n" + options.sourceLine : "");
   const cleanBaseUrl = `${appPublicUrl.replace(/\/+$/, "")}/buildcheck`;
   const selectedAppUrl =
@@ -549,7 +550,7 @@ export function formatTelegramProofDispatchHtml(
   const evidence = summarizeBuildCheckEvidence(report);
   const blocks: string[] = [
     `📋 <b>SOLSHIELD PROOF DISPATCH · ${escapeHtmlBasic(d.subjectLabel)}</b>`,
-    `Build Integrity ${d.indexScore}/100 · Token Risk ${escapeHtmlBasic(evidence.tokenRiskLabel)} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})`,
+    `Build Integrity ${d.indexScore === null ? "not scored" : `${d.indexScore}/100`} · Token Risk ${escapeHtmlBasic(evidence.tokenRiskLabel)} · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})`,
     `<i>${escapeHtmlBasic(d.buildLabel)}${d.postureScore !== null ? ` (${d.buildScore ?? "N/A"}) · ${escapeHtmlBasic(d.postureLabel)} (${d.postureScore})` : ""}</i>`,
   ];
 

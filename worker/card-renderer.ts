@@ -6,7 +6,7 @@ import puppeteer, { type Browser, type BrowserContext } from "puppeteer-core";
 import { findLocalChromiumExecutable } from "../src/lib/buildcheck/browser-agent";
 import { resolveDisplayTarget } from "../src/lib/buildcheck/proof-dispatch";
 import { summarizeBuildCheckEvidence } from "../src/lib/buildcheck/evidence";
-import { assessmentLabel, caSource, claimSummary, holderExclusions, holderReference, primaryClaim } from "../src/lib/buildcheck/report-presentation";
+import { assessmentLabel, caSource, claimSummary, holderExclusions, holderReference, primaryClaim, shownBuildScore } from "../src/lib/buildcheck/report-presentation";
 import { sellingCardRow } from "../src/lib/buildcheck/selling-presentation";
 import type { BuildCheckReport } from "../src/lib/buildcheck/types";
 import { assertSafePublicHttpUrl, readPublicBody, requestPublicHttp } from "../src/lib/buildcheck/url-safety";
@@ -303,7 +303,9 @@ function buildDossier(report: BuildCheckReport) {
       rh?.chainFamily === "evm"
   );
   const isHoodChain = rhStatus === "ROBINHOOD_CHAIN_NATIVE";
-  const hasGithub = Boolean(report.github?.exists);
+  // Someone else's repository must not decorate this token's card.
+  const hasGithub = Boolean(report.github?.exists) && report.projectLink?.repository !== "unconfirmed";
+  const shownScore = shownBuildScore(report);
   const score = Math.max(0, Math.min(100, Math.round(report.authenticityScore || 0)));
 
   const cardLabel = assessmentLabel(report);
@@ -402,6 +404,10 @@ function buildDossier(report: BuildCheckReport) {
       (report.github.uniqueAuthorCount || 1) > 1 ? "s" : ""
     }${ageStr}`;
     row1Color = report.github.ageDays !== null && report.github.ageDays <= 3 ? "#F59E0B" : "#10B981";
+  } else if (report.github?.exists) {
+    row1Val = "Not linked";
+    row1Sub = "Repo never names this token";
+    row1Color = "#F59E0B";
   } else if (hasProjectApi) {
     row1Val = "API observed";
     row1Sub = "First-party JSON response captured";
@@ -526,7 +532,7 @@ function buildDossier(report: BuildCheckReport) {
   }
 
   const proofChips: string[] = [];
-  if (report.github?.topLanguages?.length) {
+  if (hasGithub && report.github?.topLanguages?.length) {
     proofChips.push(...report.github.topLanguages.slice(0, 2));
   }
   if (evmSec) {
@@ -553,7 +559,7 @@ function buildDossier(report: BuildCheckReport) {
   }
 
   return {
-    accentColor, accentGlow, chainHeaderTag, evidence, score, scoreSubLabel, verdictBadgeText,
+    accentColor, accentGlow, chainHeaderTag, evidence, score, shownScore, scoreSubLabel, verdictBadgeText,
     targetLabel, shortTargetDisplay, tokenIdentity, heroHeadline, row1Val, row1Sub, row1Color,
     row2Val, row2Sub, row2Color, row3Val, row3Sub, row3Color, row4Label, row4Val, row4Sub,
     row4Color, proofChips, synthesisSummary, verifiedSignals, keyRedFlags, snapshotRef, selling,
@@ -593,7 +599,7 @@ export function buildEvidenceCardHtml(
     .replace(/\/+$/, "");
 
   const {
-    accentColor, accentGlow, chainHeaderTag, evidence, score, scoreSubLabel, verdictBadgeText,
+    accentColor, accentGlow, chainHeaderTag, evidence, score, shownScore, scoreSubLabel, verdictBadgeText,
     targetLabel, shortTargetDisplay, tokenIdentity, heroHeadline, row1Val, row1Sub, row1Color,
     row2Val, row2Sub, row2Color, row3Val, row3Sub, row3Color, row4Label, row4Val, row4Sub,
     row4Color, proofChips, synthesisSummary, verifiedSignals, keyRedFlags, selling
@@ -636,7 +642,7 @@ export function buildEvidenceCardHtml(
           .join("")
       : `<div class="tag-item tag-muted">No critical red flags detected</div>`;
 
-  const scoreTicksHtml = buildScoreTicksHtml(score, accentColor);
+  const scoreTicksHtml = buildScoreTicksHtml(shownScore ?? 0, accentColor);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1173,8 +1179,10 @@ export function buildEvidenceCardHtml(
       <div class="score-box">
         <div class="score-label">BUILD INTEGRITY</div>
         <div class="score-num-row">
-          <span class="score-num">${score}</span>
-          <span class="score-denom">/ 100</span>
+          ${shownScore === null
+            ? `<span class="score-num" style="font-size:26px;line-height:1.7">Not scored</span>`
+            : `<span class="score-num">${shownScore}</span>
+          <span class="score-denom">/ 100</span>`}
         </div>
         <div class="score-ticks">${scoreTicksHtml}</div>
         <div class="score-sub">${escapeHtml(scoreSubLabel)}</div>

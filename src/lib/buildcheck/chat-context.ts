@@ -5,6 +5,7 @@ import {
   holderReceipt,
   primaryClaim,
   resolveDisplayVerdict,
+  shownBuildScoreText,
 } from "./report-presentation";
 import {
   computeCombinedBuildHolderScore,
@@ -56,7 +57,7 @@ export function buildReportChatContext(report: BuildCheckReport): string {
   }
   lines.push(`OBSERVED_AT: ${report.createdAt}`);
   lines.push(
-    `VERDICT: ${display.label} (legacy=${report.verdict}, buildScore=${report.authenticityScore}/100${
+    `VERDICT: ${display.label} (legacy=${report.verdict}, buildScore=${shownBuildScoreText(report)}${
       dual.holderPosture.score !== null ? `, holderPosture=${dual.holderPosture.score}/100` : ""
     }${combined !== null ? `, combined=${combined}/100` : ""})`
   );
@@ -269,7 +270,7 @@ export function buildDeterministicChatFallback(
   const parts: string[] = [];
 
   parts.push(
-    `**${display.label}** (${report.authenticityScore}/100) — ${report.headline}`
+    `**${display.label}** (${shownBuildScoreText(report)}) — ${report.headline}`
   );
 
   if (/holder|dump|insider|\bdev\b|cabal|whale|sell|liq|impact|pemegang|penjualan|houder|verkoop|detenteur|vente/.test(q)) {

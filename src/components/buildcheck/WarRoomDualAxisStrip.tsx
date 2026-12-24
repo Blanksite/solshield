@@ -89,8 +89,8 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
       data-testid="dual-axis-profile"
       className="border-b border-white/[0.06] bg-[#0B0E14] divide-y divide-white/[0.06]"
     >
-      {/* 3-Second Readability Strip */}
-      <div
+      {/* 3-Second Readability Strip. Skipped when it would only repeat the banner above. */}
+      {(combinedScore !== null || oneClip || !keyFinding) && <div
         data-testid="three-second-summary"
         className="px-5 py-3 bg-[#090C14] flex flex-col gap-2"
       >
@@ -155,11 +155,11 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
             ))}
           </div>
         )}
-      </div>
+      </div>}
       <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/[0.06]">
         {/* Axis 1: Product / Build Integrity */}
         <div className="px-5 py-3.5 space-y-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Layers className="w-3.5 h-3.5 text-[#84A7FF] shrink-0" />
               <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-slate-300">{bt("Build Evidence Profile")}</span>
@@ -171,8 +171,8 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
                 {bt(buildIntegrity.label)}
               </span>
               <span className={`font-mono tabular-nums text-sm font-bold ${buildTone.text}`}>
-                {buildIntegrity.score ?? "—"}
-                <span className="text-[11px] font-normal text-slate-500">/100</span>
+                {buildIntegrity.score ?? bt("Not scored")}
+                {buildIntegrity.score !== null && <span className="text-[11px] font-normal text-slate-500">/100</span>}
               </span>
             </div>
           </div>
@@ -198,7 +198,7 @@ export function WarRoomDualAxisStrip({ report }: { report: BuildCheckReport }) {
 
         {/* Axis 2: Holder & Chain Hygiene */}
         <div className="px-5 py-3.5 space-y-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               {holderPosture.tone === "rose" ? (
                 <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />

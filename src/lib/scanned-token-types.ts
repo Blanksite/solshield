@@ -1,7 +1,10 @@
 import type { TokenScanReport } from "./token-scanner";
 import type { BuildCheckEvidenceSummary } from "./buildcheck/types";
 
-export type ScannedTokenBuildEvidence = Omit<BuildCheckEvidenceSummary, "missing">;
+export type ScannedTokenBuildEvidence = Omit<BuildCheckEvidenceSummary, "missing"> & {
+  /** The scan checked whether the project names this token. */
+  linkChecked?: boolean;
+};
 
 export type ScannedTokenSource = "token-xray" | "buildcheck" | "tx-firewall";
 
@@ -251,6 +254,9 @@ function mergeScannedTokenEntries(
   const buildScore =
     typeof newer.buildScore === "number" && Number.isFinite(newer.buildScore)
       ? newer.buildScore
+      // A newer report that could not score the build replaces the older number.
+      : newer.buildCheckId && newer.buildCheckId !== older.buildCheckId
+        ? null
       : typeof older.buildScore === "number" && Number.isFinite(older.buildScore)
         ? older.buildScore
         : null;

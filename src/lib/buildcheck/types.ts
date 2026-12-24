@@ -90,6 +90,8 @@ export interface BrowserStopCapture {
   statusCode?: number;
   networkReceipts?: BrowserResponseReceipt[];
   interactiveProbes?: BrowserInteractiveProbe[];
+  /** Token-like addresses anywhere in the page source, including parts below the text excerpt. */
+  mentionedAddresses?: string[];
 }
 
 export interface BrowserRunSummary {
@@ -131,6 +133,11 @@ export interface GitHubForensicReport {
   hasTestsOrCi: boolean;
   hasPackageManifest: boolean;
   leanAudit?: LeanProofAuditReport | null;
+  homepage?: string | null;
+  /** Token-like addresses named by the README or repository description. */
+  mentionedAddresses?: string[];
+  /** Hosts the README links to. */
+  linkedHosts?: string[];
   signals: Array<{
     code: string;
     severity: "INFO" | "WARNING" | "CRITICAL";
@@ -474,7 +481,20 @@ export interface BuildCheckEvidenceSummary {
   browserLabel: "Chromium" | "HTML only" | "Blocked" | "Unavailable";
   missing: string[];
   tokenRiskLabel: "Unverified" | "Low detected risk" | "Caution" | "Critical" | "N/A";
+  /** Set when the market, not the contract, raised the label. */
+  tokenRiskReason?: "Very thin liquidity" | "No live market found" | "Serial token launcher";
 }
+
+export interface ProjectTokenLink {
+  /** Whether the project's website names the token. Null when no website was found. */
+  website: "confirmed" | "unconfirmed" | null;
+  /** Whether the source repository names the token. Null when no repository was found. */
+  repository: "confirmed" | "unconfirmed" | null;
+  evidence: string;
+  sourceUrl?: string;
+}
+
+export type BuildCheckInferenceIssue = "no-key" | "http-error" | "timeout" | "empty" | "unreadable";
 
 export interface BuildCheckInferenceUsage {
   model: string;
@@ -530,6 +550,10 @@ export interface BuildCheckReport {
   contradictionCallout?: string | null;
   executiveSummary: string;
   inferenceMode: "venice-live-api" | "deterministic-fallback";
+  /** Why the summary ran without Venice AI. Absent when inference succeeded. */
+  inferenceIssue?: BuildCheckInferenceIssue;
+  /** Undefined on reports saved before this check existed. Null when no token or project source applies. */
+  projectLink?: ProjectTokenLink | null;
   modelsUsed: string[];
   inferenceUsage?: BuildCheckInferenceUsage[];
   visionSummary: string | null;

@@ -3,6 +3,7 @@ import BuildCheckWorkbench from "@/components/buildcheck/BuildCheckWorkbench";
 import {
   reportVerdictSlug,
   resolveDisplayVerdict,
+  shownBuildScore,
 } from "@/lib/buildcheck/report-presentation";
 import {
   getBuildCheckReportPermalink,
@@ -48,7 +49,8 @@ export async function generateMetadata({
   const label = resolveTargetLabel(report);
   const display = resolveDisplayVerdict(report);
   const canonicalSlug = reportVerdictSlug(report);
-  const title = `${display.label}: ${label} (${report.authenticityScore}/100) · SolShield BuildCheck`;
+  const score = shownBuildScore(report);
+  const title = `${display.label}: ${label}${score === null ? "" : ` (${score}/100)`} · SolShield BuildCheck`;
   const description = report.headline || DEFAULT_DESC;
 
   return {
