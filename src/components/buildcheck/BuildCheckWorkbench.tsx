@@ -2719,7 +2719,7 @@ export default function BuildCheckWorkbench({
 
                         <div className="text-slate-300 font-mono text-xs tabular-nums">
                           {report.social.totalPostsSampled > 0
-                            ? `${report.social.kolCount} KOLs · ${report.social.sentimentBreakdown.bullishPct}% bull / ${report.social.sentimentBreakdown.skepticalPct}% skeptical · ${report.social.totalPostsSampled} live posts across topics & cohorts`
+                            ? `${report.social.kolCount} KOLs · ${report.social.sentimentBreakdown.bullishPct}% bull / ${report.social.sentimentBreakdown.skepticalPct}% skeptical / ${report.social.sentimentBreakdown.shillNoisePct}% promo · ${report.social.totalPostsSampled} live posts across topics & cohorts`
                             : report.social.officialProfile
                               ? bt(`@${report.social.officialProfile.username} (${report.social.officialProfile.followersCount.toLocaleString(locale)} followers) · 0 recent mentions`)
                               : bt("Pre-discovery on X")}
