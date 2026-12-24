@@ -649,6 +649,7 @@ describe("X Mindshare & KOL Discourse Pulse", () => {
     const dispatch = buildProofDispatch(hugeReport);
     expect(dispatch.mindshareLine).toContain("Mindshare 68/100");
     expect(dispatch.mindshareLine).toContain("25 KOLs");
+    expect(dispatch.mindshareLine).toContain("0% promo");
     expect(formatSolShieldDispatchText(hugeReport)).toContain("X MINDSHARE: Mindshare 68/100");
   });
 
@@ -1012,6 +1013,31 @@ describe("X Mindshare & KOL Discourse Pulse", () => {
       ]);
       const social = await scan();
       expect(social.posts.map((post) => post.authorUsername)).toEqual(["holder_a"]);
+    });
+
+    it("does not count scanner bots as people", async () => {
+      process.env.X_BEARER_TOKEN = "test-x-bearer";
+      stubX([
+        { author: "holder_a", followers: 900, views: 200, text: `Comparing $SHIELD ${MINT} with others` },
+        { author: "TokenMemesScan", followers: 4800, views: 9000, likes: 50, text: `Paid update detected $SHIELD ${MINT} holders 146` },
+        { author: "someproofbot", followers: 10_000, views: 9000, likes: 50, text: `$SHIELD total 60/100 ${MINT} working product` },
+      ]);
+      const withBots = await scan();
+      stubX([{ author: "holder_a", followers: 900, views: 200, text: `Comparing $SHIELD ${MINT} with others` }]);
+      const withoutBots = await scan();
+      expect(withBots.mindshareScore).toBe(withoutBots.mindshareScore);
+      expect(withBots.kolCount).toBe(0);
+      expect(withBots.consensusSummary).toContain("1 organic from 1 account");
+      expect(withBots.consensusSummary).toContain("2 from automated accounts");
+    });
+
+    it("drops calls for a different token that shares the ticker", async () => {
+      process.env.X_BEARER_TOKEN = "test-x-bearer";
+      stubX([
+        { author: "caller_a", followers: 4900, views: 100, text: "Amazing 2x up on my call on $SHIELD Ca..... E76ir2WMG221cu7TYxWUB8hPRWNH6se8UYu41QAgWZut #solana" },
+        { author: "holder_a", followers: 900, views: 200, text: `Comparing $SHIELD with others Ca&gt;&gt; ${MINT}` },
+      ]);
+      expect((await scan()).posts.map((post) => post.authorUsername)).toEqual(["holder_a"]);
     });
 
     it("uses a platform handle only for the platform's own token", () => {

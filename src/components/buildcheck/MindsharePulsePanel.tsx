@@ -685,8 +685,9 @@ export function MindsharePulsePanel({
         {visiblePosts.length > 0 ? (
           <div className="space-y-2.5">
             {visiblePosts.map((post) => {
-              // A promo account is never presented as a KOL, however many followers it has.
-              const tier = kolTierStyle(post.stance === "SHILL_NOISE" ? "MICRO" : post.authorTier);
+              // Promo and bot accounts are never presented as KOLs, however many followers they have.
+              const notKol = post.authorTier !== "MICRO" && !post.isKol;
+              const tier = kolTierStyle(notKol ? "MICRO" : post.authorTier);
               const stance = stanceBadgeStyle(post.stance);
               return (
                 <article
@@ -716,7 +717,7 @@ export function MindsharePulsePanel({
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9px] font-mono uppercase ${tier.cls}`}
                       >
-                        {post.stance === "SHILL_NOISE" ? bt("Followers") : bt(tier.label)}
+                        {notKol ? bt("Followers") : bt(tier.label)}
                         {post.authorFollowers > 0
                           ? ` · ${formatCompactCount(post.authorFollowers)}`
                           : ""}

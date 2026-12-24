@@ -355,7 +355,7 @@ export function buildProofDispatch(
     if (s.totalPostsSampled > 0) {
       mindshareLine = `Mindshare ${s.mindshareScore}/100 (${s.quadrantLabel}) · ${s.kolCount} KOL${
         s.kolCount === 1 ? "" : "s"
-      } · ${s.sentimentBreakdown.bullishPct}% bull / ${s.sentimentBreakdown.skepticalPct}% skeptical`;
+      } · ${s.sentimentBreakdown.bullishPct}% bull / ${s.sentimentBreakdown.skepticalPct}% skeptical / ${s.sentimentBreakdown.shillNoisePct}% promo`;
     } else if (s.officialProfile) {
       mindshareLine = `@${s.officialProfile.username} (${s.officialProfile.followersCount.toLocaleString(
         "en-US"

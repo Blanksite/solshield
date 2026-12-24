@@ -143,7 +143,10 @@ export function MindshareArchitectureMap({
     };
   }, [scopedPosts, social]);
 
-  const leadVoiceHandle = social.officialProfile?.username || social.topVoices[0]?.authorUsername || null;
+  // The project's own account is not an outside voice.
+  const officialLower = social.officialProfile?.username.toLowerCase();
+  const leadVoiceHandle =
+    social.topVoices.find((post) => post.authorUsername.toLowerCase() !== officialLower)?.authorUsername || null;
 
   return (
     <div

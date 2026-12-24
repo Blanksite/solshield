@@ -4,7 +4,9 @@ import {
   callVeniceRoutedChat,
   type VeniceRoutingLane,
   type VeniceRoutingTelemetry,
+  extractJsonObject,
 } from "./venice-router";
+import { VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
 
 export interface VeniceSecurityAuditResult {
   riskScore: number;
@@ -126,8 +128,11 @@ export async function auditTransactionWithVenice(
       apiKey,
       overrideModel: options.model,
       temperature: 0.1,
-      maxTokens: 600,
+      maxTokens: 1200,
       timeoutMs,
+      totalTimeoutMs: Math.max(timeoutMs, 24_000),
+      veniceParameters: VENICE_ANSWER_ONLY,
+      acceptContent: (content) => extractJsonObject(content) !== null,
       fetchImpl,
       messages: [
         {
@@ -161,6 +166,7 @@ export async function auditTransactionWithVenice(
     });
 
     if (!routed.ok) {
+      warnVeniceFallback("transaction audit", routed.error);
       return {
         ...fallbackResult,
         routing: routed.routing,
@@ -245,10 +251,8 @@ export async function auditTransactionWithVenice(
         body: JSON.stringify({
           model,
           temperature: 0.1,
-          max_tokens: 600,
-          venice_parameters: {
-            include_venice_system_prompt: false,
-          },
+          max_tokens: 1200,
+          venice_parameters: VENICE_ANSWER_ONLY,
           messages: [
             {
               role: "system",
@@ -637,8 +641,8 @@ export async function parseDeFiIntentWithVenice(
         body: JSON.stringify({
           model: DEFAULT_VENICE_MODEL,
           temperature: 0.1,
-          max_tokens: 300,
-          venice_parameters: { include_venice_system_prompt: false },
+          max_tokens: 500,
+          venice_parameters: VENICE_ANSWER_ONLY,
           messages: [
             {
               role: "system",
@@ -684,7 +688,8 @@ export async function parseDeFiIntentWithVenice(
       explanation: String(parsed.explanation || fallbackIntent.explanation),
       inferenceMode: "venice-live-api",
     };
-  } catch {
+  } catch (error) {
+    warnVeniceFallback("intent parser", error);
     return fallbackIntent;
   }
 }

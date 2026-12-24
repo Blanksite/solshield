@@ -28,6 +28,7 @@ import {
   type VeniceRoutingTelemetry,
   type VeniceWebCitation,
 } from "./venice-router";
+import { VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
 
 export type PhishingIntelligenceMode = "standard" | "flagship" | "multi-agent";
 
@@ -165,6 +166,8 @@ export interface PhishingVisionReport {
   promptInjectionDetected: boolean;
   imageMeta: {
     provided: boolean;
+    /** False when an image was sent but no model could read it, so the score does not cover it. */
+    inspected: boolean;
     mimeType: AllowedPhishingImageMime | null;
     byteLength: number | null;
   };
@@ -677,6 +680,17 @@ export function analyzeDeterministicPhishingSignals(params: {
   };
 }
 
+/** Lands on "do not connect or sign" while nobody has read the image. */
+const UNREAD_IMAGE_SCORE = 50;
+const UNREAD_TEXT_SCORE = 25;
+
+const UNREAD_IMAGE_SUMMARY: Record<SiteLanguage, string> = {
+  en: "We could not read this image, so it has not been checked. Do not connect your wallet, sign, or type a recovery phrase based on it. Try again in a moment.",
+  id: "Gambar ini tidak terbaca, jadi belum diperiksa. Jangan hubungkan wallet, menandatangani, atau mengetik recovery phrase berdasarkan gambar ini. Coba lagi sebentar lagi.",
+  nl: "We konden deze afbeelding niet lezen, dus ze is niet gecontroleerd. Verbind je wallet niet, onderteken niets en typ geen herstelzin op basis hiervan. Probeer het zo opnieuw.",
+  fr: "Nous n’avons pas pu lire cette image, elle n’a donc pas été vérifiée. Ne connectez pas votre portefeuille, ne signez rien et ne saisissez aucune phrase de récupération sur cette base. Réessayez dans un instant.",
+};
+
 function classifyScore(score: number): {
   classification: PhishingClassification;
   recommendedAction: PhishingRecommendedAction;
@@ -936,9 +950,14 @@ export async function inspectPhishingScreenshotWithVenice(
     apiKey: input.apiKey,
     overrideModel: resolvedOverrideModel,
     temperature: 0.1,
-    maxTokens: intelligenceMode === "standard" ? 950 : 1400,
+    // The flagship models keep their reasoning trace, so they need room for it and the answer.
+    maxTokens: intelligenceMode === "standard" ? 1600 : 4000,
     timeoutMs:
-      input.timeoutMs ?? (intelligenceMode === "standard" ? 20_000 : 25_000),
+      input.timeoutMs ?? (intelligenceMode === "standard" ? 20_000 : 28_000),
+    totalTimeoutMs: 52_000,
+    veniceParameters: intelligenceMode === "standard" ? VENICE_ANSWER_ONLY : undefined,
+    acceptContent: (content) =>
+      typeof extractJsonObject<ParsedVisionPayload>(content)?.riskScore === "number",
     enableWebSearch: webSearchRequested ? "auto" : "off",
     enableWebCitations: webSearchRequested,
     responseSchema: PHISHING_VISION_JSON_SCHEMA,
@@ -1075,6 +1094,7 @@ export async function inspectPhishingScreenshotWithVenice(
         promptInjectionDetected,
         imageMeta: {
           provided: Boolean(validatedImage),
+          inspected: Boolean(validatedImage),
           mimeType: validatedImage?.mimeType ?? null,
           byteLength: validatedImage?.byteLength ?? null,
         },
@@ -1087,12 +1107,19 @@ export async function inspectPhishingScreenshotWithVenice(
   }
 
   // Honest Deterministic Fallback (no API key, network error, or non-JSON reply)
-  const fallbackScore =
-    initialDeterministic.floorScore > 0
-      ? initialDeterministic.floorScore
-      : validatedImage
-        ? 25 // Uninspected image without live Vision gets CAUTION so user doesn't get false "SAFE"
-        : 0;
+  if (routed.routing.attempts.length > 0) {
+    warnVeniceFallback("phishing vision", routed.error ?? "unusable reply");
+  }
+  // An unread image or message is unknown, not low risk: a seed-phrase popup once got 25/100 here.
+  const allDomainsVerified =
+    initialDeterministic.extractedDomains.length > 0 &&
+    initialDeterministic.extractedDomains.every((d) => d.isAllowlisted);
+  const unreadFloor = validatedImage
+    ? UNREAD_IMAGE_SCORE
+    : contextText || !allDomainsVerified
+      ? UNREAD_TEXT_SCORE
+      : 0;
+  const fallbackScore = Math.max(initialDeterministic.floorScore, unreadFloor);
   const { classification, recommendedAction } = classifyScore(fallbackScore);
 
   const fallbackRedFlags = initialDeterministic.signals.map(
@@ -1111,12 +1138,15 @@ export async function inspectPhishingScreenshotWithVenice(
         ? "SUSPICIOUS_UNVERIFIED"
         : initialDeterministic.inferredCategory,
     impersonatedBrand: initialDeterministic.impersonatedBrand,
-    executiveSummary: buildLocalizedFallbackSummary(
-      classification,
-      initialDeterministic,
-      Boolean(validatedImage),
-      lang
-    ),
+    executiveSummary:
+      validatedImage && classification !== "PHISHING_CRITICAL"
+        ? UNREAD_IMAGE_SUMMARY[lang]
+        : buildLocalizedFallbackSummary(
+            classification,
+            initialDeterministic,
+            Boolean(validatedImage),
+            lang
+          ),
     summaryLanguage: lang,
     visualRedFlags: fallbackRedFlags,
     deterministicSignals: initialDeterministic.signals,
@@ -1128,6 +1158,7 @@ export async function inspectPhishingScreenshotWithVenice(
     promptInjectionDetected: initialDeterministic.promptInjectionDetected,
     imageMeta: {
       provided: Boolean(validatedImage),
+      inspected: false,
       mimeType: validatedImage?.mimeType ?? null,
       byteLength: validatedImage?.byteLength ?? null,
     },

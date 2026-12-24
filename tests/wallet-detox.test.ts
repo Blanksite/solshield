@@ -226,6 +226,8 @@ describe("Zero-Retention Wallet Health & Approval Detox", () => {
     const parsedPayload = JSON.parse(capturedBody);
     expect(parsedPayload.venice_parameters).toEqual({
       include_venice_system_prompt: false,
+      disable_thinking: true,
+      strip_thinking_response: true,
     });
     // Privacy defense-in-depth: never send raw wallet address in Venice prompt
     expect(capturedBody).not.toContain(owner);

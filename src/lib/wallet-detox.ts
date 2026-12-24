@@ -23,6 +23,7 @@ import {
   parseMetaplexMetadataNameSymbol,
 } from "./token-scanner";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
+import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
 import { readToken2022Controls } from "./token-2022-controls";
 import { fetchDasTokenAccounts, resolveDasRpcUrl } from "./solana-token-lookup";
 
@@ -849,7 +850,7 @@ async function synthesizeDetoxWithVenice(
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
-    options.timeoutMs ?? 10_000
+    options.timeoutMs ?? 12_000
   );
 
   try {
@@ -879,10 +880,8 @@ async function synthesizeDetoxWithVenice(
       body: JSON.stringify({
         model,
         temperature: 0.1,
-        max_tokens: 450,
-        venice_parameters: {
-          include_venice_system_prompt: false,
-        },
+        max_tokens: 1000,
+        venice_parameters: VENICE_ANSWER_ONLY,
         messages: [
           { role: "system", content: WALLET_DETOX_SYSTEM_PROMPT + " Write all explanations in " + languageNames[options.language ?? "en"] + ". Keep JSON keys, numbers and identifiers unchanged." },
           {
@@ -902,27 +901,13 @@ async function synthesizeDetoxWithVenice(
       }),
     });
 
-    if (!res.ok) {
-      return {
-        summary: deterministic.summary,
-        actionPlan: deterministic.actionPlan,
-        inferenceMode: "deterministic-fallback",
-        modelUsed: "solshield-detox-deterministic-v1",
-      };
-    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
     const data = await res.json();
     const rawContent: string =
       data?.choices?.[0]?.message?.content?.trim() ?? "";
     const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      return {
-        summary: deterministic.summary,
-        actionPlan: deterministic.actionPlan,
-        inferenceMode: "deterministic-fallback",
-        modelUsed: "solshield-detox-deterministic-v1",
-      };
-    }
+    if (!jsonMatch) throw new Error(describeVeniceReply(data));
 
     const parsed = JSON.parse(jsonMatch[0]);
     const veniceSummary =
@@ -944,7 +929,8 @@ async function synthesizeDetoxWithVenice(
       inferenceMode: "venice-live-api",
       modelUsed: data?.model || model,
     };
-  } catch {
+  } catch (error) {
+    warnVeniceFallback("Solana detox", error);
     return {
       summary: deterministic.summary,
       actionPlan: deterministic.actionPlan,
