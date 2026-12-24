@@ -1,4 +1,5 @@
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { COMPROMISED_PROBE_TOKENS } from "../compromised-spenders";
 import { ERC20_UNLIMITED_THRESHOLD, PERMIT2_UNLIMITED_THRESHOLD, fetchLiveEvmSnapshot } from "../evm-detox";
 import { EVM_CHAINS, type EvmChainKey, evmRpcCall, isValidEvmAddress, padAddress32, PERMIT2_SINGLETON } from "../evm-security";
 import { finalizedMainnetRpc } from "../rings-receipt";
@@ -154,6 +155,58 @@ export async function recheckPermissions(target: WatchTarget, baseline: readonly
   // Scheduled reviews only report survivors of the original baseline, never replacements.
   const keys = new Set(active.filter(p => target.reminder?.scope !== "unlimited" || p.unlimited).map(p => p.key));
   return baseline.filter(p => keys.has(p.key));
+}
+
+const MAX_SAVED_TOKENS = 60;
+
+/**
+ * Counts live approvals to the given contracts. It reads major tokens and every token
+ * saved for this wallet, straight from the network. The address goes to no other service.
+ */
+export async function findExploitedApprovals(target: WatchTarget & { saved: readonly Permission[] },
+  spenders: readonly string[], services = io, now = Date.now()) {
+  const {network, address} = normalizeWatchTarget(target.network, target.address);
+  const counts = new Map<string, number>();
+  if (network === "solana" || !spenders.length) return {counts, complete: true};
+  const chain = network as EvmChainKey;
+  const saved = target.saved.map(p => ({...p, parts: p.key.split(":")}))
+    .filter(({parts}) => parts.length === 3 && isValidEvmAddress(parts[1]) && isValidEvmAddress(parts[2]));
+  const tokens = new Set([
+    ...EVM_CHAINS[chain].canonicalTokens.map(token => token.address.toLowerCase()),
+    ...(COMPROMISED_PROBE_TOKENS[chain] ?? []),
+    ...[...new Set(saved.map(({parts}) => parts[1].toLowerCase()))].slice(0, MAX_SAVED_TOKENS),
+  ]);
+  const candidates = new Map<string, Permission>();
+  for (const spender of spenders) for (const token of tokens) {
+    const key = ["erc20", token, spender].join(":");
+    candidates.set(key, {key, label: ""});
+  }
+  for (const {parts: [kind, token, spender]} of saved) {
+    if (kind !== "permit2" || !spenders.includes(spender.toLowerCase())) continue;
+    const key = [kind, token.toLowerCase(), spender.toLowerCase()].join(":");
+    candidates.set(key, {key, label: ""});
+  }
+
+  const endpoint = await validatedEvmEndpoint(chain, services);
+  const list = [...candidates.values()], active: Permission[] = [];
+  let complete = true;
+  for (let i = 0; i < list.length; i += 12) {
+    const group = list.slice(i, i + 12);
+    try { active.push(...await readEvmPermissions(address, endpoint, group, services, now)); }
+    catch {
+      // One broken token contract must not hide an approval on the others.
+      const results = await Promise.allSettled(group.map(item => readEvmPermissions(address, endpoint, [item], services, now)));
+      for (const result of results) {
+        if (result.status === "fulfilled") active.push(...result.value);
+        else complete = false;
+      }
+    }
+  }
+  for (const {key} of active) {
+    const spender = key.split(":")[2];
+    counts.set(spender, (counts.get(spender) ?? 0) + 1);
+  }
+  return {counts, complete};
 }
 
 async function readEvmPermissions(address: string, endpoint: string, candidates: readonly Permission[],

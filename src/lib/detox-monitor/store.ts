@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 import { postgresDatabase, sqliteDatabase, type DetoxDatabase, type DetoxQuery } from "./db";
 import { initializeChanges, seedChanges, stopChangeAlerts } from "./change-store";
+import { dropExploitNotice, forgetExploitAlerts, initializeExploits } from "./exploit-store";
 import { normalizedPermissions, type MonitorPermission } from "./changes";
 import { MAX_MONITORED_WALLETS, DEFAULT_REMINDER, REMINDER_DAY_MS, parseReminderPreferences, reminderDueAt, sameReminder, type ReminderPreferences } from "./preferences";
 
@@ -89,6 +90,7 @@ export class DetoxStore {
       }
       await tx.run("CREATE INDEX IF NOT EXISTS detox_wallets_due ON detox_wallets(owner,reviewed,due)");
       await initializeChanges(tx);
+      await initializeExploits(tx);
       await tx.run("CREATE TABLE IF NOT EXISTS detox_login_challenge (nonce TEXT PRIMARY KEY, holder TEXT NOT NULL, origin TEXT NOT NULL, message TEXT NOT NULL, expires BIGINT NOT NULL)");
       await tx.run("CREATE INDEX IF NOT EXISTS detox_challenge_expiry ON detox_login_challenge(expires)");
       await tx.run("CREATE TABLE IF NOT EXISTS detox_login_session (hashed TEXT PRIMARY KEY, holder TEXT NOT NULL, expires BIGINT NOT NULL)");
@@ -186,6 +188,7 @@ export class DetoxStore {
       const ok = await tx.run("DELETE FROM detox_wallets WHERE owner=? AND id=?", owner, id) > 0;
       if (ok) {
         await this.invalidate(tx, owner);
+        await dropExploitNotice(tx, owner);
         await this.finishEmailIfDone(tx, owner);
       }
       return ok;
@@ -193,6 +196,7 @@ export class DetoxStore {
   }
   private async clearEmail(client: DetoxQuery, owner: string) {
     await stopChangeAlerts(client, owner);
+    await forgetExploitAlerts(client, owner);
     await client.run(`UPDATE detox_profiles SET email=NULL,verified=NULL,verify_hash=NULL,verify_exp=NULL,
       requested=NULL,subscription=NULL,unsubscribe_hash=NULL,lease=NULL,lease_until=0,batch=NULL,attempted=NULL,uncertain=0,next_try=0 WHERE owner=?`, owner);
   }
@@ -246,6 +250,13 @@ export class DetoxStore {
       JOIN detox_wallets w ON w.owner=p.owner JOIN detox_changes c ON c.wallet_id=w.id
       WHERE p.owner=? AND w.id=? AND w.reviewed IS NULL AND w.due>? AND p.verified IS NOT NULL
       AND c.next_check IS NOT NULL AND c.lease=? AND c.lease_until>?`, owner,walletId,now,lease,now);
+    if (!row?.subscription || !row.email) return null;
+    return { email:String(row.email), unsubscribeToken:this.unsubscribeFor(owner,String(row.subscription)) };
+  }
+  async exploitRecipient(owner: string, lease: string, now: number) {
+    const row = await this.db.get(`SELECT p.email,p.subscription FROM detox_profiles p
+      JOIN detox_exploits e ON e.owner=p.owner
+      WHERE p.owner=? AND p.verified IS NOT NULL AND e.lease=? AND e.lease_until>?`, owner,lease,now);
     if (!row?.subscription || !row.email) return null;
     return { email:String(row.email), unsubscribeToken:this.unsubscribeFor(owner,String(row.subscription)) };
   }

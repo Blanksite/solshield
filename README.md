@@ -78,7 +78,7 @@ flowchart LR
 | --- | --- |
 | [BuildCheck](https://sol-shield.xyz/buildcheck) | Compare project claims against source code, live sites, onchain activity, and formal proof registries (Lean 4 &amp; Harmonic Aristotle Rust verification). [BuildCheck Pulse](https://sol-shield.xyz/buildcheck/pulse) tracks launches and migrations. |
 | [Wallet Detox](https://sol-shield.xyz/wallet-detox) | Scan active Solana delegates and EVM spending approvals across **8 chains** (Solana, Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, Robinhood Chain L2) and review revoke transactions before signing. |
-| [Wallet Detox Monitor](https://sol-shield.xyz/wallet-detox/monitor) | Mobile-first multi-chain physical wallet card deck &amp; stacked reminder schedule. Monitor Solana &amp; EVM wallets (2 free slots, expandable up to 20) with scheduled email digests for approvals that remain active. |
+| [Wallet Detox Monitor](https://sol-shield.xyz/wallet-detox/monitor) | Mobile-first multi-chain physical wallet card deck &amp; stacked reminder schedule. Monitor Solana &amp; EVM wallets (2 free slots, expandable up to 20) with scheduled email digests for approvals that remain active, plus a warning if an approved EVM contract joins the exploited list. |
 | [Wallets to Watch](https://sol-shield.xyz/wallets) | Track smart money, early buyers, and dev wallets across Solana &amp; EVM with chain-differentiated physical cards, live activity timelines, and EIP-7702 delegation drift checks. |
 | [Tx Firewall](https://sol-shield.xyz/tx-firewall) | Decode and simulate Solana transactions (including Agave v4.5.0 `txv1` &amp; Token-2022 `BurnChecked` / `TransferHook`) with Venice AI private risk scoring before signing. |
 | [Phishing Vision](https://sol-shield.xyz/phishing-check) | Upload or paste any suspicious wallet popup, fake airdrop page, or support DM screenshot for zero-retention Venice AI Vision phishing inspection fused with Domain Guard &amp; prompt-injection defense. |
@@ -157,6 +157,7 @@ Load `extension/dist` as an unpacked extension in Chrome for local development. 
 - **Local preview:** Set `SOLSHIELD_DETOX_DB_PATH` to a private SQLite path, `SOLSHIELD_DETOX_MAIL_MODE=preview`, `SOLSHIELD_DETOX_MAIL_DIR` to a local output directory, and `SOLSHIELD_DETOX_PUBLIC_ORIGIN` to your local URL. Run `npm run detox:reminders` to process due reviews.
 - **Production:** Configure Postgres (`SOLSHIELD_DETOX_DATABASE_URL`, `DATABASE_URL`, or `POSTGRES_URL`) plus `SOLSHIELD_DETOX_MAIL_MODE=resend`, `RESEND_API_KEY`, `SOLSHIELD_DETOX_MAIL_FROM`, and `SOLSHIELD_DETOX_PUBLIC_ORIGIN`.
 - Vercel triggers the daily reminder check via [`vercel.json`](./vercel.json) protected by `CRON_SECRET`.
+- The daily trigger first warns verified subscribers whose EVM wallets still approve a contract listed in [`compromised-spenders.ts`](./src/lib/compromised-spenders.ts). After you add a contract and deploy, use **Run** on the cron job in Vercel to send those warnings right away.
 - The daily trigger also picks up due Wallet Changes checks. For subdaily checks and timely retries, run the persistent `npm run detox:reminders` worker against the same database. Only set `SOLSHIELD_DETOX_CONTINUOUS_WORKER=1` on Vercel while this worker is running. Actual delivery depends on worker availability and successful chain reads.
 
 ---
