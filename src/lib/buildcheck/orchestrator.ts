@@ -1136,6 +1136,7 @@ async function executeFreshBuildCheckInvestigation(
       organicSignalPct: socialReport.organicSignalPct,
       skepticalPct: socialReport.sentimentBreakdown.skepticalPct,
       shillNoisePct: socialReport.sentimentBreakdown.shillNoisePct,
+      promoAttentionPct: socialReport.promoAttentionPct,
       totalPostsSampled: socialReport.totalPostsSampled,
       buildIntegrityScore: dualAxis.buildIntegrity.score,
     });
