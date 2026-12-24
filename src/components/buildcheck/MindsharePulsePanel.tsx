@@ -685,7 +685,8 @@ export function MindsharePulsePanel({
         {visiblePosts.length > 0 ? (
           <div className="space-y-2.5">
             {visiblePosts.map((post) => {
-              const tier = kolTierStyle(post.authorTier);
+              // A promo account is never presented as a KOL, however many followers it has.
+              const tier = kolTierStyle(post.stance === "SHILL_NOISE" ? "MICRO" : post.authorTier);
               const stance = stanceBadgeStyle(post.stance);
               return (
                 <article
@@ -715,7 +716,7 @@ export function MindsharePulsePanel({
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9px] font-mono uppercase ${tier.cls}`}
                       >
-                        {bt(tier.label)}
+                        {post.stance === "SHILL_NOISE" ? bt("Followers") : bt(tier.label)}
                         {post.authorFollowers > 0
                           ? ` · ${formatCompactCount(post.authorFollowers)}`
                           : ""}

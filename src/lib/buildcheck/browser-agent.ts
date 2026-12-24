@@ -119,14 +119,21 @@ export function findLocalChromiumExecutable(): {
   return null;
 }
 
-async function openGuardedPage(context: BrowserContext): Promise<Page> {
+/**
+ * Intercepting requests adds a second check in front of the browser's own egress guard.
+ * Against a remote browser every file would wait for a round trip, so there the egress
+ * guard, which `verifyChromiumEgress` has confirmed, is the only check.
+ */
+async function openGuardedPage(context: BrowserContext, intercept: boolean): Promise<Page> {
   const page = await context.newPage();
-  await page.setBypassServiceWorker(true);
-  await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
-  await page.setUserAgent(
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
-  );
-  await page.setRequestInterception(true);
+  await Promise.all([
+    page.setBypassServiceWorker(true),
+    page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 }),
+    page.setUserAgent(
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+    ),
+    intercept ? page.setRequestInterception(true) : undefined,
+  ]);
   return page;
 }
 
@@ -135,6 +142,7 @@ async function captureStop(
   targetUrl: string,
   stepLabel: string,
   timeout = 14000,
+  intercept = true,
 ): Promise<ObservedStop> {
   const startMs = Date.now();
   await assertSafePublicHttpUrl(targetUrl);
@@ -202,8 +210,18 @@ async function captureStop(
     }
   };
 
+  const countRequest = (type: string, hostname: string) => {
+    if (type !== "xhr" && type !== "fetch" && type !== "websocket") return;
+    xhrCount += 1;
+    networkHosts.add(hostname);
+  };
+
   const onRequest = async (req: import("puppeteer-core").HTTPRequest) => {
     const reqUrl = req.url();
+    if (!intercept) {
+      if (/^https?:/i.test(reqUrl)) countRequest(req.resourceType(), new URL(reqUrl).hostname);
+      return;
+    }
     if (reqUrl.startsWith("data:") || reqUrl.startsWith("blob:") || reqUrl === "about:blank") {
       await req.continue().catch(() => {});
       return;
@@ -219,10 +237,7 @@ async function captureStop(
         await req.abort("blockedbyclient").catch(() => {});
         return;
       }
-      if (rType === "xhr" || rType === "fetch" || rType === "websocket") {
-        xhrCount += 1;
-        networkHosts.add(parsed.hostname);
-      }
+      countRequest(rType, parsed.hostname);
     } catch {
       await req.abort("blockedbyclient").catch(() => {});
       return;
@@ -248,7 +263,8 @@ async function captureStop(
       await assertSafePublicHttpUrl(finalUrl);
     }
 
-    const domData = await page.evaluate(() => {
+    // Ask for everything at once: one by one, each answer from a remote browser costs a round trip.
+    const readDom = page.evaluate(() => {
       const title = document.title || "";
       const mainEl = document.querySelector('main, article, [role="main"], .markdown-body') as HTMLElement | null;
       const bodyText = ((mainEl || document.body)?.innerText || "")
@@ -294,10 +310,12 @@ async function captureStop(
       };
     });
 
-    let screenshotRaw = await page.screenshot({
-      type: "jpeg",
-      quality: 74,
-    });
+    const [domData, firstScreenshot, pageHtml] = await Promise.all([
+      readDom,
+      page.screenshot({ type: "jpeg", quality: 74 }),
+      page.content().catch(() => ""),
+    ]);
+    let screenshotRaw = firstScreenshot;
     const navStatus = navigation?.url() === finalUrl ? navigation.status() : undefined;
     const interactiveProbes: BrowserInteractiveProbe[] = [];
 
@@ -434,7 +452,7 @@ async function captureStop(
         outboundX: entities.xUrls,
         outboundSolanaAddresses: entities.solanaAddresses,
         outboundEvmAddresses: entities.evmAddresses,
-        mentionedAddresses: extractMentionedAddresses(await page.content().catch(() => domData.textExcerpt)),
+        mentionedAddresses: extractMentionedAddresses(pageHtml || domData.textExcerpt),
         networkHosts: Array.from(networkHosts).slice(0, 8),
         xhrCount,
         loadTimeMs: Date.now() - startMs,
@@ -857,13 +875,15 @@ export async function runLiveBrowserObservation(
   let ownsBrowser = false;
   let egress: Awaited<ReturnType<typeof startChromiumEgress>> | undefined;
   let context: BrowserContext | undefined;
+  let egressCheck: Promise<void> | undefined;
   const deadline = AbortSignal.timeout(35_000);
   const closeContext = () => { void context?.close().catch(() => undefined); };
 
   try {
     if (remoteWs) {
       browser = await puppeteer.connect(chromiumConnectionOptions(remoteWs));
-      await verifyChromiumEgress(browser);
+      egressCheck = verifyChromiumEgress(browser);
+      egressCheck.catch(() => undefined);
     } else if (localExec) {
       egress = await startChromiumEgress();
       browser = await puppeteer.launch({
@@ -891,11 +911,13 @@ export async function runLiveBrowserObservation(
     context = await browser.createBrowserContext();
     deadline.addEventListener("abort", closeContext, { once: true });
     deadline.throwIfAborted();
-    const page = await openGuardedPage(context);
+    const page = await openGuardedPage(context, !remoteWs);
     try {
+      // Nothing may load before the remote browser's egress guard is confirmed.
+      await egressCheck;
       const summary = await executeStopPlan(options, notes, "chromium", (url, label, timeout) => {
         deadline.throwIfAborted();
-        return captureStop(page, url, label, timeout);
+        return captureStop(page, url, label, timeout, !remoteWs);
       });
       return {
         mode: remoteWs ? "remote-cdp" : "local-chromium",
@@ -903,7 +925,8 @@ export async function runLiveBrowserObservation(
         ...summary,
       };
     } finally {
-      await page.close().catch(() => {});
+      // Closing the context closes the page as well.
+      if (!remoteWs) await page.close().catch(() => {});
     }
   } catch (error) {
     // The endpoint carries its access token, so keep the address out of the log.
@@ -912,7 +935,9 @@ export async function runLiveBrowserObservation(
     options.onNote?.("Chromium could not start a sandboxed scan. Switching to public HTTP inspection.");
   } finally {
     deadline.removeEventListener("abort", closeContext);
-    await context?.close().catch(() => undefined);
+    const closing = context?.close().catch(() => undefined);
+    // The remote server also clears whatever is left, so do not wait for its answer.
+    if (!remoteWs) await closing;
     if (browser) {
       if (ownsBrowser) {
         await browser.close().catch(() => {});
