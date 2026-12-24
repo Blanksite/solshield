@@ -1,4 +1,5 @@
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
+import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
 import { localExplanation, questions, ringVisibility, visibilityFacts, type PrivacyQuestion, type RingOperation } from "./rings-visibility";
 
 export function parsePrivacyQuestion(body: unknown): { operation: RingOperation; question: PrivacyQuestion } | null {
@@ -27,17 +28,18 @@ export async function explainRingVisibility(operation: RingOperation, question: 
       method: "POST", cache: "no-store", signal: AbortSignal.timeout(9000),
       headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: DEFAULT_VENICE_MODEL, temperature: 0, max_tokens: 96,
-        venice_parameters: { include_venice_system_prompt: false },
+        model: DEFAULT_VENICE_MODEL, temperature: 0, max_tokens: 300,
+        venice_parameters: VENICE_ANSWER_ONLY,
         messages: [
           { role: "system", content: "Answer the selected privacy question using only supplied facts in order of relevance. Return JSON with a facts array containing the matching keys (participants, payment, implication). For overview include participants and payment. Include implication when useful." },
           { role: "user", content: JSON.stringify({ operation, visibility: ringVisibility(operation), question: questions[question], facts: notes }) },
         ],
       }),
     });
-    if (!response.ok) return fallback;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const result = await response.json();
-    const content = result.choices[0].message.content.trim();
+    const content = result.choices?.[0]?.message?.content?.trim();
+    if (!content) throw new Error(describeVeniceReply(result));
     const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(content);
     const selection: unknown = JSON.parse(fenced ? fenced[1] : content).facts;
     if (!Array.isArray(selection) || selection.length < 1 || selection.length > 3 ||
@@ -45,5 +47,8 @@ export async function explainRingVisibility(operation: RingOperation, question: 
     const required = question === "overview" ? ["participants", "payment"] : [question === "amount" ? "payment" : "participants"];
     if (!required.every(key => selection.includes(key as keyof typeof notes))) return fallback;
     return { source: "venice" as const, text: [...new Set(selection)].map(key => notes[key]).join(" ") };
-  } catch { return fallback; }
+  } catch (error) {
+    warnVeniceFallback("privacy rings", error);
+    return fallback;
+  }
 }

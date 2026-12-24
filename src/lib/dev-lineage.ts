@@ -13,8 +13,8 @@ import { languageNames, type SiteLanguage } from "./site-language";
  */
 
 import { Connection, PublicKey, ParsedTransactionWithMeta } from "@solana/web3.js";
-import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
-import { resolveVeniceLaneConfig } from "./venice-router";
+import { VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
+import { callVeniceRoutedChat } from "./venice-router";
 
 /* ── Constants ─────────────────────────────────────────────── */
 
@@ -818,8 +818,6 @@ export async function synthesizeLineageWithVenice(
   modelUsed: string;
 }> {
   const apiKey = options?.apiKey || process.env.VENICE_API_KEY || "";
-  const model =
-    options?.model || resolveVeniceLaneConfig("deep").primaryModel || DEFAULT_VENICE_MODEL;
 
   if (!apiKey) {
     return {
@@ -852,40 +850,25 @@ export async function synthesizeLineageWithVenice(
   }));
 
   try {
-    const res = await fetch(`${VENICE_API_BASE_URL}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      signal: AbortSignal.timeout(18_000),
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: LINEAGE_ANALYST_PROMPT + " Write the analysis and recommendations in " + languageNames[options?.language ?? "en"] + ". Preserve numbers and protocol identifiers." },
-          {
-            role: "user",
-            content: `Analyze this wallet funding lineage tree:\n\nRisk Score: ${riskScore}/100\nRisk Level: ${riskLevel}\n\nLineage Nodes:\n${JSON.stringify(anonymizedNodes, null, 2)}\n\nFunding Edges:\n${JSON.stringify(anonymizedEdges, null, 2)}`,
-          },
-        ],
-        temperature: 0.3,
-        max_tokens: 600,
-        venice_parameters: {
-          include_venice_system_prompt: false,
+    const routed = await callVeniceRoutedChat({
+      lane: "deep",
+      apiKey,
+      overrideModel: options?.model,
+      temperature: 0.3,
+      maxTokens: 1400,
+      timeoutMs: 16_000,
+      totalTimeoutMs: 28_000,
+      veniceParameters: VENICE_ANSWER_ONLY,
+      messages: [
+        { role: "system", content: LINEAGE_ANALYST_PROMPT + " Write the analysis and recommendations in " + languageNames[options?.language ?? "en"] + ". Preserve numbers and protocol identifiers." },
+        {
+          role: "user",
+          content: `Analyze this wallet funding lineage tree:\n\nRisk Score: ${riskScore}/100\nRisk Level: ${riskLevel}\n\nLineage Nodes:\n${JSON.stringify(anonymizedNodes, null, 2)}\n\nFunding Edges:\n${JSON.stringify(anonymizedEdges, null, 2)}`,
         },
-      }),
-      cache: "no-store",
+      ],
     });
-
-    if (!res.ok) {
-      throw new Error(`Venice API ${res.status}`);
-    }
-
-    const data = await res.json();
-    const text = data.choices?.[0]?.message?.content?.trim() || "";
-    if (!text) {
-      throw new Error("Empty Venice response");
-    }
+    if (!routed.ok) throw new Error(routed.error);
+    const text = routed.content;
 
     // Parse recommendations from Venice response
     const lines = text.split("\n").filter((l: string) => l.trim());
@@ -907,9 +890,10 @@ export async function synthesizeLineageWithVenice(
         ? recommendations
         : buildDeterministicRecommendations(riskLevel),
       inferenceMode: "venice-live-api",
-      modelUsed: model,
+      modelUsed: routed.routing.modelUsed,
     };
-  } catch {
+  } catch (error) {
+    warnVeniceFallback("dev lineage", error);
     return {
       summary: buildDeterministicSummary(nodes, edges, riskScore, riskLevel),
       recommendations: buildDeterministicRecommendations(riskLevel),

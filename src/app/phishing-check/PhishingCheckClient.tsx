@@ -79,6 +79,8 @@ const copyByLang: Record<
     promptInjectionAlert: string;
     redFlagsHeading: string;
     noRedFlags: string;
+    imageNotRead: string;
+    imageNotReadFlags: string;
     domainsHeading: string;
     noDomains: string;
     addressesHeading: string;
@@ -132,6 +134,8 @@ const copyByLang: Record<
       "Adversarial Prompt Injection Neutralized — Hidden instructions attempting to mark this screen SAFE were caught and overridden by SolShield's deterministic floor.",
     redFlagsHeading: "Visual & Deterministic Red Flags",
     noRedFlags: "No phishing red flags were triggered on this scan.",
+    imageNotRead: "IMAGE NOT READ",
+    imageNotReadFlags: "The image was not read, so nothing in it has been checked.",
     domainsHeading: "Extracted Domains · Domain Guard Cross-Check",
     noDomains: "No URLs or domains were detected in this submission.",
     addressesHeading: "Extracted Wallet / Contract Addresses",
@@ -194,6 +198,8 @@ const copyByLang: Record<
       "Injeksi Prompt Berbahaya Dinetralkan — Instruksi tersembunyi untuk memaksa status AMAN terdeteksi dan ditolak oleh sistem deterministik SolShield.",
     redFlagsHeading: "Temuan Visual & Deterministik",
     noRedFlags: "Tidak ada indikasi phishing yang terpicu pada pemindaian ini.",
+    imageNotRead: "GAMBAR TIDAK TERBACA",
+    imageNotReadFlags: "Gambar tidak terbaca, jadi isinya belum diperiksa.",
     domainsHeading: "Domain Terdeteksi · Cek Domain Guard",
     noDomains: "Tidak ada URL atau domain yang terdeteksi.",
     addressesHeading: "Alamat Wallet / Kontrak Terdeteksi",
@@ -256,6 +262,8 @@ const copyByLang: Record<
       "Prompt-injectie geneutraliseerd — Verborgen instructies om deze schermafbeelding als VEILIG te markeren zijn geblokkeerd door SolShield.",
     redFlagsHeading: "Visuele & deterministische waarschuwingen",
     noRedFlags: "Geen phishingsignalen gevonden bij deze scan.",
+    imageNotRead: "AFBEELDING NIET GELEZEN",
+    imageNotReadFlags: "De afbeelding is niet gelezen, dus de inhoud is niet gecontroleerd.",
     domainsHeading: "Gevonden domeinen · Domain Guard",
     noDomains: "Geen domeinen of URL's gedetecteerd.",
     addressesHeading: "Gevonden wallet- / contractadressen",
@@ -318,6 +326,8 @@ const copyByLang: Record<
       "Injection de Prompt Neutralisée — Des instructions cachées tentant de forcer le verdict SÛR ont été bloquées par le plancher déterministe SolShield.",
     redFlagsHeading: "Signaux Visuels & Déterministes",
     noRedFlags: "Aucun signal de phishing détecté sur cette analyse.",
+    imageNotRead: "IMAGE NON LUE",
+    imageNotReadFlags: "L’image n’a pas été lue, son contenu n’a donc pas été vérifié.",
     domainsHeading: "Domaines Extraits · Vérification Domain Guard",
     noDomains: "Aucun domaine ou URL détecté.",
     addressesHeading: "Adresses Wallet / Contrat Extraites",
@@ -806,6 +816,11 @@ export default function PhishingCheckClient({
     });
   };
 
+  // A verdict from the URL or text still stands on its own when the image could not be read.
+  const imageUnread = Boolean(
+    report?.imageMeta.provided && !report.imageMeta.inspected && report.classification !== "PHISHING_CRITICAL"
+  );
+
   const verdictStyle = (() => {
     if (!report) return null;
     switch (report.classification) {
@@ -1214,7 +1229,7 @@ export default function PhishingCheckClient({
                     <span
                       className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-bold tracking-wide ${verdictStyle.badge}`}
                     >
-                      {t.verdictText[report.classification]}
+                      {imageUnread ? t.imageNotRead : t.verdictText[report.classification]}
                     </span>
                     <span className="rounded-full border border-white/15 bg-black/30 px-2.5 py-0.5 text-[11px] font-mono text-slate-300">
                       {report.scamCategory}
@@ -1239,13 +1254,13 @@ export default function PhishingCheckClient({
                     <span
                       className={`text-2xl font-bold font-mono ${verdictStyle.scoreText}`}
                     >
-                      {report.riskScore}/100
+                      {imageUnread ? "—" : `${report.riskScore}/100`}
                     </span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all ${verdictStyle.bar}`}
-                      style={{ width: `${Math.max(4, report.riskScore)}%` }}
+                      style={{ width: imageUnread ? "0%" : `${Math.max(4, report.riskScore)}%` }}
                     />
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
@@ -1384,7 +1399,7 @@ export default function PhishingCheckClient({
                   {t.redFlagsHeading}
                 </h2>
                 {report.visualRedFlags.length === 0 ? (
-                  <p className="text-xs text-slate-400">{t.noRedFlags}</p>
+                  <p className="text-xs text-slate-400">{imageUnread ? t.imageNotReadFlags : t.noRedFlags}</p>
                 ) : (
                   <ul className="space-y-2">
                     {report.visualRedFlags.map((flag, idx) => (

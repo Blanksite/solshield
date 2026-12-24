@@ -281,6 +281,8 @@ describe("Dev Lineage: deterministic fallback", () => {
       expect(sentJson.include_venice_system_prompt).toBeUndefined();
       expect(sentJson.venice_parameters).toEqual({
         include_venice_system_prompt: false,
+        disable_thinking: true,
+        strip_thinking_response: true,
       });
       expect(capturedBodies[0]).not.toContain("11111111111111111111111111111112");
     } finally {

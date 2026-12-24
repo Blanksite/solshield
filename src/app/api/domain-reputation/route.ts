@@ -11,6 +11,7 @@ import {
 } from "@/lib/domain-guard";
 import { createCacheKeyHash } from "@/lib/scan-cache";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "@/lib/venice-ai";
+import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "@/lib/venice-params";
 
 interface VeniceDomainCheckResult {
   riskScore: number;
@@ -30,6 +31,9 @@ function scoreToRiskLevel(score: number): "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"
   if (score >= 25) return "MEDIUM";
   return "LOW";
 }
+
+/** Browser Guard gives up after 5 s, so the answer has to be back before then. */
+const REPUTATION_TIMEOUT_MS = 3_900;
 
 async function queryVeniceDomainReputation(
   hostname: string,
@@ -64,7 +68,7 @@ async function queryVeniceDomainReputation(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 2500);
+  const timeout = setTimeout(() => controller.abort(), REPUTATION_TIMEOUT_MS);
 
   try {
     const res = await fetch(`${VENICE_API_BASE_URL}/chat/completions`, {
@@ -76,9 +80,9 @@ async function queryVeniceDomainReputation(
       body: JSON.stringify({
         model: DEFAULT_VENICE_MODEL,
         temperature: 0.1,
-        max_tokens: 320,
+        max_tokens: 600,
         venice_parameters: {
-          include_venice_system_prompt: false,
+          ...VENICE_ANSWER_ONLY,
           enable_web_search: "on",
           enable_web_citations: true,
         },
@@ -112,7 +116,7 @@ async function queryVeniceDomainReputation(
     const rawContent: string = payload?.choices?.[0]?.message?.content ?? "";
     const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      throw new Error("Venice web search response was not JSON");
+      throw new Error(`Venice web search returned an ${describeVeniceReply(payload)}`);
     }
 
     const parsed = JSON.parse(jsonMatch[0]);
@@ -138,12 +142,11 @@ async function queryVeniceDomainReputation(
       inferenceMode: "venice-live-api",
     };
   } catch (err) {
-    const reason =
-      err instanceof Error ? err.message : "Venice web search unavailable";
+    warnVeniceFallback("domain reputation", err);
     return {
       riskScore: domainEvaluation.riskScore,
       riskLevel: domainEvaluation.riskLevel,
-      summary: `${domainEvaluation.reasons[0] || `Unverified domain "${hostname}".`} (${reason})`,
+      summary: domainEvaluation.reasons[0] || `Unverified domain "${hostname}".`,
       sources: [],
       inferenceMode: "deterministic-fallback",
     };

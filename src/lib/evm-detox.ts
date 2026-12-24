@@ -28,6 +28,8 @@ import {
   resolveEvmChainConfig,
 } from "./evm-security";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
+import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
+import { extractJsonObject } from "./venice-router";
 
 const ERC20_APPROVAL_TOPIC =
   "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925";
@@ -406,7 +408,7 @@ async function synthesizeEvmDetoxWithVenice(
   const fetcher = options.fetchImpl ?? fetch;
   const model = options.model || DEFAULT_VENICE_MODEL;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 6500);
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 12_000);
 
   try {
     const res = await fetcher(`${VENICE_API_BASE_URL}/chat/completions`, {
@@ -418,7 +420,8 @@ async function synthesizeEvmDetoxWithVenice(
       body: JSON.stringify({
         model,
         temperature: 0.15,
-        max_tokens: 340,
+        max_tokens: 900,
+        venice_parameters: VENICE_ANSWER_ONLY,
         messages: [
           {
             role: "system",
@@ -443,17 +446,13 @@ async function synthesizeEvmDetoxWithVenice(
         ],
       }),
       signal: controller.signal,
+      cache: "no-store",
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const rawContent = data?.choices?.[0]?.message?.content;
-    if (typeof rawContent !== "string") throw new Error("Empty Venice response");
-    const cleaned = rawContent
-      .trim()
-      .replace(/^```(?:json)?/i, "")
-      .replace(/```$/, "")
-      .trim();
-    const parsed = JSON.parse(cleaned);
+    const parsed = typeof rawContent === "string" ? extractJsonObject<{ summary?: unknown; actionPlan?: unknown }>(rawContent) : null;
+    if (!parsed) throw new Error(describeVeniceReply(data));
     const veniceSummary =
       typeof parsed?.summary === "string" && parsed.summary.trim()
         ? parsed.summary.trim()
@@ -472,7 +471,8 @@ async function synthesizeEvmDetoxWithVenice(
       inferenceMode: "venice-live-api",
       modelUsed: data?.model || model,
     };
-  } catch {
+  } catch (error) {
+    warnVeniceFallback("EVM detox", error);
     return {
       ...deterministic,
       inferenceMode: "deterministic-fallback",

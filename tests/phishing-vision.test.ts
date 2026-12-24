@@ -206,6 +206,54 @@ describe("Deterministic Phishing & Prompt-Injection Guard", () => {
   });
 });
 
+describe("Phishing Vision when a model cannot read the image", () => {
+  const reply = (content: string, finish_reason = "stop") =>
+    Response.json({ choices: [{ message: { content }, finish_reason }] });
+  const verdict = JSON.stringify({
+    riskScore: 96,
+    scamCategory: "SEED_PHRASE_PHISHING",
+    executiveSummary: "A wallet popup that asks for the recovery phrase.",
+    ocrHighlights: ["Type your 12-word recovery phrase"],
+  });
+
+  it("hands a cut-off multi-agent reply to the next model", async () => {
+    const models: string[] = [];
+    const report = await inspectPhishingScreenshotWithVenice({
+      imageDataUrl: VALID_PNG_DATA_URL,
+      intelligenceMode: "multi-agent",
+      apiKey: "test-venice-key",
+      fetchImpl: (async (_url: unknown, init?: RequestInit) => {
+        models.push(JSON.parse(String(init?.body)).model);
+        return models.length === 1 ? reply('{"riskScore": 9', "length") : reply(verdict);
+      }) as unknown as typeof fetch,
+    });
+    expect(models).toEqual(["grok-4-20-multi-agent", "grok-4-7"]);
+    expect(report.classification).toBe("PHISHING_CRITICAL");
+    expect(report.imageMeta.inspected).toBe(true);
+  });
+
+  it("never gives an unread image a low score", async () => {
+    const report = await inspectPhishingScreenshotWithVenice({
+      imageDataUrl: VALID_PNG_DATA_URL,
+      apiKey: "test-venice-key",
+      fetchImpl: (async () => reply("", "length")) as unknown as typeof fetch,
+    });
+    expect(report.inferenceMode).toBe("deterministic-fallback");
+    expect(report.imageMeta).toMatchObject({ provided: true, inspected: false });
+    expect(report.recommendedAction).toBe("DO_NOT_CONNECT_OR_SIGN");
+    expect(report.executiveSummary).toContain("could not read this image");
+  });
+
+  it("does not call an unread message safe", async () => {
+    const report = await inspectPhishingScreenshotWithVenice({
+      contextText: "Hey, message the admin so he can fix it for you",
+      apiKey: "test-venice-key",
+      fetchImpl: (async () => new Response("Busy", { status: 503 })) as unknown as typeof fetch,
+    });
+    expect(report.classification).not.toBe("SAFE");
+  });
+});
+
 describe("/api/phishing-vision Route Handler", () => {
   it("serves GET router spec with Cache-Control: no-store", async () => {
     const req = new NextRequest("https://sol-shield.xyz/api/phishing-vision", {

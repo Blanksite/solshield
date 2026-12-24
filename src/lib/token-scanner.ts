@@ -17,6 +17,7 @@ import {
   unpackAccount,
 } from "@solana/spl-token";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
+import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
 import { readToken2022Controls } from "./token-2022-controls";
 import { fetchDasTokenAccounts, resolveDasRpcUrl } from "./solana-token-lookup";
 
@@ -784,11 +785,13 @@ export async function scanSolanaTokenMint(
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
+        signal: AbortSignal.timeout(14_000),
+        cache: "no-store",
         body: JSON.stringify({
           model: DEFAULT_VENICE_MODEL,
           temperature: 0.1,
-          max_tokens: 220,
-          venice_parameters: { include_venice_system_prompt: false },
+          max_tokens: 500,
+          venice_parameters: VENICE_ANSWER_ONLY,
           messages: [
             {
               role: "system",
@@ -822,20 +825,19 @@ export async function scanSolanaTokenMint(
           ],
         }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        const summary = data?.choices?.[0]?.message?.content?.trim();
-        if (summary) {
-          report.executiveSummary = summary;
-          report.summaryLanguage = options?.lang ?? "en";
-          report.inferenceMode = "venice-live-api";
-          report.privacyAttestation = `Verified via Solana Mainnet RPC + Venice AI Zero-Retention Inference (\`${
-            data?.model || DEFAULT_VENICE_MODEL
-          }\`).`;
-        }
-      }
-    } catch {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const summary = data?.choices?.[0]?.message?.content?.trim();
+      if (!summary) throw new Error(describeVeniceReply(data));
+      report.executiveSummary = summary;
+      report.summaryLanguage = options?.lang ?? "en";
+      report.inferenceMode = "venice-live-api";
+      report.privacyAttestation = `Verified via Solana Mainnet RPC + Venice AI Zero-Retention Inference (\`${
+        data?.model || DEFAULT_VENICE_MODEL
+      }\`).`;
+    } catch (error) {
       // Deterministic summary already populated
+      warnVeniceFallback("token scanner", error);
     }
   }
 
