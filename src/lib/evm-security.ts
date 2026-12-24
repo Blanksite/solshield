@@ -8,6 +8,8 @@
  * BSC, and Robinhood Chain L2 (Chain ID 4663).
  */
 
+import { describeCompromise, findCompromisedContract } from "./compromised-spenders";
+
 export type EvmChainKey =
   | "robinhood"
   | "ethereum"
@@ -1006,8 +1008,19 @@ export async function inspectEvmContractSecurity(
   const flags: EvmSecurityFlag[] = [];
   let riskScore = 8;
 
+  const compromised = findCompromisedContract(cleanAddr);
+  if (compromised) {
+    riskScore = 97;
+    flags.push({
+      code: "EVM_EXPLOITED_CONTRACT",
+      severity: "CRITICAL",
+      title: "Exploited Contract",
+      description: `${describeCompromise(compromised)} Do not approve it or send funds through it.`,
+    });
+  }
+
   if (honeypotStatus === "HONEYPOT") {
-    riskScore = 96;
+    riskScore = Math.max(riskScore, 96);
     flags.push({
       code: "EVM_HONEYPOT",
       severity: "CRITICAL",
@@ -1107,8 +1120,9 @@ export async function inspectEvmContractSecurity(
   if (goPlusRec) basisParts.push("goplus");
   if (honeypotJson?.simulationSuccess !== undefined) basisParts.push("honeypot.is");
 
-  const summary =
-    honeypotStatus === "HONEYPOT"
+  const summary = compromised
+    ? `CRITICAL: ${describeCompromise(compromised)} Do not approve it or send funds through it.`
+    : honeypotStatus === "HONEYPOT"
       ? `CRITICAL: Token failed sellability check on ${chain.name} — probable honeypot.`
       : `${chain.name} ERC-20 (${parsed.bytecodeBytes}B bytecode): ${
           ownershipRenounced === true

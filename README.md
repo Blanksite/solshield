@@ -43,7 +43,7 @@ SolShield uses the **[Venice AI API](https://venice.ai)** (`https://api.venice.a
 
 ```mermaid
 flowchart LR
-    U["Web App · Chrome Guard v1.0.0<br/>SolShield MCP · X &amp; TG Bots"] --> D["Deterministic Telemetry Engine<br/>Solana Agave v4.5.0 txv1 · Token-2022 · 7 EVM Chains · Domain Guard"]
+    U["Web App · Chrome Guard v1.0.1<br/>SolShield MCP · X &amp; TG Bots"] --> D["Deterministic Telemetry Engine<br/>Solana Agave v4.5.0 txv1 · Token-2022 · 7 EVM Chains · Domain Guard"]
     D --> V["Venice AI 5-Lane Flagship Router + Private TTS<br/>api.venice.ai · Zero-Data-Retention (@VeniceAI)<br/>Grok-4.7 · Grok-4.20 Multi-Agent · Kimi-K3.1 Pro · DeepSeek-V4 · Qwen-3.8 · TTS-Kokoro"]
     V --> O["Risk Score (0–100) · Live Web Threat Citations<br/>Vision OCR · Reasoning Trace · Spoken Private Briefing"]
     O --> P["Policy &amp; Signing Layer<br/>Anchor Policy Vault (venice_risk_score &lt;= max)<br/>Human / AI Agent Decision"]
@@ -82,7 +82,7 @@ flowchart LR
 | [Wallets to Watch](https://sol-shield.xyz/wallets) | Track smart money, early buyers, and dev wallets across Solana &amp; EVM with chain-differentiated physical cards, live activity timelines, and EIP-7702 delegation drift checks. |
 | [Tx Firewall](https://sol-shield.xyz/tx-firewall) | Decode and simulate Solana transactions (including Agave v4.5.0 `txv1` &amp; Token-2022 `BurnChecked` / `TransferHook`) with Venice AI private risk scoring before signing. |
 | [Phishing Vision](https://sol-shield.xyz/phishing-check) | Upload or paste any suspicious wallet popup, fake airdrop page, or support DM screenshot for zero-retention Venice AI Vision phishing inspection fused with Domain Guard &amp; prompt-injection defense. |
-| [Browser Guard (v1.0.0)](https://sol-shield.xyz/browser-guard) | Review supported Solana and EVM wallet requests in Chrome. Optional **Claim Only** lets you share your address while blocking supported EVM spending approvals, signatures and unverified calls in that tab. [Download the ZIP](https://sol-shield.xyz/downloads/solshield-browser-guard-v1.0.0.zip) or try the [signing demo](https://sol-shield.xyz/demos/browser-guard/index.html) with a mock wallet. |
+| [Browser Guard (v1.0.1)](https://sol-shield.xyz/browser-guard) | Review supported Solana and EVM wallet requests in Chrome. Optional **Claim Only** lets you share your address while blocking supported EVM spending approvals, signatures and unverified calls in that tab. [Download the ZIP](https://sol-shield.xyz/downloads/solshield-browser-guard-v1.0.1.zip) or try the [signing demo](https://sol-shield.xyz/demos/browser-guard/index.html) with a mock wallet. |
 | [Wallet Incident Check](https://sol-shield.xyz/wallet-incident) | Start from a wallet, transaction signature, or public X post and trace fund movements vs permission changes across Solana and supported EVM networks. |
 | [SolShield MCP](https://sol-shield.xyz/agent-firewall) | Give autonomous AI agents and MCP clients read-only access to SolShield pre-sign and forensic checks (`mcp-server/`). |
 | [Formal Proofs](https://sol-shield.xyz/proofs) | Inspect machine-checked security proofs across **Harmonic Aristotle Rust kernels** and **Lean 4 / sBPF** verification suites. |
@@ -168,7 +168,7 @@ Load `extension/dist` as an unpacked extension in Chrome for local development. 
 | [`src/lib/venice-ai.ts`](./src/lib/venice-ai.ts) | Core Venice AI zero-retention client, transaction auditor, and private DeFi intent parser |
 | [`src/app/`](./src/app) &amp; [`src/lib/`](./src/lib) | Next.js App Router pages, API routes, multi-chain scanners, and Venice synthesis modules |
 | [`src/components/`](./src/components) | Mobile-first physical wallet card decks, Wallet Detox Monitor, BuildCheck UI, and Report Agent |
-| [`extension/`](./extension) | Chrome Browser Guard MV3 extension (`v1.0.0`) |
+| [`extension/`](./extension) | Chrome Browser Guard MV3 extension (`v1.0.1`) |
 | [`mcp-server/`](./mcp-server) | SolShield MCP server for read-only AI agent security guardrails |
 | [`experiments/`](./experiments), [`formal/`](./formal), [`formal-svm/`](./formal-svm) | Harmonic Aristotle Rust verification specs (`27/27 Proved`), Lean 4 proofs, and sBPF artifacts |
 | [`programs/solshield-policy/`](./programs/solshield-policy) | Experimental Anchor Policy Vault program on Solana Devnet (`venice_risk_score` gate) |
