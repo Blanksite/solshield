@@ -1,4 +1,5 @@
 import { evaluateDomainSafety, normalizeHostname } from "./domain-guard";
+import { describeCompromise, findCompromisedContract } from "./compromised-spenders";
 import {
   inspectEvmContractSecurity,
   isValidEvmAddress,
@@ -354,6 +355,13 @@ export async function evaluateAgentPreTradeGuard(
 
   if (isValidEvmAddress(target)) {
     chainFamily = "evm";
+    const compromised = findCompromisedContract(target);
+    if (compromised) {
+      blockingReasons.push(
+        `EXPLOITED CONTRACT: ${describeCompromise(compromised)} Do not approve it or send funds through it.`
+      );
+      contractRisk = 97;
+    }
     const evmChain = input.chain ? findEvmChainKey(input.chain) : undefined;
     if (!evmChain) {
       warnings.push("Specify a supported EVM network to verify the contract.");
@@ -366,7 +374,7 @@ export async function evaluateAgentPreTradeGuard(
           { timeoutMs: 4200 }
         );
         networkName = evmReport.networkName;
-        contractRisk = evmReport.riskScore;
+        contractRisk = Math.max(contractRisk, evmReport.riskScore);
         contractSummary.isDeployed = evmReport.isDeployed;
         contractSummary.isProxy = evmReport.isProxy;
         contractSummary.buyTaxPct = evmReport.buyTaxPct;

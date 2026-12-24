@@ -3,6 +3,8 @@ import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type { Delivery } from "./store";
 import type { ChangeNotice } from "./change-store";
+import { EVM_CHAINS, type EvmChainKey } from "../evm-security";
+import type { ExploitNotice } from "./exploit-store";
 import { DEFAULT_REMINDER, sameReminder } from "./preferences";
 
 export class MailError extends Error {
@@ -152,6 +154,39 @@ export function changeMail(
     html: renderMail(`<h1 style="font-size:26px;line-height:1.2">${title}</h1>
       <p>${escapeHtml(context)}</p><p>${action}</p>
       <p><a href="${escapeHtml(page)}" style="color:#2843bb">Review Wallet Changes</a></p>
+      <p style="font-size:13px"><a href="${escapeHtml(unsubscribe)}">Stop all reminders</a></p>`),
+  };
+}
+
+export function exploitMail(recipient: { email: string; unsubscribeToken: string }, notice: ExploitNotice): MonitorMail {
+  const origin = appOrigin();
+  const page = origin + "/wallet-detox";
+  const unsubscribe = page + "/monitor?unsubscribe=" + encodeURIComponent(recipient.unsubscribeToken);
+  const title = "A contract you approved was exploited";
+  const date = (at: number) => new Date(at).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+  const observed = `${date(notice.observedAt)}, ${new Date(notice.observedAt).toISOString().slice(11, 16)} UTC`;
+  const groups = [...new Set(notice.lines.map(line => line.spender))].map(spender => {
+    const lines = notice.lines.filter(line => line.spender === spender);
+    return {
+      intro: `${lines[0].label} was exploited on ${date(Date.parse(lines[0].reportedOn))}. On ${observed}, it could still move tokens from:`,
+      rows: lines.map(line => ({ wallet: `${EVM_CHAINS[line.network as EvmChainKey].name} · ${line.address.slice(0, 7)}…${line.address.slice(-5)}`,
+        count: quantity(line.approvals, "active approval") })),
+    };
+  });
+  const steps = "What to do: open Wallet Detox, scan each wallet on its network, and revoke the approval marked as exploited. Revoking needs your wallet signature and a small network fee.";
+  const limits = "This check covers major tokens and the approvals saved in your watchlist. A full scan can find more.";
+  const safety = "SolShield never asks for your seed phrase or private key.";
+  return {
+    to: recipient.email, subject: title, key: "detox-exploit/" + notice.id,
+    text: [title, ...groups.flatMap(g => [g.intro, g.rows.map(row => `${row.wallet} · ${row.count}`).join("\n")]),
+      steps, limits, "Open Wallet Detox: " + page, safety, "Stop all reminders: " + unsubscribe].join("\n\n"),
+    html: renderMail(`<h1 style="font-size:26px;line-height:1.2">${title}</h1>
+      ${groups.map(g => `<p>${escapeHtml(g.intro)}</p><table width="100%" cellpadding="0" cellspacing="0" aria-label="Affected wallets">${
+        g.rows.map(row => `<tr><td style="padding:12px 0;border-bottom:1px solid #dfe4ed"><b>${escapeHtml(row.wallet)}</b></td><td style="text-align:right;border-bottom:1px solid #dfe4ed;color:#b3261e">${row.count}</td></tr>`).join("")}</table>`).join("")}
+      <p>${steps}</p>
+      <p><a href="${escapeHtml(page)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#2843bb;color:#fff;text-decoration:none">Open Wallet Detox</a></p>
+      <p style="font-size:14px">${limits}</p>
+      <p style="font-size:14px">${safety}</p>
       <p style="font-size:13px"><a href="${escapeHtml(unsubscribe)}">Stop all reminders</a></p>`),
   };
 }

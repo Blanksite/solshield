@@ -440,6 +440,7 @@ export default function DetoxMonitor({ link = null, view = "watchlist", initialT
             />
             <section className={styles.panel} aria-labelledby="email-reminders"><div className={styles.mailHead}><Bell size={19} aria-hidden="true" /><h2 id="email-reminders" tabIndex={-1}>{t("mailTitle")}</h2></div>
               <p className={styles.muted}>{t("mailIntro")}</p>
+              <p className={styles.muted}>{t("mailExploit")}</p>
               {!hasPending && <p className={styles.muted}>{t("walletNeeded")}</p>}
               <Link href={DETOX_WATCHLIST} className={styles.textLink}>{t("watchlistTab")} <ChevronRight size={15} aria-hidden="true" /></Link>
               {state.deliveryUnconfirmed && <p className={styles.danger}>{t("deliveryUnknown")}</p>}
