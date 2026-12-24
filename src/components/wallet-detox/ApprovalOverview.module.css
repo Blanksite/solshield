@@ -12,6 +12,13 @@
 .summaryAction {display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #1b2c6c; padding: 10px clamp(15px,3vw,27px); min-height: 45px; border-top: 1px solid #b7c2db; width: 100%; text-align: start; text-decoration: none; font-size: .86rem; font-weight: 650;}
 .summaryAction:hover {background: #f7f9ff;}
 .summaryAction svg {box-sizing: content-box; padding: 4px; background: #243776; border-radius: 50%; color: white;}
+.alert {border-color: #e2a3a3; background: linear-gradient(115deg,#fff0ef,#fbdedc); color: #45110f;}
+.alert .summaryBody p {color: #6c2623;}
+.alert .summaryAction {color: #7d1712; border-top-color: #e2a3a3;}
+.alert .summaryAction:hover {background: #fff7f6;}
+.alert .summaryAction svg {background: #a3211a;}
+.incidentLink {display: inline-block; margin-top: 8px; color: #7d1712; font-size: .82rem; text-decoration: underline; text-underline-offset: 4px;}
+.indexNote {margin: -12px 0 22px; color: var(--detox-dim); font-size: .78rem; line-height: 1.5;}
 .approvalList {scroll-margin-top: 22px; margin-bottom: 22px;}
 .listHead {display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;}
 .listHead h2 {font-size: 1.2rem; font-weight: 650; letter-spacing: -.03em;}
@@ -25,9 +32,10 @@
 .rowCopy strong,.rowCopy small {overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3;}
 .rowCopy strong {font-size: .91rem;}
 .rowCopy small {font-size: .72rem;}
-.unlimited,.limited {padding: 3px 7px; border-radius: 7px; white-space: nowrap; font-size: .69rem; font-weight: 650;}
+.unlimited,.limited,.exploited {padding: 3px 7px; border-radius: 7px; white-space: nowrap; font-size: .69rem; font-weight: 650;}
 .unlimited {background: #3c2b1c; color: #ffd193;}
 .limited {background: #1b3931; color: #b3e6d5;}
+.exploited {background: #4a1715; color: #ffb9b4;}
 .empty {padding: 13px 0; font-size: .87rem;}
 .searchFields {scroll-margin-top: 20px; margin-bottom: 22px;}
 .auditDetails {margin-block: 18px 22px; border-top: 1px solid var(--detox-line); padding-top: 12px;}

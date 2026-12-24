@@ -82,6 +82,7 @@ export default function PrivacyPolicyPage() {
               <li><PolicyText line="remote4" /></li>
               <li><PolicyText line="remote5" /></li>
               <li><PolicyText line="remote6" /></li>
+              <li><PolicyText line="detoxScan" /></li>
               <li><PolicyText line="detoxMonitor" /></li>
             </ul>
           </section>
