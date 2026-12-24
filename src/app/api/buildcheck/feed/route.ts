@@ -8,6 +8,7 @@ import type { DisplayVerdictCode } from "../../../../lib/buildcheck/report-prese
 import { corsJson, corsOptionsResponse } from "../../../../lib/cors";
 import { listScannedTokens } from "../../../../lib/scanned-tokens";
 import type { ScannedTokenSummary } from "../../../../lib/scanned-token-types";
+import { isUncheckedLedgerVerdict, ledgerBuildScore } from "../../../../lib/buildcheck/war-room-metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +28,13 @@ function scannedTokenToFeedItem(tok: ScannedTokenSummary): BuildCheckFeedItem {
     tok.classification === "CRITICAL"
       ? "CRITICAL_RISK"
       : tok.buildVerdict === "VERIFIED_BUILD"
-        ? "VERIFIED_BUILD"
+        ? isUncheckedLedgerVerdict(tok) ? "PARTIAL_PROOF" : "VERIFIED_BUILD"
         : tok.buildVerdict === "HIGH_FABRICATION_RISK"
           ? "CLAIM_CONTRADICTED"
           : "UNPROVEN_HYPE";
 
   const displayLabel = displayVerdict.replaceAll("_", " ");
+  const buildScore = ledgerBuildScore(tok);
   const slug = displayVerdict.toLowerCase().replaceAll("_", "-");
   const id = tok.buildCheckId || `scan_${tok.mintAddress.slice(0, 10)}`;
 
@@ -53,12 +55,12 @@ function scannedTokenToFeedItem(tok: ScannedTokenSummary): BuildCheckFeedItem {
     verdict: tok.buildVerdict || (tok.classification === "CRITICAL" ? "HIGH_FABRICATION_RISK" : "UNPROVEN_HYPE"),
     displayVerdict,
     displayLabel,
-    buildScore: tok.buildScore ?? Math.max(0, 100 - tok.riskScore),
+    buildScore,
     holderScore: Math.max(0, 100 - tok.riskScore),
     combinedScore:
-      tok.buildScore != null
-        ? Math.round((tok.buildScore + Math.max(0, 100 - tok.riskScore)) / 2)
-        : Math.max(0, 100 - tok.riskScore),
+      buildScore !== null
+        ? Math.round((buildScore + Math.max(0, 100 - tok.riskScore)) / 2)
+        : null,
     oneClipWorstDropPct: null,
     deployerAddress: null,
     asksCount: tok.scanCount || 1,

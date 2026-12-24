@@ -44,7 +44,7 @@ export interface PulseTokenCard {
     seoPath: string;
     displayVerdict: string;
     displayLabel: string;
-    buildScore: number;
+    buildScore: number | null;
     holderScore: number | null;
   } | null;
 }

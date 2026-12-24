@@ -20,6 +20,7 @@ import {
   verifyRobinhoodChainDeployment,
   verifyRobinhoodStatus,
 } from "./robinhood-verifier";
+import { extractLinkedHosts, extractMentionedAddresses } from "./project-link";
 import { collectGitHubLeanAudit, type LeanProofAuditReport } from "./lean-audit";
 import type {
   ChainTokenIntelReport,
@@ -87,6 +88,16 @@ async function fetchTextWithTimeout(
   }
 }
 
+/** Reads the README from GitHub's raw host, which does not spend REST API quota. */
+async function fetchReadmeText(ownerRepo: string, files: string[]): Promise<string> {
+  const name = files.find((file) => /^readme(?:\.(?:md|mdx|markdown|rst|txt))?$/i.test(file)) ?? "README.md";
+  const res = await fetchTextWithTimeout(
+    `https://raw.githubusercontent.com/${ownerRepo}/HEAD/${encodeURIComponent(name)}`,
+    4000
+  );
+  return res.ok ? res.text.slice(0, 400_000) : "";
+}
+
 function finalizeGitHubForensicReport(params: {
   ownerRepo: string;
   url: string;
@@ -105,6 +116,8 @@ function finalizeGitHubForensicReport(params: {
   files: string[];
   topLanguages: string[];
   leanAudit?: LeanProofAuditReport | null;
+  homepage?: string | null;
+  readmeText?: string;
   extraSignals?: GitHubForensicReport["signals"];
 }): GitHubForensicReport {
   const {
@@ -125,6 +138,8 @@ function finalizeGitHubForensicReport(params: {
     files,
     topLanguages,
     leanAudit = null,
+    homepage = null,
+    readmeText = "",
     extraSignals = [],
   } = params;
 
@@ -279,6 +294,9 @@ function finalizeGitHubForensicReport(params: {
     hasTestsOrCi,
     hasPackageManifest,
     leanAudit: leanAudit?.detected ? leanAudit : null,
+    homepage,
+    mentionedAddresses: extractMentionedAddresses(`${description ?? ""}\n${homepage ?? ""}\n${readmeText}`),
+    linkedHosts: extractLinkedHosts(readmeText),
     signals,
   };
 }
@@ -365,13 +383,16 @@ async function collectGitHubFromPublicWeb(
 
   const filesArr = Array.from(filesSet);
   const topLanguagesArr = Array.from(langSet).slice(0, 4);
-  const leanAudit = await collectGitHubLeanAudit({
-    ownerRepo,
-    defaultBranch: "main",
-    topLevelFiles: filesArr,
-    topLanguages: topLanguagesArr,
-    description,
-  }).catch(() => null);
+  const [leanAudit, readmeText] = await Promise.all([
+    collectGitHubLeanAudit({
+      ownerRepo,
+      defaultBranch: "main",
+      topLevelFiles: filesArr,
+      topLanguages: topLanguagesArr,
+      description,
+    }).catch(() => null),
+    fetchReadmeText(ownerRepo, filesArr),
+  ]);
 
   return finalizeGitHubForensicReport({
     ownerRepo,
@@ -391,6 +412,7 @@ async function collectGitHubFromPublicWeb(
     files: filesArr,
     topLanguages: topLanguagesArr,
     leanAudit,
+    readmeText,
     extraSignals: [
       {
         code: "GITHUB_PUBLIC_WEB_FALLBACK",
@@ -422,6 +444,7 @@ export async function collectGitHubForensics(
       private?: boolean;
       visibility?: string;
       html_url?: string;
+      homepage?: string | null;
       description?: string | null;
       stargazers_count?: number;
       forks_count?: number;
@@ -534,13 +557,16 @@ export async function collectGitHubForensics(
         .map(([lang]) => lang)
     : [];
 
-  const leanAudit = await collectGitHubLeanAudit({
-    ownerRepo: repo.full_name || ownerRepo,
-    defaultBranch: repo.default_branch || "main",
-    topLevelFiles: files,
-    topLanguages,
-    description: repo.description ?? null,
-  }).catch(() => null);
+  const [leanAudit, readmeText] = await Promise.all([
+    collectGitHubLeanAudit({
+      ownerRepo: repo.full_name || ownerRepo,
+      defaultBranch: repo.default_branch || "main",
+      topLevelFiles: files,
+      topLanguages,
+      description: repo.description ?? null,
+    }).catch(() => null),
+    fetchReadmeText(repo.full_name || ownerRepo, files),
+  ]);
 
   return finalizeGitHubForensicReport({
     ownerRepo: repo.full_name || ownerRepo,
@@ -560,6 +586,8 @@ export async function collectGitHubForensics(
     files,
     topLanguages,
     leanAudit,
+    homepage: repo.homepage?.trim() || null,
+    readmeText,
   });
 }
 

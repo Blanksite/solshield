@@ -1,3 +1,4 @@
+import { shownBuildScoreText } from "./report-presentation";
 import { extractClaimsReceiptsLedger } from "./claims-receipts";
 import type { BuildCheckReport } from "./types";
 import { formatCompactUsd } from "./war-room-metrics";
@@ -23,6 +24,8 @@ export interface RugAutopsyReport {
   address: string | null;
   networkName: string;
   authenticityScore: number;
+  /** Score as shown to people, or "Not scored". */
+  trustIndex: string;
   severity: AutopsySeverity;
   classification: string;
   headline: string;
@@ -151,7 +154,7 @@ export function buildRugAutopsyReport(
   } else if (isLarpBuild || report.authenticityScore < 55) {
     severity = "ELEVATED_RISK";
     classification = "Unverified Hype / Thin Build Proof";
-    headline = `${subjectLabel} shows ${claims.contradictedCount} contradicted claim(s) and weak shipping evidence (${report.authenticityScore}/100).`;
+    headline = `${subjectLabel} shows ${claims.contradictedCount} contradicted claim(s) and weak shipping evidence (${shownBuildScoreText(report)}).`;
   } else if (
     report.authenticityScore < 72 ||
     (holders && holders.verdict === "SKETCHY") ||
@@ -298,7 +301,7 @@ export function buildRugAutopsyReport(
     title: `Claims vs Receipts: ${claims.receiptScorePct}% (${claims.verifiedCount} Verified · ${claims.contradictedCount} Contradicted)`,
     detail:
       report.contradictionCallout ||
-      `Headless Chromium observed ${report.browser?.totalXhrObserved ?? 0} live API/XHR call(s). BuildCheck Trust Index: ${report.authenticityScore}/100 (${report.verdict}).`,
+      `Headless Chromium observed ${report.browser?.totalXhrObserved ?? 0} live API/XHR call(s). BuildCheck Trust Index: ${shownBuildScoreText(report)} (${report.verdict}).`,
     proofRef: report.browser?.stops?.[0]?.url || null,
   });
 
@@ -337,7 +340,7 @@ export function buildRugAutopsyReport(
 
   // Build ready-to-post 3-part X Autopsy Thread
   const xThread = [
-    `1/3 FORENSIC AUTOPSY: ${subjectLabel} (${networkName})\n\nClassification: ${classification}\nTrust Index: ${report.authenticityScore}/100 · Receipts: ${claims.receiptScorePct}%\n\n${headline}\n\nBreakdown below via @usesolshield:`,
+    `1/3 FORENSIC AUTOPSY: ${subjectLabel} (${networkName})\n\nClassification: ${classification}\nTrust Index: ${shownBuildScoreText(report)} · Receipts: ${claims.receiptScorePct}%\n\n${headline}\n\nBreakdown below via @usesolshield:`,
     `2/3 ON-CHAIN & FLOW RECEIPTS:\n• Contract / Exit: ${sellTaxLabel}${evm?.isProxy ? ` (${evm.proxyType || "Proxy"})` : ""}\n• DEX Liquidity: ${liquidityLabel}\n• Insiders & Snipers: ${insiderCombinedPct !== null ? `${insiderCombinedPct}%` : "N/A"}\n• Possible MMs: ${holders?.possibleMmCount ?? 0} | Early Buyers Exited: ${exitedEarly.length}\n• Claims Contradicted: ${claims.contradictedCount}`,
     `3/3 VERIFY BEFORE YOU SIGN:\n${timeline
       .slice(0, 3)
@@ -352,6 +355,7 @@ export function buildRugAutopsyReport(
     address,
     networkName,
     authenticityScore: report.authenticityScore,
+    trustIndex: shownBuildScoreText(report),
     severity,
     classification,
     headline,

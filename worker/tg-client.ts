@@ -1,3 +1,4 @@
+import { shownBuildScoreText, tokenRiskText } from "../src/lib/buildcheck/report-presentation";
 import { isValidEvmAddress } from "../src/lib/evm-security";
 import { holderMetricText } from "../src/lib/holder-concentration";
 import { extractEntitiesFromText, parseBuildCheckInput } from "../src/lib/buildcheck/input-parser";
@@ -730,8 +731,8 @@ export function formatTelegramAuditCaption(
     : "";
 
   const evidence = summarizeBuildCheckEvidence(report);
-  const integrityLine = `${verdictBadge} · Build Integrity <b>${report.authenticityScore}/100</b>`;
-  const evidenceLine = `Token Risk <b>${escapeTgHtml(evidence.tokenRiskLabel)}</b> · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})`;
+  const integrityLine = `${verdictBadge} · Build Integrity <b>${shownBuildScoreText(report)}</b>`;
+  const evidenceLine = `Token Risk <b>${escapeTgHtml(tokenRiskText(evidence))}</b> · Evidence Coverage ${evidence.observed}/4 (${evidence.browserLabel})`;
   const headerSections = [
     integrityLine,
     targetBlock,
@@ -772,7 +773,7 @@ export function formatTelegramAuditCaption(
   if (minimalCandidate.length <= TG_CAPTION_MAX_LEN) {
     return minimalCandidate;
   }
-  return `${verdictBadge} · <b>${report.authenticityScore}/100</b>\n\n${footerLine}`.slice(
+  return `${verdictBadge} · <b>${shownBuildScoreText(report)}</b>\n\n${footerLine}`.slice(
     0,
     TG_CAPTION_MAX_LEN
   );

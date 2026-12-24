@@ -267,7 +267,7 @@ export function downloadRugAutopsyCardPng(autopsy: RugAutopsyReport, lang: SiteL
 
   ctx.fillStyle = accent;
   ctx.font = "800 34px 'JetBrains Mono', monospace";
-  ctx.fillText(`${autopsy.authenticityScore}/100`, 978, 100);
+  ctx.fillText(autopsy.trustIndex, 978, 100);
 
   // Key metrics row
   const metricBoxes = [

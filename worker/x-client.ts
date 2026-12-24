@@ -3,7 +3,7 @@ import bs58 from "bs58";
 import type { ContractOrigin } from "../src/lib/buildcheck/types";
 import { launchPageMint, venueForInput } from "../src/lib/buildcheck/launch-links";
 import { summarizeXReport } from "./x-report-summary";
-import { caSource, holderReceipt } from "../src/lib/buildcheck/report-presentation";
+import { caSource, holderReceipt, tokenRiskText } from "../src/lib/buildcheck/report-presentation";
 import { summarizeBuildCheckEvidence } from "../src/lib/buildcheck/evidence";
 import {
   extractEntitiesFromText,
@@ -423,12 +423,12 @@ export function prepareXReportReply(
     const { ticker, score, explanation } = summarizeXReport(report);
     const link = buildReportPermalinkUrl(report.id, config.appPublicUrl);
     const scope = report.target.kind === "website" && !report.chain?.mintAddress ? " · Website only" : "";
-    const header = `${ticker ? ticker + " · " : ""}Build integrity ${score}/100${scope}`;
+    const header = `${ticker ? ticker + " · " : ""}${score === null ? "Not enough evidence to score the build" : `Build integrity ${score}/100`}${scope}`;
     const footer = "\n\nFull report: " + link;
     const dispatch = buildProofDispatch(report, { maskAddresses: true, appPublicUrl: config.appPublicUrl });
     const evidence = summarizeBuildCheckEvidence(report);
     const coverage = `Evidence coverage: ${evidence.observed}/4 (${evidence.browserLabel})`;
-    const risk = evidence.tokenRiskLabel === "N/A" ? "" : "Token risk: " + evidence.tokenRiskLabel;
+    const risk = evidence.tokenRiskLabel === "N/A" ? "" : "Token risk: " + tokenRiskText(evidence);
     const clean = evidenceText(explanation);
     const claims = report.claimsVsProof ?? [];
     const confirmed = reportPoints([...(report.verifiedSignals ?? []),

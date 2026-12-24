@@ -116,7 +116,7 @@ export function hasObservedChainDeployment(chain: ChainTokenIntelReport): boolea
   return Boolean(chain.evmSecurity?.isDeployed && chain.evmSecurity.bytecodeBytes > 0);
 }
 
-type BuildEvidence = Pick<BuildCheckReport, "target" | "browser" | "domain" | "github">;
+type BuildEvidence = Pick<BuildCheckReport, "target" | "browser" | "domain" | "github" | "projectLink">;
 
 export function hasVerifiedBuildEvidence(
   report: BuildEvidence,
@@ -125,12 +125,13 @@ export function hasVerifiedBuildEvidence(
 ): boolean {
   const github = report.github;
   const codeScore = scores.codeProof ?? 0;
-  if (github?.exists && codeScore >= 68 && github.hasPackageManifest && !github.isFork && github.recentCommitCount > 0) {
+  const link = report.projectLink;
+  if (github?.exists && link?.repository !== "unconfirmed" && codeScore >= 68 && github.hasPackageManifest && !github.isFork && github.recentCommitCount > 0) {
     return true;
   }
 
   const hostname = report.domain?.hostname;
-  if (!hostname || !report.browser || report.browser.mode === "http-fallback" ||
+  if (!hostname || link?.website === "unconfirmed" || !report.browser || report.browser.mode === "http-fallback" ||
     (scores.domainProof ?? 0) < 60 || (scores.chainProof ?? 0) < 68 ||
     (scores.codeProof != null && codeScore < 40)) return false;
 
@@ -141,15 +142,21 @@ export function hasVerifiedBuildEvidence(
 
 export function normalizeSavedBuildVerdict(report: BuildCheckReport): BuildCheckReport {
   report = withStakingDepositClaim(report);
-  if (report.verdict !== "VERIFIED_BUILD" || report.evidenceVersion === 3 || !report.componentScores) return report;
+  if (report.verdict !== "VERIFIED_BUILD" || !report.componentScores) return report;
+  // Reports saved before the token link check could verify a token through someone else's repository.
+  const linkUnchecked = report.projectLink === undefined && Boolean(report.chain && hasObservedChainDeployment(report.chain)) &&
+    !report.chain?.tokenReport?.verifiedAsset;
+  if (report.evidenceVersion === 3 && !linkUnchecked) return report;
   // Published copies remove raw API payloads but preserve the runtime receipt.
   const savedRuntimeReceipt = report.claimsVsProof?.some(row => row.status === "VERIFIED" &&
     row.claim === "Observed project API responses" && row.source?.label === "Chromium capture") ?? false;
-  if (hasVerifiedBuildEvidence(report, report.componentScores, savedRuntimeReceipt)) return report;
+  if (!linkUnchecked && hasVerifiedBuildEvidence(report, report.componentScores, savedRuntimeReceipt)) return report;
   const authenticityScore = Math.min(report.authenticityScore, 69);
   const headline = report.chain?.tokenReport?.verifiedAsset
     ? "Canonical asset identity confirmed. Project build evidence remains unverified."
-    : "Project build evidence remains unverified.";
+    : linkUnchecked
+      ? "This saved scan did not check whether the project names this token."
+      : "Project build evidence remains unverified.";
   return {
     ...report,
     evidenceVersion: 3,
@@ -161,8 +168,20 @@ export function normalizeSavedBuildVerdict(report: BuildCheckReport): BuildCheck
   };
 }
 
+/** Below this, one ordinary sale can move the price sharply. */
+export const THIN_LIQUIDITY_USD = 2_500;
+
+/** A wallet that launched this many tokens is running a launch operation, not one project. */
+export const SERIAL_LAUNCH_COUNT = 20;
+
+function observedLiquidityUsd(chain: ChainTokenIntelReport): number | null {
+  const values = [chain.deep?.market?.liquidityUsd, chain.dexPair?.liquidityUsd]
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0);
+  return values.length ? Math.max(...values) : null;
+}
+
 export function summarizeBuildCheckEvidence(
-  report: Pick<BuildCheckReport, "browser" | "domain" | "github" | "chain" | "target" | "evidenceCoverage">
+  report: Pick<BuildCheckReport, "browser" | "domain" | "github" | "chain" | "target" | "evidenceCoverage" | "projectLink">
 ): BuildCheckEvidenceSummary {
   if (report.evidenceCoverage) return report.evidenceCoverage;
 
@@ -178,7 +197,7 @@ export function summarizeBuildCheckEvidence(
   const chain = report.chain;
   const hasChain = Boolean(chain && hasObservedChainDeployment(chain));
   const available = [
-    ["Public code", Boolean(report.github?.exists)],
+    ["Public code", Boolean(report.github?.exists) && report.projectLink?.repository !== "unconfirmed"],
     ["On-chain data", hasChain],
     ["Browser runtime", browserLabel === "Chromium"],
     ["Holder analysis", Boolean(chain?.deep?.holders)],
@@ -204,5 +223,18 @@ export function summarizeBuildCheckEvidence(
     tokenRiskLabel = "N/A";
   }
 
-  return { observed: available.length - missing.length, browserLabel, missing, tokenRiskLabel };
+  // Revoked authorities are the default on most launchpads, so they cannot offset a market nobody can exit.
+  let tokenRiskReason: BuildCheckEvidenceSummary["tokenRiskReason"];
+  if (tokenRiskLabel === "Low detected risk" && chain && !token?.verifiedAsset) {
+    const liquidity = observedLiquidityUsd(chain);
+    if (liquidity === null) tokenRiskReason = chain.deep ? "No live market found" : undefined;
+    else if (liquidity < THIN_LIQUIDITY_USD) tokenRiskReason = "Very thin liquidity";
+    if (!tokenRiskReason && (chain.deep?.devHistory?.coinsLaunchedCount ?? 0) >= SERIAL_LAUNCH_COUNT) tokenRiskReason = "Serial token launcher";
+    if (tokenRiskReason) tokenRiskLabel = "Caution";
+  }
+
+  return {
+    observed: available.length - missing.length, browserLabel, missing, tokenRiskLabel,
+    ...(tokenRiskReason ? { tokenRiskReason } : {}),
+  };
 }

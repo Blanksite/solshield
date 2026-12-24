@@ -154,7 +154,7 @@ export function ProofDispatchCard({ report }: ProofDispatchCardProps) {
           <div className="px-5 py-4 space-y-2.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-slate-400">
               <span className="text-white font-semibold">
-                {dispatch.subjectLabel}{bt(" · INDEX ")}{dispatch.indexScore}/100
+                {dispatch.subjectLabel}{bt(" · INDEX ")}{dispatch.indexScore === null ? bt("Not scored") : `${dispatch.indexScore}/100`}
               </span>
               <span>·</span>
               <span>{bt("BUILD ")}{dispatch.buildScore ?? bt("N/A")} ({bt(dispatch.buildLabel)})
