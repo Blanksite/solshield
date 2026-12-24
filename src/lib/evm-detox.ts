@@ -27,6 +27,12 @@ import {
   PERMIT2_SINGLETON,
   resolveEvmChainConfig,
 } from "./evm-security";
+import { fetchApprovalIndex, type ApprovalIndexStatus } from "./approval-index";
+import {
+  COMPROMISED_PROBE_TOKENS,
+  compromisedSpendersOn,
+  findCompromisedSpender,
+} from "./compromised-spenders";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
 import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
 import { extractJsonObject } from "./venice-router";
@@ -43,6 +49,22 @@ export const PERMIT2_UNLIMITED_THRESHOLD = BigInt(1) << BigInt(155);
 
 export type EvmDetoxSeverity = "SAFE" | "CAUTION" | "CRITICAL";
 export type EvmDetoxApprovalKind = "erc20" | "permit2";
+
+export interface EvmApprovalIndexCoverage {
+  status: ApprovalIndexStatus;
+  /** Indexed approvals that could not be confirmed on-chain in this scan. */
+  unchecked: number;
+}
+
+/** Set when the approved contract is publicly reported as exploited. */
+export interface EvmExploitedSpender {
+  label: string;
+  reportedOn: string;
+  exploitedOn: string[];
+  /** False when theft was reported on other networks but not on this one. */
+  onThisNetwork: boolean;
+  reportUrl: string;
+}
 
 export interface EvmParsedAllowanceInput {
   kind: EvmDetoxApprovalKind;
@@ -81,6 +103,7 @@ export interface EvmDetoxAllowanceAudit {
   severity: EvmDetoxSeverity;
   flags: string[];
   summary: string;
+  exploited: EvmExploitedSpender | null;
 }
 
 export interface EvmDetoxReport {
@@ -101,6 +124,8 @@ export interface EvmDetoxReport {
   unlimitedApprovalCount: number;
   permit2ApprovalCount: number;
   eoaSpenderCount: number;
+  exploitedSpenderCount: number;
+  approvalIndex: EvmApprovalIndexCoverage | null;
   scanComplete: boolean;
   healthScore: number | null;
   riskScore: number | null;
@@ -175,6 +200,7 @@ export interface AuditEvmDetoxOptions {
     scannedTokens?: EvmDetoxReport["scannedTokens"];
     accountCode?: string;
     discoveryReady: boolean;
+    approvalIndex?: EvmApprovalIndexCoverage | null;
   }>;
 }
 
@@ -195,7 +221,8 @@ function formatBigIntDecimalUi(raw: string, decimals: number): number {
 }
 
 export function evaluateEvmAllowanceRisk(
-  input: EvmParsedAllowanceInput
+  input: EvmParsedAllowanceInput,
+  chainKey?: EvmChainKey
 ): EvmDetoxAllowanceAudit {
   const tokenAddress = normalizeEvmAddress(input.tokenAddress);
   const spenderAddress = normalizeEvmAddress(input.spenderAddress);
@@ -241,9 +268,25 @@ export function evaluateEvmAllowanceRisk(
     }
   }
 
+  const incident = chainKey ? findCompromisedSpender(spenderAddress, chainKey) : null;
+  const exploited: EvmExploitedSpender | null = incident && chainKey
+    ? {
+        label: incident.label,
+        reportedOn: incident.reportedOn,
+        exploitedOn: incident.exploitedOn.map((key) => EVM_CHAINS[key].name),
+        onThisNetwork: incident.exploitedOn.includes(chainKey),
+        reportUrl: incident.reportUrl,
+      }
+    : null;
+  if (exploited) {
+    severity = "CRITICAL";
+    flags.unshift("EXPLOITED_SPENDER");
+  }
+  const spenderLabel = exploited?.label ?? input.spenderLabel ?? null;
+
   const label = input.symbol ? `$${input.symbol}` : tokenAddress.slice(0, 10);
-  const spenderDesc = input.spenderLabel
-    ? `${input.spenderLabel} (${spenderAddress.slice(0, 8)}...)`
+  const spenderDesc = spenderLabel
+    ? `${spenderLabel} (${spenderAddress.slice(0, 8)}...)`
     : `${spenderAddress.slice(0, 8)}...${spenderAddress.slice(-4)}`;
 
   const scopeWord = isUnlimited
@@ -251,7 +294,11 @@ export function evaluateEvmAllowanceRisk(
     : `${allowanceUi !== null ? allowanceUi.toLocaleString("en-US") : "Bounded"}`;
 
   let summary = "";
-  if (input.spenderIsContract === false) {
+  if (exploited) {
+    summary = `CRITICAL: ${spenderDesc} was exploited ${
+      exploited.onThisNetwork ? "" : `on ${exploited.exploitedOn.join(", ")} `
+    }on ${exploited.reportedOn} and can still spend ${scopeWord} ${label} from this wallet. Revoke it now.`;
+  } else if (input.spenderIsContract === false) {
     summary = `CRITICAL: ${label} grants ${scopeWord} ${input.kind.toUpperCase()} allowance to an externally owned wallet (EOA ${spenderDesc}) instead of a verified DEX contract.`;
   } else if (isUnlimited) {
     summary = `${
@@ -271,8 +318,8 @@ export function evaluateEvmAllowanceRisk(
     balanceRaw,
     balanceUi: Number.isFinite(balanceUi) ? balanceUi : 0,
     spenderAddress,
-    spenderLabel: input.spenderLabel ?? null,
-    spenderTrusted: Boolean(input.spenderTrusted),
+    spenderLabel,
+    spenderTrusted: Boolean(input.spenderTrusted) && !exploited,
     spenderIsContract: input.spenderIsContract ?? null,
     allowanceRaw: rawAllowance.toString(),
     allowanceUi,
@@ -282,8 +329,11 @@ export function evaluateEvmAllowanceRisk(
     severity,
     flags,
     summary,
+    exploited,
   };
 }
+
+const EXPLOITED_VERDICT = "EXPLOITED CONTRACT STILL APPROVED";
 
 function computeEvmHealthScore(findings: EvmDetoxAllowanceAudit[]): {
   healthScore: number;
@@ -308,7 +358,9 @@ function computeEvmHealthScore(findings: EvmDetoxAllowanceAudit[]): {
     else penalty += 6;
   }
 
-  const riskScore = Math.min(99, Math.max(8, penalty));
+  // An exploited contract can be used against this wallet today, whatever else is approved.
+  const hasExploited = findings.some((f) => f.exploited);
+  const riskScore = Math.min(99, Math.max(hasExploited ? 90 : 8, penalty));
   const healthScore = Math.max(1, 100 - riskScore);
 
   const hasCritical = findings.some((f) => f.severity === "CRITICAL");
@@ -319,8 +371,9 @@ function computeEvmHealthScore(findings: EvmDetoxAllowanceAudit[]): {
         ? "CAUTION"
         : "SAFE";
 
-  const verdictLabel =
-    classification === "CRITICAL"
+  const verdictLabel = hasExploited
+    ? EXPLOITED_VERDICT
+    : classification === "CRITICAL"
       ? "IMMEDIATE REVOKE RECOMMENDED"
       : classification === "CAUTION"
         ? "ALLOWANCE CLEANUP ADVISED"
@@ -426,7 +479,7 @@ async function synthesizeEvmDetoxWithVenice(
           {
             role: "system",
             content:
-              'You are SolShield EVM Security Analyst. Return strictly valid JSON {"summary": string, "actionPlan": string[]} prioritizing dangerous EOA, Permit2, and unlimited ERC-20 approvals without mentioning personal wallet addresses. Write all prose in ' + languageNames[options.language ?? "en"] + '. Keep JSON keys and identifiers unchanged.',
+              'You are SolShield EVM Security Analyst. Return strictly valid JSON {"summary": string, "actionPlan": string[]} prioritizing approvals to exploited contracts first (exploitedContract is set), then dangerous EOA, Permit2, and unlimited ERC-20 approvals without mentioning personal wallet addresses. Write all prose in ' + languageNames[options.language ?? "en"] + '. Keep JSON keys and identifiers unchanged.',
           },
           {
             role: "user",
@@ -440,6 +493,7 @@ async function synthesizeEvmDetoxWithVenice(
                 spenderTrusted: f.spenderTrusted,
                 spenderIsContract: f.spenderIsContract,
                 severity: f.severity,
+                exploitedContract: f.exploited?.label ?? null,
               })),
             }),
           },
@@ -483,6 +537,17 @@ async function synthesizeEvmDetoxWithVenice(
   }
 }
 
+/** Upper bound on indexed approvals confirmed on-chain in one scan. */
+const MAX_INDEXED_PAIRS = 120;
+/** Parallel reads per batch, sized for public RPC endpoints. */
+const CHUNK_SIZE = 20;
+
+async function forEachChunk<T>(items: T[], size: number, run: (item: T, index: number) => Promise<void>) {
+  for (let i = 0; i < items.length; i += size) {
+    await Promise.all(items.slice(i, i + size).map((item, offset) => run(item, i + offset)));
+  }
+}
+
 interface RawRpcLog {
   address?: string;
   topics?: string[];
@@ -498,6 +563,8 @@ export async function fetchLiveEvmSnapshot(
     verifiedRpcUrls?: string[];
     additionalTokens?: string[];
     additionalSpenders?: string[];
+    /** Also look up older approvals through GoPlus, which receives the wallet address. */
+    useApprovalIndex?: boolean;
     fetchImpl?: typeof fetch;
   }
 ): Promise<{
@@ -507,12 +574,16 @@ export async function fetchLiveEvmSnapshot(
   scannedTokens: EvmDetoxReport["scannedTokens"];
   accountCode: string | null;
   discoveryReady: boolean;
+  approvalIndex?: EvmApprovalIndexCoverage | null;
 }> {
   const chain = EVM_CHAINS[chainKey];
   const rpcUrls = options.verifiedRpcUrls ?? (options.rpcUrl?.trim() ? [options.rpcUrl.trim(), ...chain.rpcUrls] : chain.rpcUrls);
   const fetcher = options.fetchImpl ?? fetch;
   const rpcOpts = { timeoutMs: 4200, fetchImpl: fetcher };
   const ownerTopic = `0x${padAddress32(owner)}`;
+  const indexRequest = options.useApprovalIndex
+    ? fetchApprovalIndex(owner, chainKey, { fetchImpl: fetcher })
+    : Promise.resolve(null);
 
   const [blockHex, balHex, accountCodeHex, gtPoolsJson] = await Promise.all([
     evmRpcCall<string>(rpcUrls, "eth_blockNumber", [], rpcOpts),
@@ -668,7 +739,49 @@ export async function fetchLiveEvmSnapshot(
     }
   }
 
-  const pairList = Array.from(probePairs.values()).slice(0, 80);
+  // Discovery and cross-check pairs keep their own budget. Exploited contracts are
+  // read first, followed by the approvals suggested by the index.
+  const exploitedSpenders = compromisedSpendersOn(chainKey).map((item) => item.address);
+  const approvalIndex = await indexRequest;
+  const priorityPairs = new Map<string, { kind: "erc20"; tokenAddress: string; spenderAddress: string }>();
+  const addPriority = (tokenAddress: string, spenderAddress: string) =>
+    priorityPairs.set(`erc20:${tokenAddress}:${spenderAddress}`, {
+      kind: "erc20",
+      tokenAddress,
+      spenderAddress,
+    });
+  for (const spender of exploitedSpenders) {
+    for (const token of [...candidateTokenArr, ...(COMPROMISED_PROBE_TOKENS[chainKey] ?? [])]) {
+      addPriority(token, spender);
+    }
+  }
+  const indexRank = (item: { spenderAddress: string; unlimited: boolean; hasBalance: boolean }) =>
+    (exploitedSpenders.includes(item.spenderAddress) ? 4 : 0) +
+    (item.hasBalance ? 2 : 0) +
+    (item.unlimited ? 1 : 0);
+  const indexed = [...(approvalIndex?.approvals ?? [])].sort((a, b) => indexRank(b) - indexRank(a));
+  for (const item of indexed.slice(0, MAX_INDEXED_PAIRS)) {
+    addPriority(item.tokenAddress, item.spenderAddress);
+    if (!tokenMetaMap.has(item.tokenAddress)) {
+      tokenMetaMap.set(item.tokenAddress, {
+        symbol: item.symbol,
+        name: item.name,
+        decimals: item.decimals ?? 18,
+      });
+    }
+  }
+  const unconfirmedIndexPairs = new Set(
+    indexed.map((item) => `erc20:${item.tokenAddress}:${item.spenderAddress}`)
+  );
+
+  const requiredPairs = new Set(Array.from(probePairs.keys()).slice(0, 80));
+  const pairList = [
+    ...priorityPairs.values(),
+    ...Array.from(probePairs)
+      .slice(0, 80)
+      .filter(([key]) => !priorityPairs.has(key))
+      .map(([, pair]) => pair),
+  ];
   let observedReads = 0;
   let missingProbeReads = false;
 
@@ -682,7 +795,6 @@ export async function fetchLiveEvmSnapshot(
     permit2Nonce: number | null;
   }> = [];
 
-  const CHUNK_SIZE = 20;
   for (let i = 0; i < pairList.length; i += CHUNK_SIZE) {
     const slice = pairList.slice(i, i + CHUNK_SIZE);
     const results = await Promise.all(
@@ -696,11 +808,16 @@ export async function fetchLiveEvmSnapshot(
             rpcOpts
           );
           const val = decodeAbiUint256(res);
+          const key = `erc20:${pair.tokenAddress}:${pair.spenderAddress}`;
           if (typeof res === "string" && /^0x[0-9a-f]{64}$/i.test(res)) {
             observedReads++;
-            unconfirmedLogPairs.delete(`erc20:${pair.tokenAddress}:${pair.spenderAddress}`);
-          } else if (res !== "0x") {
-            missingProbeReads = true;
+            unconfirmedLogPairs.delete(key);
+            unconfirmedIndexPairs.delete(key);
+          } else if (res === "0x") {
+            // No contract code at the token address, so nothing can be spent.
+            unconfirmedIndexPairs.delete(key);
+          } else {
+            if (requiredPairs.has(key)) missingProbeReads = true;
             return null;
           }
           if (val !== null && val > 0n) {
@@ -753,51 +870,56 @@ export async function fetchLiveEvmSnapshot(
     }
   }
 
+  // Exploited approvals come first so they keep their metadata when the list is long.
+  activeRaw.sort((a, b) =>
+    Number(exploitedSpenders.includes(b.spenderAddress)) - Number(exploitedSpenders.includes(a.spenderAddress)));
+
   // Enrich active tokens & spenders + canonical tokens metadata/balances
   const uniqueActiveTokens = Array.from(
-    new Set([...cappedTokens.slice(0, 6), ...activeRaw.map((a) => a.tokenAddress)])
-  ).slice(0, 16);
+    new Set([...activeRaw.map((a) => a.tokenAddress), ...cappedTokens.slice(0, 6)])
+  );
   const uniqueActiveSpenders = Array.from(
     new Set(activeRaw.map((a) => a.spenderAddress))
   );
 
   const tokenBalanceMap = new Map<string, string>();
-  await Promise.all(
-    uniqueActiveTokens.map(async (tok) => {
-      const [symHex, nameHex, decHex, balTokenHex] = await Promise.all([
-        evmRpcCall<string>(rpcUrls, "eth_call", [{ to: tok, data: "0x95d89b41" }, "latest"], rpcOpts),
-        evmRpcCall<string>(rpcUrls, "eth_call", [{ to: tok, data: "0x06fdde03" }, "latest"], rpcOpts),
-        evmRpcCall<string>(rpcUrls, "eth_call", [{ to: tok, data: "0x313ce567" }, "latest"], rpcOpts),
-        evmRpcCall<string>(
-          rpcUrls,
-          "eth_call",
-          [{ to: tok, data: `0x70a08231${padAddress32(owner)}` }, "latest"],
-          rpcOpts
-        ),
-      ]);
-      const existing = tokenMetaMap.get(tok);
-      const decNum = decHex && decHex !== "0x" ? parseInt(decHex, 16) : existing?.decimals ?? 18;
-      tokenMetaMap.set(tok, {
-        symbol: decodeAbiString(symHex) || existing?.symbol || null,
-        name: decodeAbiString(nameHex) || existing?.name || null,
-        decimals: Number.isFinite(decNum) && decNum <= 36 ? decNum : 18,
-      });
-      const balVal = decodeAbiUint256(balTokenHex);
-      if (balVal !== null) {
-        tokenBalanceMap.set(tok, balVal.toString());
-      }
-    })
-  );
+  await forEachChunk(uniqueActiveTokens, CHUNK_SIZE, async (tok, index) => {
+    // Long approval lists reuse the token details from the index and only read the balance.
+    const readDetails = index < 16 || !tokenMetaMap.has(tok);
+    const detail = (data: string) => readDetails
+      ? evmRpcCall<string>(rpcUrls, "eth_call", [{ to: tok, data }, "latest"], rpcOpts)
+      : null;
+    const [symHex, nameHex, decHex, balTokenHex] = await Promise.all([
+      detail("0x95d89b41"),
+      detail("0x06fdde03"),
+      detail("0x313ce567"),
+      evmRpcCall<string>(
+        rpcUrls,
+        "eth_call",
+        [{ to: tok, data: `0x70a08231${padAddress32(owner)}` }, "latest"],
+        rpcOpts
+      ),
+    ]);
+    const existing = tokenMetaMap.get(tok);
+    const decNum = decHex && decHex !== "0x" ? parseInt(decHex, 16) : existing?.decimals ?? 18;
+    tokenMetaMap.set(tok, {
+      symbol: decodeAbiString(symHex) || existing?.symbol || null,
+      name: decodeAbiString(nameHex) || existing?.name || null,
+      decimals: Number.isFinite(decNum) && decNum <= 36 ? decNum : 18,
+    });
+    const balVal = decodeAbiUint256(balTokenHex);
+    if (balVal !== null) {
+      tokenBalanceMap.set(tok, balVal.toString());
+    }
+  });
 
   const spenderIsContractMap = new Map<string, boolean>();
-  await Promise.all(
-    uniqueActiveSpenders.map(async (sp) => {
-      const code = await evmRpcCall<string>(rpcUrls, "eth_getCode", [sp, "latest"], rpcOpts);
-      if (typeof code === "string") {
-        spenderIsContractMap.set(sp, code.length > 2 && code !== "0x");
-      }
-    })
-  );
+  await forEachChunk(uniqueActiveSpenders, CHUNK_SIZE, async (sp) => {
+    const code = await evmRpcCall<string>(rpcUrls, "eth_getCode", [sp, "latest"], rpcOpts);
+    if (typeof code === "string") {
+      spenderIsContractMap.set(sp, code.length > 2 && code !== "0x");
+    }
+  });
 
   const allowances: EvmParsedAllowanceInput[] = activeRaw.map((item) => {
     const tMeta = tokenMetaMap.get(item.tokenAddress);
@@ -845,6 +967,14 @@ export async function fetchLiveEvmSnapshot(
     discoveryReady: Number.isSafeInteger(blockNumber) && blockNumber > 0 && observedReads > 0 &&
       !missingProbeReads && unconfirmedLogPairs.size === 0 &&
       permit2Scan.complete && tokenScan.complete && globalScan.complete,
+    approvalIndex: approvalIndex
+      ? {
+          status: approvalIndex.status === "complete" && unconfirmedIndexPairs.size > 0
+            ? "partial"
+            : approvalIndex.status,
+          unchecked: unconfirmedIndexPairs.size,
+        }
+      : null,
   };
 }
 
@@ -873,17 +1003,20 @@ export async function auditEvmWalletApprovals(
         rpcUrl: options.rpcUrl,
         additionalTokens: options.additionalTokens,
         additionalSpenders: options.additionalSpenders,
+        useApprovalIndex: true,
         fetchImpl: options.fetchImpl,
       });
 
   const findings = snapshot.allowances
-    .map(evaluateEvmAllowanceRisk)
+    .map((item) => evaluateEvmAllowanceRisk(item, chain.key))
     .filter((a) => BigInt(a.allowanceRaw) > 0n)
     .sort((a, b) => {
       const rank = { CRITICAL: 0, CAUTION: 1, SAFE: 2 };
-      return rank[a.severity] - rank[b.severity];
+      return Number(Boolean(b.exploited)) - Number(Boolean(a.exploited)) ||
+        rank[a.severity] - rank[b.severity];
     });
 
+  const exploitedFindings = findings.filter((f) => f.exploited);
   const unlimitedApprovalCount = findings.filter((f) => f.isUnlimited).length;
   const permit2ApprovalCount = findings.filter((f) => f.kind === "permit2").length;
   const eoaSpenderCount = findings.filter((f) => f.spenderIsContract === false).length;
@@ -911,7 +1044,7 @@ export async function auditEvmWalletApprovals(
     : !scanComplete && baseScore.classification === "SAFE" ? "CAUTION" : baseScore.classification;
   const verdictLabel = unknown7702
     ? "UNKNOWN EIP-7702 DELEGATION DETECTED"
-    : scanComplete ? baseScore.verdictLabel : "Scan incomplete";
+    : scanComplete || exploitedFindings.length > 0 ? baseScore.verdictLabel : "Scan incomplete";
 
   const briefing = scanComplete ? await synthesizeEvmDetoxWithVenice(
     {
@@ -937,6 +1070,14 @@ export async function auditEvmWalletApprovals(
     modelUsed: "solshield-evm-detox-deterministic-v1",
   };
 
+  const exploitedSteps = exploitedFindings.length > 0
+    ? [
+        `Revoke ${exploitedFindings.length} approval(s) to ${Array.from(
+          new Set(exploitedFindings.map((f) => f.exploited!.label))
+        ).join(", ")} first. The contract was exploited and can still move the approved tokens.`,
+      ]
+    : [];
+
   const nativeBalance = Number(
     (Number(snapshot.nativeBalanceWei) / 1e18).toFixed(6)
   );
@@ -958,6 +1099,8 @@ export async function auditEvmWalletApprovals(
     unlimitedApprovalCount,
     permit2ApprovalCount,
     eoaSpenderCount,
+    exploitedSpenderCount: exploitedFindings.length,
+    approvalIndex: snapshot.approvalIndex ?? null,
     scanComplete,
     healthScore: scanComplete ? healthScore : null,
     riskScore: scanComplete ? riskScore : null,
@@ -971,7 +1114,7 @@ export async function auditEvmWalletApprovals(
       : eip7702Delegation?.isDelegated
         ? `${eip7702Delegation.summary} ${briefing.summary}`
         : briefing.summary,
-    veniceActionPlan: unknown7702
+    veniceActionPlan: [...exploitedSteps, ...(unknown7702
       ? [
           `CRITICAL: EOA is delegated via EIP-7702 to unverified contract ${eip7702Delegation.delegateAddress}. Undelegate to 0x0000...0000 or abandon this seed if you did not sign it.`,
           ...briefing.actionPlan,
@@ -981,11 +1124,13 @@ export async function auditEvmWalletApprovals(
             `Active EIP-7702 delegation: ${eip7702Delegation.knownDelegate?.name ?? eip7702Delegation.delegateAddress}. Verify you recognize this smart-account provider.`,
             ...briefing.actionPlan,
           ]
-        : briefing.actionPlan,
+        : briefing.actionPlan)],
     inferenceMode: briefing.inferenceMode,
     modelUsed: briefing.modelUsed,
     summaryLanguage: briefing.inferenceMode === "venice-live-api" ? options.language ?? "en" : "en",
-    privacyAttestation: `Zero Data Retention — read-only ${chain.name} RPC inspection; wallet addresses and allowances are never persisted.`,
+    privacyAttestation: snapshot.approvalIndex && snapshot.approvalIndex.status !== "unsupported"
+      ? `Read-only ${chain.name} scan. SolShield does not store the wallet address or allowances. The address was sent to blockchain providers and to GoPlus to find older approvals.`
+      : `Zero Data Retention — read-only ${chain.name} RPC inspection; wallet addresses and allowances are never persisted.`,
     walletConnectionRequired: false,
     latencyMs: Math.max(1, Date.now() - startedAt),
   };

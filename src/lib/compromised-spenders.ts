@@ -1,0 +1,71 @@
+import type { EvmChainKey } from "./evm-security";
+
+/**
+ * Contracts that were publicly reported as exploited and can still move tokens
+ * from wallets that approved them earlier.
+ *
+ * Add an entry only with a contract address from the project's own docs (or a
+ * verified explorer label) and a published incident report. A wrong entry tells
+ * people that a safe contract is dangerous.
+ */
+export interface CompromisedSpender {
+  /** Lowercase contract address. */
+  address: string;
+  label: string;
+  /** Day the exploit was reported, YYYY-MM-DD (UTC). */
+  reportedOn: string;
+  /** Networks where funds were reported stolen through this contract. */
+  exploitedOn: readonly EvmChainKey[];
+  /** Networks with the same contract address where no theft was reported. */
+  alsoDeployedOn: readonly EvmChainKey[];
+  reportUrl: string;
+  addressSourceUrl: string;
+}
+
+export const COMPROMISED_SPENDERS: readonly CompromisedSpender[] = [
+  {
+    address: "0xee030ec6f4307411607e55acd08e628ae6655b86",
+    label: "Butter Network Router V3.0",
+    reportedOn: "2026-12-24",
+    exploitedOn: ["ethereum", "bsc", "arbitrum", "base"],
+    alsoDeployedOn: ["polygon", "optimism"],
+    reportUrl: "https://panews.io/articles/01a2a7a7-7c4e-704c-aa6a-51954cc7b0ec",
+    addressSourceUrl:
+      "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
+  },
+];
+
+/**
+ * Widely held stablecoins checked against every compromised spender, so a hit
+ * does not depend on the approval index being reachable.
+ */
+export const COMPROMISED_PROBE_TOKENS: Partial<Record<EvmChainKey, readonly string[]>> = {
+  arbitrum: [
+    "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9", // USDT
+    "0xff970a61a04b1ca14834a43f5de4533ebddb5cc8", // USDC.e
+  ],
+  base: ["0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca"], // USDbC
+  bsc: ["0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d"], // USDC
+  optimism: [
+    "0x94b008aa00579c1307b0ef2c499ad98a8ce58e58", // USDT
+    "0x7f5c764cbc14f9669b88837ca1490cca17c31607", // USDC.e
+  ],
+  polygon: [
+    "0xc2132d05d31c914a87c6611c10748aeb04b58e8f", // USDT
+    "0x2791bca1f2de4661ed88a30c99a7a9449aa84174", // USDC.e
+  ],
+};
+
+export function compromisedSpendersOn(chainKey: EvmChainKey): CompromisedSpender[] {
+  return COMPROMISED_SPENDERS.filter(
+    (item) => item.exploitedOn.includes(chainKey) || item.alsoDeployedOn.includes(chainKey)
+  );
+}
+
+export function findCompromisedSpender(
+  address: string,
+  chainKey: EvmChainKey
+): CompromisedSpender | null {
+  const target = address.trim().toLowerCase();
+  return compromisedSpendersOn(chainKey).find((item) => item.address === target) ?? null;
+}

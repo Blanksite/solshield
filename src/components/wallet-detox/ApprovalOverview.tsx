@@ -32,14 +32,28 @@ export default function ApprovalOverview({ report, onFind, onSelect }: {
     asset: item.tokenSymbol || abbreviate(item.tokenAddress),
     title: item.spenderLabel || abbreviate(item.spenderAddress),
     unlimited: item.isUnlimited,
+    exploited: Boolean(item.exploited),
   })) : (solana?.findings ?? []).filter(item => item.delegate && item.delegatedAmountRaw && item.delegatedAmountRaw !== "0").map(item => ({
     id: item.tokenAccount,
     asset: item.symbol || abbreviate(item.mint),
     title: item.name || item.symbol || abbreviate(item.mint),
     unlimited: item.isUnlimitedAllowance,
+    exploited: false,
   }));
   const unlimited = approvals.filter(item => item.unlimited);
   const items = unlimitedOnly ? unlimited : approvals;
+  const atRisk = (evm?.findings ?? []).filter(item => item.exploited);
+  const incident = atRisk[0]?.exploited;
+  const exploitedNote = incident && t(incident.onThisNetwork ? "exploitedCopy" : "exploitedElsewhere")
+    .replace("{name}", incident.label)
+    .replace("{date}", new Intl.DateTimeFormat(lang, { dateStyle: "long", timeZone: "UTC" }).format(new Date(incident.reportedOn)))
+    .replace("{networks}", incident.exploitedOn.join(", "))
+    .replace("{network}", network)
+    .replace("{assets}", atRisk.filter(item => item.exploited?.label === incident.label)
+      .map(item => item.tokenSymbol || abbreviate(item.tokenAddress)).join(", "));
+  const indexNote = evm?.approvalIndex && t(({
+    complete: "indexComplete", partial: "indexPartial", unavailable: "indexUnavailable", unsupported: "indexUnsupported",
+  } as const)[evm.approvalIndex.status]).replace("{network}", network);
   const headline = !report ? t("scanHeading") : !report.scanComplete ? t("partialTitle")
     : unlimited.length === 1 ? t("reviewOne") : unlimited.length > 1 ? t("reviewCount").replace("{count}", String(unlimited.length))
     : approvals.length ? t("approvalCount").replace("{count}", String(approvals.length)) : t("noApprovals");
@@ -58,17 +72,22 @@ export default function ApprovalOverview({ report, onFind, onSelect }: {
       </button>
       {watchHref && <Link href={watchHref}>{t("watchThisWallet")}</Link>}
     </div>}
-    <section className={styles.summary} aria-labelledby="approval-summary">
+    <section className={`${styles.summary} ${incident ? styles.alert : ""}`} aria-labelledby="approval-summary" role={incident ? "alert" : undefined}>
       <div className={styles.summaryBody}><div>
-        <h2 id="approval-summary">{headline}</h2>
-        {note && <p>{note}</p>}
+        <h2 id="approval-summary">{incident ? t("exploitedTitle") : headline}</h2>
+        {(exploitedNote || note) && <p>{exploitedNote || note}</p>}
+        {incident && <a className={styles.incidentLink} href={incident.reportUrl} target="_blank" rel="noreferrer">{t("exploitedReport")}</a>}
       </div><img src="/images/wallet-detox/approval-wallet.webp" width={640} height={640} alt="" fetchPriority="high" /></div>
       {!report
         ? <button type="button" className={styles.summaryAction} onClick={onFind}>{t("findWallet")} <ScanSearch size={18} aria-hidden="true" /></button>
+        : incident ? <button type="button" className={styles.summaryAction} onClick={() => onSelect(atRisk[0].id)}>
+          {t("exploitedAction")} <ArrowRight size={18} aria-hidden="true" />
+        </button>
         : approvals.length > 0 && <a className={styles.summaryAction} href="#app-approvals" onClick={() => setUnlimitedOnly(unlimited.length > 0)}>
           {t("reviewApprovals")} <ArrowRight size={18} aria-hidden="true" />
         </a>}
     </section>
+    {indexNote && <p className={styles.indexNote}>{indexNote}</p>}
     {report && approvals.length > 0 && <section className={styles.approvalList} id="app-approvals" aria-labelledby="app-approvals-title">
       <div className={styles.listHead}>
         <h2 id="app-approvals-title">{t("appApprovals")}</h2>
@@ -81,7 +100,9 @@ export default function ApprovalOverview({ report, onFind, onSelect }: {
         <button type="button" className={styles.approvalRow} onClick={() => onSelect(item.id)}>
           <span className={styles.assetIcon}><Wallet size={18} aria-hidden="true" /></span>
           <span className={styles.rowCopy}><strong>{item.title}</strong><small>{item.asset} · {network}</small></span>
-          <span className={item.unlimited ? styles.unlimited : styles.limited}>{t(item.unlimited ? "unlimitedShort" : "limitedShort")}</span>
+          <span className={item.exploited ? styles.exploited : item.unlimited ? styles.unlimited : styles.limited}>
+            {t(item.exploited ? "exploitedShort" : item.unlimited ? "unlimitedShort" : "limitedShort")}
+          </span>
           <ChevronRight size={15} aria-hidden="true" />
         </button>
       </li>)}</ul> : <p className={styles.empty}>{t("noneUnlimited")}</p>}

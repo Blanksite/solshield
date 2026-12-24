@@ -988,6 +988,9 @@ export default function WalletDetoxPanel({
                               {item.isUnlimited && (
                                 <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px] font-mono font-semibold"><WalletLabel value={"UNLIMITED"} /></span>
                               )}
+                              {item.exploited && (
+                                <span className="px-2 py-0.5 rounded bg-red-500/25 text-red-200 text-[10px] font-mono font-semibold"><WalletLabel value={"EXPLOITED CONTRACT"} /></span>
+                              )}
                               {item.spenderIsContract === false && (
                                 <span className="px-2 py-0.5 rounded bg-red-500/25 text-red-200 text-[10px] font-mono font-semibold"><WalletLabel value={"EOA SPENDER"} /></span>
                               )}

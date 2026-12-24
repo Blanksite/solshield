@@ -40,7 +40,7 @@ import {
   normalizeWatchedAddress,
 } from "../../../lib/wallet-watch-tracker";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 const MCP_PROTOCOL_VERSION = "2025-03-26";
