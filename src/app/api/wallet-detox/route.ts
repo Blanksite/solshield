@@ -5,7 +5,8 @@ import { corsJson, corsOptionsResponse } from "@/lib/cors";
 import { auditEvmWalletApprovals } from "@/lib/evm-detox";
 import { auditWalletApprovals } from "@/lib/wallet-detox";
 
-export const maxDuration = 30;
+// The approval index can need 20 seconds for wallets with hundreds of approvals.
+export const maxDuration = 60;
 
 async function handleWalletDetoxAudit(
   req: NextRequest,
