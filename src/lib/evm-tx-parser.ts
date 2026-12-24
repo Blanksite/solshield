@@ -5,6 +5,7 @@
  * Extension (content / service worker) and Next.js server API routes.
  */
 
+import { describeCompromise, findCompromisedContract } from "./compromised-spenders";
 import { isValidEvmAddress, normalizeEvmAddress, PERMIT2_SINGLETON } from "./evm-security";
 
 export type EvmInterceptMethod =
@@ -83,7 +84,14 @@ const KNOWN_EVM_SELECTORS: Record<string, string> = {
   f242432a: "ERC-1155 safeTransferFrom",
   "3593564c": "Uniswap UniversalRouter execute()",
   "04e45aaf": "Uniswap V3 exactInputSingle()",
+  "87517c45": "Permit2 approve(token, spender, amount, expiration)",
 };
+
+/** Flags that a listed contract gets access. The wallet request must not be waved through. */
+export const EXPLOITED_ACCESS_FLAG = "EXPLOITED_CONTRACT_ACCESS";
+export const EXPLOITED_CALL_FLAG = "EXPLOITED_CONTRACT_CALL";
+/** Informational: the call takes access away, so it must stay easy to sign. */
+export const EXPLOITED_REVOKE_FLAG = "EXPLOITED_CONTRACT_REVOKE";
 
 const PHISHING_TEXT_PATTERNS = [
   /setApprovalForAll/i,
@@ -154,6 +162,63 @@ function decodePersonalSignText(raw: string): {
     text: trimmed,
     looksLikeBlind32ByteHash: false,
   };
+}
+
+function exploitedAccessFlag(spender: string | null, tokenContract?: string | null): EvmThreatFlag | null {
+  const item = findCompromisedContract(spender);
+  return item && {
+    code: EXPLOITED_ACCESS_FLAG,
+    severity: "CRITICAL",
+    title: "Access for an exploited contract",
+    description: `${describeCompromise(item)} This request would let it move your tokens. Reject it.`,
+    spender: item.address,
+    tokenContract: tokenContract || undefined,
+  };
+}
+
+/** Checks one call for contracts on the exploited list. */
+function inspectExploitedCall(tx: EvmTransactionObjectInput): EvmThreatFlag[] {
+  const flags: EvmThreatFlag[] = [];
+  const token = tx.to && isValidEvmAddress(tx.to) ? normalizeEvmAddress(tx.to) : null;
+  // A request can carry both fields. The wallet may use either one.
+  const payloads = new Set([tx.data, tx.input].filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim().toLowerCase().replace(/^0x/, "")));
+
+  for (const payload of payloads) {
+    const word = (i: number) => payload.slice(8 + i * 64, 8 + (i + 1) * 64);
+    const selector = payload.slice(0, 8);
+    // [position of the spender, position of the amount or approval flag]
+    const slots = ({ "095ea7b3": [0, 1], "39509351": [0, 1], a22cb465: [0, 1], d505accf: [1, 2], "8fcbaf0c": [1, 4], "87517c45": [1, 2] } as
+      Record<string, [number, number]>)[selector];
+    if (!slots) continue;
+    const spender = decodeWordAddress(word(slots[0]));
+    const item = findCompromisedContract(spender);
+    if (!item) continue;
+    if (decodeWordUint256(word(slots[1])) !== 0n) {
+      flags.push(exploitedAccessFlag(spender, token)!);
+    } else if (selector !== "39509351") {
+      flags.push({
+        code: EXPLOITED_REVOKE_FLAG,
+        severity: "LOW",
+        title: "Removes access for an exploited contract",
+        description: `${describeCompromise(item)} Setting a token allowance to 0 stops it from moving that token.`,
+        spender: item.address,
+        tokenContract: token || undefined,
+      });
+    }
+  }
+
+  const called = findCompromisedContract(token);
+  if (called) {
+    flags.push({
+      code: EXPLOITED_CALL_FLAG,
+      severity: "CRITICAL",
+      title: "Direct call to an exploited contract",
+      description: `${describeCompromise(called)} This request uses that contract. Reject it unless its team has confirmed a fix.`,
+      tokenContract: called.address,
+    });
+  }
+  return flags;
 }
 
 function inspectSingleEvmCall(
@@ -288,6 +353,8 @@ function inspectSingleEvmCall(
       spender: spender || undefined,
       tokenContract: toAddr || undefined,
     });
+  } else if (selector === "87517c45") {
+    spender = decodeWordAddress(argsHex.slice(64, 128));
   } else if (valueEth >= 2) {
     riskScore = 38;
   }
@@ -608,6 +675,12 @@ export function inspectEvmRpcRequest(
     input.method === "eth_signTypedData_v4"
   ) {
     const typed = inspectEip712TypedData(input.typedDataJson || "{}");
+    const exploited = exploitedAccessFlag(typed.spenderDetected, typed.flags[0]?.tokenContract);
+    if (exploited) {
+      typed.flags.unshift(exploited);
+      typed.riskScore = 98;
+      typed.summary = exploited.title;
+    }
     return {
       method: input.method,
       chainIdHex,
@@ -645,6 +718,10 @@ export function inspectEvmRpcRequest(
   const decodedCalls: EvmDecodedCallSummary[] = [];
   const flags: EvmThreatFlag[] = [];
   let maxScore = 10;
+
+  const exploited = txs.flatMap(inspectExploitedCall);
+  flags.push(...exploited);
+  if (exploited.some((f) => f.severity === "CRITICAL")) maxScore = 98;
 
   for (let i = 0; i < txs.length; i++) {
     const res = inspectSingleEvmCall(txs[i], i);

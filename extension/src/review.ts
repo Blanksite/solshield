@@ -1,5 +1,6 @@
 import type { ExtensionVerdict } from "../../src/lib/extension-verdict";
 import { EVM_CHAINS } from "../../src/lib/evm-security";
+import { EXPLOITED_ACCESS_FLAG, EXPLOITED_CALL_FLAG, EXPLOITED_REVOKE_FLAG } from "../../src/lib/evm-tx-parser";
 import { displayUnits } from "../../src/lib/airdrop-effects";
 import { reviewSolanaInstruction } from "../../src/lib/solana-transfer-review";
 import { domainLabel, icons, escapeHtml } from "./guard-ui";
@@ -57,11 +58,19 @@ function showSolShieldOverlay(
     const approval = evm?.flags.find(flag => flag.code === "ERC20_APPROVAL_REQUEST");
     const contract = evm?.decodedCalls.length === 1 ? (unlimited || approval)?.tokenContract : undefined;
     const token = chain?.canonicalTokens.find(item => item.address.toLowerCase() === contract?.toLowerCase());
+    const exploited = evm?.flags.find(flag => flag.code === EXPLOITED_ACCESS_FLAG || flag.code === EXPLOITED_CALL_FLAG);
+    const removesAccess = evm?.flags.find(flag => flag.code === EXPLOITED_REVOKE_FLAG);
     let title = "Low risk detected";
     let advice = "Confirm the details in your wallet before signing.";
     if (held) {
       title = "Claim Only stopped this request";
       advice = "This request will not reach your wallet.";
+    } else if (exploited) {
+      title = "Exploited contract. Request blocked.";
+      advice = escapeHtml(exploited.description);
+    } else if (tone === "warn" && removesAccess) {
+      title = "This removes access";
+      advice = escapeHtml(`${removesAccess.description} Check the token and network, then continue.`);
     } else if (tone === "bad") {
       title = unlimited ? `Unlimited ${token?.symbol || "token"} approval` : "High risk. Request blocked.";
       advice = unlimited ? "High risk. Guard blocked this request." : "We recommend rejecting this request.";

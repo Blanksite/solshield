@@ -63,7 +63,7 @@ export function sqliteDatabase(path: string): DetoxDatabase {
 function postgresSql(sql: string, schema: string) {
   let index = 0;
   return sql
-    .replace(/\b(detox_settings|detox_profiles|detox_wallets|detox_changes|detox_verify_limits|detox_login_challenge|detox_login_session)\b/g, `${schema}.$1`)
+    .replace(/\b(detox_settings|detox_profiles|detox_wallets|detox_changes|detox_exploits|detox_verify_limits|detox_login_challenge|detox_login_session)\b/g, `${schema}.$1`)
     .replace(/\?/g, () => "$" + ++index);
 }
 

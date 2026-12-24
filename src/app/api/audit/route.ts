@@ -11,6 +11,8 @@ import {
   isValidEvmAddress,
 } from "@/lib/evm-security";
 import {
+  EXPLOITED_ACCESS_FLAG,
+  EXPLOITED_CALL_FLAG,
   inspectEvmRpcRequest,
   type EvmRpcInspectionInput,
 } from "@/lib/evm-tx-parser";
@@ -143,6 +145,19 @@ export async function POST(req: NextRequest) {
         },
         async () => {
           const evmAudit = inspectEvmRpcRequest(cleanEvmRequest);
+          // Installed Browser Guard versions block on this score, so older ones are covered too.
+          const exploited = evmAudit.flags.find(
+            (f) => f.code === EXPLOITED_ACCESS_FLAG || f.code === EXPLOITED_CALL_FLAG
+          );
+          if (exploited) {
+            return {
+              evmAudit,
+              evmContractSecurity: null,
+              evmContractRiskScore: evmAudit.riskScore,
+              evmContractWarning: `[${exploited.severity}] ${exploited.title}: ${exploited.description}`,
+            };
+          }
+
           const contractCandidate =
             evmAudit.verifyingContract && isValidEvmAddress(evmAudit.verifyingContract)
               ? evmAudit.verifyingContract

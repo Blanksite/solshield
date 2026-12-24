@@ -62,6 +62,24 @@ export function compromisedSpendersOn(chainKey: EvmChainKey): CompromisedSpender
   );
 }
 
+/**
+ * Matches a listed contract on any network. Wallet requests can arrive without a
+ * network, or from one SolShield does not cover, and the address alone identifies it.
+ */
+export function findCompromisedContract(address?: string | null): CompromisedSpender | null {
+  const target = address?.trim().toLowerCase();
+  return COMPROMISED_SPENDERS.find((item) => item.address === target) ?? null;
+}
+
+/** "Butter Network Router V3.0 was exploited on Dec 24, 2026." */
+export function describeCompromise(item: CompromisedSpender): string {
+  const day = new Date(item.reportedOn).toLocaleDateString("en-US", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+  return `${item.label} was exploited on ${day}.`;
+}
+
 export function findCompromisedSpender(
   address: string,
   chainKey: EvmChainKey

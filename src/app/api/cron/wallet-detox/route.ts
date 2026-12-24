@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { runChangeCheck } from "@/lib/detox-monitor/change-worker";
+import { runExploitCheck } from "@/lib/detox-monitor/exploit-worker";
 import { recheckPermissions } from "@/lib/detox-monitor/permissions";
 import { detoxStore } from "@/lib/detox-monitor/store";
 import { runDetoxReview, sendDigest } from "@/lib/detox-monitor/worker";
@@ -27,6 +28,10 @@ export async function GET(req: Request) {
     const deadline = Date.now() + 180_000;
     const services = { check: recheckPermissions, send: sendDigest, now: Date.now };
     let processed = 0;
+    // Exploit warnings are urgent, so they go first. They also need the email address,
+    // which is removed once the last scheduled review is done.
+    const exploitDeadline = Date.now() + 90_000;
+    while (Date.now() < exploitDeadline && await runExploitCheck(store)) processed += 1;
     // Give the last cohort time to finish before Vercel's execution limit.
     while (Date.now() < deadline && (await runDetoxReview(store, services) || await runChangeCheck(store))) {
       processed += 1;
