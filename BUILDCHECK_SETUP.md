@@ -62,21 +62,29 @@ pm2 startup
 ```
 
 ### (Opsional) Ekspos `solshield-cdp` via HTTPS (`wss://`) untuk Vercel
-Vercel perlu URL `wss://` (HTTPS WebSocket). Jika memakai subdomain `cdp.sol-shield.xyz` yang diarahkan DNS ke IP VPS, pasang Caddy di VPS:
+Vercel perlu URL `wss://` (HTTPS WebSocket). Tidak harus subdomain baru: satu path di domain yang sudah punya HTTPS cukup.
 ```caddyfile
-cdp.sol-shield.xyz {
-    reverse_proxy 127.0.0.1:3001
+leansol.sol-shield.xyz {
+    handle /browser {
+        reverse_proxy 127.0.0.1:3001
+    }
 }
 ```
 Lalu di **Vercel Environment Variables** project `solshield`, tambahkan:
-- `VENICE_API_KEY=...`
-- `SOLANA_RPC_URL=...`
-- `GITHUB_TOKEN=...`
-- `BUILDCHECK_BROWSER_WS_ENDPOINT=wss://cdp.sol-shield.xyz?token=YOUR_CDP_AUTH_TOKEN`
+- `BUILDCHECK_BROWSER_WS_ENDPOINT=wss://leansol.sol-shield.xyz/browser`
+- `BUILDCHECK_BROWSER_AUTH_TOKEN=<isi yang sama dengan CDP_AUTH_TOKEN di VPS>`
+
+Jangan taruh kuncinya di alamat (`?token=...`). Koneksi seperti itu ditolak dan scan kembali ke "HTML only".
+
+Kalau server browser jalan di Docker, pakai `worker/chrome-seccomp.json` sebagai profil seccomp. Itu profil bawaan Docker ditambah tiga izin yang dibutuhkan sandbox Chromium:
+```yaml
+security_opt: ["no-new-privileges:true", "seccomp=/path/ke/chrome-seccomp.json"]
+```
+Batasnya bisa diatur lewat `CDP_MAX_SESSIONS` (bawaan 4 koneksi) dan `CDP_SESSION_MS` (bawaan 90 detik).
 
 Pastikan browsernya benar-benar menjawab sebelum deploy. Pakai nilai yang sama dengan di Vercel:
 ```bash
-BUILDCHECK_BROWSER_WS_ENDPOINT="wss://cdp.sol-shield.xyz?token=YOUR_CDP_AUTH_TOKEN" npm run cdp:check
+BUILDCHECK_BROWSER_WS_ENDPOINT="wss://leansol.sol-shield.xyz/browser" BUILDCHECK_BROWSER_AUTH_TOKEN="..." npm run cdp:check
 ```
 Kalau hasilnya "Browser works (remote-cdp)", scan akan memakai browser. Kalau tidak, halaman BuildCheck menampilkan "HTML only".
 
