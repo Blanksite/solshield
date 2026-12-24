@@ -12,6 +12,9 @@ loadLocalEnvFiles();
 const CDP_HOST = process.env.CDP_HOST?.trim() || "127.0.0.1";
 const CDP_PORT = Number(process.env.CDP_PORT || "3001") || 3001;
 const CDP_AUTH_TOKEN = process.env.CDP_AUTH_TOKEN?.trim() || "";
+const CDP_MAX_SESSIONS = Math.max(1, Number(process.env.CDP_MAX_SESSIONS) || 4);
+/** A scan stops after 35 seconds, so a longer session belongs to a caller that is gone. */
+const CDP_SESSION_MS = Math.max(1_000, Number(process.env.CDP_SESSION_MS) || 90_000);
 
 function timingSafeMatch(provided: string, expected: string): boolean {
   const a = Buffer.from(provided, "utf8");
@@ -52,6 +55,20 @@ async function launchBackingBrowser(): Promise<Browser> {
   return browser;
 }
 
+/** A caller that dies mid-scan leaves its tabs open. Close them once nobody is connected. */
+async function closeLeftoverContexts(browser: Browser): Promise<void> {
+  const session = await browser.target().createCDPSession();
+  try {
+    const { browserContextIds } = await session.send("Target.getBrowserContexts");
+    for (const browserContextId of browserContextIds) {
+      await session.send("Target.disposeBrowserContext", { browserContextId }).catch(() => undefined);
+    }
+    if (browserContextIds.length) console.warn(`[CDP Server] Closed ${browserContextIds.length} leftover session(s).`);
+  } finally {
+    await session.detach().catch(() => undefined);
+  }
+}
+
 async function main(): Promise<void> {
   if (CDP_AUTH_TOKEN.length < 32) {
     console.error(
@@ -61,18 +78,17 @@ async function main(): Promise<void> {
   }
 
   let browser = await launchBackingBrowser();
+  let relaunch: Promise<Browser> | undefined;
+  let sessions = 0;
 
   const ensureBrowser = async (): Promise<Browser> => {
-    if (!browser.connected) {
-      console.warn("[CDP Server] Backing Chromium disconnected; relaunching...");
-      browser = await launchBackingBrowser();
-    }
+    if (browser.connected) return browser;
+    // Callers that arrive together must share one new browser.
+    relaunch ??= launchBackingBrowser().finally(() => { relaunch = undefined; });
+    console.warn("[CDP Server] Backing Chromium disconnected; relaunching...");
+    browser = await relaunch;
     return browser;
   };
-
-  browser.on("disconnected", () => {
-    console.warn("[CDP Server] Chromium process closed; will relaunch on demand.");
-  });
 
   const server = http.createServer((req, res) => {
     if (req.url === "/health") {
@@ -96,14 +112,30 @@ async function main(): Promise<void> {
   });
 
   server.on("upgrade", async (req, clientSocket, head) => {
+    // An unhandled reset, even from a refused caller, would stop the whole server.
+    clientSocket.on("error", () => clientSocket.destroy());
     const provided = extractRequestToken(req);
     if (req.headers.origin || !timingSafeMatch(provided, CDP_AUTH_TOKEN)) {
       clientSocket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
       return;
     }
+    if (sessions >= CDP_MAX_SESSIONS) {
+      clientSocket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    sessions += 1;
+    const expiry = setTimeout(() => clientSocket.destroy(), CDP_SESSION_MS);
+    clientSocket.once("close", () => {
+      clearTimeout(expiry);
+      sessions -= 1;
+      if (sessions === 0 && browser.connected) {
+        void closeLeftoverContexts(browser).catch(() => console.warn("[CDP Server] Could not close leftover sessions."));
+      }
+    });
 
     try {
       const activeBrowser = await ensureBrowser();
+      if (clientSocket.destroyed) return;
       const internalWsUrl = new URL(activeBrowser.wsEndpoint());
       const upstreamPort = Number(internalWsUrl.port);
       const upstreamPath = internalWsUrl.pathname;
@@ -132,9 +164,8 @@ async function main(): Promise<void> {
       upstreamSocket.on("error", () => {
         clientSocket.destroy();
       });
-      clientSocket.on("error", () => {
-        upstreamSocket.destroy();
-      });
+      clientSocket.once("close", () => upstreamSocket.destroy());
+      upstreamSocket.once("close", () => clientSocket.destroy());
     } catch (err) {
       console.error("[CDP Upgrade Error]", err);
       clientSocket.write("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
