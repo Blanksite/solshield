@@ -15,6 +15,7 @@ import {
 import type { BuildCheckReport } from "../../../../lib/buildcheck/types";
 import { buildCorsHeaders, corsJson, corsOptionsResponse } from "../../../../lib/cors";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "../../../../lib/venice-ai";
+import { VENICE_ANSWER_ONLY } from "@/lib/venice-params";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -196,10 +197,8 @@ export async function POST(req: NextRequest) {
             model,
             stream: true,
             temperature: 0.2,
-            max_tokens: 700,
-            venice_parameters: {
-              include_venice_system_prompt: false,
-            },
+            max_tokens: 1200,
+            venice_parameters: VENICE_ANSWER_ONLY,
             messages: [
               { role: "system", content: systemPrompt },
               ...history,

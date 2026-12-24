@@ -8,6 +8,7 @@ import {
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
 import { createCacheKeyHash } from "@/lib/scan-cache";
 import { VENICE_API_BASE_URL, DEFAULT_VENICE_MODEL } from "@/lib/venice-ai";
+import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "@/lib/venice-params";
 
 const SOLANA_MAINNET_RPCS = [
   "https://api.mainnet-beta.solana.com",
@@ -245,13 +246,13 @@ async function computeAgentChatPayload(params: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${apiKey}`,
           },
+          signal: AbortSignal.timeout(20_000),
+          cache: "no-store",
           body: JSON.stringify({
             model: DEFAULT_VENICE_MODEL,
             temperature: 0.2,
-            max_tokens: 350,
-            venice_parameters: {
-              include_venice_system_prompt: false,
-            },
+            max_tokens: 900,
+            venice_parameters: VENICE_ANSWER_ONLY,
             messages: [
               {
                 role: "system",
@@ -276,10 +277,14 @@ async function computeAgentChatPayload(params: {
             ],
           }),
         });
-        if (vRes.ok) {
+        if (!vRes.ok) {
+          warnVeniceFallback("agent chat", `HTTP ${vRes.status}`);
+        } else {
           const vData = await vRes.json();
           const content = vData?.choices?.[0]?.message?.content?.trim();
-          if (content) {
+          if (!content) {
+            warnVeniceFallback("agent chat", describeVeniceReply(vData));
+          } else {
             return {
               reply: content,
               liveSlot,
@@ -304,7 +309,8 @@ async function computeAgentChatPayload(params: {
             };
           }
         }
-      } catch {
+      } catch (error) {
+        warnVeniceFallback("agent chat", error);
         // Fall through to deterministic plain-language response
       }
     }

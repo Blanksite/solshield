@@ -14,7 +14,8 @@ import {
 import { isSiteLanguage } from "@/lib/site-language";
 import { getPublicVeniceRouterSpec } from "@/lib/venice-router";
 
-export const maxDuration = 30;
+// Leaves room for a second model when the first cannot read the image.
+export const maxDuration = 60;
 
 export async function OPTIONS(req: NextRequest) {
   return corsOptionsResponse(req, "web");

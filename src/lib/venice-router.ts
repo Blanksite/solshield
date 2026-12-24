@@ -9,6 +9,8 @@
 
 export const VENICE_ROUTER_API_BASE_URL = "https://api.venice.ai/api/v1";
 export const DEFAULT_ROUTER_TIMEOUT_MS = 22_000;
+/** Less time than this is not worth starting another model. */
+const MIN_FAILOVER_MS = 3_000;
 
 export const VENICE_TTS_PRIMARY_MODEL = "tts-kokoro";
 export const VENICE_TTS_FALLBACK_MODEL = "tts-xai-v1";
@@ -134,6 +136,8 @@ export interface VeniceRoutingAttempt {
   ok: boolean;
   status: number | null;
   latencyMs: number;
+  /** Why the model stopped. "length" means the answer was cut off. */
+  finishReason?: string;
   error?: string;
 }
 
@@ -185,7 +189,12 @@ export interface VeniceRoutedChatOptions {
   overrideModel?: string;
   temperature?: number;
   maxTokens?: number;
+  /** Limit for one model. */
   timeoutMs?: number;
+  /** Limit for all models together, so failover cannot outlive the request. */
+  totalTimeoutMs?: number;
+  /** Return false for a reply the caller cannot use, so the next model gets a try. */
+  acceptContent?: (content: string) => boolean;
   enableWebSearch?: "off" | "on" | "auto";
   enableWebCitations?: boolean;
   responseSchema?: VeniceResponseSchemaSpec;
@@ -505,6 +514,11 @@ export async function callVeniceRoutedChat(
   for (let i = 0; i < laneConfig.candidateModels.length; i++) {
     const candidateModel = laneConfig.candidateModels[i];
     const attemptStart = Date.now();
+    const remainingMs =
+      options.totalTimeoutMs === undefined
+        ? timeoutMs
+        : Math.min(timeoutMs, options.totalTimeoutMs - (attemptStart - startedAt));
+    if (i > 0 && remainingMs < MIN_FAILOVER_MS) break;
 
     const veniceParams: Record<string, unknown> = {
       include_venice_system_prompt: false,
@@ -553,7 +567,7 @@ export async function callVeniceRoutedChat(
           },
           body: JSON.stringify(requestBody),
         },
-        timeoutMs
+        remainingMs
       );
 
       const attemptLatency = Date.now() - attemptStart;
@@ -574,15 +588,19 @@ export async function callVeniceRoutedChat(
       const content = normalizeMessageText(
         payload?.choices?.[0]?.message?.content
       );
+      const rawFinish = payload?.choices?.[0]?.finish_reason;
+      const finishReason = typeof rawFinish === "string" ? rawFinish : undefined;
 
-      if (!content) {
-        lastError = `Empty completion content from ${candidateModel}`;
+      if (!content || options.acceptContent?.(content) === false) {
+        const error = content ? "Unusable completion content" : "Empty completion content";
+        lastError = `${error} from ${candidateModel} (finish: ${finishReason ?? "unknown"})`;
         attempts.push({
           model: candidateModel,
           ok: false,
           status: response.status,
           latencyMs: attemptLatency,
-          error: "Empty completion content",
+          ...(finishReason ? { finishReason } : {}),
+          error,
         });
         continue;
       }
@@ -599,6 +617,7 @@ export async function callVeniceRoutedChat(
         ok: true,
         status: response.status,
         latencyMs: attemptLatency,
+        ...(finishReason ? { finishReason } : {}),
       });
 
       return {

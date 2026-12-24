@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   VENICE_ROUTING_LANES,
@@ -157,6 +159,59 @@ describe("Venice 5-Lane Flagship Multi-Model Security Router", () => {
     expect(res.routing.fallbackUsed).toBe(true);
     expect(res.routing.modelUsed).toBe("grok-4-20-multi-agent");
     expect(res.routing.attempts).toHaveLength(2);
+  });
+
+  it("moves to the next model when a reply is cut off, and records why", async () => {
+    const replies = [
+      { model: "grok-4-20-multi-agent", content: '{"riskScore": 9', finish_reason: "length" },
+      { model: "grok-4-7", content: '{"riskScore": 91}', finish_reason: "stop" },
+    ];
+    let call = 0;
+    const res = await callVeniceRoutedChat({
+      lane: "flagship",
+      apiKey: "venice_test_key",
+      overrideModel: "grok-4-20-multi-agent",
+      messages: [{ role: "user", content: "Inspect screenshot" }],
+      acceptContent: (content) => extractJsonObject(content) !== null,
+      fetchImpl: (async () => {
+        const { model, content, finish_reason } = replies[call++];
+        return Response.json({ model, choices: [{ message: { content }, finish_reason }] });
+      }) as unknown as typeof fetch,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.routing.modelUsed).toBe("grok-4-7");
+    expect(res.routing.attempts[0]).toMatchObject({ ok: false, finishReason: "length" });
+  });
+
+  it("stops failing over once the shared time limit is nearly used up", async () => {
+    let calls = 0;
+    const res = await callVeniceRoutedChat({
+      lane: "flagship",
+      apiKey: "venice_test_key",
+      messages: [{ role: "user", content: "Inspect screenshot" }],
+      totalTimeoutMs: 3_020,
+      fetchImpl: (async () => {
+        calls++;
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        return new Response("Busy", { status: 503 });
+      }) as unknown as typeof fetch,
+    });
+    expect(res.ok).toBe(false);
+    expect(calls).toBe(1);
+  });
+
+  it("turns off hidden reasoning in every file that calls Venice chat directly", () => {
+    const files = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.tsx?$/.test(file) && !file.includes("__tests__"))
+      .map((file) => join("src", file));
+    const callers = files.filter((file) => /API_BASE_URL[^\n]*\/chat\/completions/.test(readFileSync(file, "utf8")));
+    expect(callers.length).toBeGreaterThan(8);
+    const missing = callers.filter(
+      (file) =>
+        !file.endsWith("venice-router.ts") &&
+        !/VENICE_ANSWER_ONLY|disable_thinking: true/.test(readFileSync(file, "utf8"))
+    );
+    expect(missing).toEqual([]);
   });
 
   it("extracts JSON cleanly from fenced and <think>-prefixed replies", () => {
