@@ -23,7 +23,6 @@ import {
   ScanSearch,
   ShieldAlert,
   ShieldCheck,
-  SquareTerminal,
   Sun,
   Wallet,
   X,
@@ -189,12 +188,6 @@ export default function SolShieldNavbar({
     {
       heading: copy.walletProtection,
       items: [
-        {
-          label: "Wallet Terminal",
-          desc: copy.terminalDesc,
-          icon: SquareTerminal,
-          href: "/terminal",
-        },
         {
           label: copy.securityAgents,
           desc: copy.agentsIntro,
