@@ -32,6 +32,7 @@ import {
   COMPROMISED_PROBE_TOKENS,
   compromisedSpendersOn,
   findCompromisedSpender,
+  hasFlawOnly,
 } from "./compromised-spenders";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
 import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
@@ -60,6 +61,7 @@ export interface EvmApprovalIndexCoverage {
 export interface EvmExploitedSpender {
   label: string;
   reportedOn: string;
+  /** Empty when the contract only shares a flaw that was exploited elsewhere. */
   exploitedOn: string[];
   /** False when theft was reported on other networks but not on this one. */
   onThisNetwork: boolean;
@@ -295,9 +297,10 @@ export function evaluateEvmAllowanceRisk(
 
   let summary = "";
   if (exploited) {
-    summary = `CRITICAL: ${spenderDesc} was exploited ${
-      exploited.onThisNetwork ? "" : `on ${exploited.exploitedOn.join(", ")} `
-    }on ${exploited.reportedOn} and can still spend ${scopeWord} ${label} from this wallet. Revoke it now.`;
+    summary = `CRITICAL: ${spenderDesc} ${hasFlawOnly(exploited)
+      ? `has a flaw that was exploited on ${exploited.reportedOn}, according to its team,`
+      : `was exploited ${exploited.onThisNetwork ? "" : `on ${exploited.exploitedOn.join(", ")} `}on ${exploited.reportedOn}`
+    } and can still spend ${scopeWord} ${label} from this wallet. Revoke it now.`;
   } else if (input.spenderIsContract === false) {
     summary = `CRITICAL: ${label} grants ${scopeWord} ${input.kind.toUpperCase()} allowance to an externally owned wallet (EOA ${spenderDesc}) instead of a verified DEX contract.`;
   } else if (isUnlimited) {
@@ -334,6 +337,7 @@ export function evaluateEvmAllowanceRisk(
 }
 
 const EXPLOITED_VERDICT = "EXPLOITED CONTRACT STILL APPROVED";
+const UNSAFE_VERDICT = "UNSAFE CONTRACT STILL APPROVED";
 
 function computeEvmHealthScore(findings: EvmDetoxAllowanceAudit[]): {
   healthScore: number;
@@ -372,7 +376,7 @@ function computeEvmHealthScore(findings: EvmDetoxAllowanceAudit[]): {
         : "SAFE";
 
   const verdictLabel = hasExploited
-    ? EXPLOITED_VERDICT
+    ? findings.some((f) => f.exploited && !hasFlawOnly(f.exploited)) ? EXPLOITED_VERDICT : UNSAFE_VERDICT
     : classification === "CRITICAL"
       ? "IMMEDIATE REVOKE RECOMMENDED"
       : classification === "CAUTION"
@@ -1074,7 +1078,8 @@ export async function auditEvmWalletApprovals(
     ? [
         `Revoke ${exploitedFindings.length} approval(s) to ${Array.from(
           new Set(exploitedFindings.map((f) => f.exploited!.label))
-        ).join(", ")} first. The contract was exploited and can still move the approved tokens.`,
+        ).join(", ")} first. The contract ${exploitedFindings.some((f) => hasFlawOnly(f.exploited!))
+          ? "has an exploited flaw" : "was exploited"} and can still move the approved tokens.`,
       ]
     : [];
 

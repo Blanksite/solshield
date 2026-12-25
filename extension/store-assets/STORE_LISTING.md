@@ -1,8 +1,8 @@
-# SolShield Browser Guard — Chrome Web Store Submission Kit (v1.0.1)
+# SolShield Browser Guard — Chrome Web Store Submission Kit (v1.0.2)
 
 ## 1. Upload Package
 - **CWS-Compliant ZIP (Upload THIS file to Chrome Web Store Developer Dashboard):**
-  `extension/store-assets/solshield-browser-guard-cws-v1.0.1.zip`
+  `extension/store-assets/solshield-browser-guard-cws-v1.0.2.zip`
   - Built automatically by `node extension/scripts/build.mjs`
   - Developer `"key"` removed (required by Chrome Web Store)
   - `http://localhost/*` and `http://127.0.0.1/*` host permissions stripped

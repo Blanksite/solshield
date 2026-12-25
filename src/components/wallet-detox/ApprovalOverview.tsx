@@ -6,6 +6,7 @@ import { ArrowRight, ChevronDown, ChevronRight, ScanSearch, Wallet } from "lucid
 import { useSiteLanguage } from "@/components/SiteLanguage";
 import type { WalletDetoxReport } from "@/lib/wallet-detox";
 import type { EvmDetoxReport } from "@/lib/evm-detox";
+import { hasFlawOnly } from "@/lib/compromised-spenders";
 import { monitorText, type DetoxMonitorKey } from "./DetoxMonitorCopy";
 import { DETOX_WATCHLIST } from "./WalletDetoxShell";
 import styles from "./ApprovalOverview.module.css";
@@ -33,18 +34,20 @@ export default function ApprovalOverview({ report, onFind, onSelect }: {
     title: item.spenderLabel || abbreviate(item.spenderAddress),
     unlimited: item.isUnlimited,
     exploited: Boolean(item.exploited),
+    flawOnly: Boolean(item.exploited && hasFlawOnly(item.exploited)),
   })) : (solana?.findings ?? []).filter(item => item.delegate && item.delegatedAmountRaw && item.delegatedAmountRaw !== "0").map(item => ({
     id: item.tokenAccount,
     asset: item.symbol || abbreviate(item.mint),
     title: item.name || item.symbol || abbreviate(item.mint),
     unlimited: item.isUnlimitedAllowance,
     exploited: false,
+    flawOnly: false,
   }));
   const unlimited = approvals.filter(item => item.unlimited);
   const items = unlimitedOnly ? unlimited : approvals;
   const atRisk = (evm?.findings ?? []).filter(item => item.exploited);
-  const incident = atRisk[0]?.exploited;
-  const exploitedNote = incident && t(incident.onThisNetwork ? "exploitedCopy" : "exploitedElsewhere")
+  const incident = (atRisk.find(item => item.exploited?.onThisNetwork) ?? atRisk[0])?.exploited;
+  const exploitedNote = incident && t(hasFlawOnly(incident) ? "exploitedFlaw" : incident.onThisNetwork ? "exploitedCopy" : "exploitedElsewhere")
     .replace("{name}", incident.label)
     .replace("{date}", new Intl.DateTimeFormat(lang, { dateStyle: "long", timeZone: "UTC" }).format(new Date(incident.reportedOn)))
     .replace("{networks}", incident.exploitedOn.join(", "))
@@ -101,7 +104,7 @@ export default function ApprovalOverview({ report, onFind, onSelect }: {
           <span className={styles.assetIcon}><Wallet size={18} aria-hidden="true" /></span>
           <span className={styles.rowCopy}><strong>{item.title}</strong><small>{item.asset} · {network}</small></span>
           <span className={item.exploited ? styles.exploited : item.unlimited ? styles.unlimited : styles.limited}>
-            {t(item.exploited ? "exploitedShort" : item.unlimited ? "unlimitedShort" : "limitedShort")}
+            {t(item.flawOnly ? "unsafeShort" : item.exploited ? "exploitedShort" : item.unlimited ? "unlimitedShort" : "limitedShort")}
           </span>
           <ChevronRight size={15} aria-hidden="true" />
         </button>

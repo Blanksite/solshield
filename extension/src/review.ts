@@ -66,7 +66,7 @@ function showSolShieldOverlay(
       title = "Claim Only stopped this request";
       advice = "This request will not reach your wallet.";
     } else if (exploited) {
-      title = "Exploited contract. Request blocked.";
+      title = exploited.title.includes("unsafe") ? "Unsafe contract. Request blocked." : "Exploited contract. Request blocked.";
       advice = escapeHtml(exploited.description);
     } else if (tone === "warn" && removesAccess) {
       title = "This removes access";

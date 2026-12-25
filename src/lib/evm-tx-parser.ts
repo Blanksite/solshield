@@ -5,7 +5,7 @@
  * Extension (content / service worker) and Next.js server API routes.
  */
 
-import { describeCompromise, findCompromisedContract } from "./compromised-spenders";
+import { describeCompromise, findCompromisedContract, hasFlawOnly } from "./compromised-spenders";
 import { isValidEvmAddress, normalizeEvmAddress, PERMIT2_SINGLETON } from "./evm-security";
 
 export type EvmInterceptMethod =
@@ -169,7 +169,7 @@ function exploitedAccessFlag(spender: string | null, tokenContract?: string | nu
   return item && {
     code: EXPLOITED_ACCESS_FLAG,
     severity: "CRITICAL",
-    title: "Access for an exploited contract",
+    title: `Access for an ${hasFlawOnly(item) ? "unsafe" : "exploited"} contract`,
     description: `${describeCompromise(item)} This request would let it move your tokens. Reject it.`,
     spender: item.address,
     tokenContract: tokenContract || undefined,
@@ -200,7 +200,7 @@ function inspectExploitedCall(tx: EvmTransactionObjectInput): EvmThreatFlag[] {
       flags.push({
         code: EXPLOITED_REVOKE_FLAG,
         severity: "LOW",
-        title: "Removes access for an exploited contract",
+        title: `Removes access for an ${hasFlawOnly(item) ? "unsafe" : "exploited"} contract`,
         description: `${describeCompromise(item)} Setting a token allowance to 0 stops it from moving that token.`,
         spender: item.address,
         tokenContract: token || undefined,
@@ -213,7 +213,7 @@ function inspectExploitedCall(tx: EvmTransactionObjectInput): EvmThreatFlag[] {
     flags.push({
       code: EXPLOITED_CALL_FLAG,
       severity: "CRITICAL",
-      title: "Direct call to an exploited contract",
+      title: `Direct call to an ${hasFlawOnly(called) ? "unsafe" : "exploited"} contract`,
       description: `${describeCompromise(called)} This request uses that contract. Reject it unless its team has confirmed a fix.`,
       tokenContract: called.address,
     });
