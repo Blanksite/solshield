@@ -248,10 +248,12 @@ export function walletVerdict(facts: WalletFacts): Verdict {
   const { tokens } = facts;
   if (facts.attachedUnknown.length) points.push(["A contract we don’t recognize can act for this wallet on {0}. Don’t send money here.", facts.attachedUnknown.join(", ")]);
   if (facts.exploited) points.push(one(facts.exploited, "1 permission goes to an app with a known hack or flaw. Remove it first.", "{0} permissions go to apps with a known hack or flaw. Remove them first."));
-  if (facts.personal) points.push(one(facts.personal, "1 permission lets a personal wallet, not an app, take your tokens.", "{0} permissions let personal wallets, not apps, take your tokens."));
+  if (facts.personalMajor) points.push(one(facts.personalMajor, "1 permission lets a personal wallet, not an app, take your tokens.", "{0} permissions let personal wallets, not apps, take your tokens."));
   if (facts.unlimited) points.push(one(facts.unlimited, "1 permission has no limit. That app can take all of that token, even later.", "{0} permissions have no limit. Those apps can take all of those tokens, even later."));
   const limited = facts.permissions - facts.unlimited;
   if (limited > 0) points.push(one(limited, "1 permission is limited to a set amount.", "{0} permissions are limited to a set amount."));
+  const small = facts.personal - facts.personalMajor;
+  if (small > 0) points.push(one(small, "1 permission on a small or unknown token goes to a personal wallet. Scam tokens often set this up themselves.", "{0} permissions on small or unknown tokens go to personal wallets. Scam tokens often set this up themselves."));
   if (tokens.maker) points.push(one(tokens.maker, "1 token can be taken back by whoever made it.", "{0} tokens can be taken back by whoever made them."));
   if (tokens.code) points.push(one(tokens.code, "1 token runs extra code when you move it. Don’t trade it unless you know it.", "{0} tokens run extra code when you move them. Don’t trade them unless you know them."));
   if (tokens.fee) points.push(one(tokens.fee, "1 token takes a big cut every time it moves.", "{0} tokens take a big cut every time they move."));
@@ -259,6 +261,7 @@ export function walletVerdict(facts: WalletFacts): Verdict {
 
   const found = points.length;
   const danger = facts.attachedUnknown.length + facts.exploited + facts.personalMajor > 0;
+  if (facts.attachedKnown.length) points.push(["A wallet feature is attached: {0}. That’s normal if you turned it on yourself.", facts.attachedKnown.join(", ")]);
   if (!facts.permissions && facts.checked.length) points.push(["We found no permissions on {0}.", facts.checked.join(", ")]);
   const unattached = facts.family === "evm" && !facts.attachedChecked;
   if (facts.incomplete.length) points.push(["We couldn’t read everything on {0}. Try again in a few minutes.", facts.incomplete.join(", ")]);

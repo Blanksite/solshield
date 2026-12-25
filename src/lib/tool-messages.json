@@ -2240,5 +2240,20 @@
     "AI sudah mencapai batas jawaban hari ini. Cek wallet dan tautan tetap bisa dipakai.",
     "De AI heeft het maximum aantal antwoorden voor vandaag bereikt. Wallets en links controleren werkt nog wel.",
     "L’IA a atteint son maximum de réponses pour aujourd’hui. La vérification des portefeuilles et des liens fonctionne toujours."
+  ],
+  "1 permission on a small or unknown token goes to a personal wallet. Scam tokens often set this up themselves.": [
+    "1 izin pada token kecil atau tidak dikenal diberikan ke wallet pribadi. Token penipuan sering membuatnya sendiri.",
+    "1 machtiging op een kleine of onbekende token gaat naar een persoonlijke wallet. Nep-tokens regelen dat vaak zelf.",
+    "1 autorisation sur un petit jeton ou un jeton inconnu va à un portefeuille personnel. Les jetons frauduleux la créent souvent eux-mêmes."
+  ],
+  "{0} permissions on small or unknown tokens go to personal wallets. Scam tokens often set this up themselves.": [
+    "{0} izin pada token kecil atau tidak dikenal diberikan ke wallet pribadi. Token penipuan sering membuatnya sendiri.",
+    "{0} machtigingen op kleine of onbekende tokens gaan naar persoonlijke wallets. Nep-tokens regelen dat vaak zelf.",
+    "{0} autorisations sur de petits jetons ou des jetons inconnus vont à des portefeuilles personnels. Les jetons frauduleux les créent souvent eux-mêmes."
+  ],
+  "A wallet feature is attached: {0}. That’s normal if you turned it on yourself.": [
+    "Ada fitur wallet yang terpasang: {0}. Itu normal kalau Anda sendiri yang mengaktifkannya.",
+    "Er is een walletfunctie gekoppeld: {0}. Dat is normaal als je die zelf hebt aangezet.",
+    "Une fonction de portefeuille est rattachée : {0}. C’est normal si vous l’avez activée vous-même."
   ]
 }

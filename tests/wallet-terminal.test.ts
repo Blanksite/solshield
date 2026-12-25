@@ -76,6 +76,11 @@ describe("judging a wallet", () => {
     expect(verdict.level).toBe("danger");
     expect(verdict.points[0]).toEqual(["A contract we don’t recognize can act for this wallet on {0}. Don’t send money here.", "ethereum"]);
   });
+  it("names a recognized attached contract instead of staying silent, without raising an alarm", () => {
+    const facts: WalletFacts = { ...emptyWalletFacts("evm"), attachedChecked: true, attachedKnown: ["Ambire EIP-7702 Account"], checked: ["Ethereum"] };
+    expect(verdictFor(facts)).toMatchObject({ level: "clear" });
+    expect(describeFacts(facts)).toContain("A wallet feature is attached: Ambire EIP-7702 Account.");
+  });
   it("separates a personal wallet, a no-limit app and a limited app", async () => {
     const base: WalletFacts = { ...emptyWalletFacts("evm"), attachedChecked: true };
     const limited = addEvmReport(base, net("Ethereum"), await evmReport([allowance({ allowanceRaw: "1000000" })]));
@@ -89,6 +94,7 @@ describe("judging a wallet", () => {
     const spam = addEvmReport(open, net("Polygon"), await evmReport([allowance({ spenderIsContract: false, tokenAddress: "0x" + "77".repeat(20), symbol: "AIWEB3" })]));
     expect(spam).toMatchObject({ personal: 1, personalMajor: 0 });
     expect(verdictFor(spam).level).toBe("look");
+    expect(verdictFor(spam).points.at(-1)).toEqual(["1 permission on a small or unknown token goes to a personal wallet. Scam tokens often set this up themselves."]);
     expect(spam.top.at(-1)).toMatchObject({ token: "AIWEB3", major: false });
   });
   it("only says nothing was found when every check finished", async () => {
@@ -111,9 +117,9 @@ describe("judging a wallet", () => {
     expect(verdictFor({ ...facts, status: "TYPOSQUAT_CRITICAL", brand: "SolShield" })).toMatchObject({ level: "danger", points: [["It looks like a copy of {0}.", "SolShield"], expect.anything()] });
   });
   it("has every verdict line in all languages", () => {
-    const many: WalletFacts = { ...emptyWalletFacts("evm"), contract: true, attachedUnknown: ["Base"], checked: ["Base"], incomplete: ["Base"], gaps: ["Base"], unsupported: ["Monad"],
-      permissions: 9, unlimited: 4, exploited: 2, personal: 2, personalMajor: 2, tokens: { flagged: 4, maker: 2, code: 2, fee: 2, frozen: 2 } };
-    const single: WalletFacts = { ...many, permissions: 2, unlimited: 1, exploited: 1, personal: 1, personalMajor: 1, tokens: { flagged: 1, maker: 1, code: 1, fee: 1, frozen: 1 } };
+    const many: WalletFacts = { ...emptyWalletFacts("evm"), contract: true, attachedUnknown: ["Base"], attachedKnown: ["Ambire"], checked: ["Base"], incomplete: ["Base"], gaps: ["Base"], unsupported: ["Monad"],
+      permissions: 9, unlimited: 4, exploited: 2, personal: 4, personalMajor: 2, tokens: { flagged: 4, maker: 2, code: 2, fee: 2, frozen: 2 } };
+    const single: WalletFacts = { ...many, permissions: 2, unlimited: 1, exploited: 1, personal: 2, personalMajor: 1, tokens: { flagged: 1, maker: 1, code: 1, fee: 1, frozen: 1 } };
     const calm = { ...emptyWalletFacts("evm"), attachedChecked: true };
     const link = { kind: "link" as const, host: "example.org", brand: "Example" };
     const lines: Line[] = [many, single, calm, { ...calm, checked: ["Base"] }, { ...calm, checked: ["Base"], incomplete: ["Base"] },
