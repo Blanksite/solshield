@@ -30,9 +30,9 @@ type Entry = { id: number } & (
 const EXAMPLE: WalletFacts = {
   ...emptyWalletFacts("evm"), attachedChecked: true, transactions: 214, checked: ["Ethereum", "Base"], permissions: 3, unlimited: 2,
   top: [
-    { token: "USDT", spender: "Example Swap", network: "Ethereum", unlimited: true, exploited: false, personal: false },
-    { token: "USDC", spender: null, network: "Base", unlimited: true, exploited: false, personal: false },
-    { token: "WETH", spender: "Example Market", network: "Ethereum", unlimited: false, exploited: false, personal: false },
+    { token: "USDT", spender: "Example Swap", network: "Ethereum", major: true, unlimited: true, exploited: false, personal: false },
+    { token: "USDC", spender: null, network: "Base", major: true, unlimited: true, exploited: false, personal: false },
+    { token: "WETH", spender: "Example Market", network: "Ethereum", major: true, unlimited: false, exploited: false, personal: false },
   ],
 };
 const ICON: Record<VerdictLevel, typeof ShieldCheck> = {
@@ -54,14 +54,6 @@ async function post<T>(url: string, body: unknown, signal: AbortSignal, seconds:
   const data = await response.json();
   if (!response.ok || data?.ok === false) throw new Error("Unavailable");
   return data as T;
-}
-
-/** Runs a few checks at once so public blockchain nodes don't refuse them. */
-async function inTurn<T>(items: T[], size: number, run: (item: T) => Promise<void>) {
-  const queue = [...items];
-  await Promise.all(Array.from({ length: Math.min(size, queue.length) }, async () => {
-    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await run(item);
-  }));
 }
 
 function StepIcon({ state }: { state: StepState }) {
@@ -94,7 +86,7 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     const box = log.current, turn = box?.lastElementChild as HTMLElement | null;
     if (!box || !turn || !turns.length) return;
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    box.scrollTo({ top: turn.offsetTop - 16, behavior });
+    box.scrollTo({ top: turn.offsetTop - 10, behavior });
     box.parentElement?.scrollIntoView({ block: "nearest", behavior });
   }, [turns.length]);
 
@@ -154,17 +146,18 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
       note: !found.attachedChecked ? ["not available"] : found.attachedUnknown.length ? ["unknown contract"] : found.attachedKnown.length ? ["{0}", found.attachedKnown.join(", ")] : ["none"],
     });
     for (const { key, name } of plan.networks) step(id, { id: key, label: ["Permissions on {0}", name], state: "run" });
-    await inTurn(plan.networks, 4, async ({ key, name }) => {
+    await Promise.all(plan.networks.map(async network => {
+      const { key, name } = network;
       const result = await post<{ report: EvmDetoxReport }>("/api/wallet-detox", { address, chain: key, localSummary: true }, signal, 60).catch(() => null);
       if (signal.aborted) return;
       const before = found;
-      found = addEvmReport(before, name, result?.report ?? null);
+      found = addEvmReport(before, network, result?.report ?? null);
       const total = found.permissions - before.permissions, risky = found.unlimited - before.unlimited + found.exploited - before.exploited + found.personal - before.personal;
       step(id, {
         id: key, label: ["Permissions on {0}", name], state: !result?.report ? "fail" : risky ? "warn" : found.incomplete.includes(name) ? "fail" : "ok",
         note: !result?.report ? ["not available"] : total ? ["{0} found", total] : found.incomplete.includes(name) ? ["not complete"] : ["none"],
       });
-    });
+    }));
     return found;
   }
 

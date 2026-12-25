@@ -83,6 +83,8 @@ export interface PermissionFact {
   token: string;
   spender: string | null;
   network: string;
+  /** A major token. Scam tokens often come with fake permissions of their own, which put nothing of value at risk. */
+  major: boolean;
   unlimited: boolean;
   exploited: boolean;
   /** The permission goes to a personal wallet instead of an app. */
@@ -100,8 +102,8 @@ export interface WalletFacts {
   attachedKnown: string[];
   checked: string[];
   incomplete: string[];
-  /** Networks where older permissions can't be looked up. */
-  recentOnly: string[];
+  /** Networks where a few permissions can be missing: no index of older ones, or a node that refused a long search. */
+  gaps: string[];
   unsupported: string[];
   /** Networks skipped because this wallet never sent a transaction there. */
   unused: string[];
@@ -109,6 +111,8 @@ export interface WalletFacts {
   unlimited: number;
   exploited: number;
   personal: number;
+  /** Permissions on a major token that go to a personal wallet. Few honest apps ask for this. */
+  personalMajor: number;
   top: PermissionFact[];
   tokens: { flagged: number; maker: number; code: number; fee: number; frozen: number };
 }
@@ -135,12 +139,12 @@ function label(value: unknown, max = 28): string | null {
 export function emptyWalletFacts(family: "evm" | "solana"): WalletFacts {
   return {
     kind: "wallet", family, contract: false, transactions: null, attachedChecked: false, attachedUnknown: [], attachedKnown: [],
-    checked: [], incomplete: [], recentOnly: [], unsupported: [], unused: [], permissions: 0, unlimited: 0, exploited: 0, personal: 0, top: [],
+    checked: [], incomplete: [], gaps: [], unsupported: [], unused: [], permissions: 0, unlimited: 0, exploited: 0, personal: 0, personalMajor: 0, top: [],
     tokens: { flagged: 0, maker: 0, code: 0, fee: 0, frozen: 0 },
   };
 }
 
-export interface NetworkToCheck { key: string; name: string }
+export interface NetworkToCheck { key: string; name: string; tokens: string[] }
 
 /** Networks this wallet has used, plus everything the first check says about the wallet itself. */
 export function planEvmCheck(
@@ -169,17 +173,19 @@ export function planEvmCheck(
 }
 
 const byDanger = (a: PermissionFact, b: PermissionFact) =>
-  Number(b.exploited) - Number(a.exploited) || Number(b.personal) - Number(a.personal) || Number(b.unlimited) - Number(a.unlimited);
+  Number(b.exploited) - Number(a.exploited) || Number(b.major) - Number(a.major) ||
+  Number(b.personal) - Number(a.personal) || Number(b.unlimited) - Number(a.unlimited);
 
-export function addEvmReport(facts: WalletFacts, name: string, report: EvmDetoxReport | null): WalletFacts {
+export function addEvmReport(facts: WalletFacts, { name, tokens }: NetworkToCheck, report: EvmDetoxReport | null): WalletFacts {
   if (!report) return { ...facts, incomplete: [...facts.incomplete, name] };
-  // GoPlus keeps the older permissions. Without it a scan only sees recent and well-known ones.
-  const older = report.approvalIndex?.status;
-  const complete = report.scanComplete && older !== "unavailable" && older !== "partial" && !report.approvalIndex?.unchecked;
+  // GoPlus keeps the full list. Without it a scan only sees recent and well-known permissions.
+  const list = report.approvalIndex?.status;
+  const complete = list === "complete" || list === "unsupported";
   const top = report.findings.map((item): PermissionFact => ({
     token: label(item.tokenSymbol, 14) ?? "unnamed token",
     spender: label(item.spenderLabel),
     network: name,
+    major: tokens.includes(item.tokenAddress),
     unlimited: item.isUnlimited,
     exploited: Boolean(item.exploited),
     personal: item.spenderIsContract === false,
@@ -188,11 +194,12 @@ export function addEvmReport(facts: WalletFacts, name: string, report: EvmDetoxR
     ...facts,
     checked: [...facts.checked, name],
     incomplete: complete ? facts.incomplete : [...facts.incomplete, name],
-    recentOnly: older === "unsupported" ? [...facts.recentOnly, name] : facts.recentOnly,
+    gaps: complete && (list === "unsupported" || !report.scanComplete) ? [...facts.gaps, name] : facts.gaps,
     permissions: facts.permissions + report.activeApprovalCount,
     unlimited: facts.unlimited + report.unlimitedApprovalCount,
     exploited: facts.exploited + report.exploitedSpenderCount,
     personal: facts.personal + report.eoaSpenderCount,
+    personalMajor: facts.personalMajor + top.filter(item => item.personal && item.major).length,
     top: [...facts.top, ...top].sort(byDanger).slice(0, MAX_TOP),
   };
 }
@@ -208,7 +215,7 @@ export function solanaFacts(report: WalletDetoxReport): WalletFacts {
     permissions: report.activeDelegateCount,
     unlimited: report.unlimitedDelegateCount,
     top: delegated.map((item): PermissionFact => ({
-      token: label(item.symbol, 14) ?? "unnamed token", spender: null, network: "Solana",
+      token: label(item.symbol, 14) ?? "unnamed token", spender: null, network: "Solana", major: item.isCanonicalAsset,
       unlimited: item.isUnlimitedAllowance, exploited: false, personal: false,
     })).sort(byDanger).slice(0, MAX_TOP),
     tokens: {
@@ -251,12 +258,12 @@ export function walletVerdict(facts: WalletFacts): Verdict {
   if (tokens.frozen) points.push(one(tokens.frozen, "1 token is frozen, so you can’t move it.", "{0} tokens are frozen, so you can’t move them."));
 
   const found = points.length;
-  const danger = facts.attachedUnknown.length + facts.exploited + facts.personal > 0;
+  const danger = facts.attachedUnknown.length + facts.exploited + facts.personalMajor > 0;
   if (!facts.permissions && facts.checked.length) points.push(["We found no permissions on {0}.", facts.checked.join(", ")]);
-  const gaps = facts.family === "evm" && !facts.attachedChecked;
+  const unattached = facts.family === "evm" && !facts.attachedChecked;
   if (facts.incomplete.length) points.push(["We couldn’t read everything on {0}. Try again in a few minutes.", facts.incomplete.join(", ")]);
-  if (facts.recentOnly.length) points.push(["On {0} we can only see recent and well-known permissions.", facts.recentOnly.join(", ")]);
-  if (gaps) points.push(["We couldn’t check for contracts attached to this wallet."]);
+  if (facts.gaps.length) points.push(["We may have missed a few permissions on {0}.", facts.gaps.join(", ")]);
+  if (unattached) points.push(["We couldn’t check for contracts attached to this wallet."]);
   if (facts.unsupported.length) points.push(["We can’t read permissions on {0} yet.", facts.unsupported.join(", ")]);
   if (facts.contract) points.push(["This address is a contract, not a normal wallet. If you meant a token, use the token check."]);
 
@@ -267,7 +274,7 @@ export function walletVerdict(facts: WalletFacts): Verdict {
   if (!facts.checked.length && !facts.incomplete.length) {
     return { level: "unused", title: ["This wallet hasn’t been used on the networks we check"], points };
   }
-  if (facts.incomplete.length || gaps || !facts.checked.length) return { level: "unfinished", title: ["We couldn’t finish this check"], points };
+  if (facts.incomplete.length || unattached || !facts.checked.length) return { level: "unfinished", title: ["We couldn’t finish this check"], points };
   return { level: "clear", title: ["We found no risky permissions"], points };
 }
 
@@ -310,14 +317,14 @@ export function cleanFacts(value: unknown): TerminalFacts | null {
     kind: "wallet", family: raw.family, contract: raw.contract === true,
     transactions: typeof raw.transactions === "number" ? count(raw.transactions) : null,
     attachedChecked: raw.attachedChecked === true, attachedUnknown: labels(raw.attachedUnknown), attachedKnown: labels(raw.attachedKnown),
-    checked: labels(raw.checked), incomplete: labels(raw.incomplete), recentOnly: labels(raw.recentOnly),
+    checked: labels(raw.checked), incomplete: labels(raw.incomplete), gaps: labels(raw.gaps),
     unsupported: labels(raw.unsupported), unused: labels(raw.unused),
-    permissions: count(raw.permissions), unlimited: count(raw.unlimited), exploited: count(raw.exploited), personal: count(raw.personal),
+    permissions: count(raw.permissions), unlimited: count(raw.unlimited), exploited: count(raw.exploited), personal: count(raw.personal), personalMajor: count(raw.personalMajor),
     top: (Array.isArray(raw.top) ? raw.top : []).slice(0, MAX_TOP).map(item => {
       const row = record(item);
       return {
         token: label(row.token, 14) ?? "unnamed token", spender: label(row.spender), network: label(row.network, 48) ?? "unknown network",
-        unlimited: row.unlimited === true, exploited: row.exploited === true, personal: row.personal === true,
+        major: row.major === true, unlimited: row.unlimited === true, exploited: row.exploited === true, personal: row.personal === true,
       };
     }),
     tokens: { flagged: count(tokens.flagged), maker: count(tokens.maker), code: count(tokens.code), fee: count(tokens.fee), frozen: count(tokens.frozen) },

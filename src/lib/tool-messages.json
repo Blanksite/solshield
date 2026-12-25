@@ -2166,10 +2166,10 @@
     "Verbind je wallet alleen als je de afzender vertrouwt.",
     "Ne connectez votre portefeuille que si vous faites confiance à l’expéditeur."
   ],
-  "On {0} we can only see recent and well-known permissions.": [
-    "Di {0} kami hanya bisa melihat izin terbaru dan yang umum dikenal.",
-    "Op {0} zien we alleen recente en bekende machtigingen.",
-    "Sur {0}, nous ne voyons que les autorisations récentes et bien connues."
+  "We may have missed a few permissions on {0}.": [
+    "Beberapa izin di {0} mungkin terlewat.",
+    "Op {0} hebben we misschien een paar machtigingen gemist.",
+    "Nous avons peut-être manqué quelques autorisations sur {0}."
   ],
   "1 permission is worth a look": [
     "1 izin perlu Anda lihat",

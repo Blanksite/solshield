@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terminal" },
 };
 
-const networks = Object.values(EVM_CHAINS).map(({ key, shortName }) => ({
-  key, name: EIP7702_SCAN_CHAINS.find(chain => chain.key === key)?.shortName ?? shortName,
+const networks = Object.values(EVM_CHAINS).map(({ key, shortName, canonicalTokens }) => ({
+  key, tokens: canonicalTokens.map(token => token.address.toLowerCase()), name: EIP7702_SCAN_CHAINS.find(chain => chain.key === key)?.shortName ?? shortName,
 }));
 
 export default function TerminalPage() {
