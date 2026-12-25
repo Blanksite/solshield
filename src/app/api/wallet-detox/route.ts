@@ -17,6 +17,7 @@ async function handleWalletDetoxAudit(
     veniceApiKey?: string;
     additionalTokens?: string[];
     additionalSpenders?: string[];
+    localSummary?: boolean;
   }
 ) {
   const requested = new URL(req.url).searchParams.get("lang");
@@ -39,7 +40,7 @@ async function handleWalletDetoxAudit(
     profile: "web-tool",
     kind: "fresh",
     byokKey: options.veniceApiKey,
-    consumeDailyBudget: Boolean(process.env.VENICE_API_KEY?.trim() && !options.veniceApiKey?.trim()),
+    consumeDailyBudget: Boolean(!options.localSummary && process.env.VENICE_API_KEY?.trim() && !options.veniceApiKey?.trim()),
   });
   if (!guard.ok) {
     return buildGuardErrorResponse(guard);
@@ -54,11 +55,13 @@ async function handleWalletDetoxAudit(
           language,
           additionalTokens: options.additionalTokens,
           additionalSpenders: options.additionalSpenders,
+          localSummary: options.localSummary,
         })
       : await auditWalletApprovals(address, {
           cluster: options.cluster,
           veniceApiKey: options.veniceApiKey,
           language,
+          localSummary: options.localSummary,
         });
 
     return corsJson(
@@ -117,6 +120,7 @@ export async function POST(req: NextRequest) {
     apiKey?: unknown;
     additionalTokens?: unknown;
     additionalSpenders?: unknown;
+    localSummary?: unknown;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -154,5 +158,6 @@ export async function POST(req: NextRequest) {
     veniceApiKey,
     additionalTokens,
     additionalSpenders,
+    localSummary: body?.localSummary === true,
   });
 }

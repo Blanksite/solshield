@@ -16,6 +16,7 @@ export const config = {
     "/tx-firewall",
     "/phishing-check",
     "/vault",
+    "/terminal",
     "/wallet-detox",
     "/wallet-detox/monitor",
     "/wallet-incident",

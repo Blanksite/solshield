@@ -901,6 +901,26 @@ const copy = {
     nl: "Controleer een transactie met één aanroep of bekijk één specifiek signaal.",
     fr: "Vérifiez une transaction en un appel ou examinez un signal en particulier.",
   },
+  "Paste a wallet. Ask anything.": {
+    id: "Tempel wallet. Tanya apa saja.",
+    nl: "Plak een wallet. Vraag wat je wilt.",
+    fr: "Collez un portefeuille. Posez vos questions.",
+  },
+  "See who can still take your tokens, explained in plain words. No wallet connection needed.": {
+    id: "Lihat siapa yang masih bisa mengambil token Anda, dijelaskan dengan bahasa sederhana. Tidak perlu menghubungkan wallet.",
+    nl: "Zie wie je tokens nog kan pakken, uitgelegd in gewone taal. Je hoeft geen wallet te verbinden.",
+    fr: "Voyez qui peut encore prendre vos jetons, expliqué simplement. Aucune connexion de portefeuille nécessaire.",
+  },
+  "We send the address to blockchain providers and GoPlus to look up permissions. The AI sees the results and your question, never the address. SolShield doesn’t store the chat.": {
+    id: "Kami mengirim alamat ke penyedia data blockchain dan GoPlus untuk mencari izin. AI hanya melihat hasil dan pertanyaan Anda, bukan alamatnya. SolShield tidak menyimpan percakapan.",
+    nl: "We sturen het adres naar blockchainproviders en GoPlus om machtigingen op te zoeken. De AI ziet de resultaten en je vraag, nooit het adres. SolShield bewaart het gesprek niet.",
+    fr: "Nous envoyons l’adresse à des fournisseurs blockchain et à GoPlus pour trouver les autorisations. L’IA voit les résultats et votre question, jamais l’adresse. SolShield n’enregistre pas la conversation.",
+  },
+  "Automated checks can miss risks. Always read what your wallet shows before you sign.": {
+    id: "Pemeriksaan otomatis bisa melewatkan risiko. Selalu baca apa yang ditampilkan wallet sebelum menandatangani.",
+    nl: "Automatische controles kunnen risico’s missen. Lees altijd wat je wallet toont voordat je ondertekent.",
+    fr: "Les vérifications automatiques peuvent manquer des risques. Lisez toujours ce qu’affiche votre portefeuille avant de signer.",
+  },
 } satisfies Record<string, Record<Exclude<SiteLanguage, "en">, string>>;
 
 export function useToolText() {

@@ -32,8 +32,9 @@ export default function EntryNotice() {
 
   useEffect(() => {
     const cleanPath = pathname.replace(/\/$/, "");
-    const isPublicDoc = publicPages.some((page) => page.href === cleanPath);
-    if (isPublicDoc) {
+    // The terminal shows its own notice under the chat, where it can't cover the message box.
+    const hasOwnNotice = cleanPath === "/terminal" || publicPages.some((page) => page.href === cleanPath);
+    if (hasOwnNotice) {
       setDismissed(true);
       return;
     }
