@@ -69,6 +69,8 @@ export interface IncidentReport {
   transfers: IncidentTransfer[];
   approvals: IncidentApproval[];
   balances: IncidentBalance[];
+  /** EIP-7702: the transaction asked to attach this contract to a wallet, and we don't recognize it. */
+  attachedContract?: string;
   notes: string[];
 }
 

@@ -1,0 +1,59 @@
+.notice, .warning {
+  --surface: #2a1512;
+  --edge: #c8553a;
+  --ink: #fff1ec;
+  --soft: #f3c9bd;
+  --quiet: #b5bfca;
+  --line: #37414d;
+}
+:global(html:not(.dark)) :is(.notice, .warning) {
+  --surface: #fff1ec;
+  --edge: #c2411f;
+  --ink: #3b1209;
+  --soft: #7a2a17;
+  --quiet: #5d625d;
+  --line: #d9dcd6;
+}
+.notice { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+.warning {
+  scroll-margin-block-start: 1rem;
+  padding: clamp(19px, 3.5vw, 30px);
+  border: 2px solid var(--edge);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.warning h2 {
+  display: flex;
+  gap: 11px;
+  margin: 0 0 8px;
+  font-size: clamp(1.25rem, 3.2vw, 1.6rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -.03em;
+}
+.warning h2 svg { flex: none; margin-top: 2px; color: var(--edge); }
+.warning > p { margin: 0; max-width: 72ch; text-wrap: pretty; }
+.warning h3 { margin: 16px 0 4px; font-size: 1rem; font-weight: 700; }
+.warning ol { margin: 0; padding-inline-start: 1.35em; list-style: decimal; max-width: 72ch; }
+.warning li + li { margin-top: 4px; }
+.warning dl { display: grid; gap: 4px; margin: 14px 0 0; }
+.warning dl > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.warning dt { color: var(--soft); font-size: .9rem; }
+.warning dd { margin: 0; }
+.warning code { font-size: .85rem; }
+.warning a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.warning a:focus-visible, .quiet button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.quiet {
+  margin: 0;
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--quiet);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.quiet button { min-height: 32px; padding: 0 6px; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
+@media (max-width: 480px) { .warning dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }

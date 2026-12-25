@@ -163,6 +163,10 @@
 .address:hover { text-decoration: underline; }
 .row { display: grid; grid-template-columns: minmax(145px, .3fr) minmax(0, 1fr); align-items: start; gap: 5px 10px; margin-top: 7px; }
 .note { margin-top: 10px; }
+.attached { margin: 4px 0 18px; padding: 14px 18px; border-inline-start: 4px solid #e0694c; border-radius: 4px 12px 12px 4px; background: #2a1512; color: #fff1ec; line-height: 1.55; overflow-wrap: anywhere; }
+.attached p { max-width: 72ch; }
+.attached p + p { margin-top: 5px; }
+:global(html:not(.dark)) .attached { background: #fff1ec; border-color: #c2411f; color: #3b1209; }
 .detox { margin-top: 11px; }
 .limit { margin-top: 18px; padding: 13px; background: #18223a; border-radius: 9px; color: #d1dcf5; font-size: .9rem; }
 .footer { display: flex; justify-content: center; align-items: center; gap: 7px; margin: 18px 0 0; color: #aebbd5; font-size: .82rem; text-align: center; }

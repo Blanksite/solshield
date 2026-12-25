@@ -17,6 +17,7 @@ import ShareIncidentReport, { mergeAddedReceipts, withAddedReceipts, type Receip
 import s from "./wallet-incident.module.css";
 import entry from "./incident-entry.module.css";
 import IncidentSteps from "./IncidentSteps";
+import AttachedContractNotice from "./AttachedContractNotice";
 import type { UniversalTxAutopsyReport } from "@/lib/tx-autopsy";
 
 type Checked = { lead: Lead; report: IncidentReport | null; issue?: string };
@@ -124,6 +125,7 @@ export default function IncidentIntake({ networks, onStart, onInspect, onExample
   const [batchRange, setBatchRange] = useState({ first: 0, last: 0, total: 0 });
   const [error, setError] = useState("");
   const [pickerWallet, setPickerWallet] = useState("");
+  const [controlWallets, setControlWallets] = useState<string[]>([]);
   const [pendingLead, setPendingLead] = useState<Lead | null>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const lastChoice = useRef<string | null>(null);
@@ -175,7 +177,7 @@ export default function IncidentIntake({ networks, onStart, onInspect, onExample
     request.current?.abort();
     request.current = null;
     setBusy(false); setProgress(""); setError(""); setResult(null); setChecked([]); setAdded([]); setSelected("");
-    setPickerWallet(""); setPendingLead(null); lastChoice.current = null;
+    setPickerWallet(""); setPendingLead(null); setControlWallets([]); lastChoice.current = null;
     onStart();
   }
   function changeKind(next: InputKind) {
@@ -229,9 +231,13 @@ export default function IncidentIntake({ networks, onStart, onInspect, onExample
       setProgress(kind === "wallet" ? "Looking up recent transactions…" : "Reading the public post…");
       const chooseBeforeReading = kind === "wallet" && window.matchMedia("(max-width: 700px)").matches;
       const selectedNetwork = kind === "wallet" ? (evmWallet.test(input) ? network : "") : network;
+      // Start this check right away: it matters even when the wallet has no history we can read.
+      const searched = hint?.id ?? input;
+      if (kind === "wallet" && evmWallet.test(searched)) setControlWallets([searched.toLowerCase()]);
       const data = await lookup<Investigation>("/api/wallet-incident/discover", { input, network: selectedNetwork, extra: kind === "post" ? extra : "" }, 47000, controller.signal);
       if (controller.signal.aborted) return;
       setResult(data);
+      if (kind === "post") setControlWallets(data.addresses.filter(item => evmWallet.test(item)).slice(0, 3));
       if (chooseBeforeReading) {
         setPickerWallet(hint?.id ?? input);
         requestAnimationFrame(() => listHeading.current?.focus());
@@ -360,6 +366,7 @@ export default function IncidentIntake({ networks, onStart, onInspect, onExample
         <button type="button" disabled={busy} onClick={() => viewExample("mamahramonu")}>{t("MamahRamonu’s wallet transfers")}</button>
       </details></div>
     </div>
+    {controlWallets.length > 0 && <AttachedContractNotice addresses={controlWallets} />}
     {pickerWallet && result && !showingReport && <section className={s.report} aria-labelledby="wallet-transactions-title">
       <h2 ref={listHeading} id="wallet-transactions-title" tabIndex={-1} className={entry.foundTitle}>{t("Which transaction do you want to see?")}</h2>
       <p className={entry.help}>{t("Public wallet address")} · <code>{short(pickerWallet)}</code></p>
@@ -392,7 +399,8 @@ export default function IncidentIntake({ networks, onStart, onInspect, onExample
         <ul className={entry.list}>{checked.map(({ lead, report, issue }) => <li key={lead.network + lead.signature}>
           <div><strong>{report?.networkLabel ?? lead.network} · {short(lead.signature)}</strong>
             <small>{report ? (report.status === "success" ? t("Completed") : report.status === "failed" ? t("Failed") : report.status === "pending" ? t("Pending") : t("Details unavailable")) : issue ? t(issue) : null}
-              {report?.time ? " · " + new Date(report.time * 1000).toLocaleString(lang, { timeZone: "UTC" }) + " UTC" : ""}</small></div>
+              {report?.time ? " · " + new Date(report.time * 1000).toLocaleString(lang, { timeZone: "UTC" }) + " UTC" : ""}</small>
+            {report?.attachedContract && <small className={entry.flag}>{t("Asked to attach a contract we don’t recognize")}</small>}</div>
           <div className={entry.receiptActions}>
             {report && <button type="button" className={entry.view} onClick={() => onInspect(report)}>{t("View details")}</button>}
             <a href={explorers.get(lead.network) + "/tx/" + encodeURIComponent(lead.signature)} target="_blank" rel="noreferrer" aria-label={t(t("Open transaction {id} in explorer"), {id: short(lead.signature)})}>{t("Explorer ↗")}</a>
