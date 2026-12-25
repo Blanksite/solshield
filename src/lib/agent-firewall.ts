@@ -1,5 +1,5 @@
 import { evaluateDomainSafety, normalizeHostname } from "./domain-guard";
-import { describeCompromise, findCompromisedContract } from "./compromised-spenders";
+import { describeCompromise, findCompromisedContract, hasFlawOnly } from "./compromised-spenders";
 import {
   inspectEvmContractSecurity,
   isValidEvmAddress,
@@ -358,7 +358,7 @@ export async function evaluateAgentPreTradeGuard(
     const compromised = findCompromisedContract(target);
     if (compromised) {
       blockingReasons.push(
-        `EXPLOITED CONTRACT: ${describeCompromise(compromised)} Do not approve it or send funds through it.`
+        `${hasFlawOnly(compromised) ? "UNSAFE" : "EXPLOITED"} CONTRACT: ${describeCompromise(compromised)} Do not approve it or send funds through it.`
       );
       contractRisk = 97;
     }

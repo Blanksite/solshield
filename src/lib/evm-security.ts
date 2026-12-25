@@ -8,7 +8,7 @@
  * BSC, and Robinhood Chain L2 (Chain ID 4663).
  */
 
-import { describeCompromise, findCompromisedContract } from "./compromised-spenders";
+import { describeCompromise, findCompromisedContract, hasFlawOnly } from "./compromised-spenders";
 
 export type EvmChainKey =
   | "robinhood"
@@ -1014,7 +1014,7 @@ export async function inspectEvmContractSecurity(
     flags.push({
       code: "EVM_EXPLOITED_CONTRACT",
       severity: "CRITICAL",
-      title: "Exploited Contract",
+      title: hasFlawOnly(compromised) ? "Unsafe Contract" : "Exploited Contract",
       description: `${describeCompromise(compromised)} Do not approve it or send funds through it.`,
     });
   }

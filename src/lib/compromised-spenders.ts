@@ -1,8 +1,9 @@
 import type { EvmChainKey } from "./evm-security";
 
 /**
- * Contracts that were publicly reported as exploited and can still move tokens
- * from wallets that approved them earlier.
+ * Contracts that can still move tokens from wallets that approved them earlier, and
+ * that were publicly reported as exploited or listed by their own team as having the
+ * exploited flaw.
  *
  * Add an entry only with a contract address from the project's own docs (or a
  * verified explorer label) and a published incident report. A wrong entry tells
@@ -14,7 +15,10 @@ export interface CompromisedSpender {
   label: string;
   /** Day the exploit was reported, YYYY-MM-DD (UTC). */
   reportedOn: string;
-  /** Networks where funds were reported stolen through this contract. */
+  /**
+   * Networks where funds were reported stolen through this contract. Empty when its team
+   * says it has the flaw but no theft through this address was reported.
+   */
   exploitedOn: readonly EvmChainKey[];
   /** Networks with the same contract address where no theft was reported. */
   alsoDeployedOn: readonly EvmChainKey[];
@@ -32,6 +36,44 @@ export const COMPROMISED_SPENDERS: readonly CompromisedSpender[] = [
     reportUrl: "https://panews.io/articles/01a2a7a7-7c4e-704c-aa6a-51954cc7b0ec",
     addressSourceUrl:
       "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
+  },
+  // On December 25 Butter's docs listed every router below as having the same flaw and
+  // asked users to revoke them. No theft through them was reported, so exploitedOn is empty.
+  {
+    address: "0xee0319cf0bca5d09333f9f6277743e8de31bd69a",
+    label: "Butter Network Router V3.1",
+    reportedOn: "2026-12-24",
+    exploitedOn: [],
+    alsoDeployedOn: ["ethereum", "bsc", "arbitrum", "base", "polygon", "optimism", "robinhood"],
+    reportUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
+    addressSourceUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
+  },
+  {
+    address: "0x9f8e91245f20cb3b3a8ea5e5d74a436af13f2a9e",
+    label: "Butter Network Router V3.1",
+    reportedOn: "2026-12-24",
+    exploitedOn: [],
+    alsoDeployedOn: ["polygon"],
+    reportUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
+    addressSourceUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
+  },
+  {
+    address: "0xbb21e441fb738f54e6ec244e435475096e179d66",
+    label: "Butter Network Router V2.1",
+    reportedOn: "2026-12-24",
+    exploitedOn: [],
+    alsoDeployedOn: ["ethereum", "bsc", "arbitrum", "base", "polygon", "optimism"],
+    reportUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0/deployed-contracts-v2.1",
+    addressSourceUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0/deployed-contracts-v2.1",
+  },
+  {
+    address: "0x63212c5f70d1b374a023950a96be3506779cae24",
+    label: "Butter Network Router (earlier version)",
+    reportedOn: "2026-12-24",
+    exploitedOn: [],
+    alsoDeployedOn: ["ethereum", "bsc", "arbitrum", "base", "polygon", "optimism"],
+    reportUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
+    addressSourceUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
   },
 ];
 
@@ -71,13 +113,20 @@ export function findCompromisedContract(address?: string | null): CompromisedSpe
   return COMPROMISED_SPENDERS.find((item) => item.address === target) ?? null;
 }
 
+/** True when the contract has the exploited flaw but no theft through it was reported. */
+export function hasFlawOnly(item: { exploitedOn: readonly string[] }): boolean {
+  return item.exploitedOn.length === 0;
+}
+
 /** "Butter Network Router V3.0 was exploited on Dec 24, 2026." */
 export function describeCompromise(item: CompromisedSpender): string {
   const day = new Date(item.reportedOn).toLocaleDateString("en-US", {
     dateStyle: "medium",
     timeZone: "UTC",
   });
-  return `${item.label} was exploited on ${day}.`;
+  return hasFlawOnly(item)
+    ? `${item.label} has a flaw that was exploited on ${day}, according to its team.`
+    : `${item.label} was exploited on ${day}.`;
 }
 
 export function findCompromisedSpender(
