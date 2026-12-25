@@ -113,3 +113,6 @@
   .mobileNav { display: flex; }
   .hideOnPhone { display: none; }
 }
+
+.list .flag { display: block; width: fit-content; margin-top: 4px; color: #ff9b7d; font-weight: 650; }
+:global(html:not(.dark)) .list .flag { color: #b5341a; }
