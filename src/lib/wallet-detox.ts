@@ -132,6 +132,8 @@ export interface WalletDetoxOptions {
   model?: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /** Skip the Venice summary and return the rule-based one. */
+  localSummary?: boolean;
   /** Optional injected RPC loader for deterministic offline tests. */
   loadWalletSnapshot?: (
     owner: PublicKey,
@@ -824,6 +826,7 @@ async function synthesizeDetoxWithVenice(
     model?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
+    localSummary?: boolean;
   }
 ): Promise<{
   summary: string;
@@ -837,7 +840,7 @@ async function synthesizeDetoxWithVenice(
   const model = options.model?.trim() || DEFAULT_VENICE_MODEL;
 
   // Cost & latency guard: clean wallets require 0 AI tokens
-  if (reportCore.findings.length === 0 || !apiKey) {
+  if (reportCore.findings.length === 0 || options.localSummary || !apiKey) {
     return {
       summary: deterministic.summary,
       actionPlan: deterministic.actionPlan,
@@ -1014,6 +1017,7 @@ export async function auditWalletApprovals(
       model: options.model,
       timeoutMs: options.timeoutMs,
       fetchImpl: options.fetchImpl,
+      localSummary: options.localSummary,
     }
   ) : {
     summary: "Some Token-2022 mint controls could not be verified. Review the findings shown and try scanning again.",

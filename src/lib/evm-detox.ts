@@ -190,6 +190,8 @@ export interface AuditEvmDetoxOptions {
   model?: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /** Skip the Venice summary and return the rule-based one. */
+  localSummary?: boolean;
   additionalTokens?: string[];
   additionalSpenders?: string[];
   loadEvmSnapshot?: (
@@ -402,6 +404,7 @@ async function synthesizeEvmDetoxWithVenice(
     model?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
+    localSummary?: boolean;
   }
 ): Promise<{
   summary: string;
@@ -444,7 +447,7 @@ async function synthesizeEvmDetoxWithVenice(
     };
   })();
 
-  if (params.findings.length === 0) {
+  if (params.findings.length === 0 || options.localSummary) {
     return {
       ...deterministic,
       inferenceMode: "deterministic-fallback",
@@ -1066,6 +1069,7 @@ export async function auditEvmWalletApprovals(
       model: options.model,
       timeoutMs: options.timeoutMs,
       fetchImpl: options.fetchImpl,
+      localSummary: options.localSummary,
     }
   ) : {
     summary: "Some approval or delegation data could not be verified. Review the findings shown and try scanning again.",

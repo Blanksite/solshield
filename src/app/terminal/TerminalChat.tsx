@@ -1,0 +1,353 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowRight, ArrowUp, Check, ChevronDown, ClipboardPaste, LoaderCircle, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert, X } from "lucide-react";
+import { useSiteLanguage } from "@/components/SiteLanguage";
+import { useToolText } from "@/components/ToolText";
+import type { AirdropResult } from "@/lib/airdrop-check";
+import type { Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
+import type { EvmDetoxReport } from "@/lib/evm-detox";
+import type { WalletDetoxReport } from "@/lib/wallet-detox";
+import type { TerminalTurn } from "@/lib/terminal-answer";
+import {
+  addEvmReport, emptyWalletFacts, linkFacts, planEvmCheck, readTerminalInput, solanaFacts, verdictFor,
+  type Line, type NetworkToCheck, type TerminalFacts, type VerdictLevel, type WalletFacts,
+} from "@/lib/wallet-terminal";
+import s from "./terminal.module.css";
+
+type StepState = "run" | "ok" | "warn" | "fail";
+interface Step { id: string; label: Line; state: StepState; note?: Line }
+interface Go { label: Line; href: string }
+type Entry = { id: number } & (
+  | { type: "you"; text: string }
+  | { type: "say"; lines: Line[]; tone?: "warn"; go?: Go }
+  | { type: "check"; steps: Step[]; done?: boolean }
+  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean }
+  | { type: "answer"; text: string | null }
+);
+
+const EXAMPLE: WalletFacts = {
+  ...emptyWalletFacts("evm"), attachedChecked: true, transactions: 214, checked: ["Ethereum", "Base"], permissions: 3, unlimited: 2,
+  top: [
+    { token: "USDT", spender: "Example Swap", network: "Ethereum", major: true, unlimited: true, exploited: false, personal: false },
+    { token: "USDC", spender: null, network: "Base", major: true, unlimited: true, exploited: false, personal: false },
+    { token: "WETH", spender: "Example Market", network: "Ethereum", major: true, unlimited: false, exploited: false, personal: false },
+  ],
+};
+const ICON: Record<VerdictLevel, typeof ShieldCheck> = {
+  danger: ShieldAlert, look: TriangleAlert, clear: ShieldCheck, unfinished: ShieldQuestion, unused: ShieldQuestion,
+};
+/** Fixed answers to the common questions. They are instant, always the same and cost nothing. */
+const READY: Record<string, string> = {
+  "What is a permission?": "When you use a crypto app, you often allow it to take a token from your wallet. That’s a permission. The app keeps it after you leave the site, and even after you disconnect your wallet. If that app gets hacked, the thief can use your permission. That’s why it helps to remove the ones you don’t use.",
+  "How do scammers empty wallets?": "Most of them do one of three things. They get you to approve a permission on a fake site. They get you to type your recovery phrase. Or they get you to sign something you didn’t read. Never share your recovery phrase, and stop when your wallet asks for something you didn’t expect.",
+  "What does “no limit” mean?": "The app can take all of that token from your wallet, not only the amount you traded. That also counts for tokens you receive later. It stays that way until you remove the permission.",
+  "How do I remove a permission?": "Open Wallet Detox and connect the wallet that gave the permission. Pick the permission and confirm in your wallet. You pay a small network fee. Disconnecting your wallet from a site doesn’t remove it.",
+  "How do I stay safe?": "Keep your recovery phrase offline and never type it on a website. Read what your wallet shows before you confirm. Open sites from the project’s official profile, not from messages. Check your permissions now and then and remove the ones you don’t use.",
+  "I already opened it. What now?": "Only opening a page usually doesn’t move any money. If you connected your wallet or confirmed something, paste your wallet address here so I can check it. If you typed your recovery phrase, move everything to a new wallet with a new phrase now.",
+};
+const START = ["What is a permission?", "How do scammers empty wallets?"];
+const AFTER_RISK = ["What should I do first?", "What does “no limit” mean?", "How do I remove a permission?"];
+const AFTER_CLEAR = ["What did you check?", "How do I stay safe?"];
+const AFTER_LINK = ["What should I do now?", "I already opened it. What now?"];
+
+/** Too many requests. `limit` says whose daily number ran out, if that is the reason. */
+class Busy extends Error { constructor(readonly limit?: "yours" | "everyone") { super("Busy"); } }
+
+async function post<T>(url: string, body: unknown, signal: AbortSignal, seconds: number): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(seconds * 1000)]),
+  });
+  const data = await response.json().catch(() => null);
+  if (response.status === 429) throw new Busy(data?.limit);
+  if (!response.ok || !data || data.ok === false) throw new Error("Unavailable");
+  return data as T;
+}
+
+function StepIcon({ state }: { state: StepState }) {
+  if (state === "run") return <LoaderCircle className={s.spin} size={16} aria-hidden="true" />;
+  if (state === "ok") return <Check size={16} aria-hidden="true" />;
+  return state === "warn" ? <TriangleAlert size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />;
+}
+
+export default function TerminalChat({ networks }: { networks: NetworkToCheck[] }) {
+  const t = useToolText();
+  const { lang } = useSiteLanguage();
+  const say = ([text, ...values]: Line) => text === "{0}" ? String(values[0]) : t(text, ...values);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const facts = useRef<TerminalFacts | null>(null);
+  const history = useRef<TerminalTurn[]>([]);
+  const running = useRef<AbortController | null>(null);
+  const nextId = useRef(1);
+  const log = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => running.current?.abort(), []);
+  // Bring each new message to the top once, then leave the scroll position to the reader.
+  const turns = entries.reduce<Entry[][]>((list, entry) => {
+    if (entry.type === "you") list.push([entry]); else list.at(-1)?.push(entry);
+    return list;
+  }, []);
+  useEffect(() => {
+    const box = log.current, turn = box?.lastElementChild as HTMLElement | null;
+    if (!box || !turn || !turns.length) return;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    box.scrollTo({ top: turn.offsetTop - 10, behavior });
+    box.parentElement?.scrollIntoView({ block: "nearest", behavior });
+  }, [turns.length]);
+
+  type NewEntry = Entry extends infer E ? E extends Entry ? Omit<E, "id"> : never : never;
+  function add(entry: NewEntry): number {
+    const id = nextId.current++;
+    setEntries(list => [...list, { ...entry, id } as Entry]);
+    return id;
+  }
+  const update = (id: number, change: (entry: Entry) => Entry) => setEntries(list => list.map(entry => entry.id === id ? change(entry) : entry));
+  const step = (id: number, next: Step) => update(id, entry => entry.type !== "check" ? entry : {
+    ...entry, steps: entry.steps.some(item => item.id === next.id) ? entry.steps.map(item => item.id === next.id ? next : item) : [...entry.steps, next],
+  });
+
+  async function ask(question: string, signal: AbortSignal, explain = false) {
+    const id = add({ type: "answer", text: null });
+    const shown = explain ? t("Explain this result.") : question;
+    try {
+      const { answer, offTopic } = await post<{ answer: string | null; offTopic?: boolean }>("/api/terminal",
+        { question: shown, explain, facts: facts.current, history: history.current, lang }, signal, 30);
+      if (offTopic) return update(id, () => ({ id, type: "say", lines: [["I can only help with wallet safety: permissions, tokens, links and scams."]] }));
+      if (!answer) throw new Error("No answer");
+      history.current = [...history.current, { question: shown, answer }].slice(-3);
+      update(id, entry => ({ ...entry, text: answer }) as Entry);
+    } catch (error) {
+      if (signal.aborted) return;
+      const line: Line = error instanceof Busy && error.limit === "yours" ? ["You’ve used today’s questions. Checking wallets and links still works."]
+        : error instanceof Busy && error.limit === "everyone" ? ["The AI has answered its maximum for today. Checking wallets and links still works."]
+        : error instanceof Busy ? ["That’s a lot of questions at once. Wait a few minutes, then ask again."]
+        : ["The AI can’t answer right now. Please try again in a minute."];
+      // The rule-based result above already stands on its own, so a missing explanation needs no apology.
+      setEntries(list => explain && !(error instanceof Busy) ? list.filter(entry => entry.id !== id)
+        : list.map(entry => entry.id === id ? { id, type: "say", lines: [line], tone: "warn" } : entry));
+    }
+  }
+
+  function showResult(found: TerminalFacts, go: Go[], example = false) {
+    facts.current = found;
+    history.current = [];
+    add({ type: "result", facts: found, go, example });
+  }
+
+  function walletLinks(found: WalletFacts, address: string): Go[] {
+    const network = found.family === "solana" ? "solana" : networks.find(item => item.name === found.top[0]?.network)?.key;
+    return [
+      ...(found.attachedUnknown.length ? [{ label: ["See what to do now"], href: "/wallet-incident" } as Go] : []),
+      ...(found.permissions ? [{ label: ["Remove permissions"], href: "/wallet-detox?" + new URLSearchParams({ address, ...(network ? { network } : {}) }) } as Go] : []),
+      ...(found.contract ? [{ label: ["Open the token check"], href: "/token-audit" } as Go] : []),
+    ];
+  }
+
+  async function checkEvm(address: string, signal: AbortSignal): Promise<WalletFacts> {
+    const id = add({ type: "check", steps: [{ id: "attached", label: ["Contracts attached to this wallet"], state: "run" }] });
+    const report = await post<Eip7702MultiChainReport>("/api/eip7702", { address }, signal, 30).catch(() => null);
+    if (signal.aborted) throw new Error("Stopped");
+    const plan = planEvmCheck(Array.isArray(report?.statuses) ? report : null, networks);
+    let found = plan.facts;
+    step(id, {
+      id: "attached", label: ["Contracts attached to this wallet"], state: !found.attachedChecked ? "fail" : found.attachedUnknown.length ? "warn" : "ok",
+      note: !found.attachedChecked ? ["not available"] : found.attachedUnknown.length ? ["unknown contract"] : found.attachedKnown.length ? ["{0}", found.attachedKnown.join(", ")] : ["none"],
+    });
+    for (const { key, name } of plan.networks) step(id, { id: key, label: ["Permissions on {0}", name], state: "run" });
+    await Promise.all(plan.networks.map(async network => {
+      const { key, name } = network;
+      const result = await post<{ report: EvmDetoxReport }>("/api/wallet-detox", { address, chain: key, localSummary: true }, signal, 60).catch(() => null);
+      if (signal.aborted) return;
+      const before = found;
+      found = addEvmReport(before, network, result?.report ?? null);
+      const total = found.permissions - before.permissions, risky = found.unlimited - before.unlimited + found.exploited - before.exploited + found.personal - before.personal;
+      step(id, {
+        id: key, label: ["Permissions on {0}", name], state: !result?.report ? "fail" : risky ? "warn" : found.incomplete.includes(name) ? "fail" : "ok",
+        note: !result?.report ? ["not available"] : total ? ["{0} found", total] : found.incomplete.includes(name) ? ["not complete"] : ["none"],
+      });
+    }));
+    return found;
+  }
+
+  async function checkSolana(address: string, signal: AbortSignal): Promise<WalletFacts> {
+    const label: Line = ["Permissions on {0}", "Solana"];
+    const id = add({ type: "check", steps: [{ id: "solana", label, state: "run" }] });
+    const result = await post<{ report: WalletDetoxReport }>("/api/wallet-detox", { address, localSummary: true }, signal, 60).catch(() => null);
+    if (signal.aborted) throw new Error("Stopped");
+    if (!result?.report) {
+      step(id, { id: "solana", label, state: "fail", note: ["not available"] });
+      return { ...emptyWalletFacts("solana"), incomplete: ["Solana"] };
+    }
+    const found = solanaFacts(result.report);
+    const risky = found.permissions + found.tokens.maker + found.tokens.code + found.tokens.fee + found.tokens.frozen > 0;
+    step(id, { id: "solana", label, state: risky ? "warn" : found.incomplete.length ? "fail" : "ok", note: found.permissions ? ["{0} found", found.permissions] : ["none"] });
+    return found;
+  }
+
+  async function run(raw: string) {
+    const read = readTerminalInput(raw);
+    if (read.kind === "empty" || running.current) return;
+    // Never repeat a recovery phrase on screen, not even the one that was just pasted.
+    add({ type: "you", text: read.kind === "secret" ? "••••••••••••" : raw.trim().slice(0, 500) });
+    setDraft("");
+    if (read.kind === "secret") {
+      add({ type: "say", tone: "warn", lines: [
+        ["Stop. That looks like a recovery phrase or private key."],
+        ["We didn’t send it anywhere. Never paste it on a website or give it to anyone. We only need your public address."],
+      ] });
+      return;
+    }
+    if (read.kind === "transaction") {
+      add({ type: "say", lines: [["That’s a transaction, not a wallet. Wallet Incident Check can show where the money went."]], go: { label: ["Trace this transaction"], href: "/wallet-incident" } });
+      return;
+    }
+    if (read.kind === "name") {
+      add({ type: "say", lines: [["We can’t look up names yet. Copy the full address from your wallet and paste it here."]] });
+      return;
+    }
+    if (read.kind === "typo") {
+      add({ type: "say", tone: "warn", lines: [["That address has a wrong or missing character. Copy it from your wallet again."]] });
+      return;
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    running.current = controller;
+    setBusy(true);
+    try {
+      if (read.kind === "question") return await ask(read.question, signal);
+      if (read.kind === "link") {
+        const id = add({ type: "check", steps: [{ id: "link", label: ["Web address"], state: "run" }] });
+        const result = await post<AirdropResult>("/api/airdrop", { kind: "link", input: read.url, network: "auto" }, signal, 40).catch(() => null);
+        if (signal.aborted) return;
+        const found = result && linkFacts(result);
+        if (!found) {
+          step(id, { id: "link", label: ["Web address"], state: "fail", note: ["not available"] });
+          add({ type: "say", tone: "warn", lines: [["We couldn’t check that link. Don’t open it until you know who sent it."]] });
+          return;
+        }
+        step(id, { id: "link", label: ["Web address"], state: found.status === "VERIFIED" ? "ok" : "warn", note: ["{0}", found.host] });
+        showResult(found, []);
+      } else {
+        const found = read.kind === "evm" ? await checkEvm(read.address, signal) : await checkSolana(read.address, signal);
+        if (signal.aborted) return;
+        setEntries(list => list.map(entry => entry.type === "check" ? { ...entry, done: true } : entry));
+        showResult(found, walletLinks(found, read.address));
+      }
+      // "is 0x… ok?" is the same as pasting the address. Longer questions get their own answer.
+      const own = read.question.split(/\s+/).filter(Boolean).length > 3;
+      const level = facts.current && verdictFor(facts.current).level;
+      // A calm result speaks for itself. Only spend an AI answer when there is something to explain.
+      if (own || level === "danger" || level === "look") await ask(read.question, signal, !own);
+    } catch {
+      if (!signal.aborted) add({ type: "say", tone: "warn", lines: [["Something went wrong. Please try again."]] });
+    } finally {
+      if (running.current === controller) running.current = null;
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+
+  /** A tapped question. Uses the fixed answer when there is one. */
+  function tap(hint: string) {
+    if (!Object.hasOwn(READY, hint)) return void run(t(hint));
+    const question = t(hint), answer = t(READY[hint]);
+    add({ type: "you", text: question });
+    add({ type: "answer", text: answer });
+    history.current = [...history.current, { question, answer }].slice(-3);
+  }
+
+  function example() {
+    add({ type: "you", text: t("Show me an example") });
+    showResult(EXAMPLE, [], true);
+  }
+
+  function stop() {
+    running.current?.abort();
+    running.current = null;
+    setBusy(false);
+    setEntries(list => list.filter(entry => !(entry.type === "answer" && entry.text === null))
+      .map(entry => entry.type !== "check" ? entry : { ...entry, steps: entry.steps.map(item => item.state === "run" ? { ...item, state: "fail", note: ["stopped"] } : item) }));
+  }
+
+  async function paste() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) setDraft(text.trim().slice(0, 2000));
+    } catch { /* The browser refused. The person can still paste by hand. */ }
+    input.current?.focus();
+  }
+
+  const submit = (event: FormEvent) => { event.preventDefault(); void run(draft); };
+  const current = facts.current;
+  const hints = !entries.length || !current ? START
+    : current.kind === "link" ? AFTER_LINK
+    : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : AFTER_CLEAR;
+
+  return <section className={s.window} aria-label={t("Wallet terminal")}>
+    <div className={s.bar}><span className={s.dots} aria-hidden="true"><i /><i /><i /></span><span>solshield</span><span className={s.badge}>{t("read-only")}</span>
+      <span className={s.built}><span className={s.veniceMark} aria-hidden="true" />Built in Venice</span></div>
+    <div className={s.log} ref={log} role="log" aria-live="polite" tabIndex={0} aria-label={t("Conversation")}>
+      <Bubble><p>{t("Hi! Paste a wallet address and I’ll check who can still take tokens from it.")}</p>
+        <p>{t("You can also paste a link you’re not sure about, or just ask me something.")}</p></Bubble>
+      {turns.map(turn => <div key={turn[0].id} className={s.turn}>{turn.map(entry => {
+        if (entry.type === "you") return <p key={entry.id} className={s.you}><span aria-hidden="true">&gt;</span><span>{entry.text}</span></p>;
+        if (entry.type === "say") return <Bubble key={entry.id} warn={entry.tone === "warn"}>{entry.lines.map((line, i) => <p key={i}>{say(line)}</p>)}
+          {entry.go && <p className={s.links}><Link href={entry.go.href}>{say(entry.go.label)} <ArrowRight size={16} aria-hidden="true" /></Link></p>}</Bubble>;
+        if (entry.type === "check") return <Steps key={entry.id} steps={entry.steps} done={entry.done} say={say} />;
+        if (entry.type === "answer") return <Bubble key={entry.id}>{entry.text === null
+          ? <p className={s.thinking}><LoaderCircle className={s.spin} size={16} aria-hidden="true" /> {t("Thinking…")}</p>
+          : entry.text.split(/\n+/).map((line, i) => <p key={i}>{line}</p>)}</Bubble>;
+        return <Result key={entry.id} entry={entry} say={say} />;
+      })}</div>)}
+    </div>
+    <div className={s.hints}>
+      {busy ? <button type="button" onClick={stop}><X size={15} aria-hidden="true" /> {t("Stop")}</button> : <>
+        {!entries.length && <button type="button" onClick={example}>{t("Show me an example")}</button>}
+        {hints.map(hint => <button key={hint} type="button" onClick={() => tap(hint)}>{t(hint)}</button>)}
+      </>}
+    </div>
+    <form className={s.form} onSubmit={submit}>
+      <span aria-hidden="true">&gt;</span>
+      <input ref={input} value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} aria-label={t("Wallet address or question")}
+        placeholder={t("Address or question")} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
+      {!draft ? <button type="button" className={s.paste} onClick={() => void paste()}><ClipboardPaste size={17} aria-hidden="true" /> {t("Paste")}</button>
+        : <button type="submit" className={s.send} disabled={busy || !draft.trim()} aria-label={t("Send")}><ArrowUp size={20} aria-hidden="true" /></button>}
+    </form>
+  </section>;
+}
+
+function Bubble({ children, warn = false }: { children: ReactNode; warn?: boolean }) {
+  return <div className={warn ? s.bubble + " " + s.warn : s.bubble}><img src="/logo.png" width="28" height="28" alt="SolShield" /><div>{children}</div></div>;
+}
+
+type SayLine = (line: Line) => string;
+
+/** Every step while it runs. One line once it's done, so the result is what people see. */
+function Steps({ steps, done, say }: { steps: Step[]; done?: boolean; say: SayLine }) {
+  const list = <ul className={s.steps}>{steps.map(item => <li key={item.id} data-state={item.state}>
+    <StepIcon state={item.state} /><span>{say(item.label)}</span><em>{item.state === "run" ? say(["Checking…"]) : item.note && say(item.note)}</em></li>)}</ul>;
+  if (!done || steps.length < 2) return list;
+  const failed = steps.some(item => item.state === "fail");
+  return <details className={s.done}><summary><StepIcon state={failed ? "warn" : "ok"} /> {say(["{0} checks done", steps.length])}<ChevronDown size={16} aria-hidden="true" /></summary>{list}</details>;
+}
+
+function Result({ entry, say }: { entry: Extract<Entry, { type: "result" }>; say: SayLine }) {
+  const { level, title, points } = verdictFor(entry.facts);
+  const Icon = ICON[level];
+  const top = entry.facts.kind === "wallet" ? entry.facts.top : [];
+  return <section className={s.result} data-level={level}>
+    {entry.example && <p className={s.example}>{say(["Example, not a real wallet"])}</p>}
+    <h2><Icon size={24} aria-hidden="true" /> {say(title)}</h2>
+    <ul>{points.map((point, i) => <li key={i}>{say(point)}</li>)}</ul>
+    {entry.go.length > 0 && <p className={s.links}>{entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={16} aria-hidden="true" /></Link>)}</p>}
+    {top.length > 0 && <details className={s.list}><summary>{say(["Who can take what"])}<ChevronDown size={16} aria-hidden="true" /></summary><table><tbody>{top.map((item, i) => <tr key={i}>
+      <th scope="row">{item.token === "unnamed token" ? say(["unnamed token"]) : item.token}</th>
+      <td>{item.spender ?? say([item.personal ? "a personal wallet" : "an app we don’t know"])}<small>{item.network}</small></td>
+      <td>{item.exploited ? <b>{say(["known hack"])}</b> : item.unlimited ? <b>{say(["no limit"])}</b> : say(["limited"])}</td></tr>)}</tbody></table></details>}
+  </section>;
+}
