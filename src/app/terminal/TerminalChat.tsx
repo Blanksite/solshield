@@ -265,7 +265,8 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : AFTER_CLEAR;
 
   return <section className={s.window} aria-label={t("Wallet terminal")}>
-    <div className={s.bar}><span className={s.dots} aria-hidden="true"><i /><i /><i /></span><span>solshield</span><span className={s.badge}>{t("read-only")}</span></div>
+    <div className={s.bar}><span className={s.dots} aria-hidden="true"><i /><i /><i /></span><span>solshield</span><span className={s.badge}>{t("read-only")}</span>
+      <span className={s.built}><span className={s.veniceMark} aria-hidden="true" />Built in Venice</span></div>
     <div className={s.log} ref={log} role="log" aria-live="polite" tabIndex={0} aria-label={t("Conversation")}>
       <Bubble><p>{t("Hi! Paste a wallet address and I’ll check who can still take tokens from it.")}</p>
         <p>{t("You can also paste a link you’re not sure about, or just ask me something.")}</p></Bubble>

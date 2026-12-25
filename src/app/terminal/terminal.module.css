@@ -10,12 +10,15 @@
 .intro p { max-width: 46ch; margin: 14px auto 0; color: #c8d2e8; font-size: clamp(1rem, 1.6vw, 1.1rem); line-height: 1.5; text-wrap: balance; }
 
 .window { display: flex; flex-direction: column; height: clamp(460px, 68svh, 720px); overflow: hidden; border: 1px solid #333c5c; border-radius: 20px; background: #0e1222; box-shadow: 0 30px 70px rgb(4 7 24 / 45%); color: #eef1ff; color-scheme: dark; }
-.bar { display: flex; flex: none; align-items: center; gap: 12px; height: 46px; padding: 0 16px; border-bottom: 1px solid #262e4b; color: #a9b4d6; font: 500 .82rem var(--font-mono); }
+.bar { display: flex; flex: none; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-bottom: 1px solid #262e4b; color: #a9b4d6; font: 500 .82rem var(--font-mono); }
 .dots { display: inline-flex; gap: 7px; }
 .dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff9b7d; }
 .dots i:nth-child(2) { background: #f5d27a; }
 .dots i:nth-child(3) { background: #8fd3a0; }
-.badge { margin-left: auto; padding: 4px 10px; border-radius: 20px; background: #1c2440; color: #c3ceff; font-size: .74rem; }
+.badge { padding: 4px 10px; border-radius: 20px; background: #1c2440; color: #c3ceff; font-size: .74rem; }
+
+.built { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: #f4f6ff; font: 600 .92rem var(--font-sans); white-space: nowrap; }
+.built .veniceMark { width: 25px; height: 25px; }
 
 .log { position: relative; display: flex; flex: 1; flex-direction: column; gap: 18px; min-height: 0; padding: 20px clamp(14px, 3vw, 26px); overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
 .log:focus-visible { outline: 2px solid #8b9bff; outline-offset: -3px; }
@@ -86,8 +89,9 @@
 .foot { display: grid; justify-items: center; gap: 16px; margin-top: 18px; color: #a3aecb; font-size: .85rem; line-height: 1.55; text-align: center; }
 .foot a { text-decoration: underline; text-underline-offset: 3px; }
 .foot p { max-width: 68ch; margin: 0; text-wrap: pretty; }
-.foot .venice { display: inline-flex; align-items: center; gap: 9px; color: #e4e9fb; font-size: .95rem; font-weight: 600; }
-.veniceMark { width: 24px; height: 24px; background: currentColor; mask: url("/venice-logo.svg") center / contain no-repeat; -webkit-mask: url("/venice-logo.svg") center / contain no-repeat; }
+.foot .venice { display: inline-flex; align-items: center; gap: 12px; margin-top: 6px; color: #f4f6ff; font-size: 1.3rem; font-weight: 700; letter-spacing: -.03em; }
+.foot .veniceMark { width: 38px; height: 38px; }
+.veniceMark { flex: none; width: 24px; height: 24px; background: currentColor; mask: url("/venice-logo.svg") center / contain no-repeat; -webkit-mask: url("/venice-logo.svg") center / contain no-repeat; }
 
 :global(html:not(.dark)) .page { background: #faf9f6; color: #141413; color-scheme: light; }
 :global(html:not(.dark)) .nav a { color: #475569; }
@@ -101,8 +105,11 @@
   .intro { padding: 6px 0 16px; }
   .window { height: clamp(440px, 72svh, 680px); border-radius: 17px; }
   .steps { font-size: .84rem; }
+  .badge { display: none; }
   .bubble { gap: 10px; font-size: 1rem; }
   .paste { padding: 0 12px; }
   .links a { flex: 1; justify-content: center; }
 }
+/* The oldest small phones: keep "Built in Venice" whole. */
+@media (max-width: 359px) { .bar > span:nth-child(2) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
