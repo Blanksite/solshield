@@ -1710,5 +1710,490 @@
     "Pengirim transaksi · {0}",
     "Afzender van de transactie · {0}",
     "Expéditeur de la transaction · {0}"
+  ],
+  "Hi! Paste a wallet address and I’ll check who can still take tokens from it.": [
+    "Hai! Tempel alamat wallet, lalu saya cek siapa yang masih bisa mengambil token darinya.",
+    "Hoi! Plak een walletadres en ik kijk wie er nog tokens uit kan halen.",
+    "Bonjour ! Collez une adresse de portefeuille et je vérifie qui peut encore y prendre des jetons."
+  ],
+  "You can also paste a link you’re not sure about, or just ask me something.": [
+    "Anda juga bisa menempel tautan yang meragukan, atau langsung bertanya.",
+    "Je kunt ook een link plakken die je niet vertrouwt, of gewoon iets vragen.",
+    "Vous pouvez aussi coller un lien qui vous semble douteux, ou simplement poser une question."
+  ],
+  "Wallet terminal": [
+    "Terminal wallet",
+    "Walletterminal",
+    "Terminal de portefeuille"
+  ],
+  "read-only": [
+    "hanya baca",
+    "alleen lezen",
+    "lecture seule"
+  ],
+  "Conversation": [
+    "Percakapan",
+    "Gesprek",
+    "Conversation"
+  ],
+  "Thinking…": [
+    "Sedang berpikir…",
+    "Even nadenken…",
+    "Réflexion…"
+  ],
+  "Stop": [
+    "Berhenti",
+    "Stoppen",
+    "Arrêter"
+  ],
+  "Send": [
+    "Kirim",
+    "Versturen",
+    "Envoyer"
+  ],
+  "Paste": [
+    "Tempel",
+    "Plakken",
+    "Coller"
+  ],
+  "Show me an example": [
+    "Tunjukkan contoh",
+    "Laat een voorbeeld zien",
+    "Montrez-moi un exemple"
+  ],
+  "Example, not a real wallet": [
+    "Contoh, bukan wallet asli",
+    "Voorbeeld, geen echte wallet",
+    "Exemple, pas un vrai portefeuille"
+  ],
+  "Explain this result.": [
+    "Jelaskan hasil ini.",
+    "Leg dit resultaat uit.",
+    "Expliquez ce résultat."
+  ],
+  "Wallet address or question": [
+    "Alamat wallet atau pertanyaan",
+    "Walletadres of vraag",
+    "Adresse de portefeuille ou question"
+  ],
+  "Address or question": [
+    "Alamat atau pertanyaan",
+    "Adres of vraag",
+    "Adresse ou question"
+  ],
+  "What is a permission?": [
+    "Apa itu izin wallet?",
+    "Wat is een machtiging?",
+    "Qu’est-ce qu’une autorisation ?"
+  ],
+  "How do scammers empty wallets?": [
+    "Bagaimana penipu menguras wallet?",
+    "Hoe halen oplichters wallets leeg?",
+    "Comment les escrocs vident-ils les portefeuilles ?"
+  ],
+  "What should I do first?": [
+    "Apa yang harus saya lakukan dulu?",
+    "Wat moet ik eerst doen?",
+    "Que dois-je faire en premier ?"
+  ],
+  "What does “no limit” mean?": [
+    "Apa arti “tanpa batas”?",
+    "Wat betekent ‘zonder limiet’?",
+    "Que veut dire « sans limite » ?"
+  ],
+  "How do I remove a permission?": [
+    "Bagaimana cara menghapus izin?",
+    "Hoe verwijder ik een machtiging?",
+    "Comment supprimer une autorisation ?"
+  ],
+  "What did you check?": [
+    "Apa saja yang dicek?",
+    "Wat heb je gecontroleerd?",
+    "Qu’avez-vous vérifié ?"
+  ],
+  "How do I stay safe?": [
+    "Bagaimana supaya tetap aman?",
+    "Hoe blijf ik veilig?",
+    "Comment rester en sécurité ?"
+  ],
+  "What should I do now?": [
+    "Apa yang harus saya lakukan sekarang?",
+    "Wat moet ik nu doen?",
+    "Que dois-je faire maintenant ?"
+  ],
+  "I already opened it. What now?": [
+    "Saya sudah membukanya. Lalu bagaimana?",
+    "Ik heb hem al geopend. Wat nu?",
+    "Je l’ai déjà ouvert. Que faire ?"
+  ],
+  "That’s a lot of questions at once. Wait a few minutes, then ask again.": [
+    "Pertanyaannya terlalu banyak sekaligus. Tunggu beberapa menit, lalu tanya lagi.",
+    "Dat zijn veel vragen achter elkaar. Wacht een paar minuten en vraag het dan opnieuw.",
+    "Cela fait beaucoup de questions d’un coup. Attendez quelques minutes, puis réessayez."
+  ],
+  "The AI can’t answer right now. Please try again in a minute.": [
+    "AI belum bisa menjawab sekarang. Coba lagi sebentar lagi.",
+    "De AI kan nu niet antwoorden. Probeer het over een minuut opnieuw.",
+    "L’IA ne peut pas répondre pour le moment. Réessayez dans une minute."
+  ],
+  "Something went wrong. Please try again.": [
+    "Terjadi kesalahan. Silakan coba lagi.",
+    "Er ging iets mis. Probeer het opnieuw.",
+    "Une erreur est survenue. Réessayez."
+  ],
+  "Contracts attached to this wallet": [
+    "Kontrak yang menempel di wallet ini",
+    "Contracten gekoppeld aan deze wallet",
+    "Contrats rattachés à ce portefeuille"
+  ],
+  "Permissions on {0}": [
+    "Izin di {0}",
+    "Machtigingen op {0}",
+    "Autorisations sur {0}"
+  ],
+  "Web address": [
+    "Alamat situs",
+    "Webadres",
+    "Adresse du site"
+  ],
+  "not available": [
+    "tidak tersedia",
+    "niet beschikbaar",
+    "indisponible"
+  ],
+  "not complete": [
+    "belum lengkap",
+    "niet volledig",
+    "incomplet"
+  ],
+  "unknown contract": [
+    "kontrak tidak dikenal",
+    "onbekend contract",
+    "contrat inconnu"
+  ],
+  "none": [
+    "tidak ada",
+    "geen",
+    "aucun"
+  ],
+  "{0} found": [
+    "{0} ditemukan",
+    "{0} gevonden",
+    "{0} trouvée(s)"
+  ],
+  "stopped": [
+    "dihentikan",
+    "gestopt",
+    "arrêté"
+  ],
+  "See what to do now": [
+    "Lihat yang harus dilakukan",
+    "Bekijk wat je nu moet doen",
+    "Voir quoi faire maintenant"
+  ],
+  "Remove permissions": [
+    "Hapus izin",
+    "Machtigingen verwijderen",
+    "Supprimer les autorisations"
+  ],
+  "Open the token check": [
+    "Buka cek token",
+    "Open de tokencontrole",
+    "Ouvrir la vérification de jeton"
+  ],
+  "Trace this transaction": [
+    "Lacak transaksi ini",
+    "Volg deze transactie",
+    "Suivre cette transaction"
+  ],
+  "Stop. That looks like a recovery phrase or private key.": [
+    "Stop. Itu terlihat seperti frasa pemulihan atau kunci pribadi.",
+    "Stop. Dat lijkt op een herstelzin of privésleutel.",
+    "Stop. Cela ressemble à une phrase de récupération ou à une clé privée."
+  ],
+  "We didn’t send it anywhere. Never paste it on a website or give it to anyone. We only need your public address.": [
+    "Kami tidak mengirimkannya ke mana pun. Jangan pernah menempelnya di situs atau memberikannya ke siapa pun. Kami hanya butuh alamat publik Anda.",
+    "We hebben het nergens heen gestuurd. Plak het nooit op een website en geef het aan niemand. We hebben alleen je openbare adres nodig.",
+    "Nous ne l’avons envoyée nulle part. Ne la collez jamais sur un site et ne la donnez à personne. Votre adresse publique nous suffit."
+  ],
+  "That’s a transaction, not a wallet. Wallet Incident Check can show where the money went.": [
+    "Itu transaksi, bukan wallet. Wallet Incident Check bisa menunjukkan ke mana uangnya pergi.",
+    "Dat is een transactie, geen wallet. Wallet Incident Check laat zien waar het geld heen ging.",
+    "C’est une transaction, pas un portefeuille. Wallet Incident Check peut montrer où est allé l’argent."
+  ],
+  "We can’t look up names yet. Copy the full address from your wallet and paste it here.": [
+    "Kami belum bisa mencari nama. Salin alamat lengkap dari wallet Anda, lalu tempel di sini.",
+    "We kunnen nog geen namen opzoeken. Kopieer het volledige adres uit je wallet en plak het hier.",
+    "Nous ne pouvons pas encore rechercher les noms. Copiez l’adresse complète depuis votre portefeuille et collez-la ici."
+  ],
+  "That address has a wrong or missing character. Copy it from your wallet again.": [
+    "Ada karakter yang salah atau kurang di alamat itu. Salin lagi dari wallet Anda.",
+    "In dat adres zit een fout of er ontbreekt een teken. Kopieer het opnieuw uit je wallet.",
+    "Un caractère de cette adresse est faux ou manquant. Copiez-la de nouveau depuis votre portefeuille."
+  ],
+  "We couldn’t check that link. Don’t open it until you know who sent it.": [
+    "Kami tidak bisa mengecek tautan itu. Jangan dibuka sebelum Anda tahu siapa pengirimnya.",
+    "We konden die link niet controleren. Open hem pas als je weet wie hem stuurde.",
+    "Nous n’avons pas pu vérifier ce lien. Ne l’ouvrez pas avant de savoir qui l’a envoyé."
+  ],
+  "Who can take what": [
+    "Siapa bisa mengambil apa",
+    "Wie wat kan pakken",
+    "Qui peut prendre quoi"
+  ],
+  "unnamed token": [
+    "token tanpa nama",
+    "token zonder naam",
+    "jeton sans nom"
+  ],
+  "a personal wallet": [
+    "wallet pribadi",
+    "een persoonlijke wallet",
+    "un portefeuille personnel"
+  ],
+  "an app we don’t know": [
+    "aplikasi yang tidak kami kenal",
+    "een app die we niet kennen",
+    "une application inconnue"
+  ],
+  "known hack": [
+    "pernah diretas",
+    "bekende hack",
+    "piratage connu"
+  ],
+  "no limit": [
+    "tanpa batas",
+    "geen limiet",
+    "sans limite"
+  ],
+  "limited": [
+    "terbatas",
+    "beperkt",
+    "limité"
+  ],
+  "A contract we don’t recognize can act for this wallet on {0}. Don’t send money here.": [
+    "Kontrak yang tidak kami kenali bisa bertindak untuk wallet ini di {0}. Jangan kirim uang ke sini.",
+    "Een contract dat we niet herkennen kan voor deze wallet handelen op {0}. Stuur hier geen geld heen.",
+    "Un contrat que nous ne reconnaissons pas peut agir pour ce portefeuille sur {0}. N’envoyez pas d’argent ici."
+  ],
+  "1 permission goes to an app with a known hack or flaw. Remove it first.": [
+    "1 izin diberikan ke aplikasi yang diketahui pernah diretas atau punya celah. Hapus ini dulu.",
+    "1 machtiging gaat naar een app met een bekende hack of fout. Verwijder die eerst.",
+    "1 autorisation concerne une application au piratage ou défaut connu. Supprimez-la en premier."
+  ],
+  "{0} permissions go to apps with a known hack or flaw. Remove them first.": [
+    "{0} izin diberikan ke aplikasi yang diketahui pernah diretas atau punya celah. Hapus ini dulu.",
+    "{0} machtigingen gaan naar apps met een bekende hack of fout. Verwijder die eerst.",
+    "{0} autorisations concernent des applications au piratage ou défaut connu. Supprimez-les en premier."
+  ],
+  "1 permission lets a personal wallet, not an app, take your tokens.": [
+    "1 izin membolehkan wallet pribadi, bukan aplikasi, mengambil token Anda.",
+    "1 machtiging laat een persoonlijke wallet, geen app, je tokens pakken.",
+    "1 autorisation permet à un portefeuille personnel, et non à une application, de prendre vos jetons."
+  ],
+  "{0} permissions let personal wallets, not apps, take your tokens.": [
+    "{0} izin membolehkan wallet pribadi, bukan aplikasi, mengambil token Anda.",
+    "{0} machtigingen laten persoonlijke wallets, geen apps, je tokens pakken.",
+    "{0} autorisations permettent à des portefeuilles personnels, et non à des applications, de prendre vos jetons."
+  ],
+  "1 permission has no limit. That app can take all of that token, even later.": [
+    "1 izin tanpa batas. Aplikasi itu bisa mengambil semua token tersebut, bahkan nanti.",
+    "1 machtiging heeft geen limiet. Die app kan die hele token pakken, ook later nog.",
+    "1 autorisation est sans limite. Cette application peut prendre tout ce jeton, même plus tard."
+  ],
+  "{0} permissions have no limit. Those apps can take all of those tokens, even later.": [
+    "{0} izin tanpa batas. Aplikasi itu bisa mengambil semua token tersebut, bahkan nanti.",
+    "{0} machtigingen hebben geen limiet. Die apps kunnen al die tokens pakken, ook later nog.",
+    "{0} autorisations sont sans limite. Ces applications peuvent prendre tous ces jetons, même plus tard."
+  ],
+  "1 permission is limited to a set amount.": [
+    "1 izin dibatasi sampai jumlah tertentu.",
+    "1 machtiging is beperkt tot een vast bedrag.",
+    "1 autorisation est limitée à un montant fixe."
+  ],
+  "{0} permissions are limited to a set amount.": [
+    "{0} izin dibatasi sampai jumlah tertentu.",
+    "{0} machtigingen zijn beperkt tot een vast bedrag.",
+    "{0} autorisations sont limitées à un montant fixe."
+  ],
+  "1 token can be taken back by whoever made it.": [
+    "1 token bisa ditarik kembali oleh pembuatnya.",
+    "1 token kan worden teruggehaald door de maker.",
+    "1 jeton peut être repris par son créateur."
+  ],
+  "{0} tokens can be taken back by whoever made them.": [
+    "{0} token bisa ditarik kembali oleh pembuatnya.",
+    "{0} tokens kunnen worden teruggehaald door de maker.",
+    "{0} jetons peuvent être repris par leur créateur."
+  ],
+  "1 token runs extra code when you move it. Don’t trade it unless you know it.": [
+    "1 token menjalankan kode tambahan saat dipindahkan. Jangan diperdagangkan kalau Anda tidak mengenalnya.",
+    "1 token voert extra code uit als je hem verplaatst. Handel er niet in als je hem niet kent.",
+    "1 jeton exécute du code supplémentaire quand vous le déplacez. Ne l’échangez pas si vous ne le connaissez pas."
+  ],
+  "{0} tokens run extra code when you move them. Don’t trade them unless you know them.": [
+    "{0} token menjalankan kode tambahan saat dipindahkan. Jangan diperdagangkan kalau Anda tidak mengenalnya.",
+    "{0} tokens voeren extra code uit als je ze verplaatst. Handel er niet in als je ze niet kent.",
+    "{0} jetons exécutent du code supplémentaire quand vous les déplacez. Ne les échangez pas si vous ne les connaissez pas."
+  ],
+  "1 token takes a big cut every time it moves.": [
+    "1 token memotong biaya besar setiap kali dipindahkan.",
+    "1 token houdt bij elke verplaatsing een flink deel in.",
+    "1 jeton prélève une grosse part à chaque transfert."
+  ],
+  "{0} tokens take a big cut every time they move.": [
+    "{0} token memotong biaya besar setiap kali dipindahkan.",
+    "{0} tokens houden bij elke verplaatsing een flink deel in.",
+    "{0} jetons prélèvent une grosse part à chaque transfert."
+  ],
+  "1 token is frozen, so you can’t move it.": [
+    "1 token dibekukan, jadi tidak bisa dipindahkan.",
+    "1 token is bevroren, dus je kunt hem niet verplaatsen.",
+    "1 jeton est gelé, vous ne pouvez donc pas le déplacer."
+  ],
+  "{0} tokens are frozen, so you can’t move them.": [
+    "{0} token dibekukan, jadi tidak bisa dipindahkan.",
+    "{0} tokens zijn bevroren, dus je kunt ze niet verplaatsen.",
+    "{0} jetons sont gelés, vous ne pouvez donc pas les déplacer."
+  ],
+  "We found no permissions on {0}.": [
+    "Kami tidak menemukan izin di {0}.",
+    "We vonden geen machtigingen op {0}.",
+    "Nous n’avons trouvé aucune autorisation sur {0}."
+  ],
+  "We couldn’t read everything on {0}. Try again in a few minutes.": [
+    "Kami tidak bisa membaca semua data di {0}. Coba lagi beberapa menit lagi.",
+    "We konden niet alles lezen op {0}. Probeer het over een paar minuten opnieuw.",
+    "Nous n’avons pas pu tout lire sur {0}. Réessayez dans quelques minutes."
+  ],
+  "We couldn’t check for contracts attached to this wallet.": [
+    "Kami tidak bisa mengecek kontrak yang menempel di wallet ini.",
+    "We konden niet controleren of er contracten aan deze wallet gekoppeld zijn.",
+    "Nous n’avons pas pu vérifier les contrats rattachés à ce portefeuille."
+  ],
+  "We can’t read permissions on {0} yet.": [
+    "Kami belum bisa membaca izin di {0}.",
+    "We kunnen machtigingen op {0} nog niet lezen.",
+    "Nous ne pouvons pas encore lire les autorisations sur {0}."
+  ],
+  "This address is a contract, not a normal wallet. If you meant a token, use the token check.": [
+    "Alamat ini adalah kontrak, bukan wallet biasa. Kalau maksud Anda token, gunakan cek token.",
+    "Dit adres is een contract, geen gewone wallet. Bedoelde je een token? Gebruik dan de tokencontrole.",
+    "Cette adresse est un contrat, pas un portefeuille classique. Si vous pensiez à un jeton, utilisez la vérification de jeton."
+  ],
+  "This wallet needs your attention now": [
+    "Wallet ini perlu perhatian Anda sekarang",
+    "Deze wallet heeft nu je aandacht nodig",
+    "Ce portefeuille demande votre attention maintenant"
+  ],
+  "This wallet hasn’t been used on the networks we check": [
+    "Wallet ini belum dipakai di jaringan yang kami cek",
+    "Deze wallet is niet gebruikt op de netwerken die we controleren",
+    "Ce portefeuille n’a pas servi sur les réseaux que nous vérifions"
+  ],
+  "We couldn’t finish this check": [
+    "Pengecekan ini belum bisa diselesaikan",
+    "We konden deze controle niet afmaken",
+    "Nous n’avons pas pu terminer cette vérification"
+  ],
+  "We found no risky permissions": [
+    "Kami tidak menemukan izin berisiko",
+    "We vonden geen risicovolle machtigingen",
+    "Nous n’avons trouvé aucune autorisation à risque"
+  ],
+  "Don’t open this link": [
+    "Jangan buka tautan ini",
+    "Open deze link niet",
+    "N’ouvrez pas ce lien"
+  ],
+  "It looks like a copy of {0}.": [
+    "Tautan ini terlihat meniru {0}.",
+    "Dit lijkt een kopie van {0}.",
+    "Cela ressemble à une copie de {0}."
+  ],
+  "The address has signs of a scam.": [
+    "Alamatnya punya tanda-tanda penipuan.",
+    "Het adres heeft kenmerken van oplichting.",
+    "L’adresse présente des signes d’arnaque."
+  ],
+  "Don’t connect your wallet there.": [
+    "Jangan hubungkan wallet Anda di sana.",
+    "Verbind je wallet daar niet.",
+    "N’y connectez pas votre portefeuille."
+  ],
+  "Be careful with this link": [
+    "Hati-hati dengan tautan ini",
+    "Wees voorzichtig met deze link",
+    "Méfiez-vous de ce lien"
+  ],
+  "The address has signs we often see in scams.": [
+    "Alamatnya punya tanda yang sering kami lihat pada penipuan.",
+    "Het adres heeft kenmerken die we vaak bij oplichting zien.",
+    "L’adresse présente des signes fréquents dans les arnaques."
+  ],
+  "Open the project’s site from its official profile instead.": [
+    "Buka situs proyek dari profil resminya saja.",
+    "Open de site van het project liever via het officiële profiel.",
+    "Passez plutôt par le profil officiel du projet pour ouvrir son site."
+  ],
+  "This is an address we know": [
+    "Ini alamat yang kami kenal",
+    "Dit is een adres dat we kennen",
+    "Nous connaissons cette adresse"
+  ],
+  "It belongs to {0}.": [
+    "Alamat ini milik {0}.",
+    "Het is van {0}.",
+    "Elle appartient à {0}."
+  ],
+  "Still read what your wallet shows before you sign.": [
+    "Tetap baca apa yang ditampilkan wallet sebelum menandatangani.",
+    "Lees toch altijd wat je wallet toont voordat je ondertekent.",
+    "Lisez quand même ce qu’affiche votre portefeuille avant de signer."
+  ],
+  "We don’t know this site": [
+    "Kami tidak mengenal situs ini",
+    "We kennen deze site niet",
+    "Nous ne connaissons pas ce site"
+  ],
+  "It isn’t a copy of a project we know, but that doesn’t make it safe.": [
+    "Situs ini tidak meniru proyek yang kami kenal, tapi bukan berarti aman.",
+    "Het is geen kopie van een project dat we kennen, maar dat maakt het nog niet veilig.",
+    "Ce n’est pas une copie d’un projet que nous connaissons, mais cela ne garantit rien."
+  ],
+  "Don’t connect your wallet unless you trust who sent it.": [
+    "Jangan hubungkan wallet kecuali Anda percaya pengirimnya.",
+    "Verbind je wallet alleen als je de afzender vertrouwt.",
+    "Ne connectez votre portefeuille que si vous faites confiance à l’expéditeur."
+  ],
+  "On {0} we can only see recent and well-known permissions.": [
+    "Di {0} kami hanya bisa melihat izin terbaru dan yang umum dikenal.",
+    "Op {0} zien we alleen recente en bekende machtigingen.",
+    "Sur {0}, nous ne voyons que les autorisations récentes et bien connues."
+  ],
+  "1 permission is worth a look": [
+    "1 izin perlu Anda lihat",
+    "1 machtiging is het bekijken waard",
+    "1 autorisation mérite votre attention"
+  ],
+  "{0} permissions are worth a look": [
+    "{0} izin perlu Anda lihat",
+    "{0} machtigingen zijn het bekijken waard",
+    "{0} autorisations méritent votre attention"
+  ],
+  "1 token is worth a look": [
+    "1 token perlu Anda lihat",
+    "1 token is het bekijken waard",
+    "1 jeton mérite votre attention"
+  ],
+  "{0} tokens are worth a look": [
+    "{0} token perlu Anda lihat",
+    "{0} tokens zijn het bekijken waard",
+    "{0} jetons méritent votre attention"
+  ],
+  "{0} checks done": [
+    "{0} pemeriksaan selesai",
+    "{0} controles klaar",
+    "{0} vérifications terminées"
   ]
 }

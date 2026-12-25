@@ -1,0 +1,330 @@
+import bs58 from "bs58";
+import type { AirdropResult } from "./airdrop-check";
+import type { Eip7702MultiChainReport } from "./eip7702-inspector";
+import type { EvmDetoxReport } from "./evm-detox";
+import { validateRecipientAddress } from "./recipient-check";
+import type { WalletDetoxReport } from "./wallet-detox";
+
+/* What did the person paste? */
+
+export type TerminalInput =
+  | { kind: "empty" }
+  | { kind: "secret" }
+  | { kind: "transaction" }
+  | { kind: "name" }
+  | { kind: "typo" }
+  | { kind: "evm" | "solana"; address: string; question: string }
+  | { kind: "link"; url: string; question: string }
+  | { kind: "question"; question: string };
+
+/** Everyday words that no recovery phrase can contain, because they are not in the BIP-39 list. */
+const NOT_PHRASE_WORDS = new Set(("the and are for not how why who was were has did does from them but its checking wallet tokens " +
+  "thanks approval could should would money crypto scam hack hacked site your mine which been being show send sent").split(" "));
+
+/** Errs on the side of refusing: a false alarm costs one retry, a miss sends a recovery phrase away. */
+export function looksLikeSecret(text: string): boolean {
+  if (/(?:^|[^0-9a-zA-Z])[0-9a-f]{64}(?![0-9a-zA-Z])/i.test(text)) return true;
+  if (/\[\s*(?:\d{1,3}\s*,\s*){31,}\d{1,3}\s*\]/.test(text)) return true;
+  let run = 0;
+  for (const word of text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean)) {
+    run = /^[a-z]{3,8}$/.test(word) && !NOT_PHRASE_WORDS.has(word) ? run + 1 : 0;
+    if (run >= 12) return true;
+  }
+  return false;
+}
+
+const EXPLORERS = /(?:^|\.)(?:etherscan\.io|basescan\.org|arbiscan\.io|bscscan\.com|polygonscan\.com|blockscan\.com|debank\.com|solscan\.io|explorer\.solana\.com|solana\.fm)$/i;
+const LINK = /(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?::\d+)?(?:[/?#]\S*)?/i;
+const withoutMatch = (text: string, match: string) => text.replace(match, " ").replace(/\s+/g, " ").trim();
+const isSolana = (value: string) => validateRecipientAddress("solana", value).ok;
+
+function findAddress(text: string): { kind: "evm" | "solana"; address: string; raw: string } | "typo" | null {
+  const evm = text.match(/(?<![0-9a-zA-Z])0x[0-9a-fA-F]{40}(?![0-9a-zA-Z])/)?.[0];
+  if (evm) {
+    const result = validateRecipientAddress("evm", evm);
+    return result.ok ? { kind: "evm", address: result.address, raw: evm } : "typo";
+  }
+  for (const raw of text.match(/(?<![0-9a-zA-Z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![0-9a-zA-Z])/g) ?? []) {
+    if (isSolana(raw)) return { kind: "solana", address: raw, raw };
+  }
+  return /(?<![0-9a-zA-Z])0x[0-9a-zA-Z]{30,60}(?![0-9a-zA-Z])/.test(text) ? "typo" : null;
+}
+
+function hasTransaction(text: string): boolean {
+  if (/(?<![0-9a-zA-Z])0x[0-9a-fA-F]{64}(?![0-9a-zA-Z])/.test(text)) return true;
+  return (text.match(/(?<![0-9a-zA-Z])[1-9A-HJ-NP-Za-km-z]{85,90}(?![0-9a-zA-Z])/g) ?? [])
+    .some(value => bs58.decodeUnsafe(value)?.length === 64);
+}
+
+export function readTerminalInput(raw: string): TerminalInput {
+  const text = raw.trim().slice(0, 2000);
+  if (!text) return { kind: "empty" };
+  // A transaction ID with 0x in front is public. The same 64 characters without it are how private keys are exported.
+  if (looksLikeSecret(text)) return { kind: "secret" };
+  if (hasTransaction(text)) return { kind: "transaction" };
+
+  const link = text.match(LINK)?.[0].replace(/[.,!?)\]]+$/, "");
+  if (link && /\.(?:eth|sol)$/i.test(link)) return { kind: "name" };
+  let host = "";
+  if (link) try { host = new URL(/^https?:/i.test(link) ? link : "https://" + link).hostname; } catch { /* not a link */ }
+  if (link && host && !EXPLORERS.test(host)) {
+    return { kind: "link", url: /^https?:/i.test(link) ? link : "https://" + link, question: withoutMatch(text, link) };
+  }
+
+  const found = findAddress(text);
+  if (found === "typo") return { kind: "typo" };
+  if (found) return { kind: found.kind, address: found.address, question: withoutMatch(text, host && link ? link : found.raw) };
+  return { kind: "question", question: text };
+}
+
+/* What did the checks find? Only this summary reaches the AI, never an address. */
+
+export interface PermissionFact {
+  token: string;
+  spender: string | null;
+  network: string;
+  unlimited: boolean;
+  exploited: boolean;
+  /** The permission goes to a personal wallet instead of an app. */
+  personal: boolean;
+}
+
+export interface WalletFacts {
+  kind: "wallet";
+  family: "evm" | "solana";
+  contract: boolean;
+  transactions: number | null;
+  attachedChecked: boolean;
+  /** Networks where a contract we don't recognize can act for this wallet. */
+  attachedUnknown: string[];
+  attachedKnown: string[];
+  checked: string[];
+  incomplete: string[];
+  /** Networks where older permissions can't be looked up. */
+  recentOnly: string[];
+  unsupported: string[];
+  /** Networks skipped because this wallet never sent a transaction there. */
+  unused: string[];
+  permissions: number;
+  unlimited: number;
+  exploited: number;
+  personal: number;
+  top: PermissionFact[];
+  tokens: { flagged: number; maker: number; code: number; fee: number; frozen: number };
+}
+
+export interface LinkFacts {
+  kind: "link";
+  host: string;
+  status: "VERIFIED" | "SUSPICIOUS" | "TYPOSQUAT_CRITICAL" | "UNVERIFIED";
+  brand: string | null;
+}
+
+export type TerminalFacts = WalletFacts | LinkFacts;
+
+const MAX_TOP = 6;
+const HAS_LINK = /\.[a-z]{2,}|:\/\/|www|t\.me/i;
+
+/** Token and app names come from the blockchain, where anyone can write anything. */
+function label(value: unknown, max = 28): string | null {
+  if (typeof value !== "string") return null;
+  const clean = value.replace(/[^\p{L}\p{N} $+_()./-]/gu, "").replace(/\s+/g, " ").trim();
+  return !clean || clean.length > max || HAS_LINK.test(clean) || /^0x[0-9a-f]{6,}/i.test(clean) ? null : clean;
+}
+
+export function emptyWalletFacts(family: "evm" | "solana"): WalletFacts {
+  return {
+    kind: "wallet", family, contract: false, transactions: null, attachedChecked: false, attachedUnknown: [], attachedKnown: [],
+    checked: [], incomplete: [], recentOnly: [], unsupported: [], unused: [], permissions: 0, unlimited: 0, exploited: 0, personal: 0, top: [],
+    tokens: { flagged: 0, maker: 0, code: 0, fee: 0, frozen: 0 },
+  };
+}
+
+export interface NetworkToCheck { key: string; name: string }
+
+/** Networks this wallet has used, plus everything the first check says about the wallet itself. */
+export function planEvmCheck(
+  report: Pick<Eip7702MultiChainReport, "statuses"> | null, supported: NetworkToCheck[],
+): { facts: WalletFacts; networks: NetworkToCheck[] } {
+  const facts = emptyWalletFacts("evm");
+  if (!report) return { facts, networks: supported };
+  const reachable = report.statuses.filter(status => status.reachable);
+  facts.attachedChecked = reachable.length > 0;
+  facts.contract = reachable.some(status => status.parsed.isContractAccount);
+  facts.transactions = reachable.reduce((sum, status) => sum + (status.nonce ?? 0), 0);
+  for (const { parsed, chainName } of reachable) {
+    if (!parsed.isDelegated) continue;
+    if (parsed.knownDelegate && parsed.riskLevel !== "CRITICAL") facts.attachedKnown.push(parsed.knownDelegate.name);
+    else facts.attachedUnknown.push(chainName);
+  }
+  facts.attachedKnown = [...new Set(facts.attachedKnown)];
+  const used = (key: string) => {
+    const status = report.statuses.find(item => item.chainKey === key);
+    return !status || !status.reachable || status.nonce !== 0 || status.parsed.isDelegated || status.parsed.isContractAccount;
+  };
+  facts.unsupported = reachable
+    .filter(status => (status.nonce ?? 0) > 0 && !supported.some(item => item.key === status.chainKey)).map(status => status.chainName);
+  facts.unused = supported.filter(item => !used(item.key)).map(item => item.name);
+  return { facts, networks: supported.filter(item => used(item.key)) };
+}
+
+const byDanger = (a: PermissionFact, b: PermissionFact) =>
+  Number(b.exploited) - Number(a.exploited) || Number(b.personal) - Number(a.personal) || Number(b.unlimited) - Number(a.unlimited);
+
+export function addEvmReport(facts: WalletFacts, name: string, report: EvmDetoxReport | null): WalletFacts {
+  if (!report) return { ...facts, incomplete: [...facts.incomplete, name] };
+  // GoPlus keeps the older permissions. Without it a scan only sees recent and well-known ones.
+  const older = report.approvalIndex?.status;
+  const complete = report.scanComplete && older !== "unavailable" && older !== "partial" && !report.approvalIndex?.unchecked;
+  const top = report.findings.map((item): PermissionFact => ({
+    token: label(item.tokenSymbol, 14) ?? "unnamed token",
+    spender: label(item.spenderLabel),
+    network: name,
+    unlimited: item.isUnlimited,
+    exploited: Boolean(item.exploited),
+    personal: item.spenderIsContract === false,
+  }));
+  return {
+    ...facts,
+    checked: [...facts.checked, name],
+    incomplete: complete ? facts.incomplete : [...facts.incomplete, name],
+    recentOnly: older === "unsupported" ? [...facts.recentOnly, name] : facts.recentOnly,
+    permissions: facts.permissions + report.activeApprovalCount,
+    unlimited: facts.unlimited + report.unlimitedApprovalCount,
+    exploited: facts.exploited + report.exploitedSpenderCount,
+    personal: facts.personal + report.eoaSpenderCount,
+    top: [...facts.top, ...top].sort(byDanger).slice(0, MAX_TOP),
+  };
+}
+
+export function solanaFacts(report: WalletDetoxReport): WalletFacts {
+  const delegated = report.findings.filter(item => item.delegate);
+  const count = (flag: WalletDetoxReport["findings"][number]["flags"][number]) =>
+    report.findings.filter(item => item.flags.includes(flag)).length;
+  return {
+    ...emptyWalletFacts("solana"),
+    checked: ["Solana"],
+    incomplete: report.scanComplete ? [] : ["Solana"],
+    permissions: report.activeDelegateCount,
+    unlimited: report.unlimitedDelegateCount,
+    top: delegated.map((item): PermissionFact => ({
+      token: label(item.symbol, 14) ?? "unnamed token", spender: null, network: "Solana",
+      unlimited: item.isUnlimitedAllowance, exploited: false, personal: false,
+    })).sort(byDanger).slice(0, MAX_TOP),
+    tokens: {
+      flagged: report.findings.filter(item => item.flags.some(flag => flag.startsWith("TOKEN_2022") || flag === "FROZEN_TOKEN_ACCOUNT")).length,
+      maker: count("TOKEN_2022_PERMANENT_DELEGATE"), code: count("TOKEN_2022_UNVERIFIED_TRANSFER_HOOK"),
+      fee: count("TOKEN_2022_TRANSFER_FEE"), frozen: report.frozenAccountCount,
+    },
+  };
+}
+
+export function linkFacts(result: Pick<AirdropResult, "domain">): LinkFacts | null {
+  if (!result.domain) return null;
+  const { hostname, status, closestVerifiedBrand } = result.domain;
+  return {
+    kind: "link", host: hostname.slice(0, 120), brand: label(closestVerifiedBrand),
+    status: status === "VERIFIED" || status === "SUSPICIOUS" || status === "TYPOSQUAT_CRITICAL" ? status : "UNVERIFIED",
+  };
+}
+
+/* The verdict is decided by rules, not by the AI. */
+
+export type VerdictLevel = "danger" | "look" | "clear" | "unfinished" | "unused";
+export type Line = [text: string, ...values: (string | number)[]];
+export interface Verdict { level: VerdictLevel; title: Line; points: Line[] }
+
+const one = (count: number, single: string, many: string): Line => count === 1 ? [single] : [many, count];
+
+export function walletVerdict(facts: WalletFacts): Verdict {
+  const points: Line[] = [];
+  const { tokens } = facts;
+  if (facts.attachedUnknown.length) points.push(["A contract we don’t recognize can act for this wallet on {0}. Don’t send money here.", facts.attachedUnknown.join(", ")]);
+  if (facts.exploited) points.push(one(facts.exploited, "1 permission goes to an app with a known hack or flaw. Remove it first.", "{0} permissions go to apps with a known hack or flaw. Remove them first."));
+  if (facts.personal) points.push(one(facts.personal, "1 permission lets a personal wallet, not an app, take your tokens.", "{0} permissions let personal wallets, not apps, take your tokens."));
+  if (facts.unlimited) points.push(one(facts.unlimited, "1 permission has no limit. That app can take all of that token, even later.", "{0} permissions have no limit. Those apps can take all of those tokens, even later."));
+  const limited = facts.permissions - facts.unlimited;
+  if (limited > 0) points.push(one(limited, "1 permission is limited to a set amount.", "{0} permissions are limited to a set amount."));
+  if (tokens.maker) points.push(one(tokens.maker, "1 token can be taken back by whoever made it.", "{0} tokens can be taken back by whoever made them."));
+  if (tokens.code) points.push(one(tokens.code, "1 token runs extra code when you move it. Don’t trade it unless you know it.", "{0} tokens run extra code when you move them. Don’t trade them unless you know them."));
+  if (tokens.fee) points.push(one(tokens.fee, "1 token takes a big cut every time it moves.", "{0} tokens take a big cut every time they move."));
+  if (tokens.frozen) points.push(one(tokens.frozen, "1 token is frozen, so you can’t move it.", "{0} tokens are frozen, so you can’t move them."));
+
+  const found = points.length;
+  const danger = facts.attachedUnknown.length + facts.exploited + facts.personal > 0;
+  if (!facts.permissions && facts.checked.length) points.push(["We found no permissions on {0}.", facts.checked.join(", ")]);
+  const gaps = facts.family === "evm" && !facts.attachedChecked;
+  if (facts.incomplete.length) points.push(["We couldn’t read everything on {0}. Try again in a few minutes.", facts.incomplete.join(", ")]);
+  if (facts.recentOnly.length) points.push(["On {0} we can only see recent and well-known permissions.", facts.recentOnly.join(", ")]);
+  if (gaps) points.push(["We couldn’t check for contracts attached to this wallet."]);
+  if (facts.unsupported.length) points.push(["We can’t read permissions on {0} yet.", facts.unsupported.join(", ")]);
+  if (facts.contract) points.push(["This address is a contract, not a normal wallet. If you meant a token, use the token check."]);
+
+  if (danger) return { level: "danger", title: ["This wallet needs your attention now"], points };
+  if (found) return { level: "look", points, title: facts.permissions
+    ? one(facts.permissions, "1 permission is worth a look", "{0} permissions are worth a look")
+    : one(tokens.flagged, "1 token is worth a look", "{0} tokens are worth a look") };
+  if (!facts.checked.length && !facts.incomplete.length) {
+    return { level: "unused", title: ["This wallet hasn’t been used on the networks we check"], points };
+  }
+  if (facts.incomplete.length || gaps || !facts.checked.length) return { level: "unfinished", title: ["We couldn’t finish this check"], points };
+  return { level: "clear", title: ["We found no risky permissions"], points };
+}
+
+export function linkVerdict(facts: LinkFacts): Verdict {
+  if (facts.status === "TYPOSQUAT_CRITICAL") return {
+    level: "danger", title: ["Don’t open this link"],
+    points: [facts.brand ? ["It looks like a copy of {0}.", facts.brand] : ["The address has signs of a scam."], ["Don’t connect your wallet there."]],
+  };
+  if (facts.status === "SUSPICIOUS") return {
+    level: "look", title: ["Be careful with this link"], points: [["The address has signs we often see in scams."], ["Open the project’s site from its official profile instead."]],
+  };
+  if (facts.status === "VERIFIED") return {
+    level: "clear", title: ["This is an address we know"],
+    points: [...(facts.brand ? [["It belongs to {0}.", facts.brand] as Line] : []), ["Still read what your wallet shows before you sign."]],
+  };
+  return {
+    level: "unfinished", title: ["We don’t know this site"],
+    points: [["It isn’t a copy of a project we know, but that doesn’t make it safe."], ["Don’t connect your wallet unless you trust who sent it."]],
+  };
+}
+
+export const verdictFor = (facts: TerminalFacts): Verdict => facts.kind === "wallet" ? walletVerdict(facts) : linkVerdict(facts);
+
+/* The server accepts only this shape from the browser. */
+
+const record = (value: unknown) => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(100_000, Math.max(0, Math.trunc(value))) : 0;
+const labels = (value: unknown) => (Array.isArray(value) ? value : []).slice(0, 12).map(item => label(item, 48)).filter((item): item is string => !!item);
+
+export function cleanFacts(value: unknown): TerminalFacts | null {
+  const raw = record(value);
+  if (raw.kind === "link") {
+    const host = typeof raw.host === "string" && /^[a-z0-9.-]{3,120}$/i.test(raw.host) ? raw.host.toLowerCase() : null;
+    const status = (["VERIFIED", "SUSPICIOUS", "TYPOSQUAT_CRITICAL", "UNVERIFIED"] as const).find(item => item === raw.status);
+    return host && status ? { kind: "link", host, status, brand: label(raw.brand) } : null;
+  }
+  if (raw.kind !== "wallet" || (raw.family !== "evm" && raw.family !== "solana")) return null;
+  const tokens = record(raw.tokens);
+  return {
+    kind: "wallet", family: raw.family, contract: raw.contract === true,
+    transactions: typeof raw.transactions === "number" ? count(raw.transactions) : null,
+    attachedChecked: raw.attachedChecked === true, attachedUnknown: labels(raw.attachedUnknown), attachedKnown: labels(raw.attachedKnown),
+    checked: labels(raw.checked), incomplete: labels(raw.incomplete), recentOnly: labels(raw.recentOnly),
+    unsupported: labels(raw.unsupported), unused: labels(raw.unused),
+    permissions: count(raw.permissions), unlimited: count(raw.unlimited), exploited: count(raw.exploited), personal: count(raw.personal),
+    top: (Array.isArray(raw.top) ? raw.top : []).slice(0, MAX_TOP).map(item => {
+      const row = record(item);
+      return {
+        token: label(row.token, 14) ?? "unnamed token", spender: label(row.spender), network: label(row.network, 48) ?? "unknown network",
+        unlimited: row.unlimited === true, exploited: row.exploited === true, personal: row.personal === true,
+      };
+    }),
+    tokens: { flagged: count(tokens.flagged), maker: count(tokens.maker), code: count(tokens.code), fee: count(tokens.fee), frozen: count(tokens.frozen) },
+  };
+}
+
+/** Removes addresses and transaction IDs before a question leaves for the AI. */
+export function hideAddresses(text: string): string {
+  return text.replace(/0x[0-9a-fA-F]{8,}/g, "[address]").replace(/(?<![0-9a-zA-Z])[1-9A-HJ-NP-Za-km-z]{32,90}(?![0-9a-zA-Z])/g, "[address]");
+}
