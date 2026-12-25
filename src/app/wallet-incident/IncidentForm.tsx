@@ -27,6 +27,8 @@ import { TransactionFinding } from "./Eip7702RelayAutopsyPanel";
 import type { UniversalTxAutopsyReport } from "@/lib/tx-autopsy";
 import IncidentIntake, { type WalletExample } from "./IncidentIntake";
 import CompareGuardReview from "./CompareGuardReview";
+import { AttachedContractWarning } from "./AttachedContractNotice";
+import { summarizeAttachedContracts } from "@/lib/attached-contracts";
 import s from "./wallet-incident.module.css";
 import reading from "./incident-reading.module.css";
 import permission from "./permission-check.module.css";
@@ -132,6 +134,11 @@ function Evidence({ report }: { report: IncidentReport }) {
           <a href={explorer(report.explorerBase, "tx", report.signature)} target="_blank" rel="noreferrer">{tr("Open original transaction")} <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
       </header>
+      {report.attachedContract && <div className={s.attached}>
+        <p><strong>{tr("This transaction asked to attach a contract we don’t recognize to a wallet.")}</strong></p>
+        <p>{tr("Once attached, the contract can move funds from that wallet. Setting this up takes a signature from the wallet’s own key, so it did not come from an old token approval.")}</p>
+        <p><Address base={report.explorerBase} value={report.attachedContract} /></p>
+      </div>}
       <p className={reading.lead}>{transactionSummary(report, transfers.length, approvals.length, lang)}</p>
       {report.status === "success" && transfers.length > 0 && <TransferReader
         title={tr("Follow the transfers")}
@@ -278,7 +285,10 @@ export default function IncidentForm({ networks, beforeIntake, initialWallet }: 
           <a href="#incident-wizard" onClick={() => setExample(null)}>{tr("Back to my check")}</a>
         </div>}
         {!example && report && ("chainFamily" in report
-          ? <div className={s.report}><div className={permission.panel}><TransactionFinding report={report} /></div></div>
+          ? <>
+              {report.eip7702WalletScan && <AttachedContractWarning result={summarizeAttachedContracts(report.eip7702WalletScan)} />}
+              <div className={s.report}><div className={permission.panel}><TransactionFinding report={report} /></div></div>
+            </>
           : <div key={report.network + "/" + report.signature + "/" + (report.wallet ?? "")}>
               <Evidence report={report} />
               {report.network === "solana" && <CompareGuardReview signature={report.signature}

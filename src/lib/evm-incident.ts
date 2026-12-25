@@ -1,6 +1,6 @@
 import { receiptTokenMetadata, type ReceiptToken } from "./incident-token-metadata";
 import { displayUnits } from "./airdrop-effects";
-import { parseEip7702Transaction } from "./eip7702-inspector";
+import { EIP7702_ZERO_ADDRESS, parseEip7702Transaction } from "./eip7702-inspector";
 import { evmRpcCall, isValidEvmAddress, type EvmChainConfig } from "./evm-security";
 import { detectRelayDepositsFromLogs, RELAY_DEPOSITORY_ADDRESS } from "./incident-relay-trace";
 import type { IncidentReport } from "./wallet-incident";
@@ -160,6 +160,8 @@ export function analyzeEvmIncident(hash: string, chain: EvmChainConfig, data: Ev
   const eip7702 = parseEip7702Transaction(tx);
   if (eip7702.rootCauseCode !== "NOT_EIP7702") {
     report.notes.push(`EIP-7702 detected: ${eip7702.summary}`);
+    const unknown = eip7702.authorizations.find(entry => entry.address !== EIP7702_ZERO_ADDRESS && !entry.knownDelegate);
+    if (unknown) report.attachedContract = unknown.address;
     if (eip7702.notOldApprovalProof) {
       report.notes.push(eip7702.notOldApprovalProof);
     }

@@ -36,7 +36,8 @@
 .textLink {display: inline-flex; align-items: center; gap: 3px; font-size: .8rem;}
 .layout {max-width: 780px;}
 .layoutWide {max-width: 1020px;}
-.stackFlow {display: grid; gap: 16px;}
+/* Long rows such as the network filters scroll instead of widening the page. */
+.stackFlow {display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;}
 .addFormStandalone {display: grid; gap: 13px;}
 .addFormStandalone p {color: var(--muted); font-size: .88rem; margin: 0;}
 .panel {padding: clamp(18px, 2.4vw, 26px); min-width: 0;}
