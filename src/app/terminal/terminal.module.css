@@ -21,7 +21,7 @@
 .log:focus-visible { outline: 2px solid #8b9bff; outline-offset: -3px; }
 .log p { margin: 0; }
 .turn { display: flex; flex-direction: column; gap: 16px; }
-.turn:last-child { flex: none; min-height: calc(100% - 4px); }
+.turn:last-child { flex: none; min-height: calc(100% + 14px); }
 .you { display: flex; gap: 10px; color: #aebaff; font: 500 .95rem/1.5 var(--font-mono); }
 .bubble { display: flex; gap: 12px; max-width: 640px; font-size: 1.03rem; line-height: 1.6; }
 .bubble img { flex: none; align-self: flex-start; width: 28px; height: 28px; margin-top: 0; border-radius: 50%; }
