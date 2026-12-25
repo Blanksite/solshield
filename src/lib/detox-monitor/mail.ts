@@ -162,18 +162,19 @@ export function exploitMail(recipient: { email: string; unsubscribeToken: string
   const origin = appOrigin();
   const page = origin + "/wallet-detox";
   const unsubscribe = page + "/monitor?unsubscribe=" + encodeURIComponent(recipient.unsubscribeToken);
-  const title = "A contract you approved was exploited";
+  const flaw = notice.lines.some(line => line.flawOnly);
+  const title = notice.lines.every(line => line.flawOnly) ? "A contract you approved is not safe" : "A contract you approved was exploited";
   const date = (at: number) => new Date(at).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
   const observed = `${date(notice.observedAt)}, ${new Date(notice.observedAt).toISOString().slice(11, 16)} UTC`;
   const groups = [...new Set(notice.lines.map(line => line.spender))].map(spender => {
     const lines = notice.lines.filter(line => line.spender === spender);
     return {
-      intro: `${lines[0].label} was exploited on ${date(Date.parse(lines[0].reportedOn))}. On ${observed}, it could still move tokens from:`,
+      intro: `${lines[0].label} ${lines[0].flawOnly ? "has a flaw that was" : "was"} exploited on ${date(Date.parse(lines[0].reportedOn))}${lines[0].flawOnly ? ", according to its team" : ""}. On ${observed}, it could still move tokens from:`,
       rows: lines.map(line => ({ wallet: `${EVM_CHAINS[line.network as EvmChainKey].name} · ${line.address.slice(0, 7)}…${line.address.slice(-5)}`,
         count: quantity(line.approvals, "active approval") })),
     };
   });
-  const steps = "What to do: open Wallet Detox, scan each wallet on its network, and revoke the approval marked as exploited. Revoking needs your wallet signature and a small network fee.";
+  const steps = `What to do: open Wallet Detox, scan each wallet on its network, and revoke the approval marked as ${flaw ? "exploited or unsafe" : "exploited"}. Revoking needs your wallet signature and a small network fee.`;
   const limits = "This check covers major tokens and the approvals saved in your watchlist. A full scan can find more.";
   const safety = "SolShield never asks for your seed phrase or private key.";
   return {

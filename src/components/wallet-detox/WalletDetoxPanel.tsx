@@ -34,6 +34,7 @@ import {
 } from "@/components/reactbits";
 import type { DetoxRevokeNetwork, DetoxRevokeReceipt, DetoxRevokeStatus } from "@/lib/detox-revoke-status";
 import type { EvmChainKey } from "@/lib/evm-security";
+import { hasFlawOnly } from "@/lib/compromised-spenders";
 import type {
   EvmDetoxAllowanceAudit,
   EvmDetoxReport,
@@ -989,7 +990,7 @@ export default function WalletDetoxPanel({
                                 <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px] font-mono font-semibold"><WalletLabel value={"UNLIMITED"} /></span>
                               )}
                               {item.exploited && (
-                                <span className="px-2 py-0.5 rounded bg-red-500/25 text-red-200 text-[10px] font-mono font-semibold"><WalletLabel value={"EXPLOITED CONTRACT"} /></span>
+                                <span className="px-2 py-0.5 rounded bg-red-500/25 text-red-200 text-[10px] font-mono font-semibold"><WalletLabel value={hasFlawOnly(item.exploited) ? "UNSAFE CONTRACT" : "EXPLOITED CONTRACT"} /></span>
                               )}
                               {item.spenderIsContract === false && (
                                 <span className="px-2 py-0.5 rounded bg-red-500/25 text-red-200 text-[10px] font-mono font-semibold"><WalletLabel value={"EOA SPENDER"} /></span>
