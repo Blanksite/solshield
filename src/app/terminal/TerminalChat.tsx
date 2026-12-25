@@ -38,21 +38,31 @@ const EXAMPLE: WalletFacts = {
 const ICON: Record<VerdictLevel, typeof ShieldCheck> = {
   danger: ShieldAlert, look: TriangleAlert, clear: ShieldCheck, unfinished: ShieldQuestion, unused: ShieldQuestion,
 };
+/** Fixed answers to the common questions. They are instant, always the same and cost nothing. */
+const READY: Record<string, string> = {
+  "What is a permission?": "When you use a crypto app, you often allow it to take a token from your wallet. That’s a permission. The app keeps it after you leave the site, and even after you disconnect your wallet. If that app gets hacked, the thief can use your permission. That’s why it helps to remove the ones you don’t use.",
+  "How do scammers empty wallets?": "Most of them do one of three things. They get you to approve a permission on a fake site. They get you to type your recovery phrase. Or they get you to sign something you didn’t read. Never share your recovery phrase, and stop when your wallet asks for something you didn’t expect.",
+  "What does “no limit” mean?": "The app can take all of that token from your wallet, not only the amount you traded. That also counts for tokens you receive later. It stays that way until you remove the permission.",
+  "How do I remove a permission?": "Open Wallet Detox and connect the wallet that gave the permission. Pick the permission and confirm in your wallet. You pay a small network fee. Disconnecting your wallet from a site doesn’t remove it.",
+  "How do I stay safe?": "Keep your recovery phrase offline and never type it on a website. Read what your wallet shows before you confirm. Open sites from the project’s official profile, not from messages. Check your permissions now and then and remove the ones you don’t use.",
+  "I already opened it. What now?": "Only opening a page usually doesn’t move any money. If you connected your wallet or confirmed something, paste your wallet address here so I can check it. If you typed your recovery phrase, move everything to a new wallet with a new phrase now.",
+};
 const START = ["What is a permission?", "How do scammers empty wallets?"];
 const AFTER_RISK = ["What should I do first?", "What does “no limit” mean?", "How do I remove a permission?"];
 const AFTER_CLEAR = ["What did you check?", "How do I stay safe?"];
 const AFTER_LINK = ["What should I do now?", "I already opened it. What now?"];
 
-class Busy extends Error {}
+/** Too many requests. `limit` says whose daily number ran out, if that is the reason. */
+class Busy extends Error { constructor(readonly limit?: "yours" | "everyone") { super("Busy"); } }
 
 async function post<T>(url: string, body: unknown, signal: AbortSignal, seconds: number): Promise<T> {
   const response = await fetch(url, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     signal: AbortSignal.any([signal, AbortSignal.timeout(seconds * 1000)]),
   });
-  if (response.status === 429) throw new Busy();
-  const data = await response.json();
-  if (!response.ok || data?.ok === false) throw new Error("Unavailable");
+  const data = await response.json().catch(() => null);
+  if (response.status === 429) throw new Busy(data?.limit);
+  if (!response.ok || !data || data.ok === false) throw new Error("Unavailable");
   return data as T;
 }
 
@@ -105,14 +115,17 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     const id = add({ type: "answer", text: null });
     const shown = explain ? t("Explain this result.") : question;
     try {
-      const { answer } = await post<{ answer: string | null }>("/api/terminal",
+      const { answer, offTopic } = await post<{ answer: string | null; offTopic?: boolean }>("/api/terminal",
         { question: shown, explain, facts: facts.current, history: history.current, lang }, signal, 30);
+      if (offTopic) return update(id, () => ({ id, type: "say", lines: [["I can only help with wallet safety: permissions, tokens, links and scams."]] }));
       if (!answer) throw new Error("No answer");
       history.current = [...history.current, { question: shown, answer }].slice(-3);
       update(id, entry => ({ ...entry, text: answer }) as Entry);
     } catch (error) {
       if (signal.aborted) return;
-      const line: Line = error instanceof Busy ? ["That’s a lot of questions at once. Wait a few minutes, then ask again."]
+      const line: Line = error instanceof Busy && error.limit === "yours" ? ["You’ve used today’s questions. Checking wallets and links still works."]
+        : error instanceof Busy && error.limit === "everyone" ? ["The AI has answered its maximum for today. Checking wallets and links still works."]
+        : error instanceof Busy ? ["That’s a lot of questions at once. Wait a few minutes, then ask again."]
         : ["The AI can’t answer right now. Please try again in a minute."];
       // The rule-based result above already stands on its own, so a missing explanation needs no apology.
       setEntries(list => explain && !(error instanceof Busy) ? list.filter(entry => entry.id !== id)
@@ -228,13 +241,24 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
       }
       // "is 0x… ok?" is the same as pasting the address. Longer questions get their own answer.
       const own = read.question.split(/\s+/).filter(Boolean).length > 3;
-      await ask(read.question, signal, !own);
+      const level = facts.current && verdictFor(facts.current).level;
+      // A calm result speaks for itself. Only spend an AI answer when there is something to explain.
+      if (own || level === "danger" || level === "look") await ask(read.question, signal, !own);
     } catch {
       if (!signal.aborted) add({ type: "say", tone: "warn", lines: [["Something went wrong. Please try again."]] });
     } finally {
       if (running.current === controller) running.current = null;
       if (!signal.aborted) setBusy(false);
     }
+  }
+
+  /** A tapped question. Uses the fixed answer when there is one. */
+  function tap(hint: string) {
+    if (!Object.hasOwn(READY, hint)) return void run(t(hint));
+    const question = t(hint), answer = t(READY[hint]);
+    add({ type: "you", text: question });
+    add({ type: "answer", text: answer });
+    history.current = [...history.current, { question, answer }].slice(-3);
   }
 
   function example() {
@@ -284,7 +308,7 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     <div className={s.hints}>
       {busy ? <button type="button" onClick={stop}><X size={15} aria-hidden="true" /> {t("Stop")}</button> : <>
         {!entries.length && <button type="button" onClick={example}>{t("Show me an example")}</button>}
-        {hints.map(hint => <button key={hint} type="button" onClick={() => void run(t(hint))}>{t(hint)}</button>)}
+        {hints.map(hint => <button key={hint} type="button" onClick={() => tap(hint)}>{t(hint)}</button>)}
       </>}
     </div>
     <form className={s.form} onSubmit={submit}>

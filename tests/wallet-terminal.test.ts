@@ -3,6 +3,7 @@ import catalog from "../src/lib/tool-messages.json";
 import { parseEip7702Code, type Eip7702ChainStatus } from "../src/lib/eip7702-inspector";
 import { auditEvmWalletApprovals, type EvmDetoxReport, type EvmParsedAllowanceInput } from "../src/lib/evm-detox";
 import { answerQuestion, describeFacts, tidyAnswer } from "../src/lib/terminal-answer";
+import { ANSWERS_PER_ADDRESS, takeTerminalAnswer } from "../src/lib/terminal-quota";
 import {
   addEvmReport, cleanFacts, emptyWalletFacts, hideAddresses, linkFacts, planEvmCheck, readTerminalInput, verdictFor,
   type Line, type WalletFacts,
@@ -156,6 +157,28 @@ describe("what reaches the AI", () => {
   });
 });
 
+describe("daily AI answers", () => {
+  it("limits one address without touching others, then everyone together, and starts again the next day", async () => {
+    vi.stubEnv("TERMINAL_DAILY_AI_ANSWERS", String(ANSWERS_PER_ADDRESS + 2));
+    const day = new Date("2030-01-01T10:00:00Z"), next = new Date("2030-01-02T00:00:01Z");
+    for (let i = 0; i < ANSWERS_PER_ADDRESS; i++) expect(await takeTerminalAnswer("192.0.2.1", day)).toBe("ok");
+    expect(await takeTerminalAnswer("192.0.2.1", day)).toBe("yours");
+    expect(await takeTerminalAnswer("192.0.2.2", day)).toBe("ok");
+    expect(await takeTerminalAnswer("192.0.2.3", day)).toBe("ok");
+    expect(await takeTerminalAnswer("192.0.2.4", day)).toBe("everyone");
+    expect(await takeTerminalAnswer("192.0.2.1", next)).toBe("ok");
+    vi.unstubAllEnvs();
+  });
+  it("counts across servers and never stores the address itself", async () => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.example"); vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "t");
+    const mock = vi.fn(async (_url: unknown, _init?: RequestInit) => Response.json([{ result: ANSWERS_PER_ADDRESS + 1 }, { result: 1 }]));
+    vi.stubGlobal("fetch", mock);
+    expect(await takeTerminalAnswer("198.51.100.7", new Date("2030-02-01T00:00:00Z"))).toBe("yours");
+    expect(JSON.stringify(mock.mock.calls)).not.toContain("198.51.100.7");
+    vi.unstubAllEnvs();
+  });
+});
+
 describe("POST /api/terminal", () => {
   afterEach(() => vi.unstubAllEnvs());
   const call = async (body: unknown, key = "test-terminal-secret") => {
@@ -195,6 +218,18 @@ describe("POST /api/terminal", () => {
     const mock = setup(reply, "");
     expect(await (await call({ question: "hi" })).json()).toEqual({ answer: null });
     expect(mock).not.toHaveBeenCalled();
+  });
+  it("stops at the daily maximum without calling Venice", async () => {
+    vi.stubEnv("TERMINAL_DAILY_AI_ANSWERS", "0");
+    const mock = setup(reply);
+    const response = await call({ question: "hi" });
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ limit: "everyone" });
+    expect(mock).not.toHaveBeenCalled();
+  });
+  it("turns away questions that have nothing to do with wallets", async () => {
+    setup(async () => Response.json({ choices: [{ message: { content: "OFF_TOPIC" } }] }));
+    expect(await (await call({ question: "Write my homework" })).json()).toEqual({ answer: null, offTopic: true });
   });
   it("rejects empty and oversized input", async () => {
     setup(reply);

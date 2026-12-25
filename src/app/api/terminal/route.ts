@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
 import { JsonBodyTooLargeError, readBoundedJsonObject } from "@/lib/bounded-json";
 import { isSiteLanguage } from "@/lib/site-language";
-import { answerQuestion, EXPLAIN_RESULT, type TerminalTurn } from "@/lib/terminal-answer";
+import { answerQuestion, EXPLAIN_RESULT, OFF_TOPIC, type TerminalTurn } from "@/lib/terminal-answer";
+import { takeTerminalAnswer } from "@/lib/terminal-quota";
 import { warnVeniceFallback } from "@/lib/venice-params";
 import { cleanFacts, looksLikeSecret } from "@/lib/wallet-terminal";
 
@@ -21,7 +22,7 @@ function cleanHistory(value: unknown): TerminalTurn[] {
 /** Answers one question about a check that the browser already ran. Nothing is stored. */
 export async function POST(req: Request) {
   const apiKey = process.env.VENICE_API_KEY?.trim() ?? "";
-  const guard = await guardApiRoute(req, { profile: "web-ai", kind: "fresh", consumeDailyBudget: Boolean(apiKey) });
+  const guard = await guardApiRoute(req, { profile: "web-ai", kind: "fresh", consumeDailyBudget: false });
   if (!guard.ok) return buildGuardErrorResponse(guard);
   const json = (body: unknown, status = 200) =>
     NextResponse.json(body, { status, headers: { ...guard.rateHeaders, "Cache-Control": "private, no-store" } });
@@ -39,10 +40,13 @@ export async function POST(req: Request) {
   // The page already stops these. Check again so a recovery phrase can never reach the AI.
   if (looksLikeSecret(question)) return json({ error: "Never share a recovery phrase or private key." }, 400);
   if (!apiKey) return json({ answer: null });
+  const quota = await takeTerminalAnswer(guard.clientIp);
+  if (quota !== "ok") return json({ error: "The daily number of AI answers is used up.", limit: quota }, 429);
 
   try {
     const lang = isSiteLanguage(body.lang) ? body.lang : "en";
-    return json({ answer: await answerQuestion({ question, explain, facts, history: cleanHistory(body.history), lang, apiKey }) });
+    const answer = await answerQuestion({ question, explain, facts, history: cleanHistory(body.history), lang, apiKey });
+    return json(answer === OFF_TOPIC ? { answer: null, offTopic: true } : { answer });
   } catch (error) {
     warnVeniceFallback("wallet terminal", error);
     return json({ answer: null });

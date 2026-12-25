@@ -2195,5 +2195,50 @@
     "{0} pemeriksaan selesai",
     "{0} controles klaar",
     "{0} vérifications terminées"
+  ],
+  "When you use a crypto app, you often allow it to take a token from your wallet. That’s a permission. The app keeps it after you leave the site, and even after you disconnect your wallet. If that app gets hacked, the thief can use your permission. That’s why it helps to remove the ones you don’t use.": [
+    "Saat memakai aplikasi kripto, Anda sering mengizinkannya mengambil token dari wallet Anda. Itulah izin. Izin itu tetap ada setelah Anda menutup situsnya, bahkan setelah wallet diputus. Kalau aplikasinya diretas, pencuri bisa memakai izin Anda. Karena itu, hapus izin yang tidak dipakai.",
+    "Als je een crypto-app gebruikt, geef je die vaak toestemming om een token uit je wallet te halen. Dat is een machtiging. De app houdt die ook als je de site verlaat en zelfs als je je wallet loskoppelt. Wordt de app gehackt, dan kan de dief jouw machtiging gebruiken. Verwijder daarom wat je niet gebruikt.",
+    "Quand vous utilisez une application crypto, vous l’autorisez souvent à prendre un jeton dans votre portefeuille. C’est une autorisation. L’application la garde après votre départ du site, et même après la déconnexion du portefeuille. Si elle est piratée, le voleur peut s’en servir. Supprimez donc celles que vous n’utilisez pas."
+  ],
+  "Most of them do one of three things. They get you to approve a permission on a fake site. They get you to type your recovery phrase. Or they get you to sign something you didn’t read. Never share your recovery phrase, and stop when your wallet asks for something you didn’t expect.": [
+    "Kebanyakan memakai salah satu dari tiga cara. Mereka membuat Anda memberi izin di situs palsu. Mereka membuat Anda mengetik frasa pemulihan. Atau mereka membuat Anda menandatangani sesuatu yang tidak dibaca. Jangan pernah membagikan frasa pemulihan, dan berhenti kalau wallet meminta hal yang tidak Anda duga.",
+    "Meestal doen ze een van deze drie dingen. Ze laten je een machtiging geven op een nepsite. Ze laten je je herstelzin intypen. Of ze laten je iets ondertekenen dat je niet hebt gelezen. Deel je herstelzin nooit en stop als je wallet om iets vraagt dat je niet verwacht.",
+    "La plupart font l’une de ces trois choses. Ils vous font donner une autorisation sur un faux site. Ils vous font taper votre phrase de récupération. Ou ils vous font signer quelque chose que vous n’avez pas lu. Ne partagez jamais votre phrase et arrêtez-vous si votre portefeuille demande quelque chose d’inattendu."
+  ],
+  "The app can take all of that token from your wallet, not only the amount you traded. That also counts for tokens you receive later. It stays that way until you remove the permission.": [
+    "Aplikasi itu bisa mengambil semua token tersebut dari wallet Anda, bukan hanya jumlah yang Anda tukar. Ini juga berlaku untuk token yang Anda terima nanti. Izinnya tetap berlaku sampai Anda menghapusnya.",
+    "De app kan die hele token uit je wallet halen, niet alleen het bedrag dat je hebt geruild. Dat geldt ook voor tokens die je later ontvangt. Dat blijft zo tot je de machtiging verwijdert.",
+    "L’application peut prendre tout ce jeton dans votre portefeuille, pas seulement le montant échangé. Cela vaut aussi pour les jetons reçus plus tard. Il en est ainsi jusqu’à ce que vous supprimiez l’autorisation."
+  ],
+  "Open Wallet Detox and connect the wallet that gave the permission. Pick the permission and confirm in your wallet. You pay a small network fee. Disconnecting your wallet from a site doesn’t remove it.": [
+    "Buka Wallet Detox dan hubungkan wallet yang memberi izin. Pilih izinnya, lalu konfirmasi di wallet. Anda membayar biaya jaringan yang kecil. Memutus wallet dari sebuah situs tidak menghapus izinnya.",
+    "Open Wallet Detox en verbind de wallet die de machtiging gaf. Kies de machtiging en bevestig in je wallet. Je betaalt een kleine netwerkvergoeding. Je wallet loskoppelen van een site verwijdert de machtiging niet.",
+    "Ouvrez Wallet Detox et connectez le portefeuille qui a donné l’autorisation. Choisissez-la, puis confirmez dans votre portefeuille. Vous payez de petits frais de réseau. Déconnecter le portefeuille d’un site ne la supprime pas."
+  ],
+  "Keep your recovery phrase offline and never type it on a website. Read what your wallet shows before you confirm. Open sites from the project’s official profile, not from messages. Check your permissions now and then and remove the ones you don’t use.": [
+    "Simpan frasa pemulihan secara offline dan jangan pernah mengetiknya di situs web. Baca apa yang ditampilkan wallet sebelum mengonfirmasi. Buka situs dari profil resmi proyek, bukan dari pesan. Cek izin Anda sesekali dan hapus yang tidak dipakai.",
+    "Bewaar je herstelzin offline en typ hem nooit op een website. Lees wat je wallet toont voordat je bevestigt. Open sites via het officiële profiel van het project, niet via berichten. Controleer af en toe je machtigingen en verwijder wat je niet gebruikt.",
+    "Gardez votre phrase de récupération hors ligne et ne la tapez jamais sur un site. Lisez ce qu’affiche votre portefeuille avant de confirmer. Ouvrez les sites depuis le profil officiel du projet, pas depuis des messages. Vérifiez vos autorisations de temps en temps et supprimez celles que vous n’utilisez pas."
+  ],
+  "Only opening a page usually doesn’t move any money. If you connected your wallet or confirmed something, paste your wallet address here so I can check it. If you typed your recovery phrase, move everything to a new wallet with a new phrase now.": [
+    "Hanya membuka halaman biasanya tidak memindahkan uang. Kalau Anda menghubungkan wallet atau mengonfirmasi sesuatu, tempel alamat wallet di sini supaya saya cek. Kalau Anda mengetik frasa pemulihan, segera pindahkan semuanya ke wallet baru dengan frasa baru.",
+    "Alleen een pagina openen verplaatst meestal geen geld. Heb je je wallet verbonden of iets bevestigd? Plak je walletadres hier, dan controleer ik het. Heb je je herstelzin ingetypt? Verplaats dan nu alles naar een nieuwe wallet met een nieuwe zin.",
+    "Ouvrir une page ne déplace en général pas d’argent. Si vous avez connecté votre portefeuille ou confirmé quelque chose, collez son adresse ici pour que je vérifie. Si vous avez tapé votre phrase de récupération, déplacez tout maintenant vers un nouveau portefeuille avec une nouvelle phrase."
+  ],
+  "I can only help with wallet safety: permissions, tokens, links and scams.": [
+    "Saya hanya bisa membantu soal keamanan wallet: izin, token, tautan, dan penipuan.",
+    "Ik kan alleen helpen met walletveiligheid: machtigingen, tokens, links en oplichting.",
+    "Je peux seulement aider pour la sécurité des portefeuilles : autorisations, jetons, liens et arnaques."
+  ],
+  "You’ve used today’s questions. Checking wallets and links still works.": [
+    "Jatah pertanyaan Anda hari ini sudah habis. Cek wallet dan tautan tetap bisa dipakai.",
+    "Je vragen voor vandaag zijn op. Wallets en links controleren werkt nog wel.",
+    "Vous avez utilisé vos questions du jour. La vérification des portefeuilles et des liens fonctionne toujours."
+  ],
+  "The AI has answered its maximum for today. Checking wallets and links still works.": [
+    "AI sudah mencapai batas jawaban hari ini. Cek wallet dan tautan tetap bisa dipakai.",
+    "De AI heeft het maximum aantal antwoorden voor vandaag bereikt. Wallets en links controleren werkt nog wel.",
+    "L’IA a atteint son maximum de réponses pour aujourd’hui. La vérification des portefeuilles et des liens fonctionne toujours."
   ]
 }
