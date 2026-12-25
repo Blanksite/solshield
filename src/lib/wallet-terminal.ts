@@ -91,6 +91,10 @@ export interface PermissionFact {
   personal: boolean;
 }
 
+export type TokenIssue = "maker" | "code" | "fee" | "frozen";
+/** `name` is the token's own name, or the ends of its address when it has none. */
+export interface TokenFact { name: string; issues: TokenIssue[] }
+
 export interface WalletFacts {
   kind: "wallet";
   family: "evm" | "solana";
@@ -114,7 +118,8 @@ export interface WalletFacts {
   /** Permissions on a major token that go to a personal wallet. Few honest apps ask for this. */
   personalMajor: number;
   top: PermissionFact[];
-  tokens: { flagged: number; maker: number; code: number; fee: number; frozen: number };
+  /** Tokens this wallet still holds that have a rule of their own. */
+  tokens: TokenFact[];
 }
 
 export interface LinkFacts {
@@ -132,7 +137,7 @@ const HAS_LINK = /\.[a-z]{2,}|:\/\/|www|t\.me/i;
 /** Token and app names come from the blockchain, where anyone can write anything. */
 function label(value: unknown, max = 28): string | null {
   if (typeof value !== "string") return null;
-  const clean = value.replace(/[^\p{L}\p{N} $+_()./-]/gu, "").replace(/\s+/g, " ").trim();
+  const clean = value.replace(/[^\p{L}\p{N} $+_()./'’&-]/gu, "").replace(/\s+/g, " ").trim();
   return !clean || clean.length > max || HAS_LINK.test(clean) || /^0x[0-9a-f]{6,}/i.test(clean) ? null : clean;
 }
 
@@ -140,7 +145,7 @@ export function emptyWalletFacts(family: "evm" | "solana"): WalletFacts {
   return {
     kind: "wallet", family, contract: false, transactions: null, attachedChecked: false, attachedUnknown: [], attachedKnown: [],
     checked: [], incomplete: [], gaps: [], unsupported: [], unused: [], permissions: 0, unlimited: 0, exploited: 0, personal: 0, personalMajor: 0, top: [],
-    tokens: { flagged: 0, maker: 0, code: 0, fee: 0, frozen: 0 },
+    tokens: [],
   };
 }
 
@@ -204,10 +209,21 @@ export function addEvmReport(facts: WalletFacts, { name, tokens }: NetworkToChec
   };
 }
 
+const TOKEN_ISSUES = [
+  ["TOKEN_2022_PERMANENT_DELEGATE", "maker"], ["TOKEN_2022_UNVERIFIED_TRANSFER_HOOK", "code"],
+  ["TOKEN_2022_TRANSFER_FEE", "fee"], ["FROZEN_TOKEN_ACCOUNT", "frozen"],
+] as const satisfies readonly (readonly [WalletDetoxReport["findings"][number]["flags"][number], TokenIssue])[];
+const MAX_TOKENS = 40;
+const SHORT_MINT = /^[1-9A-HJ-NP-Za-km-z]{4}…[1-9A-HJ-NP-Za-km-z]{4}$/;
+const shortMint = (mint: string) => mint.slice(0, 4) + "…" + mint.slice(-4);
+
 export function solanaFacts(report: WalletDetoxReport): WalletFacts {
   const delegated = report.findings.filter(item => item.delegate);
-  const count = (flag: WalletDetoxReport["findings"][number]["flags"][number]) =>
-    report.findings.filter(item => item.flags.includes(flag)).length;
+  // An empty token account has nothing to lose, so it isn't worth anyone's attention.
+  const tokens = report.findings.filter(item => item.balanceUi > 0).flatMap((item): TokenFact[] => {
+    const issues = TOKEN_ISSUES.filter(([flag]) => item.flags.includes(flag)).map(([, issue]) => issue);
+    return issues.length ? [{ name: label(item.name) ?? label(item.symbol, 14) ?? shortMint(item.mint), issues }] : [];
+  });
   return {
     ...emptyWalletFacts("solana"),
     checked: ["Solana"],
@@ -218,11 +234,7 @@ export function solanaFacts(report: WalletDetoxReport): WalletFacts {
       token: label(item.symbol, 14) ?? "unnamed token", spender: null, network: "Solana", major: item.isCanonicalAsset,
       unlimited: item.isUnlimitedAllowance, exploited: false, personal: false,
     })).sort(byDanger).slice(0, MAX_TOP),
-    tokens: {
-      flagged: report.findings.filter(item => item.flags.some(flag => flag.startsWith("TOKEN_2022") || flag === "FROZEN_TOKEN_ACCOUNT")).length,
-      maker: count("TOKEN_2022_PERMANENT_DELEGATE"), code: count("TOKEN_2022_UNVERIFIED_TRANSFER_HOOK"),
-      fee: count("TOKEN_2022_TRANSFER_FEE"), frozen: report.frozenAccountCount,
-    },
+    tokens: tokens.slice(0, MAX_TOKENS),
   };
 }
 
@@ -243,9 +255,15 @@ export interface Verdict { level: VerdictLevel; title: Line; points: Line[] }
 
 const one = (count: number, single: string, many: string): Line => count === 1 ? [single] : [many, count];
 
+/** A line that names its tokens: the first three, then how many more there are. */
+function aboutTokens(facts: WalletFacts, issue: TokenIssue, single: string, many: string): Line[] {
+  const names = facts.tokens.filter(item => item.issues.includes(issue)).map(item => item.name);
+  const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "");
+  return !names.length ? [] : names.length === 1 ? [[single, shown]] : [[many, names.length, shown]];
+}
+
 export function walletVerdict(facts: WalletFacts): Verdict {
   const points: Line[] = [];
-  const { tokens } = facts;
   if (facts.attachedUnknown.length) points.push(["A contract we don’t recognize can act for this wallet on {0}. Don’t send money here.", facts.attachedUnknown.join(", ")]);
   if (facts.exploited) points.push(one(facts.exploited, "1 permission goes to an app with a known hack or flaw. Remove it first.", "{0} permissions go to apps with a known hack or flaw. Remove them first."));
   if (facts.personalMajor) points.push(one(facts.personalMajor, "1 permission lets a personal wallet, not an app, take your tokens.", "{0} permissions let personal wallets, not apps, take your tokens."));
@@ -254,10 +272,12 @@ export function walletVerdict(facts: WalletFacts): Verdict {
   if (limited > 0) points.push(one(limited, "1 permission is limited to a set amount.", "{0} permissions are limited to a set amount."));
   const small = facts.personal - facts.personalMajor;
   if (small > 0) points.push(one(small, "1 permission on a small or unknown token goes to a personal wallet. Scam tokens often set this up themselves.", "{0} permissions on small or unknown tokens go to personal wallets. Scam tokens often set this up themselves."));
-  if (tokens.maker) points.push(one(tokens.maker, "1 token can be taken back by whoever made it.", "{0} tokens can be taken back by whoever made them."));
-  if (tokens.code) points.push(one(tokens.code, "1 token runs extra code when you move it. Don’t trade it unless you know it.", "{0} tokens run extra code when you move them. Don’t trade them unless you know them."));
-  if (tokens.fee) points.push(one(tokens.fee, "1 token takes a big cut every time it moves.", "{0} tokens take a big cut every time they move."));
-  if (tokens.frozen) points.push(one(tokens.frozen, "1 token is frozen, so you can’t move it.", "{0} tokens are frozen, so you can’t move them."));
+  const makers = aboutTokens(facts, "maker", "The maker of {0} can take that token back.", "The makers of {0} tokens can take them back: {1}.");
+  points.push(...makers);
+  if (makers.length) points.push(["Tokenized stocks often work this way. If you don’t know the token, don’t buy more of it."]);
+  points.push(...aboutTokens(facts, "code", "{0} runs extra code when you move it. Don’t trade it unless you know it.", "{0} tokens run extra code when you move them: {1}. Don’t trade them unless you know them."));
+  points.push(...aboutTokens(facts, "fee", "{0} takes a big cut every time it moves.", "{0} tokens take a big cut every time they move: {1}."));
+  points.push(...aboutTokens(facts, "frozen", "{0} is frozen, so you can’t move it.", "{0} tokens are frozen, so you can’t move them: {1}."));
 
   const found = points.length;
   const danger = facts.attachedUnknown.length + facts.exploited + facts.personalMajor > 0;
@@ -273,7 +293,7 @@ export function walletVerdict(facts: WalletFacts): Verdict {
   if (danger) return { level: "danger", title: ["This wallet needs your attention now"], points };
   if (found) return { level: "look", points, title: facts.permissions
     ? one(facts.permissions, "1 permission is worth a look", "{0} permissions are worth a look")
-    : one(tokens.flagged, "1 token is worth a look", "{0} tokens are worth a look") };
+    : one(facts.tokens.length, "1 token is worth a look", "{0} tokens are worth a look") };
   if (!facts.checked.length && !facts.incomplete.length) {
     return { level: "unused", title: ["This wallet hasn’t been used on the networks we check"], points };
   }
@@ -315,7 +335,6 @@ export function cleanFacts(value: unknown): TerminalFacts | null {
     return host && status ? { kind: "link", host, status, brand: label(raw.brand) } : null;
   }
   if (raw.kind !== "wallet" || (raw.family !== "evm" && raw.family !== "solana")) return null;
-  const tokens = record(raw.tokens);
   return {
     kind: "wallet", family: raw.family, contract: raw.contract === true,
     transactions: typeof raw.transactions === "number" ? count(raw.transactions) : null,
@@ -330,7 +349,11 @@ export function cleanFacts(value: unknown): TerminalFacts | null {
         major: row.major === true, unlimited: row.unlimited === true, exploited: row.exploited === true, personal: row.personal === true,
       };
     }),
-    tokens: { flagged: count(tokens.flagged), maker: count(tokens.maker), code: count(tokens.code), fee: count(tokens.fee), frozen: count(tokens.frozen) },
+    tokens: (Array.isArray(raw.tokens) ? raw.tokens : []).slice(0, MAX_TOKENS).flatMap((item): TokenFact[] => {
+      const row = record(item), name = typeof row.name === "string" && SHORT_MINT.test(row.name) ? row.name : label(row.name);
+      const issues = TOKEN_ISSUES.map(([, issue]) => issue).filter(issue => Array.isArray(row.issues) && row.issues.includes(issue));
+      return issues.length ? [{ name: name ?? "unnamed token", issues }] : [];
+    }),
   };
 }
 

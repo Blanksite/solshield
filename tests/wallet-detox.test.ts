@@ -4,6 +4,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
+import { APPLE_XSTOCK, DOMINION_SILVER } from "./fixtures/token-2022-mints";
 import {
   auditWalletApprovals,
   buildBatchSplDelegateRevokeTransaction,
@@ -121,6 +122,36 @@ describe("Zero-Retention Wallet Health & Approval Detox", () => {
       balance.mockRestore();
       accounts.mockRestore();
       metadata.mockRestore();
+    }
+  });
+
+  it("reads every Token-2022 mint of a busy wallet in batches, with the name stored in the mint", async () => {
+    const owner = Keypair.generate().publicKey.toBase58(), context = { slot: 123 };
+    const mints = Array.from({ length: 150 }, () => Keypair.generate().publicKey.toBase58());
+    const spies = [
+      vi.spyOn(Connection.prototype, "getSlot").mockResolvedValue(context.slot),
+      vi.spyOn(Connection.prototype, "getBalance").mockResolvedValue(0),
+      vi.spyOn(Connection.prototype, "getParsedTokenAccountsByOwner").mockImplementation(async (_owner, filter) => ({
+        context,
+        value: "programId" in filter && filter.programId.equals(TOKEN_2022_PROGRAM_ID) ? mints.map(mint => ({
+          pubkey: Keypair.generate().publicKey,
+          account: { owner: TOKEN_2022_PROGRAM_ID, executable: false, lamports: 1, data: { program: "spl-token-2022", space: 165,
+            parsed: { type: "account", info: { mint, owner, state: "initialized", tokenAmount: { amount: "1000000", decimals: 6, uiAmount: 1 } } } } },
+        })) : [],
+      })),
+    ];
+    const read = vi.spyOn(Connection.prototype, "getMultipleAccountsInfo").mockImplementation(async keys =>
+      keys.map((_, i) => ({ data: i % 2 ? DOMINION_SILVER : APPLE_XSTOCK, owner: TOKEN_2022_PROGRAM_ID, executable: false, lamports: 1 })));
+    try {
+      const report = await auditWalletApprovals(owner, { localSummary: true });
+      expect(read.mock.calls.map(([keys]) => keys.length)).toEqual([100, 50]);
+      expect(report).toMatchObject({ scanComplete: true, unverifiedToken2022MintCount: 0, permanentDelegateRiskCount: 150 });
+      expect(new Set(report.findings.map(item => `${item.name} · ${item.symbol}`))).toEqual(new Set(["Apple xStock · AAPLx", "Dominion Silver · SILV"]));
+
+      read.mockReset().mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("busy")).mockResolvedValue([]);
+      expect(await auditWalletApprovals(owner, { localSummary: true })).toMatchObject({ scanComplete: false, unverifiedToken2022MintCount: 150 });
+    } finally {
+      [...spies, read].forEach(spy => spy.mockRestore());
     }
   });
 

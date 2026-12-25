@@ -24,7 +24,7 @@ import {
 } from "./token-scanner";
 import { DEFAULT_VENICE_MODEL, VENICE_API_BASE_URL } from "./venice-ai";
 import { describeVeniceReply, VENICE_ANSWER_ONLY, warnVeniceFallback } from "./venice-params";
-import { readToken2022Controls } from "./token-2022-controls";
+import { readToken2022Controls, readToken2022Name } from "./token-2022-controls";
 import { fetchDasTokenAccounts, resolveDasRpcUrl } from "./solana-token-lookup";
 
 const FALLBACK_MAINNET_RPC_URL = "https://solana-rpc.publicnode.com";
@@ -444,66 +444,50 @@ function extractParsedTokenAccountInputs(
   return results;
 }
 
+const MAX_TOKEN_2022_MINTS = 1000;
+
 async function enrichToken2022AndMetadata(
   connection: Connection,
   accounts: ParsedTokenAccountInput[]
 ): Promise<string[]> {
   const unverifiedMints = new Set(accounts.filter((a) => a.isToken2022).map((a) => a.mint));
 
-  // Keep the RPC bound and report mints beyond it as unverified.
-  const token2022Mints = Array.from(unverifiedMints).slice(0, 50);
+  // One request reads up to 100 mints. Report mints beyond the bound as unverified.
+  const token2022Mints = Array.from(unverifiedMints).slice(0, MAX_TOKEN_2022_MINTS);
+  const batches = Array.from({ length: Math.ceil(token2022Mints.length / 100) }, (_, i) => token2022Mints.slice(i * 100, i * 100 + 100));
+  const mintDetails = new Map<string, ReturnType<typeof readToken2022Controls> & ReturnType<typeof readToken2022Name> & { transferFeeBps: number | null }>();
 
-  if (token2022Mints.length > 0) {
+  await Promise.all(batches.map(async (batch) => {
     try {
-      const mintPubkeys = token2022Mints.map((m) => new PublicKey(m));
-      const mintInfos = await connection.getMultipleAccountsInfo(
-        mintPubkeys,
-        "confirmed"
-      );
-      const mintExtMap = new Map<
-        string,
-        {
-          permanentDelegate: string | null;
-          transferHookProgramId: string | null;
-          transferFeeBps: number | null;
-        }
-      >();
-
-      for (let i = 0; i < token2022Mints.length; i++) {
-        const mintAddr = token2022Mints[i];
-        const accInfo = mintInfos[i];
-        if (!accInfo) continue;
-
+      const mintInfos = await connection.getMultipleAccountsInfo(batch.map((mint) => new PublicKey(mint)), "confirmed");
+      batch.forEach((mint, i) => {
+        const info = mintInfos[i];
+        if (!info) return;
         try {
-          const unpacked = unpackMint(
-            new PublicKey(mintAddr),
-            accInfo,
-            TOKEN_2022_PROGRAM_ID
-          );
-          const transferFee = getTransferFeeConfig(unpacked);
-
-          mintExtMap.set(mintAddr, {
+          const unpacked = unpackMint(new PublicKey(mint), info, TOKEN_2022_PROGRAM_ID);
+          mintDetails.set(mint, {
             ...readToken2022Controls(unpacked),
-            transferFeeBps: transferFee?.newerTransferFee?.transferFeeBasisPoints ?? null,
+            ...readToken2022Name(unpacked),
+            transferFeeBps: getTransferFeeConfig(unpacked)?.newerTransferFee?.transferFeeBasisPoints ?? null,
           });
-          unverifiedMints.delete(mintAddr);
+          unverifiedMints.delete(mint);
         } catch {
           // Ignore malformed mint account buffers
         }
-      }
-
-      for (const acc of accounts) {
-        if (!acc.isToken2022) continue;
-        const ext = mintExtMap.get(acc.mint);
-        if (ext) {
-          acc.permanentDelegate = ext.permanentDelegate;
-          acc.transferHookProgramId = ext.transferHookProgramId;
-          acc.transferFeeBps = ext.transferFeeBps;
-        }
-      }
+      });
     } catch {
-      // Non-fatal: continue with parsed token account data
+      // Non-fatal: these mints stay unverified
     }
+  }));
+
+  for (const acc of accounts) {
+    const details = acc.isToken2022 ? mintDetails.get(acc.mint) : undefined;
+    if (!details) continue;
+    acc.permanentDelegate = details.permanentDelegate;
+    acc.transferHookProgramId = details.transferHookProgramId;
+    acc.transferFeeBps = details.transferFeeBps;
+    acc.name = acc.name ?? details.name;
+    acc.symbol = acc.symbol ?? details.symbol;
   }
 
   // 2. Resolve Metaplex name/symbol only for non-canonical mints that appear risky or active
@@ -513,7 +497,7 @@ async function enrichToken2022AndMetadata(
       accounts
         .filter(
           (a) =>
-            !getVerifiedCanonicalAsset(a.mint) &&
+            !getVerifiedCanonicalAsset(a.mint) && !a.symbol &&
             (Boolean(a.delegate) || a.isToken2022 || a.balanceUi > 0)
         )
         .map((a) => a.mint)

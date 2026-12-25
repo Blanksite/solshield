@@ -1876,10 +1876,10 @@
     "geen",
     "aucun"
   ],
-  "{0} found": [
-    "{0} ditemukan",
-    "{0} gevonden",
-    "{0} trouvée(s)"
+  "found: {0}": [
+    "ditemukan: {0}",
+    "gevonden: {0}",
+    "trouvées : {0}"
   ],
   "stopped": [
     "dihentikan",
@@ -2015,46 +2015,6 @@
     "{0} izin dibatasi sampai jumlah tertentu.",
     "{0} machtigingen zijn beperkt tot een vast bedrag.",
     "{0} autorisations sont limitées à un montant fixe."
-  ],
-  "1 token can be taken back by whoever made it.": [
-    "1 token bisa ditarik kembali oleh pembuatnya.",
-    "1 token kan worden teruggehaald door de maker.",
-    "1 jeton peut être repris par son créateur."
-  ],
-  "{0} tokens can be taken back by whoever made them.": [
-    "{0} token bisa ditarik kembali oleh pembuatnya.",
-    "{0} tokens kunnen worden teruggehaald door de maker.",
-    "{0} jetons peuvent être repris par leur créateur."
-  ],
-  "1 token runs extra code when you move it. Don’t trade it unless you know it.": [
-    "1 token menjalankan kode tambahan saat dipindahkan. Jangan diperdagangkan kalau Anda tidak mengenalnya.",
-    "1 token voert extra code uit als je hem verplaatst. Handel er niet in als je hem niet kent.",
-    "1 jeton exécute du code supplémentaire quand vous le déplacez. Ne l’échangez pas si vous ne le connaissez pas."
-  ],
-  "{0} tokens run extra code when you move them. Don’t trade them unless you know them.": [
-    "{0} token menjalankan kode tambahan saat dipindahkan. Jangan diperdagangkan kalau Anda tidak mengenalnya.",
-    "{0} tokens voeren extra code uit als je ze verplaatst. Handel er niet in als je ze niet kent.",
-    "{0} jetons exécutent du code supplémentaire quand vous les déplacez. Ne les échangez pas si vous ne les connaissez pas."
-  ],
-  "1 token takes a big cut every time it moves.": [
-    "1 token memotong biaya besar setiap kali dipindahkan.",
-    "1 token houdt bij elke verplaatsing een flink deel in.",
-    "1 jeton prélève une grosse part à chaque transfert."
-  ],
-  "{0} tokens take a big cut every time they move.": [
-    "{0} token memotong biaya besar setiap kali dipindahkan.",
-    "{0} tokens houden bij elke verplaatsing een flink deel in.",
-    "{0} jetons prélèvent une grosse part à chaque transfert."
-  ],
-  "1 token is frozen, so you can’t move it.": [
-    "1 token dibekukan, jadi tidak bisa dipindahkan.",
-    "1 token is bevroren, dus je kunt hem niet verplaatsen.",
-    "1 jeton est gelé, vous ne pouvez donc pas le déplacer."
-  ],
-  "{0} tokens are frozen, so you can’t move them.": [
-    "{0} token dibekukan, jadi tidak bisa dipindahkan.",
-    "{0} tokens zijn bevroren, dus je kunt ze niet verplaatsen.",
-    "{0} jetons sont gelés, vous ne pouvez donc pas les déplacer."
   ],
   "We found no permissions on {0}.": [
     "Kami tidak menemukan izin di {0}.",
@@ -2255,5 +2215,70 @@
     "Ada fitur wallet yang terpasang: {0}. Itu normal kalau Anda sendiri yang mengaktifkannya.",
     "Er is een walletfunctie gekoppeld: {0}. Dat is normaal als je die zelf hebt aangezet.",
     "Une fonction de portefeuille est rattachée : {0}. C’est normal si vous l’avez activée vous-même."
+  ],
+  "The maker of {0} can take that token back.": [
+    "Pembuat {0} bisa menarik kembali token itu.",
+    "De maker van {0} kan die token terughalen.",
+    "Le créateur de {0} peut reprendre ce jeton."
+  ],
+  "The makers of {0} tokens can take them back: {1}.": [
+    "{0} token bisa ditarik kembali oleh pembuatnya: {1}.",
+    "{0} tokens kunnen door de maker worden teruggehaald: {1}.",
+    "{0} jetons peuvent être repris par leur créateur : {1}."
+  ],
+  "Tokenized stocks often work this way. If you don’t know the token, don’t buy more of it.": [
+    "Token saham sering bekerja seperti ini. Kalau Anda tidak kenal tokennya, jangan beli lagi.",
+    "Getokeniseerde aandelen werken vaak zo. Ken je de token niet? Koop er dan niet meer van.",
+    "Les actions tokenisées fonctionnent souvent ainsi. Si vous ne connaissez pas le jeton, n’en achetez pas davantage."
+  ],
+  "{0} runs extra code when you move it. Don’t trade it unless you know it.": [
+    "{0} menjalankan kode tambahan saat dipindahkan. Jangan diperdagangkan kalau Anda tidak mengenalnya.",
+    "{0} voert extra code uit als je hem verplaatst. Handel er niet in als je hem niet kent.",
+    "{0} exécute du code supplémentaire quand vous le déplacez. Ne l’échangez pas si vous ne le connaissez pas."
+  ],
+  "{0} tokens run extra code when you move them: {1}. Don’t trade them unless you know them.": [
+    "{0} token menjalankan kode tambahan saat dipindahkan: {1}. Jangan diperdagangkan kalau Anda tidak mengenalnya.",
+    "{0} tokens voeren extra code uit als je ze verplaatst: {1}. Handel er niet in als je ze niet kent.",
+    "{0} jetons exécutent du code supplémentaire quand vous les déplacez : {1}. Ne les échangez pas si vous ne les connaissez pas."
+  ],
+  "{0} takes a big cut every time it moves.": [
+    "{0} memotong biaya besar setiap kali dipindahkan.",
+    "{0} houdt bij elke verplaatsing een flink deel in.",
+    "{0} prélève une grosse part à chaque transfert."
+  ],
+  "{0} tokens take a big cut every time they move: {1}.": [
+    "{0} token memotong biaya besar setiap kali dipindahkan: {1}.",
+    "{0} tokens houden bij elke verplaatsing een flink deel in: {1}.",
+    "{0} jetons prélèvent une grosse part à chaque transfert : {1}."
+  ],
+  "{0} is frozen, so you can’t move it.": [
+    "{0} dibekukan, jadi tidak bisa dipindahkan.",
+    "{0} is bevroren, dus je kunt hem niet verplaatsen.",
+    "{0} est gelé, vous ne pouvez donc pas le déplacer."
+  ],
+  "{0} tokens are frozen, so you can’t move them: {1}.": [
+    "{0} token dibekukan, jadi tidak bisa dipindahkan: {1}.",
+    "{0} tokens zijn bevroren, dus je kunt ze niet verplaatsen: {1}.",
+    "{0} jetons sont gelés, vous ne pouvez donc pas les déplacer : {1}."
+  ],
+  "Tokens in this wallet": [
+    "Token di wallet ini",
+    "Tokens in deze wallet",
+    "Jetons dans ce portefeuille"
+  ],
+  "to look at: {0}": [
+    "perlu dilihat: {0}",
+    "te bekijken: {0}",
+    "à regarder : {0}"
+  ],
+  "checked: {0}": [
+    "dicek: {0}",
+    "gecontroleerd: {0}",
+    "vérifiés : {0}"
+  ],
+  "Should I worry about these tokens?": [
+    "Apakah saya perlu khawatir soal token ini?",
+    "Moet ik me zorgen maken over deze tokens?",
+    "Dois-je m’inquiéter pour ces jetons ?"
   ]
 }

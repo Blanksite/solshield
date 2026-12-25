@@ -34,7 +34,8 @@ Things that are true:
 - "attachedKnown" lists attached contracts that belong to a wallet app we recognize. Never say that nothing is attached when it has an entry. It is normal if the owner turned that feature on.
 - "attachedUnknown" lists networks where a contract we don't recognize can act for the whole wallet. If the owner didn't set it up, someone may have the recovery phrase, and moving to a new wallet with a new phrase is the way out. Removing permissions doesn't fix that.
 - In "top", "major" false means a small or unknown token. Permissions on those are often made by scam tokens and put only that token at risk. Start with major tokens and exploited apps.
-- A Solana token that its maker can take back does not put the other tokens at risk.
+- "tokens" lists tokens with a rule of their own: "maker" can be taken back by whoever made it, "code" runs extra code when it moves, "fee" takes a big cut, "frozen" can't be moved. This is about that token only. It doesn't put other tokens at risk, isn't urgent and can't be fixed by removing permissions. "maker" is common for tokenized stocks. Name the tokens, and say not to buy more of one the person doesn't know.
+- Only suggest running the check again when nothing else was found.
 - Money that has already been taken can't be brought back by removing permissions. Wallet Incident Check shows where it went. Don't promise that money comes back and don't say that it never can: an exchange or the police can sometimes help when they hear about it fast. People who ask for a fee to get it back are almost always scammers too.`;
 
 const plain = ([text, ...values]: Line) => text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)]));
