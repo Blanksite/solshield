@@ -52,7 +52,8 @@ async function readSolanaToken(address: string): Promise<CoinFacts | null> {
   return cleanCoin({
     ...found, network: "Solana", name: report.name ?? found.name, symbol, signs, official: report.verifiedAsset ? report.verifiedAsset.symbol : null,
     copyOf: report.verifiedAsset ? null : copyOf(symbol, found), taxPct: report.transferFeeBps === null ? null : report.transferFeeBps / 100,
-    topPct: report.holderSnapshot?.walletTop5Pct ?? null, sellTested: true,
+    // Zero means that every large holder was a pool or vault, not that nobody holds it.
+    topPct: report.holderSnapshot?.walletTop5Pct || null, sellTested: true,
   });
 }
 

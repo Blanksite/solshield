@@ -62,7 +62,7 @@ export function tokenVerdict(facts: CoinFacts): Verdict {
   if (has("holders") && facts.topPct !== null) signs.push(["The five largest wallets hold {0}% of it. If they sell, the price falls hard.", facts.topPct]);
   if (facts.traded === false) signs.push(["We found no place where it’s traded, so you may not be able to sell it."]);
   if (facts.liquidityUsd !== null && facts.liquidityUsd < SMALL_POOL) signs.push(["Only about {0} is available to trade against, so selling can be hard.", money(facts.liquidityUsd)]);
-  if (facts.marketDays !== null && facts.marketDays < NEW_DAYS) signs.push(facts.marketDays < 2 ? ["It started trading less than two days ago. Most scam tokens are new."] : ["It has only been traded for {0} days. Most scam tokens are new.", facts.marketDays]);
+  if (facts.marketDays !== null && facts.marketDays < NEW_DAYS) signs.push(facts.marketDays < 2 ? ["The oldest market we found for it is less than two days old. Most scam tokens are new."] : ["The oldest market we found for it is {0} days old. Most scam tokens are new.", facts.marketDays]);
 
   if (facts.copyOf) points.push(["It uses the name {0}, but it isn’t the real {0}.", facts.copyOf]);
   if (facts.copyOf || has("unsellable") || has("exploited") || (facts.taxPct ?? 0) >= 50) return { level: "danger", title: ["This token looks like a trap"], points: [...points, ...signs, ["Don’t buy it, and don’t approve anything for it."]] };
