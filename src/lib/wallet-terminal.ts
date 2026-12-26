@@ -2,14 +2,20 @@ import bs58 from "bs58";
 import type { Eip7702MultiChainReport } from "./eip7702-inspector";
 import type { EvmDetoxReport } from "./evm-detox";
 import { validateRecipientAddress } from "./recipient-check";
+import { cleanImage, imageVerdict, type ImageFacts } from "./terminal-image";
+import { count, label, one, record, siteCopy, siteName, type Line, type Verdict } from "./terminal-text";
+import { cleanCoin, tokenVerdict, type CoinFacts } from "./terminal-token";
+import { cleanTransaction, txVerdict, type TxFacts } from "./terminal-transaction";
 import type { WalletDetoxReport } from "./wallet-detox";
+
+export { hideAddresses, type Line, type Verdict, type VerdictLevel } from "./terminal-text";
 
 /* What did the person paste? */
 
 export type TerminalInput =
   | { kind: "empty" }
   | { kind: "secret" }
-  | { kind: "transaction" }
+  | { kind: "transaction"; id: string; question: string }
   | { kind: "name" }
   | { kind: "typo" }
   | { kind: "evm" | "solana"; address: string; question: string }
@@ -49,10 +55,22 @@ function findAddress(text: string): { kind: "evm" | "solana"; address: string; r
   return /(?<![0-9a-zA-Z])0x[0-9a-zA-Z]{30,60}(?![0-9a-zA-Z])/.test(text) ? "typo" : null;
 }
 
-function hasTransaction(text: string): boolean {
-  if (/(?<![0-9a-zA-Z])0x[0-9a-fA-F]{64}(?![0-9a-zA-Z])/.test(text)) return true;
-  return (text.match(/(?<![0-9a-zA-Z])[1-9A-HJ-NP-Za-km-z]{85,90}(?![0-9a-zA-Z])/g) ?? [])
-    .some(value => bs58.decodeUnsafe(value)?.length === 64);
+/**
+ * A Solana transaction ID has the same shape as an exported private key: 64 bytes. The page tells them apart
+ * with `isSolanaPrivateKey` before anything leaves the browser.
+ */
+function findTransaction(text: string): string | null {
+  return text.match(/(?<![0-9a-zA-Z])0x[0-9a-fA-F]{64}(?![0-9a-zA-Z])/)?.[0].toLowerCase() ??
+    (text.match(/(?<![0-9a-zA-Z])[1-9A-HJ-NP-Za-km-z]{85,90}(?![0-9a-zA-Z])/g) ?? []).find(value => bs58.decodeUnsafe(value)?.length === 64) ?? null;
+}
+
+/** The second half of a private key is the public key that belongs to the first half. A transaction ID never fits. */
+export async function isSolanaPrivateKey(value: string): Promise<boolean> {
+  const bytes = bs58.decodeUnsafe(value);
+  if (bytes?.length !== 64) return false;
+  const { ed25519 } = await import("@noble/curves/ed25519");
+  const owner = ed25519.getPublicKey(bytes.slice(0, 32));
+  return owner.every((byte, i) => byte === bytes[32 + i]);
 }
 
 export function readTerminalInput(raw: string): TerminalInput {
@@ -60,7 +78,8 @@ export function readTerminalInput(raw: string): TerminalInput {
   if (!text) return { kind: "empty" };
   // A transaction ID with 0x in front is public. The same 64 characters without it are how private keys are exported.
   if (looksLikeSecret(text)) return { kind: "secret" };
-  if (hasTransaction(text)) return { kind: "transaction" };
+  const id = findTransaction(text);
+  if (id) return { kind: "transaction", id, question: withoutMatch(text, text.split(/\s+/).find(part => part.toLowerCase().includes(id.toLowerCase())) ?? id) };
 
   const link = text.match(LINK)?.[0].replace(/[.,!?)\]]+$/, "");
   if (link && /\.(?:eth|sol)$/i.test(link)) return { kind: "name" };
@@ -143,18 +162,9 @@ export interface LinkFacts {
   page: { title: string; about: string; text: string } | null;
 }
 
-export type TerminalFacts = WalletFacts | LinkFacts;
+export type TerminalFacts = WalletFacts | LinkFacts | CoinFacts | TxFacts | ImageFacts;
 
 const MAX_TOP = 6;
-const HAS_LINK = /\.[a-z]{2,}|:\/\/|www|t\.me/i;
-
-/** Token and app names come from the blockchain, where anyone can write anything. */
-function label(value: unknown, max = 28): string | null {
-  if (typeof value !== "string") return null;
-  const clean = value.replace(/[^\p{L}\p{N} $+_()./'’&-]/gu, "").replace(/\s+/g, " ").trim();
-  return !clean || clean.length > max || HAS_LINK.test(clean) || /^0x[0-9a-f]{6,}/i.test(clean) ? null : clean;
-}
-
 export function emptyWalletFacts(family: "evm" | "solana"): WalletFacts {
   return {
     kind: "wallet", family, contract: false, transactions: null, attachedChecked: false, attachedUnknown: [], attachedKnown: [],
@@ -254,12 +264,6 @@ export function solanaFacts(report: WalletDetoxReport): WalletFacts {
 
 /* The verdict is decided by rules, not by the AI. */
 
-export type VerdictLevel = "danger" | "look" | "clear" | "unfinished" | "unused";
-export type Line = [text: string, ...values: (string | number)[]];
-export interface Verdict { level: VerdictLevel; title: Line; points: Line[] }
-
-const one = (count: number, single: string, many: string): Line => count === 1 ? [single] : [many, count];
-
 /** A line that names its tokens: the first three, then how many more there are. */
 function aboutTokens(facts: WalletFacts, issue: TokenIssue, single: string, many: string): Line[] {
   const names = facts.tokens.filter(item => item.issues.includes(issue)).map(item => item.name);
@@ -306,12 +310,6 @@ export function walletVerdict(facts: WalletFacts): Verdict {
   return { level: "clear", title: ["We found no risky permissions"], points };
 }
 
-/** The title of a page, short enough for one line and without anything to click or copy. */
-function siteName(title: string): string | null {
-  const clean = title.replace(/\S*(?::\/\/|www\.|t\.me)\S*/gi, " ").replace(/[^\p{L}\p{N} $+_()./'’&·|,:!?–—-]/gu, "").replace(/\s+/g, " ").trim();
-  return clean.length > 80 ? clean.slice(0, 79).trimEnd() + "…" : clean || null;
-}
-
 /** Scam sites are often only a few days or weeks old. */
 const NEW_SITE_DAYS = 30;
 
@@ -348,6 +346,10 @@ export function linkVerdict(facts: LinkFacts): Verdict {
 
   const name = siteName(facts.page?.title ?? "");
   const about: Line[] = [...(name ? [["The page calls itself “{0}”.", name] as Line] : []), ...moved];
+  if (asks("claim") && asks("wallet") && facts.ageDays !== null && facts.ageDays < NEW_SITE_DAYS) return {
+    level: "danger", title: ["Don’t open this link"],
+    points: [...about, ["It offers free tokens or rewards. Scammers often do that."], ["It wants you to connect a wallet or claim something. That’s how most fake sites work."], ...ageLine(facts), ["Don’t connect your wallet there."]],
+  };
   if (usesName.length && facts.asks.length) return {
     level: "danger", title: ["Don’t open this link"], points: [...about, ...usesName, ["It wants you to connect a wallet or claim something. That’s how most fake sites work."], ["Don’t connect your wallet there."]],
   };
@@ -373,22 +375,21 @@ export function linkVerdict(facts: LinkFacts): Verdict {
   };
 }
 
-export const verdictFor = (facts: TerminalFacts): Verdict => facts.kind === "wallet" ? walletVerdict(facts) : linkVerdict(facts);
+export function verdictFor(facts: TerminalFacts): Verdict {
+  if (facts.kind === "wallet") return walletVerdict(facts);
+  if (facts.kind === "link") return linkVerdict(facts);
+  return facts.kind === "token" ? tokenVerdict(facts) : facts.kind === "transaction" ? txVerdict(facts) : imageVerdict(facts);
+}
 
 /* The server accepts only this shape from the browser. */
 
-/** Words from a web page, without anything that points to a person or a wallet. */
-function siteCopy(value: unknown, max: number): string {
-  if (typeof value !== "string") return "";
-  return hideAddresses(value.slice(0, max * 4).replace(/[\p{C}\s]+/gu, " ")).replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email]").trim().slice(0, max);
-}
-
-const record = (value: unknown) => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(100_000, Math.max(0, Math.trunc(value))) : 0;
 const labels = (value: unknown) => (Array.isArray(value) ? value : []).slice(0, 12).map(item => label(item, 48)).filter((item): item is string => !!item);
 
 export function cleanFacts(value: unknown): TerminalFacts | null {
   const raw = record(value);
+  if (raw.kind === "token") return cleanCoin(raw);
+  if (raw.kind === "transaction") return cleanTransaction(raw);
+  if (raw.kind === "image") return cleanImage(raw);
   if (raw.kind === "link") {
     const host = typeof raw.host === "string" && /^[a-z0-9.-]{3,120}$/i.test(raw.host) ? raw.host.toLowerCase() : null;
     const status = (["VERIFIED", "SUSPICIOUS", "TYPOSQUAT_CRITICAL", "UNVERIFIED"] as const).find(item => item === raw.status);
@@ -424,9 +425,4 @@ export function cleanFacts(value: unknown): TerminalFacts | null {
       return issues.length ? [{ name: name ?? "unnamed token", issues }] : [];
     }),
   };
-}
-
-/** Removes addresses and transaction IDs before a question leaves for the AI. */
-export function hideAddresses(text: string): string {
-  return text.replace(/0x[0-9a-fA-F]{8,}/g, "[address]").replace(/(?<![0-9a-zA-Z])[1-9A-HJ-NP-Za-km-z]{32,90}(?![0-9a-zA-Z])/g, "[address]");
 }

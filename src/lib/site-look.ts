@@ -25,6 +25,12 @@ const NAMES: [name: string, ...domains: string[]][] = [
   ["PayPal", "paypal.com", "paypal.me"], ["WhatsApp", "whatsapp.com", "whatsapp.net"], ["Telegram", "telegram.org", "telegram.me", "t.me"], ["Netflix", "netflix.com"],
 ];
 
+/** Pages that anyone can fill are left out, so a link to t.me is never "Telegram". */
+export function officialName(hostname: string): string | null {
+  if (SHARED_HOSTS.some(host => isDomainMatch(hostname, host)) || isDomainMatch(hostname, "paypal.me")) return null;
+  return NAMES.find(([, ...domains]) => domains.some(domain => isDomainMatch(hostname, domain)))?.[0] ?? null;
+}
+
 /** Short names have to stand on their own, so that "lido" doesn't match "solidoffice". */
 export function borrowedName(hostname: string): string | null {
   const labels = hostname.split("."), parts = labels.slice(0, -1).flatMap(part => [part, ...part.split("-")]);
@@ -128,21 +134,24 @@ const ESTABLISHED_DAYS = 3 * 365;
 export async function lookAtLink(raw: string, deps = { readPage, readWithBrowser, lookupDomainAge, isReportedScam }): Promise<LinkFacts> {
   /** What the address itself says: the name, the age, and whether anyone reported it. */
   const judge = async (url: URL) => {
-    const { hostname, status, closestVerifiedBrand: brand, isPunycode } = evaluateDomainSafety(url.hostname);
-    if (status === "VERIFIED") return { host: hostname, status, brand, reported: null, ageDays: null, sharedHost: null, usesName: null };
+    const { hostname, status, closestVerifiedBrand: brand, isPunycode } = evaluateDomainSafety(url.hostname), official = officialName(hostname);
+    if (status === "VERIFIED" || official) return { host: hostname, status: "VERIFIED", brand: official ?? brand, reported: null, ageDays: null, sharedHost: null, usesName: null };
     const sharedHost = SHARED_HOSTS.find(host => isDomainMatch(hostname, host)) ?? null;
-    const [reported, age] = await Promise.all([deps.isReportedScam(url), sharedHost ? null : deps.lookupDomainAge(toRegistrableDomain(hostname))]);
+    const [reported, age] = await Promise.all([deps.isReportedScam(url), sharedHost ? null : deps.lookupDomainAge(toRegistrableDomain(hostname), 8000)]);
     const ageDays = age?.ageDays ?? null;
     const established = !reported && !isPunycode && ageDays !== null && ageDays >= ESTABLISHED_DAYS;
     return { host: hostname, reported, ageDays, sharedHost, usesName: borrowedName(hostname), ...(established ? { status: "UNVERIFIED", brand: null } : { status, brand }) };
   };
 
   const url = publicClaimUrl(raw);
+  // A copy of a known project is never opened. Everything else is read while the other checks run, because nobody likes to wait.
+  const early = ["TYPOSQUAT_CRITICAL", "VERIFIED"].includes(evaluateDomainSafety(url.hostname).status) || officialName(url.hostname) ? null : deps.readPage(url.href);
+  early?.catch(() => {});
   const first = await judge(url);
-  // A copy or a reported scam is never opened, and a project we know needs no introduction.
+  // A copy or a reported scam speaks for itself, and a project we know needs no introduction.
   if (first.reported || first.status === "TYPOSQUAT_CRITICAL" || first.status === "VERIFIED") return cleanFacts({ kind: "link", ...first }) as LinkFacts;
 
-  let copy = await deps.readPage(url.href);
+  let copy = await (early ?? deps.readPage(url.href));
   if (!copy || copy.text.length < ENOUGH_TEXT) {
     const live = await deps.readWithBrowser(url.href);
     if (live && live.text.length > (copy?.text.length ?? 0)) copy = { ...live, about: copy?.about ?? "", asks: [...new Set([...live.asks, ...copy?.asks ?? []])] };

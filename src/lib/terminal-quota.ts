@@ -3,16 +3,20 @@ import { getUpstashConfig, runUpstashPipeline, sha256HexPrefix } from "./upstash
 /** Phones on one mobile network can share an address, so this leaves room for more than one person. */
 export const ANSWERS_PER_ADDRESS = 60;
 const DEFAULT_TOTAL = 500;
+/** A picture costs more to read than a question. */
+export const IMAGES_PER_ADDRESS = 15;
+const DEFAULT_IMAGE_TOTAL = 150;
 
 export type QuotaResult = "ok" | "yours" | "everyone";
 
 const counts = new Map<string, number>();
 let countsDay = "";
 
-export function dailyTotal(): number {
-  const configured = Number(process.env.TERMINAL_DAILY_AI_ANSWERS?.trim() || NaN);
-  return Number.isSafeInteger(configured) && configured >= 0 ? configured : DEFAULT_TOTAL;
+function configured(value: string | undefined, fallback: number): number {
+  const number = Number(value?.trim() || NaN);
+  return Number.isSafeInteger(number) && number >= 0 ? number : fallback;
 }
+export const dailyTotal = () => configured(process.env.TERMINAL_DAILY_AI_ANSWERS, DEFAULT_TOTAL);
 
 /** Counts in this instance first, then across all instances when Redis is set up. Returns the higher number. */
 async function add(name: string, day: string): Promise<number> {
@@ -28,10 +32,14 @@ async function add(name: string, day: string): Promise<number> {
  * The terminal has its own daily budget. A rush here can't use up the AI answers of the other tools,
  * and the most it can cost in a day is known in advance.
  */
-export async function takeTerminalAnswer(clientIp: string, now = new Date()): Promise<QuotaResult> {
+export const takeTerminalAnswer = (clientIp: string, now = new Date()) => take("", clientIp, ANSWERS_PER_ADDRESS, dailyTotal(), now);
+export const takeTerminalImage = (clientIp: string, now = new Date()) =>
+  take("image:", clientIp, IMAGES_PER_ADDRESS, configured(process.env.TERMINAL_DAILY_IMAGES, DEFAULT_IMAGE_TOTAL), now);
+
+async function take(kind: string, clientIp: string, perAddress: number, total: number, now: Date): Promise<QuotaResult> {
   const day = now.toISOString().slice(0, 10);
   if (day !== countsDay) { counts.clear(); countsDay = day; }
   // Only a one-way fingerprint of the address is kept, and it expires after two days.
-  if (await add("ip:" + await sha256HexPrefix(day + clientIp, 16), day) > ANSWERS_PER_ADDRESS) return "yours";
-  return await add("all", day) > dailyTotal() ? "everyone" : "ok";
+  if (await add(kind + "ip:" + await sha256HexPrefix(day + clientIp, 16), day) > perAddress) return "yours";
+  return await add(kind + "all", day) > total ? "everyone" : "ok";
 }

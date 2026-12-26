@@ -50,8 +50,8 @@ describe("reading what someone pasted", () => {
   });
   it("tells links, transactions, names, typos and questions apart", () => {
     expect(readTerminalInput("is so1-shield.xyz/claim real?")).toEqual({ kind: "link", url: "https://so1-shield.xyz/claim", question: "is real?" });
-    expect(readTerminalInput("0x" + "ab".repeat(32))).toEqual({ kind: "transaction" });
-    expect(readTerminalInput("https://etherscan.io/tx/0x" + "ab".repeat(32))).toEqual({ kind: "transaction" });
+    expect(readTerminalInput("0x" + "AB".repeat(32))).toEqual({ kind: "transaction", id: "0x" + "ab".repeat(32), question: "" });
+    expect(readTerminalInput("what is https://etherscan.io/tx/0x" + "ab".repeat(32) + " about?")).toEqual({ kind: "transaction", id: "0x" + "ab".repeat(32), question: "what is about?" });
     expect(readTerminalInput("alice.eth")).toEqual({ kind: "name" });
     expect(readTerminalInput(EVM.slice(0, -1))).toEqual({ kind: "typo" });
     expect(readTerminalInput("0x4F3ae8071c357e108c53e170c83e0517ce832d9b")).toEqual({ kind: "typo" });
@@ -243,7 +243,7 @@ describe("opening a link", () => {
   it("stops at a reported scam, also when another link leads there", async () => {
     const direct = await look(HOME, { reported: "bad.example" }, "https://bad.example/claim");
     expect(verdictFor(direct.facts)).toMatchObject({ level: "danger", title: ["This is a reported scam"] });
-    expect(direct.deps.readPage).not.toHaveBeenCalled();
+    expect(direct.facts.page).toBeNull(); expect(direct.deps.readWithBrowser).not.toHaveBeenCalled();
     const through = await look(HOME, { reported: "bad.example", url: "https://bad.example/x" }, "https://short.example/x");
     expect(through.facts).toMatchObject({ host: "short.example", movedTo: "bad.example", reported: true });
   });
