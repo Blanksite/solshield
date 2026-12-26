@@ -1,5 +1,6 @@
 import { getRugCheckReport } from "./rugcheck-report";
 import { Connection, PublicKey } from "@solana/web3.js";
+import { lookupDomainAge, toRegistrableDomain } from "../domain-age";
 import { evaluateDomainSafety, normalizeHostname } from "../domain-guard";
 import { inspectEvmContractSecurity, type EvmChainKey } from "../evm-security";
 import { NonMintAccountError, scanSolanaTokenMint } from "../token-scanner";
@@ -1472,20 +1473,6 @@ export async function collectChainTokenIntel(
   };
 }
 
-function toRegistrableDomain(hostname: string): string {
-  const parts = hostname.toLowerCase().split(".").filter(Boolean);
-  if (parts.length <= 2) return hostname.toLowerCase();
-  const sldSecond = new Set(["co", "com", "org", "net", "gov", "edu", "ac"]);
-  if (
-    parts.length >= 3 &&
-    parts[parts.length - 1].length === 2 &&
-    sldSecond.has(parts[parts.length - 2])
-  ) {
-    return parts.slice(-3).join(".");
-  }
-  return parts.slice(-2).join(".");
-}
-
 /**
  * Evaluates domain typosquatting risks via SolShield Domain Guard plus live RDAP age lookup.
  */
@@ -1499,25 +1486,7 @@ export async function collectDomainIntel(
 
   const domainEval = evaluateDomainSafety(host);
   const registrableDomain = toRegistrableDomain(host);
-  let rdapCreatedAt: string | null = null;
-  let domainAgeDays: number | null = null;
-
-  const rdapRes = await fetchJsonWithTimeout<{
-    events?: Array<{ eventAction?: string; eventDate?: string }>;
-  }>(`https://rdap.org/domain/${encodeURIComponent(registrableDomain)}`, {}, 5000);
-
-  if (rdapRes.ok && Array.isArray(rdapRes.data?.events)) {
-    const reg = rdapRes.data.events.find(
-      (ev) => ev.eventAction === "registration" && ev.eventDate
-    );
-    if (reg?.eventDate) {
-      rdapCreatedAt = reg.eventDate;
-      const ms = Date.parse(reg.eventDate);
-      if (Number.isFinite(ms)) {
-        domainAgeDays = Math.max(0, Math.round((Date.now() - ms) / 86_400_000));
-      }
-    }
-  }
+  const { createdAt: rdapCreatedAt, ageDays: domainAgeDays } = await lookupDomainAge(registrableDomain);
 
   return {
     hostname: host,

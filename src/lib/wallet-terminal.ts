@@ -1,5 +1,4 @@
 import bs58 from "bs58";
-import type { AirdropResult } from "./airdrop-check";
 import type { Eip7702MultiChainReport } from "./eip7702-inspector";
 import type { EvmDetoxReport } from "./evm-detox";
 import { validateRecipientAddress } from "./recipient-check";
@@ -122,11 +121,26 @@ export interface WalletFacts {
   tokens: TokenFact[];
 }
 
+export type SiteAsk = "phrase" | "wallet" | "claim";
+
 export interface LinkFacts {
   kind: "link";
   host: string;
   status: "VERIFIED" | "SUSPICIOUS" | "TYPOSQUAT_CRITICAL" | "UNVERIFIED";
   brand: string | null;
+  /** Where the link really ends up, when that is another domain. */
+  movedTo: string | null;
+  /** A platform where anyone can put a page, such as a free website builder. */
+  sharedHost: string | null;
+  ageDays: number | null;
+  /** On a public list of reported scams. Null when no list could be read. */
+  reported: boolean | null;
+  /** A well-known name in the address of a site that isn't theirs. */
+  usesName: string | null;
+  read: "page" | "some" | "none";
+  asks: SiteAsk[];
+  /** What the site says about itself. Its owner wrote this and can lie. */
+  page: { title: string; about: string; text: string } | null;
 }
 
 export type TerminalFacts = WalletFacts | LinkFacts;
@@ -238,15 +252,6 @@ export function solanaFacts(report: WalletDetoxReport): WalletFacts {
   };
 }
 
-export function linkFacts(result: Pick<AirdropResult, "domain">): LinkFacts | null {
-  if (!result.domain) return null;
-  const { hostname, status, closestVerifiedBrand } = result.domain;
-  return {
-    kind: "link", host: hostname.slice(0, 120), brand: label(closestVerifiedBrand),
-    status: status === "VERIFIED" || status === "SUSPICIOUS" || status === "TYPOSQUAT_CRITICAL" ? status : "UNVERIFIED",
-  };
-}
-
 /* The verdict is decided by rules, not by the AI. */
 
 export type VerdictLevel = "danger" | "look" | "clear" | "unfinished" | "unused";
@@ -301,27 +306,82 @@ export function walletVerdict(facts: WalletFacts): Verdict {
   return { level: "clear", title: ["We found no risky permissions"], points };
 }
 
+/** The title of a page, short enough for one line and without anything to click or copy. */
+function siteName(title: string): string | null {
+  const clean = title.replace(/\S*(?::\/\/|www\.|t\.me)\S*/gi, " ").replace(/[^\p{L}\p{N} $+_()./'’&·|,:!?–—-]/gu, "").replace(/\s+/g, " ").trim();
+  return clean.length > 80 ? clean.slice(0, 79).trimEnd() + "…" : clean || null;
+}
+
+/** Scam sites are often only a few days or weeks old. */
+const NEW_SITE_DAYS = 30;
+
+function ageLine({ ageDays, sharedHost }: LinkFacts): Line[] {
+  if (sharedHost) return [["Anyone can put a page on {0}, so check who made this one.", sharedHost]];
+  if (ageDays === null) return [];
+  if (ageDays < NEW_SITE_DAYS) return [ageDays < 2 ? ["This address was registered in the last two days. Scam sites are often new."]
+    : ["This address is only {0} days old. Scam sites are often new.", ageDays]];
+  const months = Math.round(ageDays / 30.44);
+  if (months < 2) return [["This address is about a month old."]];
+  return [months < 24 ? ["This address is about {0} months old.", months] : ["This address is about {0} years old.", Math.floor(ageDays / 365.25)]];
+}
+
 export function linkVerdict(facts: LinkFacts): Verdict {
+  const asks = (ask: SiteAsk) => facts.asks.includes(ask);
+  const moved: Line[] = facts.movedTo ? [["It sends you to {0}.", facts.movedTo]] : [];
+  const usesName: Line[] = facts.usesName ? [["It uses the name {0}, but this isn’t an address we know from {0}.", facts.usesName]] : [];
+  if (facts.reported) return {
+    level: "danger", title: ["This is a reported scam"],
+    points: [...moved, ["This link is on a public list of scam sites."], ...usesName, ["Don’t open it and don’t connect your wallet there."]],
+  };
   if (facts.status === "TYPOSQUAT_CRITICAL") return {
     level: "danger", title: ["Don’t open this link"],
-    points: [facts.brand ? ["It looks like a copy of {0}.", facts.brand] : ["The address has signs of a scam."], ["Don’t connect your wallet there."]],
-  };
-  if (facts.status === "SUSPICIOUS") return {
-    level: "look", title: ["Be careful with this link"], points: [["The address has signs we often see in scams."], ["Open the project’s site from its official profile instead."]],
+    points: [...moved, facts.brand ? ["It looks like a copy of {0}.", facts.brand] : ["The address has signs of a scam."], ["Don’t connect your wallet there."]],
   };
   if (facts.status === "VERIFIED") return {
     level: "clear", title: ["This is an address we know"],
-    points: [...(facts.brand ? [["It belongs to {0}.", facts.brand] as Line] : []), ["Still read what your wallet shows before you sign."]],
+    points: [...moved, ...(facts.brand ? [["It belongs to {0}.", facts.brand] as Line] : []), ["Still read what your wallet shows before you sign."]],
+  };
+  if (asks("phrase")) return {
+    level: "danger", title: ["Don’t open this link"],
+    points: [...moved, ["This page seems to ask for a recovery phrase. No honest site needs yours."], ["If you typed it there, move everything to a new wallet with a new phrase now."]],
+  };
+
+  const name = siteName(facts.page?.title ?? "");
+  const about: Line[] = [...(name ? [["The page calls itself “{0}”.", name] as Line] : []), ...moved];
+  if (usesName.length && facts.asks.length) return {
+    level: "danger", title: ["Don’t open this link"], points: [...about, ...usesName, ["It wants you to connect a wallet or claim something. That’s how most fake sites work."], ["Don’t connect your wallet there."]],
+  };
+  const wallet: Line[] = asks("wallet") ? [["It asks you to connect a wallet. Only do that if you’re sure who made it."]] : [];
+  const claim: Line[] = asks("claim") ? [["It offers free tokens or rewards. Scammers often do that."]] : [];
+  const isNew = facts.ageDays !== null && facts.ageDays < NEW_SITE_DAYS;
+  const partly: Line[] = facts.read === "page" ? [] : [facts.read === "some" ? ["We could only read a little of this page."] : ["We couldn’t read this page, so we can’t say what’s on it."]];
+  if (facts.status === "SUSPICIOUS" || claim.length || usesName.length || (wallet.length && isNew)) return {
+    level: "look", title: ["Be careful with this link"],
+    points: [...about, ...(facts.status === "SUSPICIOUS" ? [["The address has signs we often see in scams."] as Line] : []), ...usesName, ...claim, ...wallet, ...ageLine(facts), ...partly,
+      ["Open the project’s site from its official profile instead."]],
+  };
+  const unlisted: Line[] = facts.reported === false ? [["It isn’t on the lists of reported scams we check."]] : facts.reported === null ? [["We couldn’t check the lists of reported scams."]] : [];
+  // Only a page we could really read gets a calm answer, and even then never the word "safe".
+  if (facts.read === "page" && !wallet.length) return {
+    level: facts.reported === false && !facts.sharedHost && (facts.ageDays ?? 0) >= 90 ? "clear" : "unfinished", title: ["We saw no warning signs on this page"],
+    points: [...about, ...unlisted, ["It doesn’t ask for a wallet or a recovery phrase."], ...ageLine(facts), ["We only read this one page. That doesn’t make the whole site safe."]],
   };
   return {
     level: "unfinished", title: ["We don’t know this site"],
-    points: [["It isn’t a copy of a project we know, but that doesn’t make it safe."], ["Don’t connect your wallet unless you trust who sent it."]],
+    points: [...about, ...unlisted, ...wallet, ...ageLine(facts), ...partly, ["It isn’t a copy of a project we know, but that doesn’t make it safe."],
+      ...(wallet.length ? [] : [["Don’t connect your wallet unless you trust who sent it."] as Line])],
   };
 }
 
 export const verdictFor = (facts: TerminalFacts): Verdict => facts.kind === "wallet" ? walletVerdict(facts) : linkVerdict(facts);
 
 /* The server accepts only this shape from the browser. */
+
+/** Words from a web page, without anything that points to a person or a wallet. */
+function siteCopy(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return hideAddresses(value.slice(0, max * 4).replace(/[\p{C}\s]+/gu, " ")).replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email]").trim().slice(0, max);
+}
 
 const record = (value: unknown) => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.min(100_000, Math.max(0, Math.trunc(value))) : 0;
@@ -332,7 +392,16 @@ export function cleanFacts(value: unknown): TerminalFacts | null {
   if (raw.kind === "link") {
     const host = typeof raw.host === "string" && /^[a-z0-9.-]{3,120}$/i.test(raw.host) ? raw.host.toLowerCase() : null;
     const status = (["VERIFIED", "SUSPICIOUS", "TYPOSQUAT_CRITICAL", "UNVERIFIED"] as const).find(item => item === raw.status);
-    return host && status ? { kind: "link", host, status, brand: label(raw.brand) } : null;
+    if (!host || !status) return null;
+    const hostname = (value: unknown) => typeof value === "string" && /^[a-z0-9.-]{3,120}$/i.test(value) ? value.toLowerCase() : null;
+    const page = record(raw.page), copy = { title: siteCopy(page.title, 120), about: siteCopy(page.about, 300), text: siteCopy(page.text, 1200) };
+    return {
+      kind: "link", host, status, brand: label(raw.brand), movedTo: hostname(raw.movedTo), sharedHost: hostname(raw.sharedHost),
+      ageDays: typeof raw.ageDays === "number" ? count(raw.ageDays) : null, usesName: label(raw.usesName),
+      reported: typeof raw.reported === "boolean" ? raw.reported : null, read: raw.read === "page" || raw.read === "some" ? raw.read : "none",
+      asks: (["phrase", "wallet", "claim"] as const).filter(ask => Array.isArray(raw.asks) && raw.asks.includes(ask)),
+      page: copy.title || copy.about || copy.text ? copy : null,
+    };
   }
   if (raw.kind !== "wallet" || (raw.family !== "evm" && raw.family !== "solana")) return null;
   return {

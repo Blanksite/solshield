@@ -5,14 +5,13 @@ import Link from "next/link";
 import { ArrowRight, ArrowUp, Check, ChevronDown, ClipboardPaste, LoaderCircle, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert, X } from "lucide-react";
 import { useSiteLanguage } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/ToolText";
-import type { AirdropResult } from "@/lib/airdrop-check";
 import type { Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
 import type { EvmDetoxReport } from "@/lib/evm-detox";
 import type { WalletDetoxReport } from "@/lib/wallet-detox";
 import type { TerminalTurn } from "@/lib/terminal-answer";
 import {
-  addEvmReport, emptyWalletFacts, linkFacts, planEvmCheck, readTerminalInput, solanaFacts, verdictFor,
-  type Line, type NetworkToCheck, type TerminalFacts, type VerdictLevel, type WalletFacts,
+  addEvmReport, emptyWalletFacts, planEvmCheck, readTerminalInput, solanaFacts, verdictFor,
+  type LinkFacts, type Line, type NetworkToCheck, type TerminalFacts, type VerdictLevel, type WalletFacts,
 } from "@/lib/wallet-terminal";
 import s from "./terminal.module.css";
 
@@ -52,6 +51,7 @@ const AFTER_RISK = ["What should I do first?", "What does “no limit” mean?",
 const AFTER_TOKENS = ["Should I worry about these tokens?", "How do I stay safe?"];
 const AFTER_CLEAR = ["What did you check?", "How do I stay safe?"];
 const AFTER_LINK = ["What should I do now?", "I already opened it. What now?"];
+const AFTER_SITE = ["Is this a scam?", "Can I connect my wallet here?"];
 
 /** Too many requests. `limit` says whose daily number ran out, if that is the reason. */
 class Busy extends Error { constructor(readonly limit?: "yours" | "everyone") { super("Busy"); } }
@@ -194,6 +194,26 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     return found;
   }
 
+  async function checkLink(url: string, signal: AbortSignal): Promise<LinkFacts | null> {
+    const address: Line = ["Web address"], lists: Line = ["Lists of reported scams"], page: Line = ["What the page says"], age: Line = ["Age of the address"];
+    const id = add({ type: "check", steps: [{ id: "link", label: address, state: "run" }, { id: "lists", label: lists, state: "run" }, { id: "page", label: page, state: "run" }, { id: "age", label: age, state: "run" }] });
+    const found = (await post<{ facts: LinkFacts }>("/api/terminal/link", { url }, signal, 45).catch(() => null))?.facts ?? null;
+    if (signal.aborted) return null;
+    const stopped = found !== null && !found.movedTo && (found.status === "TYPOSQUAT_CRITICAL" || found.reported === true), known = found?.status === "VERIFIED" && !found.movedTo;
+    const steps: Step[] = [
+      { id: "link", label: address, state: !found ? "fail" : found.status === "SUSPICIOUS" || found.status === "TYPOSQUAT_CRITICAL" || found.usesName ? "warn" : "ok", note: found ? ["{0}", found.host] : ["not available"] },
+      ...(known ? [] : [{ id: "lists", label: lists, state: found?.reported == null ? "fail" : found.reported ? "warn" : "ok", note: found?.reported == null ? ["not available"] : found.reported ? ["reported"] : ["not listed"] }] satisfies Step[]),
+      // A copy is never opened, and a project we know doesn't need to be read.
+      ...(stopped || known ? [] : [
+        { id: "page", label: page, state: !found || found.read === "none" ? "fail" : found.asks.length ? "warn" : "ok", note: !found || found.read === "none" ? ["not available"] : found.read === "some" ? ["not complete"] : undefined },
+        // The age of a free page builder says nothing about the page on it.
+        ...(found?.sharedHost ? [] : [{ id: "age", label: age, state: found?.ageDays == null ? "fail" : found.ageDays < 30 ? "warn" : "ok", note: found?.ageDays == null ? ["not available"] : ["days old: {0}", found.ageDays] }] satisfies Step[]),
+      ] satisfies Step[]),
+    ];
+    update(id, entry => entry.type !== "check" ? entry : { ...entry, steps, done: found !== null });
+    return found;
+  }
+
   async function run(raw: string) {
     const read = readTerminalInput(raw);
     if (read.kind === "empty" || running.current) return;
@@ -227,16 +247,12 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     try {
       if (read.kind === "question") return await ask(read.question, signal);
       if (read.kind === "link") {
-        const id = add({ type: "check", steps: [{ id: "link", label: ["Web address"], state: "run" }] });
-        const result = await post<AirdropResult>("/api/airdrop", { kind: "link", input: read.url, network: "auto" }, signal, 40).catch(() => null);
+        const found = await checkLink(read.url, signal);
         if (signal.aborted) return;
-        const found = result && linkFacts(result);
         if (!found) {
-          step(id, { id: "link", label: ["Web address"], state: "fail", note: ["not available"] });
           add({ type: "say", tone: "warn", lines: [["We couldn’t check that link. Don’t open it until you know who sent it."]] });
           return;
         }
-        step(id, { id: "link", label: ["Web address"], state: found.status === "VERIFIED" ? "ok" : "warn", note: ["{0}", found.host] });
         showResult(found, []);
       } else {
         const found = read.kind === "evm" ? await checkEvm(read.address, signal) : await checkSolana(read.address, signal);
@@ -247,8 +263,8 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
       // "is 0x… ok?" is the same as pasting the address. Longer questions get their own answer.
       const own = read.question.split(/\s+/).filter(Boolean).length > 3;
       const level = facts.current && verdictFor(facts.current).level;
-      // A calm result speaks for itself. Only spend an AI answer when there is something to explain.
-      if (own || level === "danger" || level === "look") await ask(read.question, signal, !own);
+      // A calm wallet speaks for itself. A web page always deserves a sentence about what it is.
+      if (own || level === "danger" || level === "look" || (facts.current?.kind === "link" && facts.current.page)) await ask(read.question, signal, !own);
     } catch {
       if (!signal.aborted) add({ type: "say", tone: "warn", lines: [["Something went wrong. Please try again."]] });
     } finally {
@@ -290,7 +306,7 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
   const submit = (event: FormEvent) => { event.preventDefault(); void run(draft); };
   const current = facts.current;
   const hints = !entries.length || !current ? START
-    : current.kind === "link" ? AFTER_LINK
+    : current.kind === "link" ? ["danger", "look"].includes(verdictFor(current).level) ? AFTER_LINK : AFTER_SITE
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;
 
   return <section className={s.window} aria-label={t("Wallet terminal")}>

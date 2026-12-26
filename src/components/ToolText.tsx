@@ -916,6 +916,11 @@ const copy = {
     nl: "We sturen het adres naar blockchainproviders en GoPlus om machtigingen op te zoeken. De AI ziet de resultaten en je vraag, nooit het adres. SolShield bewaart het gesprek niet.",
     fr: "Nous envoyons l’adresse à des fournisseurs blockchain et à GoPlus pour trouver les autorisations. L’IA voit les résultats et votre question, jamais l’adresse. SolShield n’enregistre pas la conversation.",
   },
+  "When you paste a link, we check it with GoPlus, open the page for you, and the AI reads the start of it.": {
+    id: "Saat Anda menempelkan link, kami memeriksanya lewat GoPlus, membukakan halamannya, dan AI membaca bagian awalnya.",
+    nl: "Als je een link plakt, controleren we die via GoPlus, openen we de pagina voor je en leest de AI het begin ervan.",
+    fr: "Lorsque vous collez un lien, nous le vérifions avec GoPlus, nous ouvrons la page pour vous et l’IA en lit le début.",
+  },
   "Automated checks can miss risks. Always read what your wallet shows before you sign.": {
     id: "Pemeriksaan otomatis bisa melewatkan risiko. Selalu baca apa yang ditampilkan wallet sebelum menandatangani.",
     nl: "Automatische controles kunnen risico’s missen. Lees altijd wat je wallet toont voordat je ondertekent.",

@@ -2280,5 +2280,165 @@
     "Apakah saya perlu khawatir soal token ini?",
     "Moet ik me zorgen maken over deze tokens?",
     "Dois-je m’inquiéter pour ces jetons ?"
+  ],
+  "It sends you to {0}.": [
+    "Link ini membawa Anda ke {0}.",
+    "De link stuurt je door naar {0}.",
+    "Ce lien vous envoie vers {0}."
+  ],
+  "This page seems to ask for a recovery phrase. No honest site needs yours.": [
+    "Halaman ini tampaknya meminta frasa pemulihan. Situs yang jujur tidak pernah membutuhkannya.",
+    "Deze pagina lijkt om een herstelzin te vragen. Geen enkele eerlijke site heeft die nodig.",
+    "Cette page semble demander une phrase de récupération. Aucun site honnête n’a besoin de la vôtre."
+  ],
+  "If you typed it there, move everything to a new wallet with a new phrase now.": [
+    "Kalau Anda sudah mengetiknya di sana, segera pindahkan semuanya ke dompet baru dengan frasa baru.",
+    "Heb je die daar ingevuld? Verplaats dan nu alles naar een nieuwe wallet met een nieuwe herstelzin.",
+    "Si vous l’avez saisie là-bas, transférez tout maintenant vers un nouveau portefeuille avec une nouvelle phrase."
+  ],
+  "The page calls itself “{0}”.": [
+    "Halaman ini menyebut dirinya “{0}”.",
+    "De pagina noemt zichzelf ‘{0}’.",
+    "La page se présente comme « {0} »."
+  ],
+  "It asks you to connect a wallet. Only do that if you’re sure who made it.": [
+    "Halaman ini meminta Anda menghubungkan dompet. Lakukan hanya kalau Anda yakin siapa pembuatnya.",
+    "De pagina vraagt je om een wallet te verbinden. Doe dat alleen als je zeker weet wie hem heeft gemaakt.",
+    "Elle vous demande de connecter un portefeuille. Ne le faites que si vous savez avec certitude qui l’a créée."
+  ],
+  "It offers free tokens or rewards. Scammers often do that.": [
+    "Halaman ini menawarkan token atau hadiah gratis. Penipu sering memakai cara itu.",
+    "De pagina biedt gratis tokens of beloningen aan. Oplichters doen dat vaak.",
+    "Elle propose des tokens gratuits ou des récompenses. Les escrocs le font souvent."
+  ],
+  "Anyone can put a page on {0}, so check who made this one.": [
+    "Siapa saja bisa membuat halaman di {0}, jadi periksa siapa pembuat halaman ini.",
+    "Iedereen kan een pagina op {0} zetten, dus controleer wie deze heeft gemaakt.",
+    "N’importe qui peut publier une page sur {0}. Vérifiez donc qui a créé celle-ci."
+  ],
+  "This address was registered in the last two days. Scam sites are often new.": [
+    "Alamat ini baru didaftarkan dalam dua hari terakhir. Situs penipuan sering kali masih baru.",
+    "Dit adres is de afgelopen twee dagen geregistreerd. Oplichtingssites zijn vaak nieuw.",
+    "Cette adresse a été enregistrée au cours des deux derniers jours. Les sites frauduleux sont souvent récents."
+  ],
+  "This address is only {0} days old. Scam sites are often new.": [
+    "Alamat ini baru berumur {0} hari. Situs penipuan sering kali masih baru.",
+    "Dit adres is pas {0} dagen oud. Oplichtingssites zijn vaak nieuw.",
+    "Cette adresse n’a que {0} jours. Les sites frauduleux sont souvent récents."
+  ],
+  "This address is about a month old.": [
+    "Alamat ini berumur sekitar satu bulan.",
+    "Dit adres is ongeveer een maand oud.",
+    "Cette adresse a environ un mois."
+  ],
+  "This address is about {0} months old.": [
+    "Alamat ini berumur sekitar {0} bulan.",
+    "Dit adres is ongeveer {0} maanden oud.",
+    "Cette adresse a environ {0} mois."
+  ],
+  "This address is about {0} years old.": [
+    "Alamat ini berumur sekitar {0} tahun.",
+    "Dit adres is ongeveer {0} jaar oud.",
+    "Cette adresse a environ {0} ans."
+  ],
+  "We could only read a little of this page.": [
+    "Kami hanya bisa membaca sedikit isi halaman ini.",
+    "We konden maar een klein deel van deze pagina lezen.",
+    "Nous n’avons pu lire qu’une petite partie de cette page."
+  ],
+  "We couldn’t read this page, so we can’t say what’s on it.": [
+    "Kami tidak bisa membaca halaman ini, jadi kami tidak tahu isinya.",
+    "We konden deze pagina niet lezen, dus we weten niet wat erop staat.",
+    "Nous n’avons pas pu lire cette page. Nous ne pouvons donc pas dire ce qu’elle contient."
+  ],
+  "We saw no warning signs on this page": [
+    "Kami tidak melihat tanda bahaya di halaman ini",
+    "We zagen geen waarschuwingssignalen op deze pagina",
+    "Nous n’avons vu aucun signe d’alerte sur cette page"
+  ],
+  "It doesn’t ask for a wallet or a recovery phrase.": [
+    "Halaman ini tidak meminta dompet atau frasa pemulihan.",
+    "De pagina vraagt niet om een wallet of herstelzin.",
+    "Elle ne demande ni portefeuille ni phrase de récupération."
+  ],
+  "We only read this one page. That doesn’t make the whole site safe.": [
+    "Kami hanya membaca satu halaman ini. Itu bukan jaminan seluruh situsnya aman.",
+    "We hebben alleen deze ene pagina gelezen. Dat maakt nog niet de hele site veilig.",
+    "Nous n’avons lu que cette page. Cela ne garantit pas que tout le site est sûr."
+  ],
+  "What the page says": [
+    "Isi halaman",
+    "Wat de pagina zegt",
+    "Contenu de la page"
+  ],
+  "Age of the address": [
+    "Umur alamat",
+    "Leeftijd van het adres",
+    "Âge de l’adresse"
+  ],
+  "days old: {0}": [
+    "umur: {0} hari",
+    "dagen oud: {0}",
+    "âge en jours : {0}"
+  ],
+  "Can I connect my wallet here?": [
+    "Boleh saya hubungkan dompet di sini?",
+    "Kan ik hier mijn wallet verbinden?",
+    "Puis-je connecter mon portefeuille ici ?"
+  ],
+  "It uses the name {0}, but this isn’t an address we know from {0}.": [
+    "Alamatnya memakai nama {0}, tapi ini bukan alamat {0} yang kami kenal.",
+    "Het adres gebruikt de naam {0}, maar dit is geen adres dat we van {0} kennen.",
+    "L’adresse utilise le nom {0}, mais ce n’est pas une adresse de {0} que nous connaissons."
+  ],
+  "This is a reported scam": [
+    "Ini situs penipuan yang sudah dilaporkan",
+    "Dit is een gemelde oplichtingssite",
+    "Ce site a été signalé comme une arnaque"
+  ],
+  "This link is on a public list of scam sites.": [
+    "Link ini ada di daftar publik situs penipuan.",
+    "Deze link staat op een openbare lijst met oplichtingssites.",
+    "Ce lien figure sur une liste publique de sites frauduleux."
+  ],
+  "Don’t open it and don’t connect your wallet there.": [
+    "Jangan buka link ini dan jangan hubungkan dompet Anda di sana.",
+    "Open de link niet en verbind je wallet daar niet.",
+    "Ne l’ouvrez pas et n’y connectez pas votre portefeuille."
+  ],
+  "It wants you to connect a wallet or claim something. That’s how most fake sites work.": [
+    "Halaman ini ingin Anda menghubungkan dompet atau mengklaim sesuatu. Kebanyakan situs palsu bekerja seperti itu.",
+    "De pagina wil dat je een wallet verbindt of iets claimt. Zo werken de meeste nepsites.",
+    "Elle veut que vous connectiez un portefeuille ou que vous réclamiez quelque chose. C’est ainsi que fonctionnent la plupart des faux sites."
+  ],
+  "It isn’t on the lists of reported scams we check.": [
+    "Link ini tidak ada di daftar penipuan yang kami periksa.",
+    "De link staat niet op de lijsten met gemelde oplichting die we controleren.",
+    "Il ne figure pas sur les listes d’arnaques signalées que nous vérifions."
+  ],
+  "We couldn’t check the lists of reported scams.": [
+    "Kami tidak bisa memeriksa daftar penipuan saat ini.",
+    "We konden de lijsten met gemelde oplichting niet controleren.",
+    "Nous n’avons pas pu vérifier les listes d’arnaques signalées."
+  ],
+  "Lists of reported scams": [
+    "Daftar penipuan yang dilaporkan",
+    "Lijsten met gemelde oplichting",
+    "Listes d’arnaques signalées"
+  ],
+  "reported": [
+    "dilaporkan",
+    "gemeld",
+    "signalé"
+  ],
+  "not listed": [
+    "tidak ada di daftar",
+    "niet op de lijst",
+    "absent des listes"
+  ],
+  "Is this a scam?": [
+    "Apakah ini penipuan?",
+    "Is dit oplichting?",
+    "Est-ce une arnaque ?"
   ]
 }
