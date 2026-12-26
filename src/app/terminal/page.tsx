@@ -35,6 +35,7 @@ export default function TerminalPage() {
       <TerminalChat networks={networks} />
       <footer className={s.foot}>
         <p><ToolText text="We send the address to blockchain providers and GoPlus to look up permissions. The AI sees the results and your question, never the address. SolShield doesn’t store the chat." /></p>
+        <p><ToolText text="When you paste a link, we check it with GoPlus, open the page for you, and the AI reads the start of it." /></p>
         <p><ToolText text="Automated checks can miss risks. Always read what your wallet shows before you sign." /> <Link href="/privacy" prefetch={false}><ToolText text="Privacy Policy" /></Link></p>
         <p className={s.venice}><span className={s.veniceMark} aria-hidden="true" />Built in Venice</p>
       </footer>
