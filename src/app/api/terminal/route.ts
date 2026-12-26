@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
 import { JsonBodyTooLargeError, readBoundedJsonObject } from "@/lib/bounded-json";
 import { isSiteLanguage } from "@/lib/site-language";
-import { answerQuestion, EXPLAIN_RESULT, OFF_TOPIC, type TerminalTurn } from "@/lib/terminal-answer";
+import { answerQuestion, EXPLAIN_LINK, EXPLAIN_RESULT, OFF_TOPIC, type TerminalTurn } from "@/lib/terminal-answer";
 import { takeTerminalAnswer } from "@/lib/terminal-quota";
 import { warnVeniceFallback } from "@/lib/venice-params";
 import { cleanFacts, looksLikeSecret } from "@/lib/wallet-terminal";
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   }
   const facts = cleanFacts(body.facts);
   const explain = body.explain === true && facts !== null;
-  const question = explain ? EXPLAIN_RESULT : text(body.question, MAX_QUESTION);
+  const question = explain ? facts.kind === "link" ? EXPLAIN_LINK : EXPLAIN_RESULT : text(body.question, MAX_QUESTION);
   if (!question) return json({ error: "Type a question first." }, 400);
   // The page already stops these. Check again so a recovery phrase can never reach the AI.
   if (looksLikeSecret(question)) return json({ error: "Never share a recovery phrase or private key." }, 400);
