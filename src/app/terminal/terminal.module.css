@@ -26,6 +26,7 @@
 .turn { display: flex; flex-direction: column; gap: 16px; }
 .turn:last-child { flex: none; min-height: calc(100% + 14px); }
 .you { display: flex; gap: 10px; color: #aebaff; font: 500 .95rem/1.5 var(--font-mono); }
+.you img { display: block; width: auto; max-width: min(100%, 220px); max-height: 120px; margin-top: 10px; border: 1px solid #333c5c; border-radius: 10px; object-fit: contain; }
 .bubble { display: flex; gap: 12px; max-width: 640px; font-size: 1.03rem; line-height: 1.6; }
 .bubble img { flex: none; align-self: flex-start; width: 28px; height: 28px; margin-top: 0; border-radius: 50%; }
 .bubble > div { display: grid; gap: 8px; min-width: 0; }
@@ -35,7 +36,7 @@
 .steps { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font: 500 .88rem/1.5 var(--font-mono); }
 .steps li { display: flex; align-items: center; gap: 10px; }
 .steps svg { flex: none; }
-.steps em { margin-left: auto; padding-left: 12px; color: #97a3c8; font-style: normal; text-align: right; }
+.steps em { flex: none; max-width: 58%; margin-left: auto; padding-left: 12px; color: #97a3c8; font-style: normal; text-align: right; }
 .steps [data-state=run] svg { color: #8b9bff; }
 .steps [data-state=ok] svg { color: #7fd8a0; }
 .steps [data-state=warn] svg { color: #ffb566; }
@@ -79,6 +80,9 @@
 .form > span { color: #8b9bff; font: 600 1.05rem var(--font-mono); }
 .form input { flex: 1; min-width: 0; height: 46px; border: 0; background: none; color: #f4f6ff; font-size: 1rem; outline: none; text-overflow: ellipsis; }
 .form input::placeholder { color: #8f9bc0; opacity: 1; }
+.picture { display: grid; flex: none; place-items: center; width: 46px; min-height: 44px; border-radius: 11px; background: #1c2440; color: #dfe5ff; }
+.picture:hover, .paste:hover { background: #273158; }
+.picture:disabled { opacity: .5; }
 .paste { display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 11px; background: #1c2440; color: #dfe5ff; font-size: .92rem; font-weight: 600; }
 .send { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #4a5cf5; color: #fff; }
 .send:disabled { background: #232b48; color: #8f9bc0; }

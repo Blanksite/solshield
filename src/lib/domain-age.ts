@@ -15,6 +15,10 @@ const REGISTRIES: Record<string, string> = {
 
 export interface DomainAge { createdAt: string | null; ageDays: number | null }
 
+async function firstGood(answers: Promise<Response | null>[]): Promise<Response | null> {
+  return Promise.any(answers.map(answer => answer.then(response => response?.ok ? response : Promise.reject(new Error("No answer"))))).catch(() => null);
+}
+
 /** When a domain was registered, from the public registry. Some country domains don't publish this. */
 export async function lookupDomainAge(registrableDomain: string, timeoutMs = 5000): Promise<DomainAge> {
   const unknown = { createdAt: null, ageDays: null };
@@ -23,8 +27,9 @@ export async function lookupDomainAge(registrableDomain: string, timeoutMs = 500
   });
   try {
     const direct = REGISTRIES[registrableDomain.split(".").at(-1) ?? ""];
-    let response = await ask("https://rdap.org/domain/").catch(() => null);
-    if (direct && !response?.ok && response?.status !== 404) response = await ask(direct);
+    // Both at once: some registries are slow, and one answer is enough.
+    const [shared, registry] = [ask("https://rdap.org/domain/").catch(() => null), direct ? ask(direct).catch(() => null) : null];
+    const response = await firstGood(registry ? [shared, registry] : [shared]);
     if (!response?.ok) return unknown;
     const data = await response.json() as { events?: Array<{ eventAction?: string; eventDate?: string }> } | null;
     const createdAt = Array.isArray(data?.events)

@@ -921,6 +921,16 @@ const copy = {
     nl: "Als je een link plakt, controleren we die via GoPlus, openen we de pagina voor je en leest de AI het begin ervan.",
     fr: "Lorsque vous collez un lien, nous le vérifions avec GoPlus, nous ouvrons la page pour vous et l’IA en lit le début.",
   },
+  "Wallets, tokens, links, transactions and screenshots, explained in plain words. No wallet connection needed.": {
+    id: "Dompet, token, link, transaksi, dan tangkapan layar, dijelaskan dengan bahasa sederhana. Tanpa menghubungkan dompet.",
+    nl: "Wallets, tokens, links, transacties en schermafbeeldingen, uitgelegd in gewone taal. Je hoeft geen wallet te verbinden.",
+    fr: "Portefeuilles, tokens, liens, transactions et captures d’écran, expliqués simplement. Aucun portefeuille à connecter.",
+  },
+  "When you send a screenshot, the AI sees the whole picture. Cut out anything private first. We don’t store it.": {
+    id: "Saat Anda mengirim tangkapan layar, AI melihat seluruh gambarnya. Potong dulu bagian yang pribadi. Kami tidak menyimpannya.",
+    nl: "Als je een schermafbeelding stuurt, ziet de AI de hele afbeelding. Knip privégegevens er eerst uit. Wij bewaren hem niet.",
+    fr: "Lorsque vous envoyez une capture d’écran, l’IA voit toute l’image. Retirez d’abord ce qui est privé. Nous ne la conservons pas.",
+  },
   "Automated checks can miss risks. Always read what your wallet shows before you sign.": {
     id: "Pemeriksaan otomatis bisa melewatkan risiko. Selalu baca apa yang ditampilkan wallet sebelum menandatangani.",
     nl: "Automatische controles kunnen risico’s missen. Lees altijd wat je wallet toont voordat je ondertekent.",

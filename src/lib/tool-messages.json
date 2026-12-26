@@ -2440,5 +2440,510 @@
     "Apakah ini penipuan?",
     "Is dit oplichting?",
     "Est-ce une arnaque ?"
+  ],
+  "The token calls itself {0}, on {1}.": [
+    "Token ini menyebut dirinya {0}, di {1}.",
+    "De token noemt zichzelf {0}, op {1}.",
+    "Ce token se présente comme {0}, sur {1}."
+  ],
+  "We look for traps, not at the price. It can still lose all its value.": [
+    "Kami mencari jebakan, bukan menilai harganya. Nilainya tetap bisa habis.",
+    "We zoeken naar valkuilen en kijken niet naar de prijs. De token kan nog steeds al zijn waarde verliezen.",
+    "Nous cherchons les pièges, pas le bon prix. Il peut toujours perdre toute sa valeur."
+  ],
+  "This is the real {0}": [
+    "Ini {0} yang asli",
+    "Dit is de echte {0}",
+    "C’est le vrai {0}"
+  ],
+  "The company behind it can block wallets or create more. That’s normal for this coin.": [
+    "Perusahaan di baliknya bisa memblokir dompet atau mencetak lebih banyak. Itu wajar untuk koin ini.",
+    "Het bedrijf erachter kan wallets blokkeren of meer munten maken. Dat is normaal voor deze munt.",
+    "L’entreprise qui l’émet peut bloquer des portefeuilles ou en créer davantage. C’est normal pour cette cryptomonnaie."
+  ],
+  "Fake versions use the same name, so always compare the address.": [
+    "Versi palsu memakai nama yang sama, jadi selalu bandingkan alamatnya.",
+    "Nepversies gebruiken dezelfde naam, dus vergelijk altijd het adres.",
+    "Les fausses versions portent le même nom. Comparez donc toujours l’adresse."
+  ],
+  "People who buy it can’t sell it again.": [
+    "Orang yang membelinya tidak bisa menjualnya lagi.",
+    "Wie de token koopt, kan hem niet meer verkopen.",
+    "Ceux qui l’achètent ne peuvent plus le revendre."
+  ],
+  "Its contract was hacked or has a known flaw.": [
+    "Kontraknya pernah dibobol atau punya celah yang sudah diketahui.",
+    "Het contract is gehackt of heeft een bekende fout.",
+    "Son contrat a été piraté ou présente une faille connue."
+  ],
+  "Its maker can take it back out of your wallet.": [
+    "Pembuatnya bisa mengambilnya kembali dari dompet Anda.",
+    "De maker kan hem weer uit je wallet halen.",
+    "Son créateur peut le reprendre dans votre portefeuille."
+  ],
+  "Its maker can block your wallet, so you can’t sell it.": [
+    "Pembuatnya bisa memblokir dompet Anda sehingga Anda tidak bisa menjualnya.",
+    "De maker kan je wallet blokkeren, zodat je hem niet kunt verkopen.",
+    "Son créateur peut bloquer votre portefeuille et vous empêcher de le vendre."
+  ],
+  "Its maker can stop everyone from trading it.": [
+    "Pembuatnya bisa menghentikan semua perdagangannya.",
+    "De maker kan alle handel stilleggen.",
+    "Son créateur peut arrêter tous les échanges."
+  ],
+  "It runs extra code every time it moves, which can block a sale.": [
+    "Token ini menjalankan kode tambahan setiap kali berpindah, dan itu bisa menghalangi penjualan.",
+    "Bij elke overdracht draait er extra code, en die kan een verkoop blokkeren.",
+    "Il exécute du code supplémentaire à chaque transfert, ce qui peut bloquer une vente."
+  ],
+  "Its maker can raise the fee on every trade.": [
+    "Pembuatnya bisa menaikkan biaya di setiap transaksi jual beli.",
+    "De maker kan de kosten van elke transactie verhogen.",
+    "Son créateur peut augmenter les frais de chaque échange."
+  ],
+  "Its maker can change how it works later.": [
+    "Pembuatnya bisa mengubah cara kerjanya nanti.",
+    "De maker kan later veranderen hoe hij werkt.",
+    "Son créateur peut modifier son fonctionnement plus tard."
+  ],
+  "Its maker can create more of it at any time, which makes yours worth less.": [
+    "Pembuatnya bisa mencetak lebih banyak kapan saja, sehingga milik Anda jadi kurang berharga.",
+    "De maker kan er altijd meer van maken, waardoor de jouwe minder waard worden.",
+    "Son créateur peut en créer davantage à tout moment, ce qui fait baisser la valeur des vôtres."
+  ],
+  "{0}% is taken every time it’s traded.": [
+    "{0}% dipotong setiap kali diperdagangkan.",
+    "Bij elke transactie gaat er {0}% af.",
+    "{0} % sont prélevés à chaque échange."
+  ],
+  "The five largest wallets hold {0}% of it. If they sell, the price falls hard.": [
+    "Lima dompet terbesar memegang {0}% dari token ini. Kalau mereka menjual, harganya jatuh tajam.",
+    "De vijf grootste wallets bezitten {0}% ervan. Als zij verkopen, keldert de prijs.",
+    "Les cinq plus gros portefeuilles en détiennent {0} %. S’ils vendent, le prix s’effondre."
+  ],
+  "We found no place where it’s traded, so you may not be able to sell it.": [
+    "Kami tidak menemukan tempat token ini diperdagangkan, jadi mungkin Anda tidak bisa menjualnya.",
+    "We vonden geen plek waar hij wordt verhandeld, dus misschien kun je hem niet verkopen.",
+    "Nous n’avons trouvé aucun endroit où il s’échange. Vous ne pourrez peut-être pas le vendre."
+  ],
+  "Only about {0} is available to trade against, so selling can be hard.": [
+    "Dana yang tersedia untuk jual beli hanya sekitar {0}, jadi menjualnya bisa sulit.",
+    "Er is maar ongeveer {0} beschikbaar om tegen te handelen, dus verkopen kan lastig zijn.",
+    "Seulement {0} environ sont disponibles pour les échanges. La vente peut donc être difficile."
+  ],
+  "It started trading less than two days ago. Most scam tokens are new.": [
+    "Token ini baru diperdagangkan kurang dari dua hari. Kebanyakan token penipuan masih baru.",
+    "Hij wordt nog geen twee dagen verhandeld. De meeste oplichtingstokens zijn nieuw.",
+    "Il s’échange depuis moins de deux jours. La plupart des tokens frauduleux sont récents."
+  ],
+  "It has only been traded for {0} days. Most scam tokens are new.": [
+    "Token ini baru diperdagangkan {0} hari. Kebanyakan token penipuan masih baru.",
+    "Hij wordt pas {0} dagen verhandeld. De meeste oplichtingstokens zijn nieuw.",
+    "Il ne s’échange que depuis {0} jours. La plupart des tokens frauduleux sont récents."
+  ],
+  "It uses the name {0}, but it isn’t the real {0}.": [
+    "Token ini memakai nama {0}, tapi bukan {0} yang asli.",
+    "Hij gebruikt de naam {0}, maar het is niet de echte {0}.",
+    "Il utilise le nom {0}, mais ce n’est pas le vrai {0}."
+  ],
+  "This token looks like a trap": [
+    "Token ini tampak seperti jebakan",
+    "Deze token lijkt een valstrik",
+    "Ce token ressemble à un piège"
+  ],
+  "Don’t buy it, and don’t approve anything for it.": [
+    "Jangan membelinya, dan jangan setujui apa pun untuk token ini.",
+    "Koop hem niet en keur er niets voor goed.",
+    "Ne l’achetez pas et n’approuvez rien pour lui."
+  ],
+  "Know this before you buy": [
+    "Ketahui ini sebelum membeli",
+    "Weet dit voordat je koopt",
+    "À savoir avant d’acheter"
+  ],
+  "We couldn’t test whether it can be sold again.": [
+    "Kami tidak bisa menguji apakah token ini bisa dijual lagi.",
+    "We konden niet testen of hij weer te verkopen is.",
+    "Nous n’avons pas pu vérifier s’il peut être revendu."
+  ],
+  "We couldn’t look up where it’s traded.": [
+    "Kami tidak bisa mencari tahu di mana token ini diperdagangkan.",
+    "We konden niet opzoeken waar hij wordt verhandeld.",
+    "Nous n’avons pas pu vérifier où il s’échange."
+  ],
+  "We found no trap in this token": [
+    "Kami tidak menemukan jebakan di token ini",
+    "We vonden geen valstrik in deze token",
+    "Nous n’avons trouvé aucun piège dans ce token"
+  ],
+  "This happened less than two hours ago.": [
+    "Ini terjadi kurang dari dua jam lalu.",
+    "Dit gebeurde minder dan twee uur geleden.",
+    "Cela s’est passé il y a moins de deux heures."
+  ],
+  "This happened about {0} hours ago.": [
+    "Ini terjadi sekitar {0} jam lalu.",
+    "Dit gebeurde ongeveer {0} uur geleden.",
+    "Cela s’est passé il y a environ {0} heures."
+  ],
+  "This happened about {0} days ago.": [
+    "Ini terjadi sekitar {0} hari lalu.",
+    "Dit gebeurde ongeveer {0} dagen geleden.",
+    "Cela s’est passé il y a environ {0} jours."
+  ],
+  "The network fee was {0}.": [
+    "Biaya jaringannya {0}.",
+    "De netwerkkosten waren {0}.",
+    "Les frais de réseau étaient de {0}."
+  ],
+  "This transaction isn’t finished yet": [
+    "Transaksi ini belum selesai",
+    "Deze transactie is nog niet klaar",
+    "Cette transaction n’est pas encore terminée"
+  ],
+  "Nothing has moved so far. Check again in a few minutes.": [
+    "Belum ada yang berpindah. Cek lagi beberapa menit lagi.",
+    "Er is nog niets verplaatst. Kijk over een paar minuten opnieuw.",
+    "Rien n’a bougé pour l’instant. Réessayez dans quelques minutes."
+  ],
+  "This transaction failed": [
+    "Transaksi ini gagal",
+    "Deze transactie is mislukt",
+    "Cette transaction a échoué"
+  ],
+  "Nothing moved. Only the network fee was paid.": [
+    "Tidak ada yang berpindah. Hanya biaya jaringan yang terpakai.",
+    "Er is niets verplaatst. Alleen de netwerkkosten zijn betaald.",
+    "Rien n’a bougé. Seuls les frais de réseau ont été payés."
+  ],
+  "We found this transaction, but couldn’t read what it did.": [
+    "Kami menemukan transaksi ini, tapi tidak bisa membaca apa yang dilakukannya.",
+    "We vonden deze transactie, maar konden niet lezen wat die deed.",
+    "Nous avons trouvé cette transaction, mais n’avons pas pu lire ce qu’elle a fait."
+  ],
+  "It attached a contract we don’t recognize to a wallet. That contract can act for the whole wallet.": [
+    "Transaksi ini memasang kontrak yang tidak kami kenal ke sebuah dompet. Kontrak itu bisa bertindak atas seluruh dompet.",
+    "De transactie koppelde een contract dat we niet kennen aan een wallet. Dat contract kan namens de hele wallet handelen.",
+    "Elle a rattaché à un portefeuille un contrat que nous ne reconnaissons pas. Ce contrat peut agir pour tout le portefeuille."
+  ],
+  "Someone used a permission to take {0} out of another wallet.": [
+    "Seseorang memakai izin untuk mengambil {0} dari dompet lain.",
+    "Iemand gebruikte een toestemming om {0} uit een andere wallet te halen.",
+    "Quelqu’un a utilisé une autorisation pour prendre {0} dans un autre portefeuille."
+  ],
+  "It handed control of a token account to someone else.": [
+    "Transaksi ini menyerahkan kendali akun token ke orang lain.",
+    "De transactie gaf iemand anders de controle over een tokenaccount.",
+    "Elle a donné à quelqu’un d’autre le contrôle d’un compte de tokens."
+  ],
+  "It used an app with a known hack or flaw.": [
+    "Transaksi ini memakai aplikasi yang pernah dibobol atau punya celah.",
+    "De transactie gebruikte een app met een bekende hack of fout.",
+    "Elle a utilisé une application avec un piratage ou une faille connus."
+  ],
+  "The {0} in it isn’t the real {0}.": [
+    "{0} di dalamnya bukan {0} yang asli.",
+    "De {0} erin is niet de echte {0}.",
+    "Le {0} qu’elle contient n’est pas le vrai {0}."
+  ],
+  "It moved nothing at all. Scammers do this to put a lookalike address in your history. Never copy an address from there.": [
+    "Tidak ada yang berpindah sama sekali. Penipu melakukan ini agar alamat yang mirip muncul di riwayat Anda. Jangan pernah menyalin alamat dari sana.",
+    "Er is helemaal niets verplaatst. Oplichters doen dit om een sterk gelijkend adres in je geschiedenis te krijgen. Kopieer daar nooit een adres uit.",
+    "Rien n’a bougé du tout. Les escrocs font cela pour glisser une adresse ressemblante dans votre historique. N’y copiez jamais d’adresse."
+  ],
+  "The wallet that signed it sent {0}.": [
+    "Dompet yang menandatanganinya mengirim {0}.",
+    "De wallet die ondertekende, verstuurde {0}.",
+    "Le portefeuille qui l’a signée a envoyé {0}."
+  ],
+  "It got back {0}.": [
+    "Sebagai gantinya, dompet itu menerima {0}.",
+    "Daarvoor kreeg die {0} terug.",
+    "Il a reçu {0} en retour."
+  ],
+  "The wallet that signed it received {0}.": [
+    "Dompet yang menandatanganinya menerima {0}.",
+    "De wallet die ondertekende, ontving {0}.",
+    "Le portefeuille qui l’a signée a reçu {0}."
+  ],
+  "It moved {0} between other wallets.": [
+    "Transaksi ini memindahkan {0} di antara dompet lain.",
+    "De transactie verplaatste {0} tussen andere wallets.",
+    "Elle a déplacé {0} entre d’autres portefeuilles."
+  ],
+  "It gave an app control over every NFT in a collection.": [
+    "Transaksi ini memberi aplikasi kendali atas semua NFT dalam satu koleksi.",
+    "De transactie gaf een app controle over elke NFT in een collectie.",
+    "Elle a donné à une application le contrôle de tous les NFT d’une collection."
+  ],
+  "It gave an app a permission without a limit on {0}.": [
+    "Transaksi ini memberi aplikasi izin tanpa batas atas {0}.",
+    "De transactie gaf een app een onbeperkte toestemming voor {0}.",
+    "Elle a donné à une application une autorisation sans limite sur {0}."
+  ],
+  "It gave an app a limited permission on {0}.": [
+    "Transaksi ini memberi aplikasi izin terbatas atas {0}.",
+    "De transactie gaf een app een beperkte toestemming voor {0}.",
+    "Elle a donné à une application une autorisation limitée sur {0}."
+  ],
+  "It removed a permission, which is a good thing.": [
+    "Transaksi ini menghapus sebuah izin, dan itu hal yang baik.",
+    "De transactie verwijderde een toestemming, en dat is goed.",
+    "Elle a supprimé une autorisation, ce qui est une bonne chose."
+  ],
+  "We saw no tokens move and no permissions change.": [
+    "Kami tidak melihat token berpindah atau izin berubah.",
+    "We zagen geen tokens bewegen en geen toestemmingen veranderen.",
+    "Nous n’avons vu ni transfert de tokens ni changement d’autorisation."
+  ],
+  "Coins paid out inside the transaction don’t show up here.": [
+    "Koin yang dibayarkan di dalam transaksi tidak terlihat di sini.",
+    "Munten die binnen de transactie zijn uitbetaald, zie je hier niet.",
+    "Les cryptomonnaies versées à l’intérieur de la transaction n’apparaissent pas ici."
+  ],
+  "This transaction needs your attention": [
+    "Transaksi ini perlu perhatian Anda",
+    "Deze transactie heeft je aandacht nodig",
+    "Cette transaction demande votre attention"
+  ],
+  "This looks like a trick": [
+    "Ini tampak seperti tipuan",
+    "Dit lijkt een truc",
+    "Cela ressemble à une ruse"
+  ],
+  "This transaction gave a permission": [
+    "Transaksi ini memberi izin",
+    "Deze transactie gaf een toestemming",
+    "Cette transaction a donné une autorisation"
+  ],
+  "Here’s what this transaction did": [
+    "Ini yang dilakukan transaksi ini",
+    "Dit heeft deze transactie gedaan",
+    "Voici ce que cette transaction a fait"
+  ],
+  "It looks like a fake airdrop or giveaway.": [
+    "Ini tampak seperti airdrop atau bagi-bagi hadiah palsu.",
+    "Het lijkt een nep-airdrop of nepweggeefactie.",
+    "Cela ressemble à un faux airdrop ou à un faux cadeau."
+  ],
+  "It tries to get someone’s recovery phrase.": [
+    "Ini mencoba mendapatkan frasa pemulihan seseorang.",
+    "Het probeert iemands herstelzin te krijgen.",
+    "Cela cherche à obtenir la phrase de récupération de quelqu’un."
+  ],
+  "It looks like a fake copy of a real site.": [
+    "Ini tampak seperti tiruan dari situs asli.",
+    "Het lijkt een nepversie van een echte site.",
+    "Cela ressemble à une fausse copie d’un vrai site."
+  ],
+  "It looks like a scammer who pretends to be support.": [
+    "Ini tampak seperti penipu yang mengaku sebagai layanan bantuan.",
+    "Het lijkt een oplichter die zich voordoet als klantenservice.",
+    "Cela ressemble à un escroc qui se fait passer pour le support."
+  ],
+  "It asks you to sign something that can empty your wallet.": [
+    "Ini meminta Anda menandatangani sesuatu yang bisa menguras dompet Anda.",
+    "Het vraagt je iets te ondertekenen dat je wallet kan leeghalen.",
+    "On vous demande de signer quelque chose qui peut vider votre portefeuille."
+  ],
+  "It wants you to scan a code that can lead to a fake site.": [
+    "Ini ingin Anda memindai kode yang bisa mengarah ke situs palsu.",
+    "Het wil dat je een code scant die naar een nepsite kan leiden.",
+    "On veut vous faire scanner un code qui peut mener à un faux site."
+  ],
+  "It holds text that is meant to fool AI checkers.": [
+    "Isinya memuat teks yang dibuat untuk menipu pemeriksa AI.",
+    "Er staat tekst in die bedoeld is om AI-controles te misleiden.",
+    "Elle contient un texte destiné à tromper les outils d’IA."
+  ],
+  "This picture shows a recovery phrase": [
+    "Gambar ini menampilkan frasa pemulihan",
+    "Op deze afbeelding staat een herstelzin",
+    "Cette image montre une phrase de récupération"
+  ],
+  "Anyone who has it can take everything in that wallet. Never send it to anyone, not even us.": [
+    "Siapa pun yang memilikinya bisa mengambil seluruh isi dompet itu. Jangan pernah mengirimnya ke siapa pun, termasuk kami.",
+    "Wie die heeft, kan alles uit die wallet halen. Stuur hem nooit naar iemand, ook niet naar ons.",
+    "Quiconque la possède peut tout prendre dans ce portefeuille. Ne l’envoyez jamais à personne, pas même à nous."
+  ],
+  "If someone else saw it, move everything to a new wallet with a new phrase now.": [
+    "Kalau ada orang lain yang melihatnya, segera pindahkan semuanya ke dompet baru dengan frasa baru.",
+    "Heeft iemand anders hem gezien? Verplaats dan nu alles naar een nieuwe wallet met een nieuwe herstelzin.",
+    "Si quelqu’un d’autre l’a vue, transférez tout maintenant vers un nouveau portefeuille avec une nouvelle phrase."
+  ],
+  "We couldn’t read this picture": [
+    "Kami tidak bisa membaca gambar ini",
+    "We konden deze afbeelding niet lezen",
+    "Nous n’avons pas pu lire cette image"
+  ],
+  "That says nothing about the risk. Don’t click or sign anything until you know who sent it.": [
+    "Itu tidak berarti aman atau berbahaya. Jangan klik atau tanda tangani apa pun sebelum tahu siapa pengirimnya.",
+    "Dat zegt niets over het risico. Klik of onderteken niets voordat je weet wie dit stuurde.",
+    "Cela ne dit rien du risque. Ne cliquez sur rien et ne signez rien avant de savoir qui l’a envoyée."
+  ],
+  "It uses the name {0}. Check with them through their official site.": [
+    "Ini memakai nama {0}. Tanyakan langsung lewat situs resmi mereka.",
+    "Het gebruikt de naam {0}. Vraag het na via hun officiële site.",
+    "Le nom {0} est utilisé. Vérifiez auprès d’eux sur leur site officiel."
+  ],
+  "{0} is on a public list of scam sites.": [
+    "{0} ada di daftar publik situs penipuan.",
+    "{0} staat op een openbare lijst met oplichtingssites.",
+    "{0} figure sur une liste publique de sites frauduleux."
+  ],
+  "{0} looks like a copy of {1}.": [
+    "{0} tampak seperti tiruan {1}.",
+    "{0} lijkt een kopie van {1}.",
+    "{0} ressemble à une copie de {1}."
+  ],
+  "{0} has signs of a scam.": [
+    "{0} punya tanda-tanda penipuan.",
+    "{0} heeft kenmerken van oplichting.",
+    "{0} présente des signes d’arnaque."
+  ],
+  "{0} is an address we know.": [
+    "{0} adalah alamat yang kami kenal.",
+    "{0} is een adres dat we kennen.",
+    "{0} est une adresse que nous connaissons."
+  ],
+  "We don’t know {0}. Paste the link here to check it.": [
+    "Kami tidak mengenal {0}. Tempelkan linknya di sini untuk memeriksanya.",
+    "We kennen {0} niet. Plak de link hier om die te controleren.",
+    "Nous ne connaissons pas {0}. Collez le lien ici pour le vérifier."
+  ],
+  "This looks like a scam": [
+    "Ini tampak seperti penipuan",
+    "Dit lijkt op oplichting",
+    "Cela ressemble à une arnaque"
+  ],
+  "Don’t click, reply, connect your wallet or sign anything.": [
+    "Jangan klik, membalas, menghubungkan dompet, atau menandatangani apa pun.",
+    "Klik niet, antwoord niet, verbind je wallet niet en onderteken niets.",
+    "Ne cliquez pas, ne répondez pas, ne connectez pas votre portefeuille et ne signez rien."
+  ],
+  "Be careful with this one": [
+    "Hati-hati dengan yang ini",
+    "Wees hier voorzichtig mee",
+    "Soyez prudent avec ceci"
+  ],
+  "Don’t click or sign anything until you’re sure who sent it.": [
+    "Jangan klik atau tanda tangani apa pun sebelum yakin siapa pengirimnya.",
+    "Klik of onderteken niets totdat je zeker weet wie dit stuurde.",
+    "Ne cliquez sur rien et ne signez rien tant que vous n’êtes pas sûr de l’expéditeur."
+  ],
+  "We saw no clear signs of a scam": [
+    "Kami tidak melihat tanda penipuan yang jelas",
+    "We zagen geen duidelijke tekenen van oplichting",
+    "Nous n’avons vu aucun signe clair d’arnaque"
+  ],
+  "A picture doesn’t show everything, so this is no guarantee.": [
+    "Gambar tidak menunjukkan semuanya, jadi ini bukan jaminan.",
+    "Een afbeelding laat niet alles zien, dus dit is geen garantie.",
+    "Une image ne montre pas tout. Ce n’est donc pas une garantie."
+  ],
+  "Is this token a scam?": [
+    "Apakah token ini penipuan?",
+    "Is deze token oplichting?",
+    "Ce token est-il une arnaque ?"
+  ],
+  "What should I check before I buy?": [
+    "Apa yang harus saya cek sebelum membeli?",
+    "Wat moet ik controleren voordat ik koop?",
+    "Que dois-je vérifier avant d’acheter ?"
+  ],
+  "What does this mean for me?": [
+    "Apa artinya ini bagi saya?",
+    "Wat betekent dit voor mij?",
+    "Qu’est-ce que cela signifie pour moi ?"
+  ],
+  "What this address is": [
+    "Jenis alamat ini",
+    "Wat dit adres is",
+    "Nature de cette adresse"
+  ],
+  "a token": [
+    "token",
+    "een token",
+    "un token"
+  ],
+  "a contract": [
+    "kontrak",
+    "een contract",
+    "un contrat"
+  ],
+  "Transaction": [
+    "Transaksi",
+    "Transactie",
+    "Transaction"
+  ],
+  "not found": [
+    "tidak ditemukan",
+    "niet gevonden",
+    "introuvable"
+  ],
+  "We couldn’t find this transaction on the networks we check. If it’s new, try again in a minute.": [
+    "Kami tidak menemukan transaksi ini di jaringan yang kami periksa. Kalau masih baru, coba lagi sebentar lagi.",
+    "We konden deze transactie niet vinden op de netwerken die we controleren. Is die nieuw? Probeer het over een minuut opnieuw.",
+    "Nous n’avons pas trouvé cette transaction sur les réseaux que nous vérifions. Si elle est récente, réessayez dans une minute."
+  ],
+  "See the full record": [
+    "Lihat catatan lengkap",
+    "Volledig overzicht bekijken",
+    "Voir le détail complet"
+  ],
+  "My screenshot": [
+    "Tangkapan layar saya",
+    "Mijn schermafbeelding",
+    "Ma capture d’écran"
+  ],
+  "Reading your picture": [
+    "Membaca gambar Anda",
+    "Je afbeelding lezen",
+    "Lecture de votre image"
+  ],
+  "We can’t open that file. Send a PNG, JPG or WebP picture.": [
+    "Kami tidak bisa membuka file itu. Kirim gambar PNG, JPG, atau WebP.",
+    "We kunnen dat bestand niet openen. Stuur een PNG-, JPG- of WebP-afbeelding.",
+    "Nous ne pouvons pas ouvrir ce fichier. Envoyez une image PNG, JPG ou WebP."
+  ],
+  "What’s in my screenshot?": [
+    "Apa isi tangkapan layar saya?",
+    "Wat staat er op mijn schermafbeelding?",
+    "Que montre ma capture d’écran ?"
+  ],
+  "That’s the maximum number of pictures for today. You can still paste text and links.": [
+    "Jatah gambar untuk hari ini sudah habis. Anda masih bisa menempelkan teks dan link.",
+    "Dat is het maximale aantal afbeeldingen voor vandaag. Tekst en links plakken kan nog wel.",
+    "Vous avez atteint le nombre maximal d’images pour aujourd’hui. Vous pouvez toujours coller du texte et des liens."
+  ],
+  "I also check tokens, links, transactions and screenshots of messages. Or just ask me something.": [
+    "Saya juga memeriksa token, link, transaksi, dan tangkapan layar pesan. Atau tanyakan saja sesuatu.",
+    "Ik controleer ook tokens, links, transacties en schermafbeeldingen van berichten. Of stel me gewoon een vraag.",
+    "Je vérifie aussi les tokens, les liens, les transactions et les captures d’écran de messages. Ou posez-moi simplement une question."
+  ],
+  "Never send your recovery phrase, not even in a picture.": [
+    "Jangan pernah mengirim frasa pemulihan Anda, termasuk lewat gambar.",
+    "Stuur nooit je herstelzin, ook niet op een afbeelding.",
+    "N’envoyez jamais votre phrase de récupération, même en image."
+  ],
+  "Address, link, transaction or question": [
+    "Alamat, link, transaksi, atau pertanyaan",
+    "Adres, link, transactie of vraag",
+    "Adresse, lien, transaction ou question"
+  ],
+  "Paste or ask": [
+    "Tempel atau tanya",
+    "Plak of vraag",
+    "Collez ou demandez"
+  ],
+  "Send a screenshot": [
+    "Kirim tangkapan layar",
+    "Stuur een schermafbeelding",
+    "Envoyer une capture d’écran"
+  ],
+  "Checking…": [
+    "Memeriksa…",
+    "Controleren…",
+    "Vérification…"
   ]
 }

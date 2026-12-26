@@ -1,25 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUp, Check, ChevronDown, ClipboardPaste, LoaderCircle, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, ChevronDown, ClipboardPaste, ImageUp, LoaderCircle, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert, X } from "lucide-react";
 import { useSiteLanguage } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/ToolText";
 import type { Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
 import type { EvmDetoxReport } from "@/lib/evm-detox";
 import type { WalletDetoxReport } from "@/lib/wallet-detox";
 import type { TerminalTurn } from "@/lib/terminal-answer";
+import type { ImageFacts } from "@/lib/terminal-image";
+import type { CoinFacts } from "@/lib/terminal-token";
+import type { TxFacts } from "@/lib/terminal-transaction";
 import {
-  addEvmReport, emptyWalletFacts, planEvmCheck, readTerminalInput, solanaFacts, verdictFor,
+  addEvmReport, emptyWalletFacts, isSolanaPrivateKey, planEvmCheck, readTerminalInput, solanaFacts, verdictFor,
   type LinkFacts, type Line, type NetworkToCheck, type TerminalFacts, type VerdictLevel, type WalletFacts,
 } from "@/lib/wallet-terminal";
+import { shrinkImage } from "./shrink-image";
 import s from "./terminal.module.css";
 
 type StepState = "run" | "ok" | "warn" | "fail";
 interface Step { id: string; label: Line; state: StepState; note?: Line }
 interface Go { label: Line; href: string }
 type Entry = { id: number } & (
-  | { type: "you"; text: string }
+  | { type: "you"; text: string; picture?: string }
   | { type: "say"; lines: Line[]; tone?: "warn"; go?: Go }
   | { type: "check"; steps: Step[]; done?: boolean }
   | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean }
@@ -35,7 +39,7 @@ const EXAMPLE: WalletFacts = {
   ],
 };
 const ICON: Record<VerdictLevel, typeof ShieldCheck> = {
-  danger: ShieldAlert, look: TriangleAlert, clear: ShieldCheck, unfinished: ShieldQuestion, unused: ShieldQuestion,
+  danger: ShieldAlert, look: TriangleAlert, clear: ShieldCheck, unfinished: ShieldQuestion, unused: ShieldQuestion, info: ReceiptText,
 };
 /** Fixed answers to the common questions. They are instant, always the same and cost nothing. */
 const READY: Record<string, string> = {
@@ -51,7 +55,11 @@ const AFTER_RISK = ["What should I do first?", "What does “no limit” mean?",
 const AFTER_TOKENS = ["Should I worry about these tokens?", "How do I stay safe?"];
 const AFTER_CLEAR = ["What did you check?", "How do I stay safe?"];
 const AFTER_LINK = ["What should I do now?", "I already opened it. What now?"];
+const AFTER_COIN = ["Is this token a scam?", "What should I check before I buy?"];
+const AFTER_TX = ["What does this mean for me?", "What should I do now?"];
 const AFTER_SITE = ["Is this a scam?", "Can I connect my wallet here?"];
+
+const PICTURES = "image/png,image/jpeg,image/webp";
 
 /** Too many requests. `limit` says whose daily number ran out, if that is the reason. */
 class Busy extends Error { constructor(readonly limit?: "yours" | "everyone") { super("Busy"); } }
@@ -86,6 +94,7 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
   const nextId = useRef(1);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const files = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => running.current?.abort(), []);
   // Bring each new message to the top once, then leave the scroll position to the reader.
@@ -149,7 +158,11 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     ];
   }
 
-  async function checkEvm(address: string, signal: AbortSignal): Promise<WalletFacts> {
+  /** Null when it isn't a token, or when that can't be looked up right now. The wallet check then goes on as usual. */
+  const findToken = (address: string, family: "evm" | "solana", signal: AbortSignal) =>
+    post<{ facts: CoinFacts | null }>("/api/terminal/token", { address, family }, signal, 30).then(result => result.facts, () => null);
+
+  async function checkEvm(address: string, signal: AbortSignal): Promise<WalletFacts | CoinFacts> {
     const id = add({ type: "check", steps: [{ id: "attached", label: ["Contracts attached to this wallet"], state: "run" }] });
     const report = await post<Eip7702MultiChainReport>("/api/eip7702", { address }, signal, 30).catch(() => null);
     if (signal.aborted) throw new Error("Stopped");
@@ -159,6 +172,14 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
       id: "attached", label: ["Contracts attached to this wallet"], state: !found.attachedChecked ? "fail" : found.attachedUnknown.length ? "warn" : "ok",
       note: !found.attachedChecked ? ["not available"] : found.attachedUnknown.length ? ["unknown contract"] : found.attachedKnown.length ? ["{0}", found.attachedKnown.join(", ")] : ["none"],
     });
+    if (found.contract) {
+      const label: Line = ["What this address is"];
+      step(id, { id: "kind", label, state: "run" });
+      const coin = await findToken(address, "evm", signal);
+      if (signal.aborted) throw new Error("Stopped");
+      step(id, { id: "kind", label, state: "ok", note: [coin ? "a token" : "a contract"] });
+      if (coin) return coin;
+    }
     for (const { key, name } of plan.networks) step(id, { id: key, label: ["Permissions on {0}", name], state: "run" });
     await Promise.all(plan.networks.map(async network => {
       const { key, name } = network;
@@ -175,7 +196,16 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     return found;
   }
 
-  async function checkSolana(address: string, signal: AbortSignal): Promise<WalletFacts> {
+  async function checkSolana(address: string, signal: AbortSignal): Promise<WalletFacts | CoinFacts> {
+    const kind: Line = ["What this address is"];
+    const first = add({ type: "check", steps: [{ id: "kind", label: kind, state: "run" }] });
+    const coin = await findToken(address, "solana", signal);
+    if (signal.aborted) throw new Error("Stopped");
+    if (coin) {
+      step(first, { id: "kind", label: kind, state: "ok", note: ["a token"] });
+      return coin;
+    }
+    setEntries(list => list.filter(entry => entry.id !== first));
     const label: Line = ["Permissions on {0}", "Solana"], tokens: Line = ["Tokens in this wallet"];
     const id = add({ type: "check", steps: [{ id: "solana", label, state: "run" }, { id: "tokens", label: tokens, state: "run" }] });
     const result = await post<{ report: WalletDetoxReport }>("/api/wallet-detox", { address, localSummary: true }, signal, 60).catch(() => null);
@@ -192,6 +222,60 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
       note: found.tokens.length ? ["to look at: {0}", found.tokens.length] : found.incomplete.length ? ["not complete"] : ["checked: {0}", result.report.totalTokenAccounts],
     });
     return found;
+  }
+
+  async function checkTransaction(id: string, signal: AbortSignal): Promise<void> {
+    const label: Line = ["Transaction"];
+    const entry = add({ type: "check", steps: [{ id: "tx", label, state: "run" }] });
+    const result = await post<{ facts: TxFacts | null; network?: string }>("/api/terminal/transaction", { id }, signal, 55).catch(() => null);
+    if (signal.aborted) return;
+    step(entry, { id: "tx", label, state: result?.facts ? "ok" : "fail", note: result?.facts ? ["{0}", result.facts.network] : result ? ["not found"] : ["not available"] });
+    if (!result?.facts) {
+      add({ type: "say", tone: "warn", lines: [result ? ["We couldn’t find this transaction on the networks we check. If it’s new, try again in a minute."] : ["Something went wrong. Please try again."]] });
+      return;
+    }
+    const { facts: found, network = "" } = result;
+    showResult(found, [
+      ...(found.given.length ? [{ label: ["Remove permissions"], href: "/wallet-detox" } as Go] : []),
+      { label: ["See the full record"], href: "/wallet-incident?" + new URLSearchParams({ tx: id, network }) },
+    ]);
+  }
+
+  async function checkPicture(file: File) {
+    if (running.current) return;
+    const controller = new AbortController(), { signal } = controller;
+    running.current = controller;
+    setBusy(true);
+    const picture = URL.createObjectURL(file);
+    const mine = add({ type: "you", text: t("My screenshot"), picture });
+    const label: Line = ["Reading your picture"];
+    const id = add({ type: "check", steps: [{ id: "picture", label, state: "run" }] });
+    try {
+      const image = await shrinkImage(file).catch(() => null);
+      if (!image) {
+        step(id, { id: "picture", label, state: "fail", note: ["not available"] });
+        add({ type: "say", tone: "warn", lines: [["We can’t open that file. Send a PNG, JPG or WebP picture."]] });
+        return;
+      }
+      const { facts: found, summary } = await post<{ facts: ImageFacts; summary: string | null }>("/api/terminal/image", { image, lang }, signal, 60);
+      if (signal.aborted) return;
+      step(id, { id: "picture", label, state: found.risk === "unread" ? "fail" : "ok", note: found.risk === "unread" ? ["not available"] : undefined });
+      // Don't leave a recovery phrase on the screen.
+      if (found.secret) update(mine, entry => ({ ...entry, picture: undefined }) as Entry);
+      showResult(found, []);
+      if (summary) {
+        add({ type: "answer", text: summary });
+        history.current = [{ question: t("What’s in my screenshot?"), answer: summary }];
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      step(id, { id: "picture", label, state: "fail", note: ["not available"] });
+      add({ type: "say", tone: "warn", lines: [error instanceof Busy && error.limit ? ["That’s the maximum number of pictures for today. You can still paste text and links."]
+        : error instanceof Busy ? ["That’s a lot of questions at once. Wait a few minutes, then ask again."] : ["Something went wrong. Please try again."]] });
+    } finally {
+      if (running.current === controller) running.current = null;
+      if (!signal.aborted) setBusy(false);
+    }
   }
 
   async function checkLink(url: string, signal: AbortSignal): Promise<LinkFacts | null> {
@@ -215,8 +299,10 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
   }
 
   async function run(raw: string) {
-    const read = readTerminalInput(raw);
+    let read = readTerminalInput(raw);
     if (read.kind === "empty" || running.current) return;
+    // On Solana a private key looks just like a transaction ID. Find out here, before anything is shown or sent.
+    if (read.kind === "transaction" && !read.id.startsWith("0x") && await isSolanaPrivateKey(read.id).catch(() => true)) read = { kind: "secret" };
     // Never repeat a recovery phrase on screen, not even the one that was just pasted.
     add({ type: "you", text: read.kind === "secret" ? "••••••••••••" : raw.trim().slice(0, 500) });
     setDraft("");
@@ -225,10 +311,6 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
         ["Stop. That looks like a recovery phrase or private key."],
         ["We didn’t send it anywhere. Never paste it on a website or give it to anyone. We only need your public address."],
       ] });
-      return;
-    }
-    if (read.kind === "transaction") {
-      add({ type: "say", lines: [["That’s a transaction, not a wallet. Wallet Incident Check can show where the money went."]], go: { label: ["Trace this transaction"], href: "/wallet-incident" } });
       return;
     }
     if (read.kind === "name") {
@@ -246,7 +328,11 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     setBusy(true);
     try {
       if (read.kind === "question") return await ask(read.question, signal);
-      if (read.kind === "link") {
+      facts.current = null;
+      if (read.kind === "transaction") {
+        await checkTransaction(read.id, signal);
+        if (signal.aborted || !facts.current) return;
+      } else if (read.kind === "link") {
         const found = await checkLink(read.url, signal);
         if (signal.aborted) return;
         if (!found) {
@@ -258,13 +344,13 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
         const found = read.kind === "evm" ? await checkEvm(read.address, signal) : await checkSolana(read.address, signal);
         if (signal.aborted) return;
         setEntries(list => list.map(entry => entry.type === "check" ? { ...entry, done: true } : entry));
-        showResult(found, walletLinks(found, read.address));
+        showResult(found, found.kind === "token" ? [] : walletLinks(found, read.address));
       }
       // "is 0x… ok?" is the same as pasting the address. Longer questions get their own answer.
       const own = read.question.split(/\s+/).filter(Boolean).length > 3;
-      const level = facts.current && verdictFor(facts.current).level;
+      const current = facts.current as TerminalFacts | null, level = current && verdictFor(current).level;
       // A calm wallet speaks for itself. A web page always deserves a sentence about what it is.
-      if (own || level === "danger" || level === "look" || (facts.current?.kind === "link" && facts.current.page)) await ask(read.question, signal, !own);
+      if (own || level === "danger" || level === "look" || (current?.kind === "link" && current.page)) await ask(read.question, signal, !own);
     } catch {
       if (!signal.aborted) add({ type: "say", tone: "warn", lines: [["Something went wrong. Please try again."]] });
     } finally {
@@ -303,20 +389,35 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     input.current?.focus();
   }
 
+  const firstPicture = (list: FileList | undefined) => [...list ?? []].find(file => file.type.startsWith("image/"));
+  function pastePicture(event: ClipboardEvent) {
+    const file = firstPicture(event.clipboardData?.files);
+    if (!file) return;
+    event.preventDefault();
+    void checkPicture(file);
+  }
+  function dropPicture(event: DragEvent) {
+    event.preventDefault();
+    const file = firstPicture(event.dataTransfer?.files);
+    if (file) void checkPicture(file);
+  }
+
   const submit = (event: FormEvent) => { event.preventDefault(); void run(draft); };
   const current = facts.current;
   const hints = !entries.length || !current ? START
     : current.kind === "link" ? ["danger", "look"].includes(verdictFor(current).level) ? AFTER_LINK : AFTER_SITE
+    : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "image" ? AFTER_LINK
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;
 
-  return <section className={s.window} aria-label={t("Wallet terminal")}>
+  return <section className={s.window} aria-label={t("Wallet terminal")} onPaste={pastePicture} onDragOver={event => event.preventDefault()} onDrop={dropPicture}>
     <div className={s.bar}><span className={s.dots} aria-hidden="true"><i /><i /><i /></span><span>solshield</span><span className={s.badge}>{t("read-only")}</span>
       <span className={s.built}><span className={s.veniceMark} aria-hidden="true" />Built in Venice</span></div>
     <div className={s.log} ref={log} role="log" aria-live="polite" tabIndex={0} aria-label={t("Conversation")}>
       <Bubble><p>{t("Hi! Paste a wallet address and I’ll check who can still take tokens from it.")}</p>
-        <p>{t("You can also paste a link you’re not sure about, or just ask me something.")}</p></Bubble>
+        <p>{t("I also check tokens, links, transactions and screenshots of messages. Or just ask me something.")}</p>
+        <p>{t("Never send your recovery phrase, not even in a picture.")}</p></Bubble>
       {turns.map(turn => <div key={turn[0].id} className={s.turn}>{turn.map(entry => {
-        if (entry.type === "you") return <p key={entry.id} className={s.you}><span aria-hidden="true">&gt;</span><span>{entry.text}</span></p>;
+        if (entry.type === "you") return <p key={entry.id} className={s.you}><span aria-hidden="true">&gt;</span><span>{entry.text}{entry.picture && <img src={entry.picture} alt="" />}</span></p>;
         if (entry.type === "say") return <Bubble key={entry.id} warn={entry.tone === "warn"}>{entry.lines.map((line, i) => <p key={i}>{say(line)}</p>)}
           {entry.go && <p className={s.links}><Link href={entry.go.href}>{say(entry.go.label)} <ArrowRight size={16} aria-hidden="true" /></Link></p>}</Bubble>;
         if (entry.type === "check") return <Steps key={entry.id} steps={entry.steps} done={entry.done} say={say} />;
@@ -334,8 +435,10 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     </div>
     <form className={s.form} onSubmit={submit}>
       <span aria-hidden="true">&gt;</span>
-      <input ref={input} value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} aria-label={t("Wallet address or question")}
-        placeholder={t("Address or question")} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
+      <input ref={input} value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} aria-label={t("Address, link, transaction or question")}
+        placeholder={t("Paste or ask")} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
+      <input ref={files} type="file" accept={PICTURES} hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void checkPicture(file); }} />
+      {!draft && <button type="button" className={s.picture} disabled={busy} onClick={() => files.current?.click()} aria-label={t("Send a screenshot")} title={t("Send a screenshot")}><ImageUp size={20} aria-hidden="true" /></button>}
       {!draft ? <button type="button" className={s.paste} onClick={() => void paste()}><ClipboardPaste size={17} aria-hidden="true" /> {t("Paste")}</button>
         : <button type="submit" className={s.send} disabled={busy || !draft.trim()} aria-label={t("Send")}><ArrowUp size={20} aria-hidden="true" /></button>}
     </form>
