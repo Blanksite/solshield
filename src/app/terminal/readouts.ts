@@ -1,0 +1,34 @@
+import type { Line, TerminalFacts } from "@/lib/wallet-terminal";
+
+export interface Readout { value: string; label: Line }
+
+const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const age = (days: number): Readout => days < 60 ? { value: String(days), label: ["days old"] }
+  : days < 730 ? { value: String(Math.round(days / 30.44)), label: ["months old"] } : { value: String(Math.floor(days / 365.25)), label: ["years old"] };
+
+/** The numbers that matter most, at most three, so a result can be read from across the room. */
+export function readouts(facts: TerminalFacts): Readout[] {
+  const list: Readout[] = [];
+  if (facts.kind === "wallet") {
+    if (!facts.checked.length) return [];
+    list.push({ value: String(facts.permissions), label: ["permissions"] });
+    if (facts.permissions) list.push({ value: String(facts.unlimited), label: ["without a limit"] });
+    if (facts.family === "evm") list.push({ value: String(facts.checked.length), label: ["networks read"] });
+    else if (facts.tokens.length) list.push({ value: String(facts.tokens.length), label: ["tokens to look at"] });
+  } else if (facts.kind === "link") {
+    if (facts.ageDays !== null) list.push(age(facts.ageDays));
+  } else if (facts.kind === "token") {
+    if (facts.liquidityUsd !== null) list.push({ value: "$" + short.format(facts.liquidityUsd), label: ["to trade against"] });
+    if (facts.marketDays !== null) list.push(age(facts.marketDays));
+    if (facts.topPct !== null) list.push({ value: Math.round(facts.topPct) + "%", label: ["held by five wallets"] });
+  } else if (facts.kind === "transaction") {
+    const main = facts.taken[0] ? { from: facts.taken[0], label: "taken" } : facts.sent[0] ? { from: facts.sent[0], label: "sent" } : facts.got[0] ? { from: facts.got[0], label: "received" } : null;
+    if (main) list.push({ value: `${main.from.amount} ${main.from.token}`, label: [main.label] });
+    if (facts.hoursAgo !== null) list.push(facts.hoursAgo < 48 ? { value: String(facts.hoursAgo), label: ["hours ago"] } : { value: String(Math.round(facts.hoursAgo / 24)), label: ["days ago"] });
+    if (facts.fee) list.push({ value: facts.fee, label: ["network fee"] });
+  }
+  return list.slice(0, 3);
+}
+
+/** Lines that only repeat a number shown above them. */
+export const SHOWN_AS_NUMBER = new Set(["The network fee was {0}.", "This happened about {0} hours ago.", "This happened about {0} days ago.", "This address is about {0} months old.", "This address is about {0} years old.", "This address is about a month old."]);

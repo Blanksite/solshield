@@ -2945,5 +2945,130 @@
     "Memeriksa…",
     "Controleren…",
     "Vérification…"
+  ],
+  "days old": [
+    "hari umurnya",
+    "dagen oud",
+    "jours d’existence"
+  ],
+  "months old": [
+    "bulan umurnya",
+    "maanden oud",
+    "mois d’existence"
+  ],
+  "years old": [
+    "tahun umurnya",
+    "jaar oud",
+    "ans d’existence"
+  ],
+  "permissions": [
+    "izin",
+    "toestemmingen",
+    "autorisations"
+  ],
+  "without a limit": [
+    "tanpa batas",
+    "zonder limiet",
+    "sans limite"
+  ],
+  "networks read": [
+    "jaringan dibaca",
+    "netwerken gelezen",
+    "réseaux lus"
+  ],
+  "tokens to look at": [
+    "token perlu dilihat",
+    "tokens om te bekijken",
+    "tokens à examiner"
+  ],
+  "to trade against": [
+    "tersedia untuk jual beli",
+    "beschikbaar voor handel",
+    "disponibles pour les échanges"
+  ],
+  "held by five wallets": [
+    "dipegang lima dompet",
+    "bij vijf wallets",
+    "détenus par cinq portefeuilles"
+  ],
+  "taken": [
+    "diambil",
+    "weggehaald",
+    "pris"
+  ],
+  "sent": [
+    "dikirim",
+    "verstuurd",
+    "envoyé"
+  ],
+  "received": [
+    "diterima",
+    "ontvangen",
+    "reçu"
+  ],
+  "hours ago": [
+    "jam lalu",
+    "uur geleden",
+    "heures écoulées"
+  ],
+  "days ago": [
+    "hari lalu",
+    "dagen geleden",
+    "jours écoulés"
+  ],
+  "network fee": [
+    "biaya jaringan",
+    "netwerkkosten",
+    "frais de réseau"
+  ],
+  "Check": [
+    "Cek",
+    "Controleer",
+    "Vérifier"
+  ],
+  "Wallet": [
+    "Dompet",
+    "Wallet",
+    "Portefeuille"
+  ],
+  "Token": [
+    "Token",
+    "Token",
+    "Token"
+  ],
+  "Link": [
+    "Link",
+    "Link",
+    "Lien"
+  ],
+  "Screenshot": [
+    "Tangkapan layar",
+    "Schermafbeelding",
+    "Capture d’écran"
+  ],
+  "Paste a wallet address": [
+    "Tempel alamat dompet",
+    "Plak een walletadres",
+    "Collez une adresse de portefeuille"
+  ],
+  "Paste a token address": [
+    "Tempel alamat token",
+    "Plak een tokenadres",
+    "Collez une adresse de token"
+  ],
+  "Paste a link": [
+    "Tempel link",
+    "Plak een link",
+    "Collez un lien"
+  ],
+  "Paste a transaction ID": [
+    "Tempel ID transaksi",
+    "Plak een transactie-ID",
+    "Collez un ID de transaction"
+  ],
+  "We only read. Never send your recovery phrase, not even in a picture.": [
+    "Kami hanya membaca. Jangan pernah mengirim frasa pemulihan Anda, termasuk lewat gambar.",
+    "We lezen alleen. Stuur nooit je herstelzin, ook niet op een afbeelding.",
+    "Nous ne faisons que lire. N’envoyez jamais votre phrase de récupération, même en image."
   ]
 }

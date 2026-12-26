@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUp, Check, ChevronDown, ClipboardPaste, ImageUp, LoaderCircle, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ArrowUp, ChevronDown, Coins, ImageUp, Link2, Wallet, X } from "lucide-react";
 import { useSiteLanguage } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/ToolText";
 import type { Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
@@ -16,6 +16,8 @@ import {
   addEvmReport, emptyWalletFacts, isSolanaPrivateKey, planEvmCheck, readTerminalInput, solanaFacts, verdictFor,
   type LinkFacts, type Line, type NetworkToCheck, type TerminalFacts, type VerdictLevel, type WalletFacts,
 } from "@/lib/wallet-terminal";
+import { readouts, SHOWN_AS_NUMBER } from "./readouts";
+import ScanFigure, { type Signal } from "./ScanFigure";
 import { shrinkImage } from "./shrink-image";
 import s from "./terminal.module.css";
 
@@ -24,10 +26,11 @@ interface Step { id: string; label: Line; state: StepState; note?: Line }
 interface Go { label: Line; href: string }
 type Entry = { id: number } & (
   | { type: "you"; text: string; picture?: string }
-  | { type: "say"; lines: Line[]; tone?: "warn"; go?: Go }
+  | { type: "say"; lines: Line[]; tone?: "warn" | "alarm"; go?: Go }
   | { type: "check"; steps: Step[]; done?: boolean }
   | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean }
-  | { type: "answer"; text: string | null }
+  /** `ai` marks what Venice wrote. The fixed answers are ours. */
+  | { type: "answer"; text: string | null; ai?: boolean }
 );
 
 const EXAMPLE: WalletFacts = {
@@ -38,9 +41,12 @@ const EXAMPLE: WalletFacts = {
     { token: "WETH", spender: "Example Market", network: "Ethereum", major: true, unlimited: false, exploited: false, personal: false },
   ],
 };
-const ICON: Record<VerdictLevel, typeof ShieldCheck> = {
-  danger: ShieldAlert, look: TriangleAlert, clear: ShieldCheck, unfinished: ShieldQuestion, unused: ShieldQuestion, info: ReceiptText,
-};
+/** The whole screen takes the colour of the result. A result without a clear direction stays blue. */
+const SIGNAL: Record<VerdictLevel, Signal> = { danger: "danger", look: "look", clear: "clear", unfinished: "ready", unused: "ready", info: "ready" };
+const KINDS = [
+  { name: "Wallet", hint: "Paste a wallet address", Icon: Wallet }, { name: "Token", hint: "Paste a token address", Icon: Coins },
+  { name: "Link", hint: "Paste a link", Icon: Link2 }, { name: "Transaction", hint: "Paste a transaction ID", Icon: ArrowLeftRight },
+] as const;
 /** Fixed answers to the common questions. They are instant, always the same and cost nothing. */
 const READY: Record<string, string> = {
   "What is a permission?": "When you use a crypto app, you often allow it to take a token from your wallet. That’s a permission. The app keeps it after you leave the site, and even after you disconnect your wallet. If that app gets hacked, the thief can use your permission. That’s why it helps to remove the ones you don’t use.",
@@ -75,19 +81,14 @@ async function post<T>(url: string, body: unknown, signal: AbortSignal, seconds:
   return data as T;
 }
 
-function StepIcon({ state }: { state: StepState }) {
-  if (state === "run") return <LoaderCircle className={s.spin} size={16} aria-hidden="true" />;
-  if (state === "ok") return <Check size={16} aria-hidden="true" />;
-  return state === "warn" ? <TriangleAlert size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />;
-}
-
-export default function TerminalChat({ networks }: { networks: NetworkToCheck[] }) {
+export default function TerminalChat({ networks, top, intro }: { networks: NetworkToCheck[]; top: ReactNode; intro: ReactNode }) {
   const t = useToolText();
   const { lang } = useSiteLanguage();
   const say = ([text, ...values]: Line) => text === "{0}" ? String(values[0]) : t(text, ...values);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hint, setHint] = useState<string>("Paste or ask");
   const facts = useRef<TerminalFacts | null>(null);
   const history = useRef<TerminalTurn[]>([]);
   const running = useRef<AbortController | null>(null);
@@ -107,7 +108,6 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     if (!box || !turn || !turns.length) return;
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     box.scrollTo({ top: turn.offsetTop - 10, behavior });
-    box.parentElement?.scrollIntoView({ block: "nearest", behavior });
   }, [turns.length]);
 
   type NewEntry = Entry extends infer E ? E extends Entry ? Omit<E, "id"> : never : never;
@@ -122,7 +122,7 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
   });
 
   async function ask(question: string, signal: AbortSignal, explain = false) {
-    const id = add({ type: "answer", text: null });
+    const id = add({ type: "answer", text: null, ai: true });
     const shown = explain ? t("Explain this result.") : question;
     try {
       const { answer, offTopic } = await post<{ answer: string | null; offTopic?: boolean }>("/api/terminal",
@@ -264,7 +264,7 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
       if (found.secret) update(mine, entry => ({ ...entry, picture: undefined }) as Entry);
       showResult(found, []);
       if (summary) {
-        add({ type: "answer", text: summary });
+        add({ type: "answer", text: summary, ai: true });
         history.current = [{ question: t("What’s in my screenshot?"), answer: summary }];
       }
     } catch (error) {
@@ -307,7 +307,7 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     add({ type: "you", text: read.kind === "secret" ? "••••••••••••" : raw.trim().slice(0, 500) });
     setDraft("");
     if (read.kind === "secret") {
-      add({ type: "say", tone: "warn", lines: [
+      add({ type: "say", tone: "alarm", lines: [
         ["Stop. That looks like a recovery phrase or private key."],
         ["We didn’t send it anywhere. Never paste it on a website or give it to anyone. We only need your public address."],
       ] });
@@ -409,67 +409,103 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
     : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "image" ? AFTER_LINK
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;
 
-  return <section className={s.window} aria-label={t("Wallet terminal")} onPaste={pastePicture} onDragOver={event => event.preventDefault()} onDrop={dropPicture}>
-    <div className={s.bar}><span className={s.dots} aria-hidden="true"><i /><i /><i /></span><span>solshield</span><span className={s.badge}>{t("read-only")}</span>
-      <span className={s.built}><span className={s.veniceMark} aria-hidden="true" />Built in Venice</span></div>
-    <div className={s.log} ref={log} role="log" aria-live="polite" tabIndex={0} aria-label={t("Conversation")}>
-      <Bubble><p>{t("Hi! Paste a wallet address and I’ll check who can still take tokens from it.")}</p>
-        <p>{t("I also check tokens, links, transactions and screenshots of messages. Or just ask me something.")}</p>
-        <p>{t("Never send your recovery phrase, not even in a picture.")}</p></Bubble>
-      {turns.map(turn => <div key={turn[0].id} className={s.turn}>{turn.map(entry => {
-        if (entry.type === "you") return <p key={entry.id} className={s.you}><span aria-hidden="true">&gt;</span><span>{entry.text}{entry.picture && <img src={entry.picture} alt="" />}</span></p>;
-        if (entry.type === "say") return <Bubble key={entry.id} warn={entry.tone === "warn"}>{entry.lines.map((line, i) => <p key={i}>{say(line)}</p>)}
-          {entry.go && <p className={s.links}><Link href={entry.go.href}>{say(entry.go.label)} <ArrowRight size={16} aria-hidden="true" /></Link></p>}</Bubble>;
-        if (entry.type === "check") return <Steps key={entry.id} steps={entry.steps} done={entry.done} say={say} />;
-        if (entry.type === "answer") return <Bubble key={entry.id}>{entry.text === null
-          ? <p className={s.thinking}><LoaderCircle className={s.spin} size={16} aria-hidden="true" /> {t("Thinking…")}</p>
-          : entry.text.split(/\n+/).map((line, i) => <p key={i}>{line}</p>)}</Bubble>;
-        return <Result key={entry.id} entry={entry} say={say} />;
-      })}</div>)}
+  const shown = [...entries].reverse().find(entry => entry.type === "result" || (entry.type === "say" && entry.tone === "alarm"));
+  const signal: Signal = busy ? "scan" : !shown ? "ready" : shown.type === "result" ? SIGNAL[verdictFor(shown.facts).level] : "danger";
+  const started = entries.length > 0;
+
+  const questions = <div className={s.hints}>
+    {busy ? <button type="button" className={s.stop} onClick={stop}><X size={16} aria-hidden="true" /> {t("Stop")}</button> : <>
+      {!started && <button type="button" onClick={example}>{t("Show me an example")}</button>}
+      {hints.map(item => <button key={item} type="button" onClick={() => tap(item)}>{t(item)}</button>)}
+    </>}
+  </div>;
+  const form = <form className={s.form} onSubmit={submit}>
+    <input ref={input} value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} aria-label={t("Address, link, transaction or question")}
+      placeholder={t(started ? "Paste or ask" : hint)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
+    <input ref={files} type="file" accept={PICTURES} hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void checkPicture(file); }} />
+    {!draft && <button type="button" className={s.picture} disabled={busy} onClick={() => files.current?.click()} aria-label={t("Send a screenshot")} title={t("Send a screenshot")}><ImageUp size={22} aria-hidden="true" /></button>}
+    {!draft ? <button type="button" className={s.send} onClick={() => void paste()}>{t("Paste")}</button>
+      : <button type="submit" className={s.send} disabled={busy || !draft.trim()} aria-label={t("Check")}>{t("Check")}<ArrowUp size={20} aria-hidden="true" /></button>}
+  </form>;
+
+  return <section className={s.console} data-signal={signal} data-started={started || undefined} aria-label={t("Wallet terminal")} onPaste={pastePicture} onDragOver={event => event.preventDefault()} onDrop={dropPicture}>
+    {top}
+    <ScanFigure signal={signal} className={s.figure} />
+    <div className={s.work}>
+      <div className={started ? s.hidden : s.intro}>{intro}</div>
+      <div className={s.log} ref={log} role="log" aria-live="polite" tabIndex={started ? 0 : -1} aria-label={t("Conversation")}>
+        {turns.map(turn => <div key={turn[0].id} className={s.turn}>{turn.map(entry => {
+          if (entry.type === "you") return <p key={entry.id} className={s.you}><Decode text={entry.text} />{entry.picture && <img src={entry.picture} alt="" />}</p>;
+          if (entry.type === "say") return <div key={entry.id} className={entry.tone ? s.say + " " + s.warn : s.say}>{entry.lines.map((line, i) => <p key={i}>{say(line)}</p>)}
+            {entry.go && <p className={s.links}><Link href={entry.go.href}>{say(entry.go.label)} <ArrowRight size={18} aria-hidden="true" /></Link></p>}</div>;
+          if (entry.type === "check") return <Steps key={entry.id} steps={entry.steps} done={entry.done} say={say} />;
+          if (entry.type === "answer") return <Answer key={entry.id} text={entry.text} ai={entry.ai} thinking={t("Thinking…")} />;
+          return <Result key={entry.id} entry={entry} say={say} />;
+        })}</div>)}
+      </div>
+      <div className={s.dock}>
+        {started && questions}
+        {form}
+        {!started && <>
+          <div className={s.kinds}>
+            {KINDS.map(({ name, hint: text, Icon }) => <button key={name} type="button" aria-pressed={hint === text} onClick={() => { setHint(text); input.current?.focus(); }}><Icon size={20} aria-hidden="true" />{t(name)}</button>)}
+            <button type="button" onClick={() => files.current?.click()}><ImageUp size={20} aria-hidden="true" />{t("Screenshot")}</button>
+          </div>
+          {questions}
+        </>}
+        <p className={s.note}>{t("We only read. Never send your recovery phrase, not even in a picture.")}</p>
+      </div>
     </div>
-    <div className={s.hints}>
-      {busy ? <button type="button" onClick={stop}><X size={15} aria-hidden="true" /> {t("Stop")}</button> : <>
-        {!entries.length && <button type="button" onClick={example}>{t("Show me an example")}</button>}
-        {hints.map(hint => <button key={hint} type="button" onClick={() => tap(hint)}>{t(hint)}</button>)}
-      </>}
-    </div>
-    <form className={s.form} onSubmit={submit}>
-      <span aria-hidden="true">&gt;</span>
-      <input ref={input} value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} aria-label={t("Address, link, transaction or question")}
-        placeholder={t("Paste or ask")} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
-      <input ref={files} type="file" accept={PICTURES} hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void checkPicture(file); }} />
-      {!draft && <button type="button" className={s.picture} disabled={busy} onClick={() => files.current?.click()} aria-label={t("Send a screenshot")} title={t("Send a screenshot")}><ImageUp size={20} aria-hidden="true" /></button>}
-      {!draft ? <button type="button" className={s.paste} onClick={() => void paste()}><ClipboardPaste size={17} aria-hidden="true" /> {t("Paste")}</button>
-        : <button type="submit" className={s.send} disabled={busy || !draft.trim()} aria-label={t("Send")}><ArrowUp size={20} aria-hidden="true" /></button>}
-    </form>
   </section>;
 }
 
-function Bubble({ children, warn = false }: { children: ReactNode; warn?: boolean }) {
-  return <div className={warn ? s.bubble + " " + s.warn : s.bubble}><img src="/logo.png" width="28" height="28" alt="SolShield" /><div>{children}</div></div>;
+const SCRAMBLE = "0123456789abcdefABCDEF";
+
+/** Long addresses fall into place, letter by letter. Plain questions just appear. */
+function Decode({ text }: { text: string }) {
+  const long = /^\S{24,}$/.test(text);
+  const [fixed, setFixed] = useState(long ? 0 : text.length);
+  useEffect(() => {
+    if (!long || matchMedia("(prefers-reduced-motion: reduce)").matches) { setFixed(text.length); return; }
+    const timer = setInterval(() => setFixed(count => { if (count >= text.length) clearInterval(timer); return count + Math.ceil(text.length / 16); }), 34);
+    return () => clearInterval(timer);
+  }, [long, text]);
+  if (fixed >= text.length) return <span>{text}</span>;
+  return <span><span className={s.hidden}>{text}</span><span aria-hidden="true">{text.slice(0, fixed)}<i>{[...text.slice(fixed)].map((_, i) => SCRAMBLE[(i * 7 + fixed * 13) % SCRAMBLE.length]).join("")}</i></span></span>;
 }
+
+function Answer({ text, ai, thinking }: { text: string | null; ai?: boolean; thinking: string }) {
+  if (text === null) return <p className={s.thinking}><Pulse /> {thinking}</p>;
+  let word = 0;
+  return <div className={s.answer}>
+    {ai && <p className={s.by}><span className={s.veniceMark} aria-hidden="true" />Venice AI</p>}
+    {text.split(/\n+/).map((line, i) => <p key={i}>{line.split(" ").map((part, k) => <span key={k} style={{ animationDelay: Math.min(word++, 80) * 18 + "ms" }}>{part + " "}</span>)}</p>)}
+  </div>;
+}
+
+const Pulse = () => <span className={s.pulse} aria-hidden="true"><i /><i /><i /><i /></span>;
 
 type SayLine = (line: Line) => string;
 
 /** Every step while it runs. One line once it's done, so the result is what people see. */
 function Steps({ steps, done, say }: { steps: Step[]; done?: boolean; say: SayLine }) {
   const list = <ul className={s.steps}>{steps.map(item => <li key={item.id} data-state={item.state}>
-    <StepIcon state={item.state} /><span>{say(item.label)}</span><em>{item.state === "run" ? say(["Checking…"]) : item.note && say(item.note)}</em></li>)}</ul>;
+    {item.state === "run" ? <Pulse /> : <span className={s.mark} aria-hidden="true" />}<span>{say(item.label)}</span><em>{item.state === "run" ? say(["Checking…"]) : item.note && say(item.note)}</em></li>)}</ul>;
   if (!done || steps.length < 2) return list;
-  const failed = steps.some(item => item.state === "fail");
-  return <details className={s.done}><summary><StepIcon state={failed ? "warn" : "ok"} /> {say(["{0} checks done", steps.length])}<ChevronDown size={16} aria-hidden="true" /></summary>{list}</details>;
+  return <details className={s.done}><summary>{say(["{0} checks done", steps.length])}<ChevronDown size={18} aria-hidden="true" /></summary>{list}</details>;
 }
 
 function Result({ entry, say }: { entry: Extract<Entry, { type: "result" }>; say: SayLine }) {
   const { level, title, points } = verdictFor(entry.facts);
-  const Icon = ICON[level];
+  const numbers = readouts(entry.facts), rest = numbers.length ? points.filter(([text]) => !SHOWN_AS_NUMBER.has(text)) : points;
   const top = entry.facts.kind === "wallet" ? entry.facts.top : [];
   return <section className={s.result} data-level={level}>
     {entry.example && <p className={s.example}>{say(["Example, not a real wallet"])}</p>}
-    <h2><Icon size={24} aria-hidden="true" /> {say(title)}</h2>
-    <ul>{points.map((point, i) => <li key={i}>{say(point)}</li>)}</ul>
-    {entry.go.length > 0 && <p className={s.links}>{entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={16} aria-hidden="true" /></Link>)}</p>}
-    {top.length > 0 && <details className={s.list}><summary>{say(["Who can take what"])}<ChevronDown size={16} aria-hidden="true" /></summary><table><tbody>{top.map((item, i) => <tr key={i}>
+    <h2>{say(title)}</h2>
+    {numbers.length > 0 && <dl className={s.numbers}>{numbers.map(({ value, label }) => <div key={label[0]}><dt>{say(label)}</dt><dd>{value}</dd></div>)}</dl>}
+    <ul>{rest.map((point, i) => <li key={i}>{say(point)}</li>)}</ul>
+    {entry.go.length > 0 && <p className={s.links}>{entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={18} aria-hidden="true" /></Link>)}</p>}
+    {top.length > 0 && <details className={s.list}><summary>{say(["Who can take what"])}<ChevronDown size={18} aria-hidden="true" /></summary><table><tbody>{top.map((item, i) => <tr key={i}>
       <th scope="row">{item.token === "unnamed token" ? say(["unnamed token"]) : item.token}</th>
       <td>{item.spender ?? say([item.personal ? "a personal wallet" : "an app we don’t know"])}<small>{item.network}</small></td>
       <td>{item.exploited ? <b>{say(["known hack"])}</b> : item.unlimited ? <b>{say(["no limit"])}</b> : say(["limited"])}</td></tr>)}</tbody></table></details>}

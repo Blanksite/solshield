@@ -931,6 +931,11 @@ const copy = {
     nl: "Als je een schermafbeelding stuurt, ziet de AI de hele afbeelding. Knip privégegevens er eerst uit. Wij bewaren hem niet.",
     fr: "Lorsque vous envoyez une capture d’écran, l’IA voit toute l’image. Retirez d’abord ce qui est privé. Nous ne la conservons pas.",
   },
+  "Early version": {
+    id: "Versi awal",
+    nl: "Vroege versie",
+    fr: "Version préliminaire",
+  },
   "Automated checks can miss risks. Always read what your wallet shows before you sign.": {
     id: "Pemeriksaan otomatis bisa melewatkan risiko. Selalu baca apa yang ditampilkan wallet sebelum menandatangani.",
     nl: "Automatische controles kunnen risico’s missen. Lees altijd wat je wallet toont voordat je ondertekent.",
