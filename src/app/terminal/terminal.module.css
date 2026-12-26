@@ -6,7 +6,7 @@
 @property --glow { syntax: "<color>"; inherits: true; initial-value: #2934ff; }
 @property --signal { syntax: "<color>"; inherits: true; initial-value: #97a4ff; }
 
-.page { --ink: #f3f5ff; --soft: color-mix(in srgb, var(--signal) 42%, #e6eaff); --line: color-mix(in srgb, var(--signal) 34%, transparent);
+.page { --ink: #f3f5ff; --on-ink: #0a0d24; --good: #5fe9b7; --bad: #ff946e; --well: #000; --spread: 78%; --soft: color-mix(in srgb, var(--signal) 42%, #e6eaff); --line: color-mix(in srgb, var(--signal) 34%, transparent);
   --deep: #060a2c; --glow: #2934ff; --signal: #97a4ff; min-height: 100svh; background: var(--deep); color: var(--ink); color-scheme: dark;
   font-family: var(--sans), system-ui, sans-serif; transition: --deep .9s ease, --glow .9s ease, --signal .5s ease; }
 .page:has([data-signal=scan]) { --deep: #070d3d; --glow: #3d4bff; --signal: #aab5ff; }
@@ -14,14 +14,23 @@
 .page:has([data-signal=look]) { --deep: #261602; --glow: #e08600; --signal: #ffc061; }
 .page:has([data-signal=clear]) { --deep: #02231b; --glow: #00a679; --signal: #5fe9b7; }
 
+/* Light: the same instrument on paper, with the dots in ink. */
+:global(html:not(.dark)) .page { --ink: #0a1040; --on-ink: #fff; --good: #00855f; --bad: #c93a08; --well: #fff; --spread: 26%; --soft: color-mix(in srgb, var(--signal) 45%, #2c3358);
+  --deep: #eef0ff; --glow: #5a68ff; --signal: #2934ff; color-scheme: light; }
+:global(html:not(.dark)) .page:has([data-signal=scan]) { --deep: #e6e9ff; --glow: #3d4bff; --signal: #2934ff; }
+:global(html:not(.dark)) .page:has([data-signal=danger]) { --deep: #ffeae2; --glow: #ff5a26; --signal: #bd3306; }
+:global(html:not(.dark)) .page:has([data-signal=look]) { --deep: #fff1da; --glow: #f0a21a; --signal: #8f5300; }
+:global(html:not(.dark)) .page:has([data-signal=clear]) { --deep: #def7ed; --glow: #14b98a; --signal: #00714f; }
+
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .console { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, min(44rem, 50vw)); height: 100svh; min-height: 620px; padding: 0 clamp(20px, 4vw, 64px); overflow: hidden; isolation: isolate; }
-.console::before { content: ""; position: absolute; z-index: -2; inset: 0; background: radial-gradient(58vw 74svh at 24% 54%, color-mix(in srgb, var(--glow) 78%, transparent), transparent 72%); }
+.console::before { content: ""; position: absolute; z-index: -2; inset: 0; background: radial-gradient(58vw 74svh at 24% 54%, color-mix(in srgb, var(--glow) var(--spread), transparent), transparent 72%); }
 
 .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; min-height: 84px; }
 .brand { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font-size: 1.2rem; font-weight: 600; letter-spacing: -.035em; }
 .early { padding: 5px 9px 6px; background: color-mix(in srgb, var(--signal) 20%, transparent); color: var(--ink); font-size: .86rem; line-height: 1; }
 .built { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; font-size: 1.2rem; font-weight: 600; letter-spacing: -.035em; white-space: nowrap; }
+.top button { flex: none; margin: 0; border-radius: 0; }
 .veniceMark { flex: none; width: 32px; height: 32px; background: currentColor; mask: url("/venice-logo.svg") center / contain no-repeat; -webkit-mask: url("/venice-logo.svg") center / contain no-repeat; }
 
 /* Its right edge follows the text column, so on a narrow screen it slips out on the left instead of under the words. */
@@ -36,15 +45,15 @@
 .console:not([data-started]) .dock { margin-bottom: auto; }
 
 .dock { flex: none; }
-.form { display: flex; align-items: stretch; height: 70px; border: 1px solid var(--signal); background: color-mix(in srgb, var(--deep) 82%, #000); }
+.form { display: flex; align-items: stretch; height: 70px; border: 1px solid var(--signal); background: color-mix(in srgb, var(--deep) 82%, var(--well)); }
 .form:focus-within { outline: 3px solid color-mix(in srgb, var(--signal) 45%, transparent); }
 .form input { flex: 1; min-width: 0; padding: 0 22px; border: 0; background: none; color: var(--ink); font: 450 1.12rem var(--mono), monospace; letter-spacing: -.03em; outline: none; text-overflow: ellipsis; caret-color: var(--signal); }
 .form input::placeholder { color: var(--soft); opacity: .82; }
 .picture { display: grid; flex: none; place-items: center; width: 62px; color: var(--ink); }
 .picture:hover { background: color-mix(in srgb, var(--signal) 20%, transparent); }
 .picture:disabled { opacity: .4; }
-.send { display: inline-flex; flex: none; align-items: center; gap: 8px; margin: 6px; padding: 0 24px; background: var(--ink); color: #0a0d24; font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
-.send:hover { background: var(--signal); }
+.send { display: inline-flex; flex: none; align-items: center; gap: 8px; margin: 6px; padding: 0 24px; background: var(--ink); color: var(--on-ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
+.send:hover, .links a:hover { background: var(--signal); }
 .send:disabled { opacity: .5; }
 
 .kinds { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 14px; border: solid var(--line); border-width: 1px 0 1px 1px; }
@@ -91,8 +100,8 @@
 .steps li { display: flex; align-items: center; gap: 13px; min-height: 42px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .steps em { flex: none; max-width: 58%; margin-left: auto; padding-left: 12px; color: var(--soft); font-style: normal; text-align: right; }
 .mark { flex: none; width: 14px; height: 14px; background: var(--signal); }
-.steps [data-state=ok] .mark { background: #5fe9b7; }
-.steps [data-state=warn] .mark { background: #ff946e; }
+.steps [data-state=ok] .mark { background: var(--good); }
+.steps [data-state=warn] .mark { background: var(--bad); }
 .steps [data-state=fail] .mark { background: none; box-shadow: inset 0 0 0 2px var(--soft); }
 .done, .list { color: var(--soft); font-size: 1rem; }
 .done summary, .list summary { display: inline-flex; align-items: center; gap: 9px; min-height: 34px; cursor: pointer; list-style: none; }
@@ -112,8 +121,7 @@
 .result li::before { content: ""; position: absolute; top: .52em; left: 0; width: 9px; height: 9px; background: var(--signal); }
 .links { display: flex; flex-wrap: wrap; gap: 10px; }
 .result .links { margin-top: 24px; }
-.links a { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 22px; background: var(--ink); color: #0a0d24; font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
-.links a:hover { background: var(--signal); }
+.links a { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 22px; background: var(--ink); color: var(--on-ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
 .list { margin-top: 14px; }
 .result table { width: 100%; margin-top: 6px; border-collapse: collapse; color: var(--ink); font-size: 1.04rem; }
 .result th, .result td { padding: 12px 12px 12px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -131,7 +139,7 @@
 
 @media (max-width: 980px) {
   .console { grid-template-columns: minmax(0, 1fr); padding: 0 18px; }
-  .console::before { background: radial-gradient(130vw 46svh at 50% 22%, color-mix(in srgb, var(--glow) 80%, transparent), transparent 76%); }
+  .console::before { background: radial-gradient(130vw 46svh at 50% 22%, color-mix(in srgb, var(--glow) var(--spread), transparent), transparent 76%); }
   .top { gap: 10px; min-height: 64px; }
   .brand, .built { gap: 9px; font-size: 1.05rem; }
   .built .veniceMark { width: 26px; height: 26px; }

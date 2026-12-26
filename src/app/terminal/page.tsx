@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import { ToolText } from "@/components/ToolText";
 import { EIP7702_SCAN_CHAINS } from "@/lib/eip7702-inspector";
 import { EVM_CHAINS } from "@/lib/evm-security";
@@ -29,6 +30,7 @@ export default function TerminalPage() {
         <Link className={s.brand} href="/" prefetch={false}><img src="/logo.png" width="34" height="34" alt="" />SolShield</Link>
         <span className={s.early}><ToolText text="Early version" /></span>
         <span className={s.built}><span className={s.veniceMark} aria-hidden="true" />Built in Venice</span>
+        <ThemeToggleButton />
       </nav>}
       intro={<>
         <h1><ToolText text="Paste a wallet. Ask anything." /></h1>

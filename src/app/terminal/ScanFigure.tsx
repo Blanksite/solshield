@@ -9,6 +9,8 @@ const SIZE = 256;
 const TINT: Record<Signal, [number, number, number]> = {
   ready: [122, 136, 255], scan: [150, 162, 255], danger: [255, 118, 72], look: [255, 190, 84], clear: [84, 232, 178],
 };
+/** On a light page the dots are ink on paper, so every colour is a darker one. */
+const INK: typeof TINT = { ready: [41, 52, 255], scan: [41, 52, 255], danger: [214, 48, 6], look: [178, 100, 0], clear: [0, 124, 88] };
 const BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
   3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21].map(value => (value + 0.5) / 64);
 
@@ -62,7 +64,7 @@ export default function ScanFigure({ signal, className }: { signal: Signal; clas
     function paint(now: number) {
       if (!source) return;
       const { signal: mode, changed } = state.current, time = still ? 2400 : now, since = still ? 9999 : now - changed;
-      const target = TINT[mode];
+      const dark = document.documentElement.classList.contains("dark"), target = (dark ? TINT : INK)[mode], [baseR, baseG, baseB] = dark ? [236, 239, 255] : [14, 22, 92];
       for (let i = 0; i < 3; i++) colour[i] += (target[i] - colour[i]) * (still ? 1 : 0.12);
       if (now - pointed > 2500) { aimX = 0.5 + 0.42 * Math.cos(time / 2600); aimY = 0.32 + 0.24 * Math.sin(time / 3400); }
       lightX += (aimX - lightX) * 0.08; lightY += (aimY - lightY) * 0.08;
@@ -86,7 +88,7 @@ export default function ScanFigure({ signal, className }: { signal: Signal; clas
           if (shade * light <= BAYER[(y & 7) * 8 + (x & 7)]) continue;
           const reach = Math.hypot(x - SIZE / 2, y - SIZE / 2), edge = mode !== "ready" && mode !== "scan" ? Math.max(0, 1 - Math.abs(reach - wave) / 16) : 0;
           const soaked = mode === "ready" ? 0.1 : mode === "scan" ? 0.12 + warm * 0.8 : reach < wave ? 0.84 : 0.1, mix = Math.min(1, soaked + edge * 0.4), i = (y * SIZE + x) * 4;
-          out[i] = 236 + (r - 236) * mix; out[i + 1] = 239 + (g - 239) * mix; out[i + 2] = 255 + (b - 255) * mix; out[i + 3] = 255;
+          out[i] = baseR + (r - baseR) * mix; out[i + 1] = baseG + (g - baseG) * mix; out[i + 2] = baseB + (b - baseB) * mix; out[i + 3] = 255;
         }
       }
       for (const at of source.halo) {
@@ -108,6 +110,8 @@ export default function ScanFigure({ signal, className }: { signal: Signal; clas
     image.onload = start;
     image.src = "/logo.png";
     redraw.current = still ? () => paint(0) : null;
+    const theme = new MutationObserver(() => redraw.current?.());
+    theme.observe(document.documentElement, { attributeFilter: ["class"] });
 
     // Every dot covers a whole number of screen pixels. Anything else turns the pattern into ripples.
     const box = element.parentElement!, fit = () => {
@@ -126,7 +130,7 @@ export default function ScanFigure({ signal, className }: { signal: Signal; clas
       pointed = performance.now();
     };
     if (!still) window.addEventListener("pointermove", point, { passive: true });
-    return () => { cancelAnimationFrame(id); watch.disconnect(); resize.disconnect(); window.removeEventListener("pointermove", point); redraw.current = null; image.onload = null; };
+    return () => { cancelAnimationFrame(id); watch.disconnect(); resize.disconnect(); theme.disconnect(); window.removeEventListener("pointermove", point); redraw.current = null; image.onload = null; };
   }, []);
 
   return <div className={className} aria-hidden="true"><canvas ref={canvas} width={SIZE} height={SIZE} /></div>;
