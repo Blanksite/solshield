@@ -1,21 +1,16 @@
-import { NextResponse } from "next/server";
-import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
-import { JsonBodyTooLargeError, readBoundedJsonObject } from "@/lib/bounded-json";
+import { publicClaimUrl } from "@/lib/airdrop-action";
 import { lookAtLink } from "@/lib/site-look";
+import { terminalRoute } from "@/lib/terminal-route";
 
 export const maxDuration = 45;
 
 /** Opens a link for someone, so they don't have to. Nothing is stored. */
-export async function POST(req: Request) {
-  const guard = await guardApiRoute(req, { profile: "web-ai", kind: "fresh", consumeDailyBudget: false });
-  if (!guard.ok) return buildGuardErrorResponse(guard);
-  const json = (body: unknown, status = 200) =>
-    NextResponse.json(body, { status, headers: { ...guard.rateHeaders, "Cache-Control": "private, no-store" } });
+export const POST = terminalRoute("web-ai", 8192, async ({ url }) => {
   try {
-    const { url } = await readBoundedJsonObject(req, 8192);
-    if (typeof url !== "string" || !url.trim() || url.length > 2048) return json({ error: "Enter a link." }, 400);
-    return json({ facts: await lookAtLink(url) });
-  } catch (error) {
-    return error instanceof JsonBodyTooLargeError ? json({ error: "Your message is too long." }, 413) : json({ error: "Enter a public web address." }, 400);
+    if (typeof url !== "string" || url.length > 2048) throw new Error("Not a link");
+    publicClaimUrl(url);
+  } catch {
+    return { status: 400, body: { error: "Enter a public web address." } };
   }
-}
+  return { body: { facts: await lookAtLink(url) } };
+});
