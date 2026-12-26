@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import catalog from "../src/lib/tool-messages.json";
 import { parseEip7702Code, type Eip7702ChainStatus } from "../src/lib/eip7702-inspector";
 import { auditEvmWalletApprovals, type EvmDetoxReport, type EvmParsedAllowanceInput } from "../src/lib/evm-detox";
+import { auditWalletApprovals, type ParsedTokenAccountInput } from "../src/lib/wallet-detox";
 import { answerQuestion, describeFacts, tidyAnswer } from "../src/lib/terminal-answer";
 import { ANSWERS_PER_ADDRESS, takeTerminalAnswer } from "../src/lib/terminal-quota";
 import {
   addEvmReport, cleanFacts, emptyWalletFacts, hideAddresses, linkFacts, planEvmCheck, readTerminalInput, verdictFor,
-  type Line, type WalletFacts,
+  solanaFacts, type Line, type TokenIssue, type WalletFacts,
 } from "../src/lib/wallet-terminal";
 
 const EVM = "0x4f3ae8071c357e108c53e170c83e0517ce832d9b";
@@ -16,6 +17,7 @@ const USDT = "0xdac17f958d2ee523a2206206994597c13d831ec7";
 const net = (name: string) => ({ key: name.toLowerCase(), name, tokens: [USDT] });
 const NETWORKS = [net("Ethereum"), net("Base"), { ...net("Robinhood L2"), key: "robinhood" }];
 
+const ISSUES: TokenIssue[] = ["maker", "code", "fee", "frozen"];
 const status = (chainKey: string, nonce: number | null, code = "0x", reachable = true): Eip7702ChainStatus =>
   ({ chainKey, chainId: 1, chainName: chainKey, explorerUrl: "https://example.org", reachable, nonce, parsed: parseEip7702Code(code) });
 
@@ -76,6 +78,11 @@ describe("judging a wallet", () => {
     expect(verdict.level).toBe("danger");
     expect(verdict.points[0]).toEqual(["A contract we don’t recognize can act for this wallet on {0}. Don’t send money here.", "ethereum"]);
   });
+  it("names a recognized attached contract instead of staying silent, without raising an alarm", () => {
+    const facts: WalletFacts = { ...emptyWalletFacts("evm"), attachedChecked: true, attachedKnown: ["Ambire EIP-7702 Account"], checked: ["Ethereum"] };
+    expect(verdictFor(facts)).toMatchObject({ level: "clear" });
+    expect(describeFacts(facts)).toContain("A wallet feature is attached: Ambire EIP-7702 Account.");
+  });
   it("separates a personal wallet, a no-limit app and a limited app", async () => {
     const base: WalletFacts = { ...emptyWalletFacts("evm"), attachedChecked: true };
     const limited = addEvmReport(base, net("Ethereum"), await evmReport([allowance({ allowanceRaw: "1000000" })]));
@@ -89,6 +96,7 @@ describe("judging a wallet", () => {
     const spam = addEvmReport(open, net("Polygon"), await evmReport([allowance({ spenderIsContract: false, tokenAddress: "0x" + "77".repeat(20), symbol: "AIWEB3" })]));
     expect(spam).toMatchObject({ personal: 1, personalMajor: 0 });
     expect(verdictFor(spam).level).toBe("look");
+    expect(verdictFor(spam).points.at(-1)).toEqual(["1 permission on a small or unknown token goes to a personal wallet. Scam tokens often set this up themselves."]);
     expect(spam.top.at(-1)).toMatchObject({ token: "AIWEB3", major: false });
   });
   it("only says nothing was found when every check finished", async () => {
@@ -105,15 +113,31 @@ describe("judging a wallet", () => {
     }
     expect(verdictFor(base).level).toBe("unused");
   });
+  it("names Solana tokens that have a rule of their own and skips empty ones", async () => {
+    const account = (over: Partial<ParsedTokenAccountInput>): ParsedTokenAccountInput => ({
+      tokenAccount: SOLANA, mint: "SiLVFMgD3eD2rgK628NbTBq9MnuJF5FW2CRaVyTB35L", programId: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb", isToken2022: true,
+      accountState: "initialized", balanceRaw: "60598", balanceUi: 0.060598, decimals: 6, delegate: null, delegatedAmountRaw: null, delegatedAmountUi: null,
+      permanentDelegate: SOLANA, name: "Dominion Silver", symbol: "SILV", ...over,
+    });
+    const report = await auditWalletApprovals(SOLANA, { localSummary: true, loadWalletSnapshot: async () => ({ slot: 1, solLamports: 0, accounts: [
+      account({}), account({ name: "Nasdaq xStock", balanceRaw: "0", balanceUi: 0 }), account({ name: "Claim at evil.xyz", symbol: null }),
+    ] }) });
+    const facts = solanaFacts(report);
+    expect(facts.tokens).toEqual([{ name: "Dominion Silver", issues: ["maker"] }, { name: "SiLV…B35L", issues: ["maker"] }]);
+    expect(verdictFor(facts)).toMatchObject({ level: "look", title: ["{0} tokens are worth a look", 2],
+      points: [["The makers of {0} tokens can take them back: {1}.", 2, "Dominion Silver, SiLV…B35L"], expect.anything(), ["We found no permissions on {0}.", "Solana"]] });
+    expect(cleanFacts(JSON.parse(JSON.stringify(facts)))).toEqual(facts);
+    expect(cleanFacts({ ...facts, tokens: [{ name: "x…y", issues: ["maker", "nonsense"] }, { name: "USDC", issues: [] }] })).toMatchObject({ tokens: [{ name: "xy", issues: ["maker"] }] });
+  });
   it("never calls an unknown site safe", () => {
     const facts = linkFacts({ domain: { hostname: "example.org", status: "UNVERIFIED", closestVerifiedBrand: null } })!;
     expect(verdictFor(facts).level).toBe("unfinished");
     expect(verdictFor({ ...facts, status: "TYPOSQUAT_CRITICAL", brand: "SolShield" })).toMatchObject({ level: "danger", points: [["It looks like a copy of {0}.", "SolShield"], expect.anything()] });
   });
   it("has every verdict line in all languages", () => {
-    const many: WalletFacts = { ...emptyWalletFacts("evm"), contract: true, attachedUnknown: ["Base"], checked: ["Base"], incomplete: ["Base"], gaps: ["Base"], unsupported: ["Monad"],
-      permissions: 9, unlimited: 4, exploited: 2, personal: 2, personalMajor: 2, tokens: { flagged: 4, maker: 2, code: 2, fee: 2, frozen: 2 } };
-    const single: WalletFacts = { ...many, permissions: 2, unlimited: 1, exploited: 1, personal: 1, personalMajor: 1, tokens: { flagged: 1, maker: 1, code: 1, fee: 1, frozen: 1 } };
+    const many: WalletFacts = { ...emptyWalletFacts("evm"), contract: true, attachedUnknown: ["Base"], attachedKnown: ["Ambire"], checked: ["Base"], incomplete: ["Base"], gaps: ["Base"], unsupported: ["Monad"],
+      permissions: 9, unlimited: 4, exploited: 2, personal: 4, personalMajor: 2, tokens: [{ name: "One", issues: ISSUES }, { name: "Two", issues: ISSUES }] };
+    const single: WalletFacts = { ...many, permissions: 2, unlimited: 1, exploited: 1, personal: 2, personalMajor: 1, tokens: [{ name: "One", issues: ISSUES }] };
     const calm = { ...emptyWalletFacts("evm"), attachedChecked: true };
     const link = { kind: "link" as const, host: "example.org", brand: "Example" };
     const lines: Line[] = [many, single, calm, { ...calm, checked: ["Base"] }, { ...calm, checked: ["Base"], incomplete: ["Base"] },

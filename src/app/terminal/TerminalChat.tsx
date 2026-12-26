@@ -49,6 +49,7 @@ const READY: Record<string, string> = {
 };
 const START = ["What is a permission?", "How do scammers empty wallets?"];
 const AFTER_RISK = ["What should I do first?", "What does “no limit” mean?", "How do I remove a permission?"];
+const AFTER_TOKENS = ["Should I worry about these tokens?", "How do I stay safe?"];
 const AFTER_CLEAR = ["What did you check?", "How do I stay safe?"];
 const AFTER_LINK = ["What should I do now?", "I already opened it. What now?"];
 
@@ -168,24 +169,28 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
       const total = found.permissions - before.permissions, risky = found.unlimited - before.unlimited + found.exploited - before.exploited + found.personal - before.personal;
       step(id, {
         id: key, label: ["Permissions on {0}", name], state: !result?.report ? "fail" : risky ? "warn" : found.incomplete.includes(name) ? "fail" : "ok",
-        note: !result?.report ? ["not available"] : total ? ["{0} found", total] : found.incomplete.includes(name) ? ["not complete"] : ["none"],
+        note: !result?.report ? ["not available"] : total ? ["found: {0}", total] : found.incomplete.includes(name) ? ["not complete"] : ["none"],
       });
     }));
     return found;
   }
 
   async function checkSolana(address: string, signal: AbortSignal): Promise<WalletFacts> {
-    const label: Line = ["Permissions on {0}", "Solana"];
-    const id = add({ type: "check", steps: [{ id: "solana", label, state: "run" }] });
+    const label: Line = ["Permissions on {0}", "Solana"], tokens: Line = ["Tokens in this wallet"];
+    const id = add({ type: "check", steps: [{ id: "solana", label, state: "run" }, { id: "tokens", label: tokens, state: "run" }] });
     const result = await post<{ report: WalletDetoxReport }>("/api/wallet-detox", { address, localSummary: true }, signal, 60).catch(() => null);
     if (signal.aborted) throw new Error("Stopped");
     if (!result?.report) {
       step(id, { id: "solana", label, state: "fail", note: ["not available"] });
+      step(id, { id: "tokens", label: tokens, state: "fail", note: ["not available"] });
       return { ...emptyWalletFacts("solana"), incomplete: ["Solana"] };
     }
     const found = solanaFacts(result.report);
-    const risky = found.permissions + found.tokens.maker + found.tokens.code + found.tokens.fee + found.tokens.frozen > 0;
-    step(id, { id: "solana", label, state: risky ? "warn" : found.incomplete.length ? "fail" : "ok", note: found.permissions ? ["{0} found", found.permissions] : ["none"] });
+    step(id, { id: "solana", label, state: found.permissions ? "warn" : "ok", note: found.permissions ? ["found: {0}", found.permissions] : ["none"] });
+    step(id, {
+      id: "tokens", label: tokens, state: found.tokens.length ? "warn" : found.incomplete.length ? "fail" : "ok",
+      note: found.tokens.length ? ["to look at: {0}", found.tokens.length] : found.incomplete.length ? ["not complete"] : ["checked: {0}", result.report.totalTokenAccounts],
+    });
     return found;
   }
 
@@ -286,7 +291,7 @@ export default function TerminalChat({ networks }: { networks: NetworkToCheck[] 
   const current = facts.current;
   const hints = !entries.length || !current ? START
     : current.kind === "link" ? AFTER_LINK
-    : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : AFTER_CLEAR;
+    : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;
 
   return <section className={s.window} aria-label={t("Wallet terminal")}>
     <div className={s.bar}><span className={s.dots} aria-hidden="true"><i /><i /><i /></span><span>solshield</span><span className={s.badge}>{t("read-only")}</span>
