@@ -23,9 +23,7 @@ export async function judgeImage(report: PhishingVisionReport, reported = isRepo
   });
 }
 
-/** Reads a screenshot. Returns the result and a short explanation in the reader's language. */
-export async function readImage(image: string, lang: SiteLanguage): Promise<{ facts: ImageFacts; summary: string | null }> {
-  const report = await inspectPhishingScreenshotWithVenice({ imageDataUrl: image, lang });
-  const facts = await judgeImage(report);
-  return { facts, summary: facts.secret || facts.risk === "unread" ? null : report.executiveSummary };
+/** Reads a screenshot. The page asks for an explanation in plain words afterwards, like it does for every other result. */
+export async function readImage(image: string, lang: SiteLanguage): Promise<ImageFacts> {
+  return judgeImage(await inspectPhishingScreenshotWithVenice({ imageDataUrl: image, lang }));
 }

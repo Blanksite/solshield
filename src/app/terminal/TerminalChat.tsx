@@ -257,16 +257,13 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
         add({ type: "say", tone: "warn", lines: [["We can’t open that file. Send a PNG, JPG or WebP picture."]] });
         return;
       }
-      const { facts: found, summary } = await post<{ facts: ImageFacts; summary: string | null }>("/api/terminal/image", { image, lang }, signal, 60);
+      const { facts: found } = await post<{ facts: ImageFacts }>("/api/terminal/image", { image, lang }, signal, 60);
       if (signal.aborted) return;
       step(id, { id: "picture", label, state: found.risk === "unread" ? "fail" : "ok", note: found.risk === "unread" ? ["not available"] : undefined });
       // Don't leave a recovery phrase on the screen.
       if (found.secret) update(mine, entry => ({ ...entry, picture: undefined }) as Entry);
       showResult(found, []);
-      if (summary) {
-        add({ type: "answer", text: summary, ai: true });
-        history.current = [{ question: t("What’s in my screenshot?"), answer: summary }];
-      }
+      if (!found.secret && found.risk !== "unread") await ask("", signal, true);
     } catch (error) {
       if (signal.aborted) return;
       step(id, { id: "picture", label, state: "fail", note: ["not available"] });
