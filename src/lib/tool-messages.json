@@ -2531,15 +2531,15 @@
     "Er is maar ongeveer {0} beschikbaar om tegen te handelen, dus verkopen kan lastig zijn.",
     "Seulement {0} environ sont disponibles pour les échanges. La vente peut donc être difficile."
   ],
-  "It started trading less than two days ago. Most scam tokens are new.": [
-    "Token ini baru diperdagangkan kurang dari dua hari. Kebanyakan token penipuan masih baru.",
-    "Hij wordt nog geen twee dagen verhandeld. De meeste oplichtingstokens zijn nieuw.",
-    "Il s’échange depuis moins de deux jours. La plupart des tokens frauduleux sont récents."
+  "The oldest market we found for it is less than two days old. Most scam tokens are new.": [
+    "Pasar tertua yang kami temukan untuk token ini berumur kurang dari dua hari. Kebanyakan token penipuan masih baru.",
+    "De oudste markt die we ervoor vonden, is nog geen twee dagen oud. De meeste oplichtingstokens zijn nieuw.",
+    "Le plus ancien marché que nous avons trouvé pour lui a moins de deux jours. La plupart des tokens frauduleux sont récents."
   ],
-  "It has only been traded for {0} days. Most scam tokens are new.": [
-    "Token ini baru diperdagangkan {0} hari. Kebanyakan token penipuan masih baru.",
-    "Hij wordt pas {0} dagen verhandeld. De meeste oplichtingstokens zijn nieuw.",
-    "Il ne s’échange que depuis {0} jours. La plupart des tokens frauduleux sont récents."
+  "The oldest market we found for it is {0} days old. Most scam tokens are new.": [
+    "Pasar tertua yang kami temukan untuk token ini berumur {0} hari. Kebanyakan token penipuan masih baru.",
+    "De oudste markt die we ervoor vonden, is {0} dagen oud. De meeste oplichtingstokens zijn nieuw.",
+    "Le plus ancien marché que nous avons trouvé pour lui a {0} jours. La plupart des tokens frauduleux sont récents."
   ],
   "It uses the name {0}, but it isn’t the real {0}.": [
     "Token ini memakai nama {0}, tapi bukan {0} yang asli.",
@@ -2905,11 +2905,6 @@
     "Kami tidak bisa membuka file itu. Kirim gambar PNG, JPG, atau WebP.",
     "We kunnen dat bestand niet openen. Stuur een PNG-, JPG- of WebP-afbeelding.",
     "Nous ne pouvons pas ouvrir ce fichier. Envoyez une image PNG, JPG ou WebP."
-  ],
-  "What’s in my screenshot?": [
-    "Apa isi tangkapan layar saya?",
-    "Wat staat er op mijn schermafbeelding?",
-    "Que montre ma capture d’écran ?"
   ],
   "That’s the maximum number of pictures for today. You can still paste text and links.": [
     "Jatah gambar untuk hari ini sudah habis. Anda masih bisa menempelkan teks dan link.",
