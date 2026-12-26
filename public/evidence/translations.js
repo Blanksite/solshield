@@ -10,6 +10,7 @@ window.solshieldLandingCopy = new Map([
   ["Reconstruct a suspected rug pull.", {"id":"Telusuri kembali dugaan rug pull.","nl":"Reconstructeer een vermoedelijke rug pull.","fr":"Reconstituez un retrait frauduleux présumé."}],
   ["Check mint and freeze permissions.", {"id":"Periksa siapa yang bisa mencetak atau membekukan token.","nl":"Bekijk wie tokens mag aanmaken of bevriezen.","fr":"Vérifiez qui peut émettre ou geler des tokens."}],
   ["Wallet protection", {"id":"Perlindungan dompet","nl":"Walletbescherming","fr":"Protection du portefeuille"}],
+  ["Paste a wallet and ask in plain words.", {"id":"Tempel dompet dan tanya dengan bahasa biasa.","nl":"Plak een wallet en vraag in gewone taal.","fr":"Collez un portefeuille et posez vos questions simplement."}],
   ["Review wallet requests before signing.", {"id":"Periksa permintaan dompet sebelum menandatangani.","nl":"Controleer walletverzoeken vóór ondertekening.","fr":"Examinez les demandes du portefeuille avant de signer."}],
   ["Find and revoke old approvals.", {"id":"Temukan dan cabut izin lama.","nl":"Vind oude machtigingen en trek ze in.","fr":"Repérez et révoquez les anciennes autorisations."}],
   ["Follow transfers across networks.", {"id":"Ikuti transfer lintas jaringan.","nl":"Volg overboekingen tussen netwerken.","fr":"Suivez les transferts entre réseaux."}],
