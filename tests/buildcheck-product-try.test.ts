@@ -103,6 +103,11 @@ describe("how an answer is judged", () => {
     expect(readWall("https://a.dev/app", ["Connect wallet", ...Array.from({ length: 60 }, (_, index) => `Pool ${index} with 1,2${index} deposits`)], false)).toBeNull();
   });
 
+  it("does not take a guide about wallets for a request", () => {
+    expect(readWall("https://a.dev/how", ["Connect", "Choose SOL to connect wallet software such as Phantom, then approve the funding step to deploy.", "Track", "Save your link."], false)).toBeNull();
+    expect(buttons("https://a.dev/", [["Protocol guide", "https://a.dev/how"], ["Read more", "https://a.dev/how"]])).toEqual([]);
+  });
+
   it("counts answers of the product, not page code or visitor statistics", () => {
     expect(isProductData("https://a.dev/api/agents", "application/json")).toBe(true);
     expect(isProductData("https://a.dev/api/chat", "text/plain; charset=utf-8", "POST")).toBe(true);
@@ -189,9 +194,23 @@ describe("the plain answer after a try", () => {
   });
   it("says what it did when nothing ran, and never calls a door a fake", () => {
     expect(buildPlainAnswer(report({})).tech.label).toBe("Only a website");
-    expect(buildPlainAnswer(report({ productTry: trial({}) })).tech.lines[0].text).toBe("We used tool.dev like a visitor for 31 seconds and saw no product run. We found no public code either.");
+    expect(buildPlainAnswer(report({ productTry: trial({}) })).tech.lines[0].text).toBe("We used tool.dev like a visitor for 31 seconds and could not confirm that it works. We found no public code either.");
     expect(buildPlainAnswer(report({ productTry: trial({ verdict: "wall", wall: "wallet" }) })).tech).toMatchObject({ tone: "none", label: "Needs a wallet" });
     expect(buildPlainAnswer(report({ productTry: trial({ verdict: "wall", wall: "login" }) })).tech).toMatchObject({ tone: "none", label: "Behind a login" });
+  });
+  it("lets a full visit outweigh the first look, so both parts of the page agree", () => {
+    const claims = [{ id: "api", claim: "Observed project API responses", status: "VERIFIED", evidence: "x" }] as unknown as BuildCheckReport["claimsVsProof"];
+    expect(buildPlainAnswer(report({ github: repo(), claimsVsProof: claims })).tech.label).toBe("Real and running");
+    const tried = buildPlainAnswer(report({ github: repo(), claimsVsProof: claims, productTry: trial({}) }));
+    expect(tried.tech.label).toBe("Real code");
+    expect(tried.open).toContain("We used tool.dev like a visitor for 31 seconds and could not confirm that it works.");
+  });
+  it("counts a result made inside the page only next to public code", () => {
+    const productTry = trial({ verdict: "reacts", proof: "We pressed “Run” on tool.dev, and it showed a result." });
+    expect(buildPlainAnswer(report({ github: repo(), productTry })).tech.label).toBe("Real and running");
+    const alone = buildPlainAnswer(report({ productTry })).tech;
+    expect(alone).toMatchObject({ tone: "warn", label: "Only a website" });
+    expect(alone.lines.map(line => line.text)).toEqual(["We pressed “Run” on tool.dev, and it showed a result.", "No data came from outside the page, and we found no public code. We cannot tell whether that result is real."]);
   });
   it("warns about canned answers and made-up numbers", () => {
     expect(buildPlainAnswer(report({ github: repo(), productTry: trial({ verdict: "same-answer", proof: "We asked its AI two different questions and got the same answer twice." }) })).tech).toMatchObject({ tone: "warn", label: "Same answer every time" });
