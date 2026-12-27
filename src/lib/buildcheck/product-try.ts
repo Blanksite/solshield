@@ -4,7 +4,7 @@ import { fillTemplate } from "./plain-text";
 import { sameProjectHost } from "./project-link";
 import {
   NONSENSE, isAnyData, isProductData, isRealSearch, isRight, isSameAnswer, movingNumbers, newLines, probesFor, quoteNumber,
-  isResult, isWaiting, readField, readWall, replyOf, safeButtons, wordHits,
+  isChatError, isResult, isWaiting, readField, readWall, replyOf, safeButtons, wordHits,
   type FieldKind, type PageButton, type PageField, type PageNumber, type Probe, type Wall,
 } from "./product-try-rules";
 import { PRODUCT_TRY_VERSION } from "./site-state";
@@ -180,11 +180,12 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
   const state: { verdict: ProductTry["verdict"] } = { verdict: "quiet" };
   let wall: Wall | undefined;
   let madeUp: string | undefined;
+  let chatError = false;
   let pressedCount = 0;
   let chosenBy: ProductTry["chosenBy"] = "rules";
   const finish = (): ProductTry => ({
     version: PRODUCT_TRY_VERSION, host, checkedAt: new Date().toISOString(), elapsedMs: Date.now() - started, verdict: state.verdict, chosenBy,
-    pressed: pressedCount, steps: steps.slice(0, 12), ...(wall ? { wall } : {}), ...(proof ? { proof } : {}), ...(madeUp ? { madeUp } : {}),
+    pressed: pressedCount, steps: steps.slice(0, 12), ...(wall ? { wall } : {}), ...(proof ? { proof } : {}), ...(madeUp ? { madeUp } : {}), ...(chatError ? { chatError: true as const } : {}),
   });
 
   const session = await page.createCDPSession();
@@ -436,6 +437,12 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       const good = isRight(probe, result.fresh);
       if (good) right += 1;
       lastRight = good && index === 1;
+      if (row.kind === "chat" && !good && isChatError(result.fresh)) {
+        // Asking again would only cost the time that another part of the product needs.
+        chatError = true;
+        addStep("nothing", "We asked “{0}”, and the chat showed an error.", probe.shown);
+        break;
+      }
       if (row.kind === "chat") {
         if (good) addStep("answered", "We asked “{0}” and the answer was right.", probe.shown);
         else if (reply) addStep("wrong", "We asked “{0}” and the answer was not right.", probe.shown);

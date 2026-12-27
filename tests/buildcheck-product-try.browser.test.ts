@@ -55,6 +55,13 @@ const sites: Record<string, Record<string, string>> = {
           box.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const text = box.value; box.value = ""; ask(text); };
           ask(first); }, 4200); };`),
   },
+  // The chat refuses our browser. The list next door still works.
+  faulty: {
+    "/": chat(`setTimeout(() => { wait.textContent = "An unexpected error occurred. Please try again."; }, 500);`).replace("<h1>", `<a href="/models">View all models</a><h1>`),
+    "/models": page("Models", `<main><h1>Models</h1><input type="search" placeholder="Search models"><ul></ul></main>`, `
+      const draw = q => { document.querySelector("ul").innerHTML = ["Falcon large", "Otter mini", "Badger pro"].filter(n => n.toLowerCase().includes(q)).map(n => "<li>" + n + "</li>").join("") || "<p>No results</p>"; };
+      draw(""); document.querySelector("input").oninput = e => draw(e.target.value.toLowerCase());`),
+  },
   // The rows do not print what the search looks at.
   models: {
     "/": page("Models", `<main><h1>LLMs, image and video models</h1><input placeholder="Search by name or maker"><p id="n"></p><ul></ul></main>`, `
@@ -206,6 +213,14 @@ describe.skipIf(!chromium)("trying a product in a real browser", () => {
     ]);
     expect(result.verdict).toBe("works");
   }, 90_000);
+
+  it("calls an error an error, and tries another part of the product", async () => {
+    const { result } = await use("faulty");
+    expect(result).toMatchObject({ verdict: "works", chatError: true, proof: "We searched 127.0.0.1 for “Falcon” and it found real results." });
+    expect(result.steps.map(step => step.text).slice(1)).toEqual([
+      "We asked “What is 17 + 25?”, and the chat showed an error.", "We pressed “View all models”, and a new page opened.", "We searched for “Falcon” and got real results.",
+    ]);
+  }, 60_000);
 
   it("recognizes a list that filters by something it does not print", async () => {
     expect((await use("models")).result).toMatchObject({ verdict: "works" });

@@ -28,7 +28,7 @@ export interface PlainPart {
 }
 
 /** Raise this when a rule changes, so saved results from the old rules are scanned again. */
-export const PLAIN_ANSWER_VERSION = 4;
+export const PLAIN_ANSWER_VERSION = 5;
 
 export interface PlainAnswer {
   version: number;
@@ -143,7 +143,8 @@ function readTech(report: BuildCheckReport, now: number) {
     Boolean(report.claimsVsProof?.some(row => row.status === "VERIFIED" && row.claim === "Observed project API responses"));
   const click = answeredClick(report.browser, site.host);
   // A full visit that confirmed nothing outweighs the first look, where any data on the page was enough.
-  const doubted = report.productTry?.version === PRODUCT_TRY_VERSION && ["quiet", "reacts", "wall", "same-answer"].includes(report.productTry.verdict);
+  const doubted = report.productTry?.version === PRODUCT_TRY_VERSION && ["quiet", "reacts", "wall", "same-answer"].includes(report.productTry.verdict) &&
+    !(report.productTry.verdict === "quiet" && report.productTry.chatError);
   const usable = site.state === "live" || site.state === "login";
   const trial = report.productTry?.version === PRODUCT_TRY_VERSION ? report.productTry : undefined;
   // A result that the page made by itself could be prepared, so it only counts next to public code.
@@ -180,6 +181,8 @@ function readTech(report: BuildCheckReport, now: number) {
     ? fill("{0} asks for a wallet before it shows the product.", site.host ?? trial.host)
     : fill("{0} asks visitors to sign in, so we could not try the product.", site.host ?? trial.host) };
 
+  const chatFault = trial?.chatError && !worked ? fill("The chat on {0} showed our browser an error, so we could not test its answers.", site.host ?? trial.host) : null;
+
   let part: PlainPart;
   let lead: string;
   if (falseClaim) {
@@ -195,6 +198,7 @@ function readTech(report: BuildCheckReport, now: number) {
     part = { tone: "good", label: both ? "Real and running" : "Running", lines };
     lead = both ? "The product runs and its code is active." : "The product runs.";
     if (site.state === "login" && siteLine && !worked) open.push(siteLine.text);
+    if (chatFault) open.push(chatFault);
   } else if (code.quality === "active") {
     const gone = site.state === "parked" || site.state === "error";
     part = { tone: gone ? "warn" : "good", label: gone ? "Code, but no website" : usage.used ? "Real and used" : "Real code", lines: [...(gone && siteLine ? [siteLine] : []), ...lines] };
@@ -234,6 +238,10 @@ function readTech(report: BuildCheckReport, now: number) {
     part = { tone: "none", label: trial?.wall === "wallet" ? "Needs a wallet" : wallLine || site.state === "login" ? "Behind a login" : "Could not try it", lines: [(wallLine ?? siteLine)!] };
     lead = "We could not try the product.";
     change.push("Public code, or a demo that works without signing in.");
+  } else if (site.state === "live" && chatFault && trial?.verdict === "quiet") {
+    part = { tone: "none", label: "Could not try it", lines: [{ text: chatFault, url: siteUrl }] };
+    lead = "We could not try the product.";
+    change.push("A product that answers our browser, or public code.");
   } else if (site.state === "live" && reacted) {
     part = { tone: "warn", label: "Only a website", lines: [...lines, { text: "No data came from outside the page, and we found no public code. We cannot tell whether that result is real." }] };
     lead = "There is a website, but no proof that a product works.";
