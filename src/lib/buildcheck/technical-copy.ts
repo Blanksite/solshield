@@ -591,6 +591,7 @@ const messages: Record<string, readonly [string, string, string]> = {
   "Claims with a changed status (": ["Klaim yang berubah status (","Claims met een gewijzigde status (","Affirmations ayant changé d’état ("],
   "SAFE": ["AMAN","VEILIG","SÛR"],
   "Starting page": ["Halaman awal","Startpagina","Page initiale"],
+  "Project page about the coin": ["Halaman proyek tentang koinnya","Projectpagina over de munt","Page du projet sur le token"],
   "Linked product page": ["Halaman produk tertaut","Gekoppelde productpagina","Page produit liée"],
   "Linked repository": ["Repositori tertaut","Gekoppelde repository","Dépôt lié"],
   "Linked website": ["Situs tertaut","Gekoppelde website","Site associé"],

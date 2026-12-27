@@ -79,7 +79,7 @@ export function publicBrowserNavigationLog(log: BrowserNavigationReceipt[] | und
   if (!Array.isArray(log)) return;
   return log.slice(0, 8).flatMap(row => {
     const target = browserReceiptUrl(row?.target);
-    if (!target || !["input", "linked-product", "repository", "linked-site"].includes(row.source) ||
+    if (!target || !["input", "linked-product", "repository", "linked-site", "coin-page"].includes(row.source) ||
         !["opened", "access-limited", "failed"].includes(row.outcome) ||
         !["chromium", "http"].includes(row.transport)) return [];
     const responses = Array.isArray(row.responses) ? row.responses.slice(0, 8).flatMap(response => {

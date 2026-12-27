@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isContractCode } from "../src/lib/evm-security";
 import { compactReportForLocalCache } from "../src/lib/buildcheck/local-report-cache";
 import { compactBuildCheckReportWithinBudget } from "../src/lib/buildcheck/report-store";
 import {
@@ -171,6 +172,19 @@ describe("SolShield Wallets to Watch Forensics Engine", () => {
 
     const cabalA = res.walletsToWatch.find((w) => w.address === bundleA);
     expect(cabalA?.category).toBe("cabal_linked");
+  });
+
+  it("does not call the contract that owns a coin its creator", () => {
+    const token = "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf", staking = "0x321b7ff75154472b18edb199033ff4d116f340ff", creator = "0xc9c88391e50eeadb43647fac514fa26f8dfd7e7f";
+    const run = (isContract: boolean) => analyzeEvmTransferLogsForWalletsToWatch({
+      chainKey: "base", tokenAddress: token, logs: [], totalSupplyRaw: BigInt(1000), creatorAddress: creator, ownerAddress: staking,
+      goPlusHolders: [{ address: staking, pct: 29.1, isContract, tag: null, isLocked: false }],
+    } as unknown as Parameters<typeof analyzeEvmTransferLogsForWalletsToWatch>[0]).distribution;
+    expect(run(true)).toMatchObject({ devPct: 0, controllerPct: 29.1 });
+    expect(run(false).devPct).toBe(29.1);
+    expect(isContractCode("0x6080604052")).toBe(true);
+    // A wallet that borrows a contract's code is still a wallet.
+    for (const code of [null, "0x", "0xef0100" + "1".repeat(40)]) expect(isContractCode(code)).toBe(false);
   });
 
   it("classifies Solana holders and recent pool two-way swappers accurately", () => {

@@ -30,7 +30,7 @@ import {
 import { isAccessLimitedBrowserStop } from "./evidence";
 import { isParkedStop } from "./site-state";
 import { isProductData } from "./product-try-rules";
-import { extractMentionedAddresses, isProjectOwnPage } from "./project-link";
+import { coinPages, extractMentionedAddresses, hostOf, isProjectOwnPage, sameProjectHost, stopNamesToken, type CoinPageHint } from "./project-link";
 
 const PLACEHOLDER_RE =
   /lorem ipsum|coming soon|replace_me|example\.com|todo:|sample dashboard|demo only/i;
@@ -167,6 +167,8 @@ async function captureStop(
   stepLabel: string,
   timeout = 14000,
   intercept = true,
+  /** Pages built by a script need a moment before this text appears. */
+  awaitText?: string,
 ): Promise<ObservedStop> {
   const startMs = Date.now();
   await assertSafePublicHttpUrl(targetUrl);
@@ -269,6 +271,10 @@ async function captureStop(
       timeout,
     });
     await new Promise((r) => setTimeout(r, 1350));
+    if (awaitText) {
+      await page.waitForFunction((text: string) => document.documentElement.outerHTML.toLowerCase().includes(text), { timeout: 3_500, polling: 300 }, awaitText.toLowerCase())
+        .catch(() => undefined);
+    }
 
     // Re-check final navigated URL after client/server redirects for SSRF defense
     const finalUrl = page.url();
@@ -320,6 +326,7 @@ async function captureStop(
         textExcerpt: bodyText.slice(0, 3200),
         anchors: anchors.slice(0, 60),
         anchorLabels: anchorLabels.slice(0, 60),
+        links: Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]")).slice(0, 400).map(a => a.href).filter(href => href.startsWith("http")),
       };
     });
 
@@ -478,6 +485,7 @@ async function captureStop(
       },
       websiteUrls: entities.websiteUrls,
       productCandidates: domData.productCandidates,
+      links: domData.links,
     };
   } finally {
     page.off("request", onRequest);
@@ -666,6 +674,13 @@ async function captureHttpStop(
         statusCode: res.status,
       },
       websiteUrls: extracted.websiteUrls,
+      links: [...html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"'#]+)["']/gi)].slice(0, 400).flatMap((match) => {
+        try {
+          return [new URL(decodeHtmlEntities(match[1]), currentUrl).href];
+        } catch {
+          return [];
+        }
+      }),
     };
   } finally {
     clearTimeout(timer);
@@ -675,6 +690,8 @@ async function captureHttpStop(
 interface ObservedStop {
   stop: BrowserStopCapture;
   websiteUrls: string[];
+  /** Every link on the page, also the ones inside closed menus. */
+  links?: string[];
   productCandidates?: string[];
 }
 
@@ -688,7 +705,7 @@ export async function executeStopPlan(
   options: BrowserObserveOptions,
   notes: string[],
   transport: BrowserNavigationReceipt["transport"],
-  fetchStop: (url: string, stepLabel: string, timeout?: number) => Promise<ObservedStop>,
+  fetchStop: (url: string, stepLabel: string, timeout?: number, awaitText?: string) => Promise<ObservedStop>,
 ): Promise<Omit<BrowserRunSummary, "mode" | "executableLabel">> {
   let maxStops = options.maxStops ?? 2;
   const stops: BrowserStopCapture[] = [];
@@ -698,13 +715,15 @@ export async function executeStopPlan(
   const solSet = new Set<string>();
   const evmSet = new Set<string>();
   const webSet = new Set<string>();
-  const observe = async (url: string, label: string, source: BrowserNavigationReceipt["source"], timeout?: number) => {
+  const linkSet = new Set<string>();
+  const observe = async (url: string, label: string, source: BrowserNavigationReceipt["source"], timeout?: number, awaitText?: string) => {
     const start = Date.now();
     const target = browserReceiptUrl(url);
     if (target) options.onNavigation?.({ target, source, transport });
     try {
-      const result = await fetchStop(url, label, timeout);
+      const result = await fetchStop(url, label, timeout, awaitText);
       const { stop } = result;
+      result.links?.forEach((link) => linkSet.add(link));
       const status = stop.statusCode;
       if (target) navigationLog.push({
         target, destination: browserReceiptUrl(stop.url), source, transport, status,
@@ -813,6 +832,19 @@ export async function executeStopPlan(
     }
   }
 
+  const coin = options.coin;
+  const namesCoin = () => stops.some((s) => sameProjectHost(hostOf(s.url), hostOf(coin!.site)) && stopNamesToken(s, coin!.address));
+  if (coin && stops.length > 0 && !namesCoin()) {
+    for (const url of coinPages(Array.from(linkSet), coin, stops.map((s) => s.url))) {
+      try {
+        recordStop((await observe(url, `Coin page · ${new URL(url).hostname}`, "coin-page", 6500, coin.address)).stop);
+      } catch {
+        notes.push("The project's page about its coin could not be opened within the browser pass.");
+      }
+      if (namesCoin()) break;
+    }
+  }
+
   if (transport === "chromium" && options.followPublicProductLink && product && !stops.some(stop => stop.url === product)) {
     try {
       const { stop } = await observe(product, "Linked product page", "linked-product", 6500);
@@ -855,6 +887,8 @@ export interface BrowserObserveOptions {
   onNote?: (note: string) => void;
   onNavigation?: (receipt: Pick<BrowserNavigationReceipt, "target" | "source" | "transport">) => void;
   followPublicProductLink?: boolean;
+  /** Set for a coin, so that the project's own page about it can be opened when the first pages do not show its address. */
+  coin?: CoinPageHint;
 }
 
 /**
@@ -972,9 +1006,9 @@ export async function runLiveBrowserObservation(
     return await withGuardedPage(deadline, async (page, remote, executableLabel) => ({
       mode: remote ? "remote-cdp" as const : "local-chromium" as const,
       executableLabel,
-      ...await executeStopPlan(options, notes, "chromium", (url, label, timeout) => {
+      ...await executeStopPlan(options, notes, "chromium", (url, label, timeout, awaitText) => {
         deadline.throwIfAborted();
-        return captureStop(page, url, label, timeout, !remote);
+        return captureStop(page, url, label, timeout, !remote, awaitText);
       }),
     }));
   } catch (error) {

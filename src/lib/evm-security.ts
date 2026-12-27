@@ -374,6 +374,8 @@ export interface EvmContractSecurityReport {
   proxyType: "EIP-1967" | "EIP-1967-BEACON" | "EIP-1167" | "GOPLUS-PROXY" | null;
   implementationAddress: string | null;
   ownerAddress: string | null;
+  /** Null when we could not tell. */
+  ownerIsContract?: boolean | null;
   ownershipRenounced: boolean | null;
   verifiedSource: "sourcify-full" | "sourcify-partial" | "goplus-open-source" | "unverified";
   honeypotStatus: EvmHoneypotStatus;
@@ -400,6 +402,10 @@ export interface EvmContractSecurityReport {
 }
 
 export const ZERO_EVM_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+/** A wallet that borrows a contract's code (EIP-7702) is still a person's wallet. */
+export const isContractCode = (code: string | null | undefined) =>
+  Boolean(code && code !== "0x" && code.length > 4 && !/^0xef0100/i.test(code));
 
 // EIP-1967 standardized storage slots
 const EIP1967_IMPL_SLOT =
@@ -934,6 +940,11 @@ export async function inspectEvmContractSecurity(
     ? resolvedOwner === ZERO_EVM_ADDRESS
     : null;
 
+  const ownerCode = resolvedOwner && !ownershipRenounced
+    ? await evmRpcCall<string>(rpcUrls, "eth_getCode", [resolvedOwner, "latest"], rpcOpts)
+    : null;
+  const ownerIsContract = ownerCode === null ? null : isContractCode(ownerCode);
+
   const verifiedSource: EvmContractSecurityReport["verifiedSource"] =
     sourcifyJson?.match === "match" || sourcifyJson?.runtimeMatch === "match"
       ? "sourcify-full"
@@ -1167,6 +1178,7 @@ export async function inspectEvmContractSecurity(
     proxyType,
     implementationAddress,
     ownerAddress: resolvedOwner,
+    ownerIsContract,
     creatorAddress,
     ownershipRenounced,
     verifiedSource,

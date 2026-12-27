@@ -13,6 +13,7 @@ const sourceLabel = {
   "linked-product": "Linked product page",
   repository: "Linked repository",
   "linked-site": "Linked website",
+  "coin-page": "Project page about the coin",
 };
 
 const outcomeStyle = {

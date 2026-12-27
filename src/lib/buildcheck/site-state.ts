@@ -100,7 +100,7 @@ export function answeredClick(browser: BrowserRunSummary | undefined, host: stri
 }
 
 /** Raise this when the judging changes, so an older visit is repeated instead of shown again. */
-export const PRODUCT_TRY_VERSION = 4;
+export const PRODUCT_TRY_VERSION = 5;
 
 /** A visit that proved something is shown for six hours. One that did not may be repeated after ten minutes. */
 export function isTryFresh(result: Pick<ProductTry, "version" | "verdict" | "checkedAt"> | undefined, now = Date.now()): boolean {

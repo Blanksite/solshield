@@ -126,9 +126,27 @@ export function isSameAnswer(first: string, second: string): boolean {
 const ECHO = /^(?:["“”'‘’:.!]|\s|no|results?|matches|matching|found|nothing|search(?:ing|ed)?|showing|for|items?|\d+|we|could|n.t|did|not|find|any|you|with|query|term)*$/i;
 
 /** A real search adds results for a word that exists and none for a word that does not. The page around it may show the word too. */
-export function isRealSearch(afterWord: string[], afterNonsense: string[], word: Probe): boolean {
+export function isRealSearch(afterWord: string[], afterNonsense: string[], word: Probe, before: string[] = []): boolean {
   const count = (lines: string[], text: string) => lines.filter(line => line === text).length;
-  return wordHits(afterWord, word).some(line => count(afterWord, line) > count(afterNonsense, line));
+  return wordHits(afterWord, word).some(line => count(afterWord, line) > count(afterNonsense, line)) || isRealFilter(before, afterWord, afterNonsense);
+}
+
+const NOTHING_FOUND = /\b(?:no|0|zero)\b.{0,24}\b(?:results?|match(?:es)?|found|items?|entries)\b|\bnothing\b.{0,12}\b(?:found|here|match)|\b(?:couldn.t|could not|did not|didn.t) find\b/i;
+
+/**
+ * Some lists filter by things that the rows do not print, such as a maker or a family name.
+ * The word then keeps a few rows, and the nonsense empties the same list.
+ */
+function isRealFilter(before: string[], afterWord: string[], afterNonsense: string[]): boolean {
+  if (!before.length || afterWord.length <= afterNonsense.length || before.length <= afterNonsense.length) return false;
+  // Counters change with every search, so only the words of a line count.
+  const words = (lines: string[]) => new Set(lines.map(line => line.replace(/\d[\d,.]*/g, "#")).filter(line => /\p{L}{3}/u.test(line)));
+  const old = words(before);
+  const kept = words(afterWord);
+  const empty = words(afterNonsense);
+  const rows = [...kept].filter(line => !empty.has(line));
+  const extra = [...empty].filter(line => !kept.has(line));
+  return rows.length >= 2 && extra.length <= 2 && afterNonsense.some(line => NOTHING_FOUND.test(line) && !old.has(line.replace(/\d[\d,.]*/g, "#")));
 }
 
 /** Lines that name the word, without the ones that only repeat it, such as "No results for…". */
