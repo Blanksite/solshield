@@ -1,4 +1,4 @@
-import type { BuildCheckReport, BrowserRunSummary, BrowserStopCapture, DomainIntelReport } from "./types";
+import type { BuildCheckReport, BrowserRunSummary, ProductTry, BrowserStopCapture, DomainIntelReport } from "./types";
 import { isAccessLimitedBrowserStop } from "./evidence";
 
 /**
@@ -100,7 +100,14 @@ export function answeredClick(browser: BrowserRunSummary | undefined, host: stri
 }
 
 /** Raise this when the judging changes, so an older visit is repeated instead of shown again. */
-export const PRODUCT_TRY_VERSION = 3;
+export const PRODUCT_TRY_VERSION = 4;
+
+/** A visit that proved something is shown for six hours. One that did not may be repeated after ten minutes. */
+export function isTryFresh(result: Pick<ProductTry, "version" | "verdict" | "checkedAt"> | undefined, now = Date.now()): boolean {
+  if (result?.version !== PRODUCT_TRY_VERSION) return false;
+  const age = now - Date.parse(result.checkedAt);
+  return age < (["works", "runs"].includes(result.verdict) ? 6 * 60 : 10) * 60_000;
+}
 
 /** The page our browser may try live, or null when this report leaves nothing to try. */
 export function productTryUrl(report: BuildCheckReport): string | null {

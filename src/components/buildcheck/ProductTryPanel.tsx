@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PlainAnswer } from "@/lib/buildcheck/plain-answer";
+import { isTryFresh } from "@/lib/buildcheck/site-state";
 import type { ProductTry, ProductTryStep } from "@/lib/buildcheck/types";
 import { BuildTime, useBuildText } from "./BuildTechnicalText";
 import styles from "./product-try.module.css";
@@ -49,7 +50,7 @@ export function ProductTryPanel({ reportId, host, saved, onDone }: {
 
   const result = running ? undefined : saved ?? failed;
   const shown = running ? steps : result?.steps ?? steps;
-  const old = result && Date.now() - Date.parse(result.checkedAt) > 6 * 60 * 60_000;
+  const old = result && !isTryFresh(result);
 
   async function run() {
     if (active.current) return;

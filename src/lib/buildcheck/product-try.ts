@@ -259,6 +259,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
     const from = Date.now();
     const dataBefore = traffic.data;
     const sourcesBefore = traffic.fresh;
+    const anyBefore = traffic.any;
     let last = "";
     let stableSince = Date.now();
     let now = { url: fromUrl, lines: before };
@@ -275,6 +276,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
         stableSince = Date.now();
       }
       const reacted = now.url !== fromUrl || (probe ? replyOf(fresh).length > 0 : fresh.length > 0) || traffic.data > dataBefore;
+      if (!probe && !reacted && traffic.any === anyBefore && Date.now() - from > 2_600) break;
       if (reacted && !fresh.some(isWaiting) && Date.now() - stableSince >= quiet) break;
     }
     return { ...now, fresh: newLines(before, now.lines, probe), sources: traffic.fresh - sourcesBefore };
@@ -389,7 +391,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
     let current = start;
     let field = row.field;
     for (const [index, probe] of probes.entries()) {
-      if (left() < 7_000) break;
+      if (left() < 5_500) break;
       if (index) {
         current = await readView(page);
         const again = current.fields.find(candidate => readField(candidate, current.lines.join(" ").slice(0, 4_000)) === row.kind);
@@ -432,7 +434,9 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
         state.verdict = "works";
         proof = fillTemplate("We searched {0} for “{1}” and it found real results.", host, word.shown);
         addStep("answered", "We searched for “{0}” and got real results.", word.shown);
-      } else if (pages.length) addStep("nothing", "We searched for “{0}” and saw no difference.", word.shown);
+      } else if (pages.length === 2) addStep("nothing", "We searched for “{0}” and saw no difference.", word.shown);
+      // One search alone proves nothing, neither for nor against.
+      else if (pages.length) addStep("moved", "We searched for “{0}”, but our time ran out before we could compare.", word.shown);
       return;
     }
     // A lone "42" can appear on a busy page by chance, and so can the name of one coin. Two hits, or the word, cannot.
@@ -455,7 +459,8 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
   let returned = false;
   const use = async () => { while (left() > 8_000 && steps.length < MAX_STEPS) {
     view = await readView(page);
-    const field = usableField(view);
+    // Two questions need time. Starting too late would only end in half an answer.
+    const field = left() > 16_000 ? usableField(view) : null;
     if (field) {
       picked = null;
       await ask(view, field);
@@ -488,7 +493,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
     const pressedIt = await point(BUTTONS, button.index).catch(() => null);
     if (!pressedIt) continue;
     pressedCount += 1;
-    let result = await settle(before.lines, before.url, null, 5_000, 1_000);
+    let result = await settle(before.lines, before.url, null, 4_600, 900);
     if (button.href && result.url === before.url && !result.fresh.length && left() > 9_000) {
       await open(button.href).catch(() => undefined);
       result = await settle(before.lines, before.url, null, 1_200, 400);
@@ -556,11 +561,11 @@ export async function pickWithVenice(page: { title: string; text: string }, labe
 }
 
 export async function runProductTry(startUrl: string, emit: (event: ProductTryEvent) => void, signal: AbortSignal): Promise<ProductTry> {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(52_000)]);
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(70_000)]);
   const started = Date.now();
   return withGuardedPage(deadline, async (page, remote) => {
     // A remote browser enforces the same rule on its own connections, without a round trip for each file.
     if (!remote) page.on("request", request => { void passPublicRequest(request); });
-    return tryProduct(page, { startUrl, budgetMs: 47_000 - (Date.now() - started), emit, pick: pickWithVenice });
+    return tryProduct(page, { startUrl, budgetMs: 64_000 - (Date.now() - started), emit, pick: pickWithVenice });
   });
 }
