@@ -140,15 +140,19 @@ function readTech(report: BuildCheckReport, now: number) {
   const runtime = projectAppAnswers(report.browser, site.host) ||
     Boolean(report.claimsVsProof?.some(row => row.status === "VERIFIED" && row.claim === "Observed project API responses"));
   const click = answeredClick(report.browser, site.host);
+  // A full visit that confirmed nothing outweighs the first look, where any data on the page was enough.
+  const doubted = report.productTry?.version === PRODUCT_TRY_VERSION && ["quiet", "reacts", "wall", "same-answer"].includes(report.productTry.verdict);
   const usable = site.state === "live" || site.state === "login";
   const trial = report.productTry?.version === PRODUCT_TRY_VERSION ? report.productTry : undefined;
-  const worked = trial?.verdict === "works" || trial?.verdict === "runs";
+  // A result that the page made by itself could be prepared, so it only counts next to public code.
+  const reacted = trial?.verdict === "reacts";
+  const worked = trial?.verdict === "works" || trial?.verdict === "runs" || (reacted && code.quality === "active");
   const usage = readUsage(report.usage);
 
   if (deposit) {
     lines.push({ text: "A real deposit into the product is on the blockchain.", url: "https://solscan.io/tx/" + encodeURIComponent(report.stakingUsage!.receipt!.signature) });
   }
-  if (worked && trial?.proof) lines.push({ text: trial.proof, url: siteUrl });
+  if ((worked || reacted) && trial?.proof) lines.push({ text: trial.proof, url: siteUrl });
   else if (usable && click) lines.push({ text: fill("We pressed “{0}” on {1} and it answered.", click, site.host!), url: siteUrl });
   else if (usable && runtime) lines.push({ text: fill("{0} loads live data from its own server.", site.host!), url: siteUrl });
   if (trial?.madeUp) lines.push({ text: trial.madeUp, url: siteUrl });
@@ -184,7 +188,7 @@ function readTech(report: BuildCheckReport, now: number) {
     part = { tone: "warn", label: "Same answer every time", lines: [{ text: trial.proof!, url: siteUrl }, ...lines] };
     lead = "Its AI gives the same answer to different questions.";
     change.push("An AI that really answers our questions.");
-  } else if (deposit || worked || (usable && (click || runtime))) {
+  } else if (deposit || worked || (usable && !doubted && (click || runtime))) {
     const both = code.quality === "active";
     part = { tone: "good", label: both ? "Real and running" : "Running", lines };
     lead = both ? "The product runs and its code is active." : "The product runs.";
@@ -195,6 +199,7 @@ function readTech(report: BuildCheckReport, now: number) {
     lead = gone ? "The project’s website is gone, but its code is real." : usage.used ? "The code is real, and people use it." : "The code is real and active.";
     if (gone) change.push("A project website that works again.");
     else if (wallLine ?? siteLine) open.push((wallLine ?? siteLine)!.text);
+    else if (trial?.verdict === "quiet") open.push(fill("We used {0} like a visitor for {1} seconds and could not confirm that it works.", site.host ?? trial.host, Math.round(trial.elapsedMs / 1000)));
     else open.push("We did not see the finished product run.");
   } else if (site.state === "parked" || site.state === "error") {
     part = { tone: "bad", label: "Website is gone", lines: [siteLine!, ...lines] };
@@ -220,10 +225,14 @@ function readTech(report: BuildCheckReport, now: number) {
     part = { tone: "none", label: trial?.wall === "wallet" ? "Needs a wallet" : wallLine || site.state === "login" ? "Behind a login" : "Could not try it", lines: [(wallLine ?? siteLine)!] };
     lead = "We could not try the product.";
     change.push("Public code, or a demo that works without signing in.");
+  } else if (site.state === "live" && reacted) {
+    part = { tone: "warn", label: "Only a website", lines: [...lines, { text: "No data came from outside the page, and we found no public code. We cannot tell whether that result is real." }] };
+    lead = "There is a website, but no proof that a product works.";
+    change.push("Original public code, or a product that runs in front of us.");
   } else if (site.state === "live") {
     part = { tone: "warn", label: "Only a website", lines: [{
       text: trial?.verdict === "quiet"
-        ? fill("We used {0} like a visitor for {1} seconds and saw no product run. We found no public code either.", site.host!, Math.round(trial.elapsedMs / 1000))
+        ? fill("We used {0} like a visitor for {1} seconds and could not confirm that it works. We found no public code either.", site.host!, Math.round(trial.elapsedMs / 1000))
         : fill("{0} opens, but we found no public code and saw no product run.", site.host!),
       url: siteUrl }] };
     lead = "There is a website, but no proof that a product works.";

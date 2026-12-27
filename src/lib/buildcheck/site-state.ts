@@ -100,7 +100,7 @@ export function answeredClick(browser: BrowserRunSummary | undefined, host: stri
 }
 
 /** Raise this when the judging changes, so an older visit is repeated instead of shown again. */
-export const PRODUCT_TRY_VERSION = 2;
+export const PRODUCT_TRY_VERSION = 3;
 
 /** The page our browser may try live, or null when this report leaves nothing to try. */
 export function productTryUrl(report: BuildCheckReport): string | null {
