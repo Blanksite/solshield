@@ -92,3 +92,12 @@ Terakhir jalankan deploy web ke Vercel saat sudah siap:
 ```bash
 npx vercel --prod
 ```
+
+## Trying a product live
+
+`POST /api/buildcheck/try` takes a saved `reportId`, opens that report's website in the configured Chromium and streams what the browser sees. The visited address always comes from the report.
+
+- Rules in `src/lib/buildcheck/product-try-rules.ts` decide what may be pressed or typed. Wallets, accounts, payments, downloads, personal fields and live chats are excluded, and the browser stays on the project's own site.
+- Venice AI may choose the next button from the list those rules allow. Fixed rules judge every answer.
+- A result is kept with its report for six hours before the site is visited again. Runs count toward `BUILDCHECK_DAILY_WORK_LIMIT` and take one browser session for up to 52 seconds.
+- `tests/buildcheck-product-try.browser.test.ts` runs the whole visit against small local websites when Chromium is installed.
