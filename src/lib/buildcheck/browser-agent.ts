@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { privacyExampleSignatures } from "./privacy-claim";
 import os from "node:os";
 import path from "node:path";
-import puppeteer, { type Browser, type BrowserContext, type Page } from "puppeteer-core";
+import puppeteer, { type Browser, type BrowserContext, type HTTPRequest, type Page } from "puppeteer-core";
 import {
   decodeHtmlEntities,
   extractEntitiesFromText,
@@ -29,6 +29,7 @@ import {
 } from "./browser-receipts";
 import { isAccessLimitedBrowserStop } from "./evidence";
 import { isParkedStop } from "./site-state";
+import { isProductData } from "./product-try-rules";
 import { extractMentionedAddresses, isProjectOwnPage } from "./project-link";
 
 const PLACEHOLDER_RE =
@@ -138,6 +139,28 @@ async function openGuardedPage(context: BrowserContext, intercept: boolean): Pro
   return page;
 }
 
+/** Lets an intercepted request through only when it goes to a public address, and then returns that address. */
+export async function passPublicRequest(req: HTTPRequest): Promise<URL | null> {
+  const address = req.url();
+  if (address.startsWith("data:") || address.startsWith("blob:") || address === "about:blank") {
+    await req.continue().catch(() => {});
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(address);
+  } catch {
+    await req.abort("blockedbyclient").catch(() => {});
+    return null;
+  }
+  if (!["https:", "http:"].includes(parsed.protocol) || isBlockedHostname(parsed.hostname) || req.resourceType() === "media") {
+    await req.abort("blockedbyclient").catch(() => {});
+    return null;
+  }
+  await req.continue().catch(() => {});
+  return parsed;
+}
+
 async function captureStop(
   page: Page,
   targetUrl: string,
@@ -153,6 +176,8 @@ async function captureStop(
   const apiPayloads: InspectedApiPayload[] = [];
   const networkReceipts = new Map<string, BrowserResponseReceipt>();
   let xhrCount = 0;
+  /** Answers with real data, without page code that is loaded ahead or visitor statistics. */
+  let dataCount = 0;
 
   const targetHost = new URL(targetUrl).hostname.toLowerCase();
 
@@ -178,6 +203,7 @@ async function captureStop(
       const rType = req.resourceType();
       if (rType !== "xhr" && rType !== "fetch") return;
       const resUrl = res.url();
+      if (res.status() >= 200 && res.status() < 300 && isProductData(resUrl, res.headers()["content-type"] ?? "", req.method())) dataCount += 1;
       const resHost = new URL(resUrl).hostname.toLowerCase();
       // Inspect project API JSON responses (same host, subdomains, or /api/ routes)
       const isProjectApi =
@@ -217,33 +243,14 @@ async function captureStop(
     networkHosts.add(hostname);
   };
 
-  const onRequest = async (req: import("puppeteer-core").HTTPRequest) => {
+  const onRequest = async (req: HTTPRequest) => {
     const reqUrl = req.url();
     if (!intercept) {
       if (/^https?:/i.test(reqUrl)) countRequest(req.resourceType(), new URL(reqUrl).hostname);
       return;
     }
-    if (reqUrl.startsWith("data:") || reqUrl.startsWith("blob:") || reqUrl === "about:blank") {
-      await req.continue().catch(() => {});
-      return;
-    }
-    try {
-      const parsed = new URL(reqUrl);
-      if (!["https:", "http:"].includes(parsed.protocol) || isBlockedHostname(parsed.hostname)) {
-        await req.abort("blockedbyclient").catch(() => {});
-        return;
-      }
-      const rType = req.resourceType();
-      if (rType === "media") {
-        await req.abort("blockedbyclient").catch(() => {});
-        return;
-      }
-      countRequest(rType, parsed.hostname);
-    } catch {
-      await req.abort("blockedbyclient").catch(() => {});
-      return;
-    }
-    await req.continue().catch(() => {});
+    const allowed = await passPublicRequest(req);
+    if (allowed) countRequest(req.resourceType(), allowed.hostname);
   };
 
   page.on("request", onRequest);
@@ -357,7 +364,7 @@ async function captureStop(
         if (selected) {
           const beforeUrl = page.url();
           const beforeOrigin = new URL(beforeUrl).origin;
-          const beforeXhr = xhrCount;
+          const beforeData = dataCount;
           const beforeTextLen = domData.textExcerpt.length;
 
           await Promise.race([
@@ -404,7 +411,7 @@ async function captureStop(
               })
               .catch(() => beforeTextLen);
             const urlChanged = afterUrl !== beforeUrl;
-            const newXhrCount = Math.max(0, xhrCount - beforeXhr);
+            const newXhrCount = Math.max(0, dataCount - beforeData);
             const domDeltaChars = afterTextLen - beforeTextLen;
             const outcome: BrowserInteractiveProbe["outcome"] = urlChanged
               ? "navigated"
@@ -872,28 +879,19 @@ export function isBrowserConfigured(): boolean {
 }
 
 /**
- * Runs a headless Chromium session (local Chromium or remote CDP) or SSRF-guarded
- * HTTP HTML fallback to inspect target pages, extract outbound repo/social claims,
- * observe XHR payloads, and emit live JPEG frames when Chromium is present.
+ * Opens one page in this server's browser, behind the guard that keeps it on public addresses,
+ * and closes everything afterwards. Throws when the browser does not answer.
  */
-export async function runLiveBrowserObservation(
-  options: BrowserObserveOptions
-): Promise<BrowserRunSummary> {
-  const notes: string[] = [];
-
+export async function withGuardedPage<T>(
+  deadline: AbortSignal,
+  work: (page: Page, remote: boolean, label: string) => Promise<T>,
+): Promise<T> {
   const remoteWs = process.env.BUILDCHECK_BROWSER_WS_ENDPOINT?.trim();
   const localExec = !remoteWs ? findLocalChromiumExecutable() : null;
-
-  if (!remoteWs && !localExec) {
-    return runHttpFallbackObservation(options);
-  }
-
   let browser: Browser | null = null;
-  let ownsBrowser = false;
   let egress: Awaited<ReturnType<typeof startChromiumEgress>> | undefined;
   let context: BrowserContext | undefined;
   let egressCheck: Promise<void> | undefined;
-  const deadline = AbortSignal.timeout(35_000);
   const closeContext = () => { void context?.close().catch(() => undefined); };
 
   try {
@@ -917,7 +915,6 @@ export async function runLiveBrowserObservation(
           ...egress.args,
         ],
       });
-      ownsBrowser = true;
     }
 
     if (!browser) {
@@ -925,22 +922,14 @@ export async function runLiveBrowserObservation(
     }
 
     deadline.throwIfAborted();
-    context = await browser.createBrowserContext();
+    context = await browser.createBrowserContext({ downloadBehavior: { policy: "deny" } });
     deadline.addEventListener("abort", closeContext, { once: true });
     deadline.throwIfAborted();
     const page = await openGuardedPage(context, !remoteWs);
     try {
       // Nothing may load before the remote browser's egress guard is confirmed.
       await egressCheck;
-      const summary = await executeStopPlan(options, notes, "chromium", (url, label, timeout) => {
-        deadline.throwIfAborted();
-        return captureStop(page, url, label, timeout, !remoteWs);
-      });
-      return {
-        mode: remoteWs ? "remote-cdp" : "local-chromium",
-        executableLabel: remoteWs ? "Remote CDP Browser" : localExec?.label || "Chromium",
-        ...summary,
-      };
+      return await work(page, Boolean(remoteWs), remoteWs ? "Remote CDP Browser" : localExec?.label || "Chromium");
     } finally {
       // Closing the context closes the page as well.
       if (!remoteWs) await page.close().catch(() => {});
@@ -948,21 +937,44 @@ export async function runLiveBrowserObservation(
   } catch (error) {
     // The endpoint carries its access token, so keep the address out of the log.
     const reason = (error instanceof Error ? error.message : "unknown error").replace(/wss?:\/\/\S+/gi, "[browser endpoint]");
-    console.warn(`[buildcheck] ${remoteWs ? "Remote" : "Local"} browser unavailable, using HTML only: ${reason}`);
-    options.onNote?.("Chromium could not start a sandboxed scan. Switching to public HTTP inspection.");
+    throw new Error(reason);
   } finally {
     deadline.removeEventListener("abort", closeContext);
     const closing = context?.close().catch(() => undefined);
     // The remote server also clears whatever is left, so do not wait for its answer.
     if (!remoteWs) await closing;
     if (browser) {
-      if (ownsBrowser) {
-        await browser.close().catch(() => {});
-      } else {
-        await browser.disconnect().catch(() => {});
-      }
+      if (remoteWs) await browser.disconnect().catch(() => {});
+      else await browser.close().catch(() => {});
     }
     egress?.close();
+  }
+}
+
+/**
+ * Runs a headless Chromium session (local Chromium or remote CDP) or SSRF-guarded
+ * HTTP HTML fallback to inspect target pages, extract outbound repo/social claims,
+ * observe XHR payloads, and emit live JPEG frames when Chromium is present.
+ */
+export async function runLiveBrowserObservation(
+  options: BrowserObserveOptions
+): Promise<BrowserRunSummary> {
+  if (!isBrowserConfigured()) return runHttpFallbackObservation(options);
+
+  const notes: string[] = [];
+  const deadline = AbortSignal.timeout(35_000);
+  try {
+    return await withGuardedPage(deadline, async (page, remote, executableLabel) => ({
+      mode: remote ? "remote-cdp" as const : "local-chromium" as const,
+      executableLabel,
+      ...await executeStopPlan(options, notes, "chromium", (url, label, timeout) => {
+        deadline.throwIfAborted();
+        return captureStop(page, url, label, timeout, !remote);
+      }),
+    }));
+  } catch (error) {
+    console.warn(`[buildcheck] Browser unavailable, using HTML only: ${error instanceof Error ? error.message : "unknown error"}`);
+    options.onNote?.("Chromium could not start a sandboxed scan. Switching to public HTTP inspection.");
   }
   return runHttpFallbackObservation({ ...options, maxStops: 1 });
 }

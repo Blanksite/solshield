@@ -34,7 +34,7 @@ function Tile({ question, part }: { question: string; part: PlainPart }) {
 }
 
 /** Three questions, three answers. The color of a tile is its answer. */
-export function PlainAnswer({ answer, children }: { answer: Answer; children?: React.ReactNode }) {
+export function PlainAnswer({ answer, trial, children }: { answer: Answer; trial?: React.ReactNode; children?: React.ReactNode }) {
   const { bt } = useBuildText();
   return (
     <section className={styles.answer + " " + pixel.variable} data-testid="plain-answer" data-tone={answer.tone}>
@@ -44,6 +44,7 @@ export function PlainAnswer({ answer, children }: { answer: Answer; children?: R
         <Tile question={PLAIN_QUESTIONS.token} part={answer.token} />
         <Tile question={PLAIN_QUESTIONS.coin} part={answer.coin} />
       </div>
+      {trial}
       {(answer.change.length > 0 || answer.open.length > 0) && (
         <div className={styles.notes}>
           {answer.change.length > 0 && <div><h4>{bt("What would change this answer")}</h4><ul>{answer.change.map(line => <li key={line}>{bt(line)}</li>)}</ul></div>}

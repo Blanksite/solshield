@@ -1,5 +1,6 @@
-import type { BuildCheckReport, ClaimVsProofRow, GitHubForensicReport } from "./types";
+import type { BuildCheckReport, ClaimVsProofRow, GitHubForensicReport, ProductUsage } from "./types";
 import { hasObservedChainDeployment, SERIAL_LAUNCH_COUNT, THIN_LIQUIDITY_USD } from "./evidence";
+import { fillTemplate as fill } from "./plain-text";
 import { answeredClick, projectAppAnswers, readProjectSite } from "./site-state";
 
 /**
@@ -26,7 +27,7 @@ export interface PlainPart {
 }
 
 /** Raise this when a rule changes, so saved results from the old rules are scanned again. */
-export const PLAIN_ANSWER_VERSION = 2;
+export const PLAIN_ANSWER_VERSION = 3;
 
 export interface PlainAnswer {
   version: number;
@@ -46,9 +47,6 @@ export const PLAIN_QUESTIONS = { tech: "Does the tech work?", token: "Is this it
 
 const STALE_DAYS = 120;
 const LARGE_HOLDER_BASE = 5_000;
-
-const fill = (template: string, ...values: Array<string | number>) =>
-  template.replace(/\{(\d+)\}/g, (_, index: string) => String(values[Number(index)] ?? ""));
 
 const pct = (value: number) => (Math.round(value * 10) / 10).toString();
 const usd = (value: number) => "$" + Math.round(value).toLocaleString("en-US");
@@ -98,6 +96,37 @@ function codeQuality(github: GitHubForensicReport | null | undefined, now: numbe
   };
 }
 
+/** Below these numbers, robots and mirrors alone could explain the count. */
+const REAL_WEEKLY_DOWNLOADS = 1_000;
+const REAL_APP_DOWNLOADS = 500;
+const REAL_DAILY_PROGRAM_CALLS = 20;
+
+/** What people did with the project's work, from public counters. */
+function readUsage(usage: ProductUsage | undefined): { used: boolean; lines: PlainLine[] } {
+  const lines: PlainLine[] = [];
+  let used = false;
+  const whole = (value: number) => value.toLocaleString("en-US");
+  const program = usage?.program;
+  if (program && program.dayCount >= REAL_DAILY_PROGRAM_CALLS) {
+    used = true;
+    lines.push({ url: program.url, text: fill("Its Solana program was used {0} times in the last day.", whole(program.dayCount) + (program.capped ? "+" : "")) });
+  } else if (program) {
+    lines.push({ url: program.url, text: fill("Its Solana program was last used on {0}.", day(program.lastUsedAt) ?? "") });
+  }
+  const code = usage?.package;
+  if (code && (code.period === "week" ? code.downloads : code.downloads / 13) >= REAL_WEEKLY_DOWNLOADS) {
+    used = true;
+    lines.push({ url: code.url, text: fill(code.period === "week"
+      ? "Developers downloaded its code package {0} {1} times last week."
+      : "Developers downloaded its code package {0} {1} times in the last 90 days.", code.name, whole(code.downloads)) });
+  }
+  if (usage?.app && usage.app.downloads >= REAL_APP_DOWNLOADS) {
+    used = true;
+    lines.push({ url: usage.app.url, text: fill("Its app was downloaded {0} times from GitHub.", whole(usage.app.downloads)) });
+  }
+  return { used, lines };
+}
+
 function readTech(report: BuildCheckReport, now: number) {
   const site = readProjectSite(report.browser, report.domain);
   const siteUrl = site.host ? "https://" + site.host : undefined;
@@ -112,13 +141,19 @@ function readTech(report: BuildCheckReport, now: number) {
     Boolean(report.claimsVsProof?.some(row => row.status === "VERIFIED" && row.claim === "Observed project API responses"));
   const click = answeredClick(report.browser, site.host);
   const usable = site.state === "live" || site.state === "login";
+  const trial = report.productTry;
+  const worked = trial?.verdict === "works" || trial?.verdict === "runs";
+  const usage = readUsage(report.usage);
 
   if (deposit) {
     lines.push({ text: "A real deposit into the product is on the blockchain.", url: "https://solscan.io/tx/" + encodeURIComponent(report.stakingUsage!.receipt!.signature) });
   }
-  if (usable && click) lines.push({ text: fill("We pressed “{0}” on {1} and it answered.", click, site.host!), url: siteUrl });
+  if (worked && trial?.proof) lines.push({ text: trial.proof, url: siteUrl });
+  else if (usable && click) lines.push({ text: fill("We pressed “{0}” on {1} and it answered.", click, site.host!), url: siteUrl });
   else if (usable && runtime) lines.push({ text: fill("{0} loads live data from its own server.", site.host!), url: siteUrl });
+  if (trial?.madeUp) lines.push({ text: trial.madeUp, url: siteUrl });
   if (code.line) lines.push(code.line);
+  lines.push(...usage.lines);
   const via = report.github?.foundVia;
   if (via && report.github?.exists) {
     lines.push({ text: fill("We found this code through @{0}, the X account linked to the coin.", via), url: "https://x.com/" + encodeURIComponent(via) });
@@ -135,23 +170,31 @@ function readTech(report: BuildCheckReport, now: number) {
     : site.state === "none" && (site.tried || code.quality === "none") ? { text: fill("We could not open {0}.", site.host) }
     : null;
 
+  const wallLine: PlainLine | null = trial?.verdict !== "wall" ? null : { url: siteUrl, text: trial.wall === "wallet"
+    ? fill("{0} asks for a wallet before it shows the product.", site.host ?? trial.host)
+    : fill("{0} asks visitors to sign in, so we could not try the product.", site.host ?? trial.host) };
+
   let part: PlainPart;
   let lead: string;
   if (falseClaim) {
     part = { tone: "bad", label: "A claim is false", lines: [{ text: falseClaim.evidence, url: falseClaim.source?.url }, ...lines] };
     lead = "The project claims something that is not true.";
     change.push("The project correcting that claim, or proof that it holds.");
-  } else if (deposit || (usable && (click || runtime))) {
+  } else if (trial?.verdict === "same-answer") {
+    part = { tone: "warn", label: "Same answer every time", lines: [{ text: trial.proof!, url: siteUrl }, ...lines] };
+    lead = "Its AI gives the same answer to different questions.";
+    change.push("An AI that really answers our questions.");
+  } else if (deposit || worked || (usable && (click || runtime))) {
     const both = code.quality === "active";
     part = { tone: "good", label: both ? "Real and running" : "Running", lines };
     lead = both ? "The product runs and its code is active." : "The product runs.";
-    if (site.state === "login" && siteLine) open.push(siteLine.text);
+    if (site.state === "login" && siteLine && !worked) open.push(siteLine.text);
   } else if (code.quality === "active") {
     const gone = site.state === "parked" || site.state === "error";
-    part = { tone: gone ? "warn" : "good", label: gone ? "Code, but no website" : "Real code", lines: [...(gone && siteLine ? [siteLine] : []), ...lines] };
-    lead = gone ? "The project’s website is gone, but its code is real." : "The code is real and active.";
+    part = { tone: gone ? "warn" : "good", label: gone ? "Code, but no website" : usage.used ? "Real and used" : "Real code", lines: [...(gone && siteLine ? [siteLine] : []), ...lines] };
+    lead = gone ? "The project’s website is gone, but its code is real." : usage.used ? "The code is real, and people use it." : "The code is real and active.";
     if (gone) change.push("A project website that works again.");
-    else if (siteLine) open.push(siteLine.text);
+    else if (wallLine ?? siteLine) open.push((wallLine ?? siteLine)!.text);
     else open.push("We did not see the finished product run.");
   } else if (site.state === "parked" || site.state === "error") {
     part = { tone: "bad", label: "Website is gone", lines: [siteLine!, ...lines] };
@@ -169,12 +212,20 @@ function readTech(report: BuildCheckReport, now: number) {
     part = { tone: "warn", label: "Not built yet", lines: [siteLine!] };
     lead = "The product is not built yet.";
     change.push("Original public code, or a product that runs in front of us.");
-  } else if (site.state === "login" || site.state === "blocked") {
-    part = { tone: "none", label: site.state === "login" ? "Behind a login" : "Could not try it", lines: [siteLine!] };
+  } else if (trial?.madeUp) {
+    part = { tone: "warn", label: "Numbers are not live", lines };
+    lead = "The moving numbers on its website are not live.";
+    change.push("Original public code, or a product that runs in front of us.");
+  } else if (wallLine || site.state === "login" || site.state === "blocked") {
+    part = { tone: "none", label: trial?.wall === "wallet" ? "Needs a wallet" : wallLine || site.state === "login" ? "Behind a login" : "Could not try it", lines: [(wallLine ?? siteLine)!] };
     lead = "We could not try the product.";
     change.push("Public code, or a demo that works without signing in.");
   } else if (site.state === "live") {
-    part = { tone: "warn", label: "Only a website", lines: [{ text: fill("{0} opens, but we found no public code and saw no product run.", site.host!), url: siteUrl }] };
+    part = { tone: "warn", label: "Only a website", lines: [{
+      text: trial?.verdict === "quiet"
+        ? fill("We used {0} like a visitor for {1} seconds and saw no product run. We found no public code either.", site.host!, Math.round(trial.elapsedMs / 1000))
+        : fill("{0} opens, but we found no public code and saw no product run.", site.host!),
+      url: siteUrl }] };
     lead = "There is a website, but no proof that a product works.";
     change.push("Original public code, or a product that runs in front of us.");
   } else if (site.host) {

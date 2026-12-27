@@ -56,7 +56,7 @@ function hostOf(value: string | null | undefined): string | null {
 
 const isSharedHost = (host: string) => SHARED_HOSTS.some(shared => host === shared || host.endsWith("." + shared));
 
-function sameProjectHost(left: string | null, right: string | null): boolean {
+export function sameProjectHost(left: string | null, right: string | null): boolean {
   if (!left || !right) return false;
   if (left === right) return !SHARED_HOSTS.includes(left);
   const [parent, child] = left.length < right.length ? [left, right] : [right, left];

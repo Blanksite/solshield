@@ -4,6 +4,8 @@ import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechni
 import { TokenAvatar } from "./TokenAvatar";
 import { formatHolderPercentage, holderMetric, holderMetricText } from "../../lib/holder-concentration";
 import { PlainAnswer } from "./PlainAnswer";
+import { ProductTryPanel } from "./ProductTryPanel";
+import { productTryUrl } from "../../lib/buildcheck/site-state";
 import { plainAnswerOf, plainAnswerShareText } from "../../lib/buildcheck/plain-answer";
 import { assessmentLabel, buildAssessment, caSource, caSourceUrl, claimSummary, primaryClaim, reportName, reportVerdictSlug, stakingDepositAmount, shownBuildScore, shownBuildScoreText } from "../../lib/buildcheck/report-presentation";
 import React, { useEffect, useRef, useState } from "react";
@@ -2434,7 +2436,15 @@ export default function BuildCheckWorkbench({
                   )}
 
                   {/* The answer comes first. Everything below it is the evidence. */}
-                  <PlainAnswer answer={plainAnswerOf(report)}>
+                  <PlainAnswer answer={plainAnswerOf(report)} trial={(report.productTry || productTryUrl(report)) && (
+                    <ProductTryPanel key={report.id} reportId={report.id} host={report.domain?.hostname ?? report.productTry?.host ?? ""} saved={report.productTry}
+                      onDone={(productTry, plain) => {
+                        const tried = (current: BuildCheckReport): BuildCheckReport => ({ ...current, productTry, plain: plain ?? current.plain });
+                        // The visitor may have added mindshare or opened another report while the browser worked.
+                        setReport(current => current?.id === report.id ? tried(current) : current);
+                        void import("@/lib/buildcheck/local-report-cache").then(cache => cache.saveLocalBuildCheckReport(tried(report))).catch(() => undefined);
+                      }} />
+                  )}>
                     {report.shareable !== false && (
                       <button type="button" data-main onClick={handleExportPng} disabled={isExportingPng}>
                         {isExportingPng ? bt("Rendering PNG...") : bt("Save picture")}
