@@ -192,166 +192,106 @@ function setupTechnologyStrip() {
 }
 setupTechnologyStrip();
 
-const toolChoices = document.querySelector(".tool-choices");
-const projectTab = document.getElementById("pick-project");
-const sample = document.getElementById("sample");
-const sheets = sample.querySelectorAll("[data-sheet]");
-const sourceButtons = sample.querySelectorAll("[data-open]");
-const onchainButton = sample.querySelector('[data-open="onchain"]');
+/* Replays a real BuildCheck visit, scene by scene. Without motion or script, the page shows its result. */
+function setupFilm() {
+  const film = document.querySelector(".film");
+  const button = film.querySelector(".film-toggle");
+  const cursor = film.querySelector(".film-cursor");
+  const shots = film.querySelectorAll("[data-shot]");
+  const lines = film.querySelectorAll("[data-line]");
+  const steps = film.querySelectorAll("[data-step]");
+  // Which picture, where the browser points on it, and how long to look at it.
+  const scenes = [
+    { ms: 2300 },
+    { ms: 2700, at: [57.2, 62.6] },
+    { ms: 2000 },
+    { ms: 3000, at: [16.2, 50] },
+    { ms: 3200, at: [16.2, 50] },
+  ];
+  let scene = -1;
+  let timer = 0;
+  let stepTimer = 0;
+  let visible = false;
+  let paused = reducedMotion.matches;
 
-function setupTabs(tablist, onSelect = () => {}, onActivate = () => {}) {
-  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
-  const pairs = tabs.map(tab => [tab, document.getElementById(tab.getAttribute("aria-controls"))]);
-  function select(selected) {
-    for (const [tab, panel] of pairs) {
-      const active = tab === selected;
-      tab.setAttribute("aria-selected", String(active));
-      tab.tabIndex = active ? 0 : -1;
-      panel.hidden = !active;
+  function show(index) {
+    scene = index;
+    const done = index >= scenes.length;
+    const shot = Math.min(index, scenes.length - 1);
+    for (const image of shots) image.toggleAttribute("data-on", Number(image.dataset.shot) === shot);
+    for (const line of lines) line.toggleAttribute("data-on", Number(line.dataset.line) === shot);
+    const at = !done && scenes[shot].at;
+    cursor.toggleAttribute("data-on", Boolean(at));
+    if (at) {
+      cursor.style.left = at[0] + "%";
+      cursor.style.top = at[1] + "%";
     }
-    onSelect(selected);
+    for (const step of steps) {
+      const own = Number(step.dataset.step);
+      step.dataset.at = own < shot || done ? "done" : own === shot ? "now" : "next";
+    }
+    film.toggleAttribute("data-done", done);
+    clearTimeout(stepTimer);
+    if (!done) stepTimer = setTimeout(() => {
+      for (const step of steps) if (Number(step.dataset.step) === shot) step.dataset.at = "done";
+    }, scenes[shot].ms * .62);
   }
-  function activate(tab) {
-    select(tab);
-    tab.focus({ preventScroll: true });
-    onActivate(tab);
+  function next() {
+    show(scene >= scenes.length ? 0 : scene + 1);
+    timer = setTimeout(next, scene >= scenes.length ? 6500 : scenes[scene].ms);
   }
-  for (const [tab, panel] of pairs) {
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", tab.id);
-    tab.addEventListener("click", () => activate(tab));
-    tab.addEventListener("keydown", event => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const index = tabs.indexOf(tab);
-      const next = { Home: 0, End: tabs.length - 1, ArrowLeft: index - 1, ArrowRight: index + 1 }[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      activate(tabs[(next + tabs.length) % tabs.length]);
-    });
+  function sync() {
+    clearTimeout(timer);
+    const playing = visible && !paused && !document.hidden;
+    film.dataset.state = playing ? "playing" : paused && scene < 0 ? "still" : "paused";
+    const label = paused ? "Play the recording" : "Pause the recording";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.toggleAttribute("data-paused", paused);
+    if (playing) timer = setTimeout(next, scene < 0 ? 0 : 900);
   }
-  select(tablist.querySelector('[aria-selected="true"]') ?? tabs[0]);
-  tablist.hidden = false;
-  return select;
-}
-const featuredToolIndex = document.getElementById("featured-tool-index");
-const automationToolIndex = document.getElementById("automation-tool-index");
-const toolMethods = Array.from(document.querySelectorAll("#how-solshield-checks details"));
-const signal = document.getElementById("tool-signal");
-const sealRings = signal.querySelectorAll(".seal-ring");
-let sealVisible = false;
-let selectedTool;
-function stopSealPulse() {
-  for (const ring of sealRings) {
-    for (const animation of ring.getAnimations()) animation.cancel();
-  }
-}
-function pulseSeal() {
-  if (!sealVisible || document.hidden || reducedMotion.matches) return;
-  stopSealPulse();
-  sealRings.forEach((ring, index) => {
-    ring.animate([
-      { transform: "scale(1.06)", opacity: 0 },
-      { transform: "scale(1.22)", opacity: .56, offset: .16 },
-      { transform: "scale(1.94)", opacity: 0 }
-    ], { duration: 1200, delay: index * 260, easing: "ease-out" });
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    paused = !paused;
+    sync();
+  });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    // The pictures must be there before the story starts.
+    if (visible) for (const image of shots) image.loading = "eager";
+    sync();
+  }, { threshold: .35 }).observe(film);
+  document.addEventListener("visibilitychange", sync);
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) paused = true;
+    sync();
   });
 }
-if ("IntersectionObserver" in window) {
-  const observer = new IntersectionObserver(([entry]) => {
-    const visible = entry.intersectionRatio >= .2;
-    if (visible === sealVisible) return;
-    sealVisible = visible;
-    if (visible) pulseSeal();
-    else stopSealPulse();
-  }, {threshold: .2});
-  observer.observe(signal);
-}
-reducedMotion.addEventListener("change", stopSealPulse);
-const showTool = setupTabs(toolChoices, tab => {
-  if (tab !== selectedTool) {
-    selectedTool = tab;
-    pulseSeal();
-  }
-  const automation = tab.id === "pick-automate";
-  featuredToolIndex.hidden = automation;
-  automationToolIndex.hidden = !automation;
-  const methodOpen = toolMethods.some(method => !method.hidden && method.open);
-  for (const method of toolMethods) {
-    method.hidden = method.id !== "flow-" + tab.dataset.flow;
-    method.open = !method.hidden && methodOpen;
-  }
-}, tab => {
-  if (tab.id !== "pick-transfer" || !matchMedia("(max-width: 760px)").matches) return;
-  const action = document.querySelector("#path-transfer .tool-action");
-  const bounds = action.getBoundingClientRect();
-  if (bounds.top < 0 || bounds.bottom > document.documentElement.clientHeight) {
-    action.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
-  }
-});
-const exampleTabs = Array.from(document.querySelectorAll("[data-example-tabs]"), list => ({
-  key: list.dataset.exampleTabs,
-  list,
-  select: setupTabs(list)
-}));
+setupFilm();
 
-const toolSection = toolChoices.closest(".tool-section");
-function sizeToolExamples() {
-  // Read all examples together before paint. Normal tab switches only toggle hidden.
-  toolSection.removeAttribute("data-sized");
-  toolSection.setAttribute("data-measuring", "");
-  toolSection.style.removeProperty("--caption-height");
-  function reserveTallest(selector, property) {
-    const heights = Array.from(toolSection.querySelectorAll(selector), element => element.getBoundingClientRect().height);
-    toolSection.style.setProperty(property, Math.ceil(Math.max(...heights)) + "px");
+/* One question is always open. On a phone its answer sits right below it. */
+const asks = Array.from(document.querySelectorAll(".ask"));
+function openAsk(selected) {
+  for (const ask of asks) {
+    const active = ask === selected;
+    ask.setAttribute("aria-expanded", String(active));
+    document.getElementById(ask.getAttribute("aria-controls")).toggleAttribute("data-on", active);
   }
-  reserveTallest(".tool-sample figcaption", "--caption-height");
-  reserveTallest(".tool-copy", "--copy-height");
-  reserveTallest(".tool-sample", "--report-height");
-  reserveTallest(".tool-index", "--index-height");
-  toolSection.removeAttribute("data-measuring");
-  toolSection.setAttribute("data-sized", "");
 }
-sizeToolExamples();
-document.fonts.ready.then(sizeToolExamples);
-document.addEventListener("solshield:languagechange", sizeToolExamples);
-let pendingToolResize;
-let toolViewportWidth = document.documentElement.clientWidth;
-window.addEventListener("resize", () => {
-  const width = document.documentElement.clientWidth;
-  if (width === toolViewportWidth) return;
-  toolViewportWidth = width;
-  cancelAnimationFrame(pendingToolResize);
-  pendingToolResize = requestAnimationFrame(sizeToolExamples);
-});
-
-function showSheet(selected) {
-  for (const sheet of sheets) sheet.hidden = sheet.dataset.sheet !== selected.dataset.open;
-  for (const source of sourceButtons) source.setAttribute("aria-pressed", String(source === selected));
+for (const ask of asks) {
+  ask.addEventListener("click", () => {
+    const top = ask.getBoundingClientRect().top;
+    openAsk(ask);
+    // Closing the answer above must not push the question away from the finger.
+    const moved = ask.getBoundingClientRect().top - top;
+    if (Math.abs(moved) > 1) window.scrollBy({ top: moved, behavior: "instant" });
+  });
 }
-for (const source of sourceButtons) {
-  source.addEventListener("click", () => showSheet(source));
-}
-
-function openSample(behavior) {
-  showTool(projectTab);
-  showSheet(onchainButton);
-  onchainButton.focus({ preventScroll: true });
-  sample.scrollIntoView({ block: "center", behavior });
-}
-document.getElementById("try-sample").addEventListener("click", event => {
-  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  if (location.hash !== "#sample") history.pushState(null, "", "#sample");
-  openSample(reducedMotion.matches ? "instant" : "smooth");
-});
 // Store the view on this browser-history entry so two visits can return to different tools.
 function rememberLanding(trigger) {
   const view = {
     address: input.value,
-    tool: toolChoices.querySelector('[aria-selected="true"]').id,
-    examples: Object.fromEntries(exampleTabs.map(({key, list}) => [key, list.querySelector('[aria-selected="true"]').id])),
-    sheet: sample.querySelector('[aria-pressed="true"]').dataset.open,
-    methodOpen: toolMethods.some(method => !method.hidden && method.open),
+    ask: asks.find(ask => ask.getAttribute("aria-expanded") === "true")?.id,
     storyOffset: stories.scrollLeft,
     scrollY: window.scrollY,
     menuOpen: toolsMenu.open,
@@ -371,17 +311,8 @@ function restoreLanding() {
   const view = history.state?.landingView;
   if (view) {
     if (typeof view.address === "string") input.value = view.address;
-    const tool = document.getElementById(view.tool);
-    if (toolChoices.contains(tool)) showTool(tool);
-    for (const {key, list, select} of exampleTabs) {
-      const savedId = view.examples?.[key] ?? (key === "automation" ? view.automation : null);
-      const tab = savedId && document.getElementById(savedId);
-      if (tab && list.contains(tab)) select(tab);
-    }
-    const sheet = Array.from(sourceButtons).find(button => button.dataset.open === view.sheet);
-    if (sheet) showSheet(sheet);
-    const method = toolMethods.find(item => !item.hidden);
-    if (method) method.open = view.methodOpen === true;
+    const ask = asks.find(item => item.id === view.ask);
+    if (ask) openAsk(ask);
     toolsMenu.open = view.menuOpen;
     stories.scrollLeft = view.storyOffset;
     const source = view.href ? document.links[view.linkIndex] : input;
@@ -389,21 +320,10 @@ function restoreLanding() {
     window.scrollTo({top:view.scrollY,behavior:"instant"});
     return;
   }
-  if (location.hash === "#sample") {
-    openSample("instant");
-  } else if (location.hash === "#how-solshield-checks" || toolMethods.some(method => "#" + method.id === location.hash)) {
-    const tool = Array.from(toolChoices.children).find(tab => "#flow-" + tab.dataset.flow === location.hash);
-    if (tool) showTool(tool);
-    const method = toolMethods.find(item => !item.hidden);
-    method.open = true;
-    method.scrollIntoView({ block: "start", behavior: "instant" });
-  } else {
-    const tab = Array.from(toolChoices.querySelectorAll('[role="tab"]')).find(button =>
-      "#" + button.getAttribute("aria-controls") === location.hash);
-    if (tab) {
-      showTool(tab);
-      document.getElementById("tools").scrollIntoView({behavior:"instant"});
-    }
+  const ask = asks.find(item => "#" + item.getAttribute("aria-controls") === location.hash);
+  if (ask) {
+    openAsk(ask);
+    ask.scrollIntoView({ block: "start", behavior: "instant" });
   }
 }
 window.addEventListener("pageshow", () => requestAnimationFrame(restoreLanding));
@@ -571,12 +491,14 @@ shieldCopyButton?.addEventListener("click", async () => {
 });
 
 function addressError(address) {
-  if (!address) return "Paste a token contract address to check this project.";
+  if (!address) return "Paste a coin address or a website to check it.";
   if (address === "11111111111111111111111111111111" || /^0x0{40}$/i.test(address)) {
-    return "This is a system address. Paste the token’s contract address instead.";
+    return "This is a system address. Paste the coin’s own address instead.";
   }
   if (/^0x[0-9a-fA-F]{40}$/.test(address) || isSolanaAddress(address)) return "";
-  return "Enter a complete Solana or EVM contract address.";
+  // A website, a repository or a post. BuildCheck reads the address itself.
+  if (/^(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:[\/?#]\S*)?$/i.test(address)) return "";
+  return "Paste a complete coin address, or a link to the project.";
 }
 
 document.querySelector("#check-form").addEventListener("submit", event => {
