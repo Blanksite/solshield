@@ -82,7 +82,7 @@ export function projectAppAnswers(browser: BrowserRunSummary | undefined, host: 
   if (!browser || !host || browser.mode === "http-fallback") return false;
   const fromApi = (endpoint: string) => /\/api\/|\/graphql\b|\/rpc\b|^https:\/\/api\./i.test(endpoint);
   const receipts = [
-    ...(browser.navigationLog ?? []).filter(entry => hostOf(entry.destination ?? entry.target) === host).flatMap(entry => entry.responses),
+    ...(browser.navigationLog ?? []).filter(entry => hostOf(entry.destination ?? entry.target) === host).flatMap(entry => entry.responses ?? []),
     ...browser.stops.filter(stop => hostOf(stop.url) === host).flatMap(stop => stop.networkReceipts ?? []),
   ];
   return receipts.some(row => row.json && row.status >= 200 && row.status < 300 && row.origin !== "other" && fromApi(row.endpoint));

@@ -29,7 +29,7 @@ import {
 } from "./browser-receipts";
 import { isAccessLimitedBrowserStop } from "./evidence";
 import { isParkedStop } from "./site-state";
-import { extractMentionedAddresses } from "./project-link";
+import { extractMentionedAddresses, isProjectOwnPage } from "./project-link";
 
 const PLACEHOLDER_RE =
   /lorem ipsum|coming soon|replace_me|example\.com|todo:|sample dashboard|demo only/i;
@@ -483,7 +483,7 @@ const THIRD_PARTY_CAMPAIGN_REPOS = new Set([
 
 /** Listings and hosting companies. Opening them says nothing about the project that links to them. */
 const THIRD_PARTY_SITES =
-  /(?:^|\.)(?:coinmarketcap|coingecko|birdeye|vercel|netlify|cloudflare|godaddy|solana|magiceden|opensea|discord|telegram|youtube|apple|google)\.(?:com|so|io|org)$/;
+  /(?:^|\.)(?:vercel|netlify|cloudflare|godaddy|solana|magiceden|opensea|apple|google)\.(?:com|io|org)$/;
 
 const STATIC_ASSET_EXT_RE =
   /\.(css|js|mjs|cjs|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|map)(\?|#|$)/i;
@@ -781,7 +781,7 @@ export async function executeStopPlan(
     const nextSite = Array.from(webSet).find((u) => {
       try {
         const h = new URL(u).hostname.toLowerCase();
-        return !THIRD_PARTY_SITES.test(h) && !stops.some((s) => s.url.toLowerCase().includes(h));
+        return !THIRD_PARTY_SITES.test(h) && isProjectOwnPage(u) && !stops.some((s) => s.url.toLowerCase().includes(h));
       } catch {
         return false;
       }
