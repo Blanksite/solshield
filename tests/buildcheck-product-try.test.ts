@@ -7,7 +7,7 @@ import {
   readField, readWall, safeButtons, type PageField,
 } from "../src/lib/buildcheck/product-try-rules";
 import { anchorPrograms, collectProductUsage, repositoryOf } from "../src/lib/buildcheck/product-usage";
-import { productTryUrl } from "../src/lib/buildcheck/site-state";
+import { PRODUCT_TRY_VERSION, productTryUrl } from "../src/lib/buildcheck/site-state";
 import { buildTechnicalText } from "../src/lib/buildcheck/technical-copy";
 import type { BuildCheckReport, GitHubForensicReport, ProductTry, ProductUsage } from "../src/lib/buildcheck/types";
 
@@ -48,7 +48,7 @@ describe("what our browser may touch", () => {
     const page = "https://tool.dev/";
     expect(buttons(page, ["Features", ["Launch App ↗", "https://app.tool.dev/"], "Connect Wallet", "Buy $TOOL", "Dashboard", "Sign up", "Explore agents"]))
       .toEqual(["Launch App", "Dashboard", "Explore agents", "Features"]);
-    for (const label of ["Launch your token", "Try staking now and stake", "Claim airdrop", "Download app", "Open wallet", "Start trading", "Swap", "Mint", "Subscribe", "Join us", "Delete", "Open source", "Read docs", "Open menu"]) {
+    for (const label of ["Launch your token", "Launch with SOL", "Try staking now and stake", "Claim airdrop", "Download app", "Open wallet", "Start trading", "Swap", "Mint", "Subscribe", "Join us", "Delete", "Open source", "Read docs", "Open menu"]) {
       expect(buttons(page, [label]), label).toEqual([]);
     }
   });
@@ -56,6 +56,7 @@ describe("what our browser may touch", () => {
   it("stays on the project's own site and does not press the same thing twice", () => {
     const page = "https://tool.dev/";
     expect(buttons(page, [["Launch app", "https://evil.example/"], ["Try demo", "https://tool.dev/demo?ref=1"], ["Explore", "https://tool.dev/#explore"], ["Open app", "https://tool.dev/login"], ["App", "https://tool.dev/airdrop/claim"]])).toEqual([]);
+    expect(buttons("https://tool.dev/app", [["Tool", "https://tool.dev/"]])).toEqual([]);
     expect(buttons("https://one.vercel.app/", [["Launch app", "https://two.vercel.app/"]])).toEqual([]);
     expect(buttons(page, ["Launch app", "Demo"], ["launch app"])).toEqual(["Demo"]);
     // Any short link inside the site may be followed, but never a button whose job we do not know.
@@ -175,13 +176,16 @@ describe("the plain answer after a try", () => {
     domain: { hostname: "tool.dev" }, browser: { mode: "remote-cdp", stops: [{ url: "https://tool.dev/", title: "Tool", stepLabel: "Site · tool.dev", textExcerpt: "", screenshotBase64: "", outboundGithub: [], outboundX: [], outboundSolanaAddresses: [], networkHosts: [], xhrCount: 0, loadTimeMs: 1, hasPlaceholderCopy: false, statusCode: 200 }] },
     ...extra,
   }) as unknown as BuildCheckReport;
-  const trial = (extra: Partial<ProductTry>): ProductTry => ({ version: 1, host: "tool.dev", checkedAt: "2026-12-27T12:01:00Z", elapsedMs: 31_400, verdict: "quiet", chosenBy: "rules", pressed: 3, steps: [], ...extra });
+  const trial = (extra: Partial<ProductTry>): ProductTry => ({ version: PRODUCT_TRY_VERSION, host: "tool.dev", checkedAt: "2026-12-27T12:01:00Z", elapsedMs: 31_400, verdict: "quiet", chosenBy: "rules", pressed: 3, steps: [], ...extra });
   const usage = (extra: Partial<ProductUsage>): ProductUsage => ({ checkedAt: "2026-12-27T12:00:00Z", ...extra });
 
   it("turns a proven product into the main reason", () => {
     const proof = "We asked its AI two questions with known answers, and both were right.";
     expect(buildPlainAnswer(report({ productTry: trial({ verdict: "works", proof }) })).tech).toMatchObject({ tone: "good", label: "Running", lines: [{ text: proof }] });
     expect(buildPlainAnswer(report({ github: repo(), productTry: trial({ verdict: "works", proof }) })).tech.label).toBe("Real and running");
+  });
+  it("ignores a visit that older rules judged", () => {
+    expect(buildPlainAnswer(report({ productTry: trial({ version: 1, verdict: "runs", proof: "Old proof." }) })).tech.label).toBe("Only a website");
   });
   it("says what it did when nothing ran, and never calls a door a fake", () => {
     expect(buildPlainAnswer(report({})).tech.label).toBe("Only a website");

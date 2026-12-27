@@ -178,6 +178,7 @@ async function captureStop(
   let xhrCount = 0;
   /** Answers with real data, without page code that is loaded ahead or visitor statistics. */
   let dataCount = 0;
+  const dataSources = new Set<string>();
 
   const targetHost = new URL(targetUrl).hostname.toLowerCase();
 
@@ -203,7 +204,11 @@ async function captureStop(
       const rType = req.resourceType();
       if (rType !== "xhr" && rType !== "fetch") return;
       const resUrl = res.url();
-      if (res.status() >= 200 && res.status() < 300 && isProductData(resUrl, res.headers()["content-type"] ?? "", req.method())) dataCount += 1;
+      if (res.status() >= 200 && res.status() < 300 && isProductData(resUrl, res.headers()["content-type"] ?? "", req.method())) {
+        // Data that is only loaded again is no reaction to a press.
+        dataSources.add(resUrl.split(/[?#]/)[0]);
+        dataCount = dataSources.size;
+      }
       const resHost = new URL(resUrl).hostname.toLowerCase();
       // Inspect project API JSON responses (same host, subdomains, or /api/ routes)
       const isProjectApi =

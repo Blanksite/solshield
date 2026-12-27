@@ -539,7 +539,7 @@ export interface ProductTryStep {
 
 /** What happened when our browser used the product like a visitor. */
 export interface ProductTry {
-  version: 1;
+  version: number;
   host: string;
   checkedAt: string;
   elapsedMs: number;

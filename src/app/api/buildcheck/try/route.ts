@@ -5,7 +5,7 @@ import { isBrowserConfigured } from "@/lib/buildcheck/browser-agent";
 import { buildPlainAnswer } from "@/lib/buildcheck/plain-answer";
 import { runProductTry } from "@/lib/buildcheck/product-try";
 import { getBuildCheckReportPermalink, isValidBuildCheckReportId, saveBuildCheckReportPermalink } from "@/lib/buildcheck/report-store";
-import { productTryUrl } from "@/lib/buildcheck/site-state";
+import { PRODUCT_TRY_VERSION, productTryUrl } from "@/lib/buildcheck/site-state";
 import { toScannedTokenExtraFromReport } from "@/lib/buildcheck/war-room-metrics";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
 import { updateScannedTokenAnswer } from "@/lib/scanned-tokens";
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   if (!report) return refuse(404, "This report is unavailable or has expired.");
 
   const saved = report.productTry;
-  if (saved && Date.now() - Date.parse(saved.checkedAt) < FRESH_MS) {
+  if (saved?.version === PRODUCT_TRY_VERSION && Date.now() - Date.parse(saved.checkedAt) < FRESH_MS) {
     return new Response("data: " + JSON.stringify({ type: "done", result: saved, plain: buildPlainAnswer(report) }) + "\n\n", {
       headers: { ...headers, "Content-Type": "text/event-stream; charset=utf-8" },
     });
