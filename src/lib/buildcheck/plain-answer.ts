@@ -25,8 +25,11 @@ export interface PlainPart {
   lines: PlainLine[];
 }
 
+/** Raise this when a rule changes, so saved results from the old rules are scanned again. */
+export const PLAIN_ANSWER_VERSION = 1;
+
 export interface PlainAnswer {
-  version: 1;
+  version: number;
   /** One or two short sentences that can be read on their own. */
   lead: string[];
   tone: AnswerTone;
@@ -129,7 +132,7 @@ function readTech(report: BuildCheckReport, now: number) {
     : site.state === "blocked" ? { text: fill("{0} blocked our browser, so we could not try the product.", site.host), url: siteUrl }
     : site.state === "login" ? { text: fill("{0} asks visitors to sign in, so we could not try the product.", site.host), url: siteUrl }
     : site.state === "unbuilt" ? { text: fill("{0} still shows “coming soon” or sample text.", site.host), url: siteUrl }
-    : site.state === "none" ? { text: fill("We could not open {0}.", site.host) }
+    : site.state === "none" && (site.tried || code.quality === "none") ? { text: fill("We could not open {0}.", site.host) }
     : null;
 
   let part: PlainPart;
@@ -207,7 +210,7 @@ function readToken(report: BuildCheckReport) {
   const repo = report.github?.exists ? report.github.fullName : null;
   if (link && (link.website === "confirmed" || link.repository === "confirmed")) {
     const owner = link.website === "confirmed" && site ? site : repo ?? site ?? "";
-    const lines: PlainLine[] = [{ text: fill("{0} shows this exact coin address.", owner), url: link.sourceUrl ?? (site ? "https://" + site : undefined) }];
+    const lines: PlainLine[] = [{ text: fill("{0} shows this exact coin address.", owner), url: link.website === "confirmed" && site ? "https://" + site : link.sourceUrl }];
     if (listed) lines.push(listedLine);
     if (link.repository === "unconfirmed" && repo) lines.push({ text: fill("The code itself ({0}) does not mention the coin.", repo) });
     return { part: { tone: "good", label: "Yes", lines } as PlainPart, lead: "The project itself points to this coin.", change };
@@ -262,7 +265,8 @@ function readCoin(report: BuildCheckReport) {
     if (liquidity === null || liquidity === 0) {
       if (chain.deep) care.push("We found no market where this coin can be sold.");
     } else if (liquidity < THIN_LIQUIDITY_USD * 4) {
-      care.push(fill("Only {0} is there to sell into, so one sale can crash the price.", usd(liquidity)));
+      // Name the figure the page shows above the answer. Sources count a pool's two sides differently.
+      care.push(fill("Only {0} is there to sell into, so one sale can crash the price.", usd(chain.deep?.market?.liquidityUsd || liquidity)));
       change.push("More money in the market to sell into.");
     }
 
@@ -317,7 +321,7 @@ export function buildPlainAnswer(report: BuildCheckReport): PlainAnswer {
 
   const lineLimit = (part: PlainPart): PlainPart => ({ ...part, lines: part.lines.slice(0, 4).map(line => line.url ? line : { text: line.text }) });
   return {
-    version: 1,
+    version: PLAIN_ANSWER_VERSION,
     lead: [tech.lead, caveat].filter((text): text is string => Boolean(text)),
     tone,
     tech: lineLimit(tech.part),

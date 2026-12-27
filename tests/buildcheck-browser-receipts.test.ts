@@ -43,6 +43,24 @@ describe("BuildCheck browser evidence", () => {
     expect(result.navigationLog?.[0].outcome).toBe(reason === "challenge" ? "access-limited" : "opened");
   });
 
+  it("tries another page the project lists when the first one is blocked, and ignores the blocker's links", async () => {
+    const docs = "https://docs.shield-example.com/en";
+    const run = vi.fn(async (url: string) => ({
+      stop: url === home ? stop(home, { statusCode: 429, title: "Vercel Security Checkpoint" }) : stop(url, { outboundGithub: url === docs ? ["team/app"] : [] }),
+      websiteUrls: url === home ? ["https://vercel.com/help"] : [],
+    }));
+    const result = await executeStopPlan({ initialUrls: [{ url: home, label: "Project Site · shield-example.com" }],
+      otherSites: [{ url: docs, label: "Project Site · docs.shield-example.com" }], maxStops: 2 }, [], "chromium", run);
+    expect(run.mock.calls.map(([url]) => url)).toEqual([home, docs, "https://github.com/team/app"]);
+    expect(result.discoveredGithubRepos).toEqual(["team/app"]);
+  });
+
+  it("does not open more pages when the first one works", async () => {
+    const run = vi.fn(async (url: string) => ({ stop: stop(url), websiteUrls: ["https://coinmarketcap.com/x"] }));
+    await executeStopPlan({ initialUrls: [{ url: home, label: "Project Site · x" }], otherSites: [{ url: "https://docs.x.dev/", label: "Project Site · docs.x.dev" }], maxStops: 2 }, [], "chromium", run);
+    expect(run.mock.calls.map(([url]) => url)).toEqual([home]);
+  });
+
   it("keeps a blocked HTTP attempt even when there is no rendered stop", async () => {
     const url = "https://8.8.8.8/app";
     const browser = await runHttpFallbackObservation({ initialUrls: [{ url, label: "Site · fixture" }], maxStops: 1 },
