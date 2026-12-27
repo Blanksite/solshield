@@ -18,6 +18,7 @@ import {
 } from "@/lib/wallet-terminal";
 import { readouts, SHOWN_AS_NUMBER } from "./readouts";
 import ScanFigure, { type Signal } from "./ScanFigure";
+import ShareResult from "./ShareResult";
 import { shrinkImage } from "./shrink-image";
 import s from "./terminal.module.css";
 
@@ -28,7 +29,7 @@ type Entry = { id: number } & (
   | { type: "you"; text: string; picture?: string }
   | { type: "say"; lines: Line[]; tone?: "warn" | "alarm"; go?: Go }
   | { type: "check"; steps: Step[]; done?: boolean }
-  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean }
+  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean; tokenAddress?: string }
   /** `ai` marks what Venice wrote. The fixed answers are ours. */
   | { type: "answer"; text: string | null; ai?: boolean }
 );
@@ -143,10 +144,10 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     }
   }
 
-  function showResult(found: TerminalFacts, go: Go[], example = false) {
+  function showResult(found: TerminalFacts, go: Go[], extra: { example?: boolean; tokenAddress?: string } = {}) {
     facts.current = found;
     history.current = [];
-    add({ type: "result", facts: found, go, example });
+    add({ type: "result", facts: found, go, ...extra });
   }
 
   function walletLinks(found: WalletFacts, address: string): Go[] {
@@ -341,7 +342,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
         const found = read.kind === "evm" ? await checkEvm(read.address, signal) : await checkSolana(read.address, signal);
         if (signal.aborted) return;
         setEntries(list => list.map(entry => entry.type === "check" ? { ...entry, done: true } : entry));
-        showResult(found, found.kind === "token" ? [] : walletLinks(found, read.address));
+        if (found.kind === "token") showResult(found, [], { tokenAddress: read.address }); else showResult(found, walletLinks(found, read.address));
       }
       // "is 0x… ok?" is the same as pasting the address. Longer questions get their own answer.
       const own = read.question.split(/\s+/).filter(Boolean).length > 3;
@@ -367,7 +368,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
 
   function example() {
     add({ type: "you", text: t("Show me an example") });
-    showResult(EXAMPLE, [], true);
+    showResult(EXAMPLE, [], { example: true });
   }
 
   function stop() {
@@ -501,7 +502,8 @@ function Result({ entry, say }: { entry: Extract<Entry, { type: "result" }>; say
     <h2>{say(title)}</h2>
     {numbers.length > 0 && <dl className={s.numbers}>{numbers.map(({ value, label }) => <div key={label[0]}><dt>{say(label)}</dt><dd>{value}</dd></div>)}</dl>}
     <ul>{rest.map((point, i) => <li key={i}>{say(point)}</li>)}</ul>
-    {entry.go.length > 0 && <p className={s.links}>{entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={18} aria-hidden="true" /></Link>)}</p>}
+    <div className={s.links}>{entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={18} aria-hidden="true" /></Link>)}
+      <ShareResult facts={entry.facts} tokenAddress={entry.tokenAddress} example={entry.example} say={say} /></div>
     {top.length > 0 && <details className={s.list}><summary>{say(["Who can take what"])}<ChevronDown size={18} aria-hidden="true" /></summary><table><tbody>{top.map((item, i) => <tr key={i}>
       <th scope="row">{item.token === "unnamed token" ? say(["unnamed token"]) : item.token}</th>
       <td>{item.spender ?? say([item.personal ? "a personal wallet" : "an app we don’t know"])}<small>{item.network}</small></td>

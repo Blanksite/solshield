@@ -2,53 +2,41 @@
 
 import { WalletLabel } from "@/components/tools/WalletLabel";
 import { useSiteLanguage } from "@/components/SiteLanguage";
-import { useToolText } from "@/components/tools/ToolText";
+import { useToolText as useOldText } from "@/components/tools/ToolText";
+import { useToolText } from "@/components/ToolText";
 import React, { useState } from "react";
 import Link from "next/link";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import {
   AlertTriangle,
   ArrowLeft,
-  Check,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Copy,
   ExternalLink,
   GitBranch,
   Loader2,
   Network,
   Search,
-  Shield,
   ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Users,
   Wallet,
 } from "lucide-react";
 import {
   CobaltSphere3D,
-  CountUp,
   DecryptedText,
   InteractiveDotGrid,
-  Magnet,
   SpotlightCard,
 } from "@/components/reactbits";
 import type {
   DevLineageReport,
-  LineageNode,
   FundingEdge,
+  LineageLevel,
+  LineageNode,
 } from "@/lib/dev-lineage";
+import type { Line } from "@/lib/terminal-text";
 
-const SAMPLE_WALLETS = [
-  {
-    label: "$SHIELD Deployer (Verified Mint)",
-    address: "Edwc4wHn1bfPHLfMu5SeydhwDKeuJwVSAuFfbgZ7aLqJ",
-  },
-  {
-    label: "Mainnet Wallet Sample",
-    address: "86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY",
-  },
+const SAMPLES = [
+  { label: "$SHIELD", address: "CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx" },
+  { label: "BONK", address: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" },
 ];
 
 function shortAddress(addr: string, head = 6, tail = 4): string {
@@ -56,38 +44,13 @@ function shortAddress(addr: string, head = 6, tail = 4): string {
   return `${addr.slice(0, head)}...${addr.slice(-tail)}`;
 }
 
-function riskLevelColor(level: string): string {
-  switch (level) {
-    case "SERIAL_RUGPULLER":
-      return "text-red-400";
-    case "HIGH_RISK":
-      return "text-orange-400";
-    case "SUSPICIOUS":
-      return "text-yellow-400";
-    default:
-      return "text-emerald-400";
-  }
-}
-
-function riskLevelBg(level: string): string {
-  switch (level) {
-    case "SERIAL_RUGPULLER":
-      return "bg-red-500/20 border-red-500/40";
-    case "HIGH_RISK":
-      return "bg-orange-500/20 border-orange-500/40";
-    case "SUSPICIOUS":
-      return "bg-yellow-500/20 border-yellow-500/40";
-    default:
-      return "bg-emerald-500/20 border-emerald-500/40";
-  }
-}
-
-function riskDialColor(score: number): string {
-  if (score >= 70) return "#ef4444";
-  if (score >= 40) return "#f97316";
-  if (score >= 15) return "#eab308";
-  return "#10b981";
-}
+/** Grey means we don't know. Green is only for a real answer, never for missing data. */
+const LEVELS: Record<LineageLevel, { card: string; title: string; glow: string }> = {
+  HIGH_RISK: { card: "border-orange-500/50 bg-orange-500/10", title: "text-orange-400", glow: "rgba(249,115,22,0.1)" },
+  SUSPICIOUS: { card: "border-yellow-500/50 bg-yellow-500/10", title: "text-yellow-400", glow: "rgba(234,179,8,0.1)" },
+  NO_PATTERN: { card: "border-emerald-500/40 bg-emerald-500/10", title: "text-emerald-400", glow: "rgba(16,185,129,0.1)" },
+  UNKNOWN: { card: "border-zinc-600/60 bg-zinc-800/40", title: "text-zinc-100", glow: "rgba(161,161,170,0.08)" },
+};
 
 /* ── Lineage Tree Visualization ───────────────────────────── */
 
@@ -122,7 +85,7 @@ function LineageTreeNode({
     <div className="ml-4 border-l border-zinc-700/50 pl-4">
       <button
         onClick={() => setExpanded(!expanded)}
-        className={`flex items-center gap-2 py-2 px-3 rounded-lg w-full text-left transition-colors ${
+        className={`flex flex-wrap items-center gap-2 py-2 px-3 rounded-lg w-full text-left transition-colors ${
           isRoot
             ? "bg-zinc-800/80 border border-zinc-600/50"
             : "hover:bg-zinc-800/40"
@@ -130,10 +93,10 @@ function LineageTreeNode({
       >
         <span className="flex-shrink-0">
           {node.isCex ? (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">
+            <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">
               CEX
             </span>
-          ) : node.isSerialDeployer ? (
+          ) : node.totalDeployedTokenCount >= 3 ? (
             <ShieldAlert className="w-4 h-4 text-red-400" />
           ) : node.totalDeployedTokenCount > 0 ? (
             <AlertTriangle className="w-4 h-4 text-yellow-400" />
@@ -147,19 +110,15 @@ function LineageTreeNode({
         </span>
 
         {node.totalDeployedTokenCount > 0 && (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-yellow-500/20 text-yellow-300 border border-yellow-500/30">
+          <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-yellow-500/20 text-yellow-300 border border-yellow-500/30">
             {node.totalDeployedTokenCount}{" "}<WalletLabel value={"token"} />{node.totalDeployedTokenCount > 1 ? "s" : ""}
           </span>
         )}
 
         {node.solBalance > 0 && (
-          <span className="text-[10px] text-zinc-500">
+          <span className="text-xs text-zinc-500">
             {node.solBalance.toLocaleString(lang, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} SOL
           </span>
-        )}
-
-        {isRoot && (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-600/50 text-zinc-300"><WalletLabel value={"TARGET"} /></span>
         )}
 
         <span className="ml-auto text-zinc-500">
@@ -177,7 +136,7 @@ function LineageTreeNode({
           {node.deployedTokens.map((t, i) => (
             <div
               key={i}
-              className="flex items-center gap-2 text-[11px] text-zinc-400 py-0.5"
+              className="flex items-center gap-2 text-sm text-zinc-400 py-0.5"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-yellow-500/60" />
               <span className="font-mono">{shortAddress(t.mint)}</span>
@@ -221,7 +180,7 @@ function LineageTreeNode({
           {childEdges.map((e, i) => (
             <div
               key={i}
-              className="flex items-center gap-1 text-[10px] text-zinc-500"
+              className="flex flex-wrap items-center gap-1 text-xs text-zinc-500"
             >
               <GitBranch className="w-3 h-3 text-zinc-600" />
               <span>{e.amountSol.toLocaleString(lang, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} SOL</span>
@@ -247,6 +206,9 @@ function LineageTreeNode({
   );
 }
 
+const VENICE_MASK = 'url("/venice-logo.svg") center / contain no-repeat';
+const VeniceMark = () => <span className="h-6 w-6 shrink-0 bg-current" style={{ mask: VENICE_MASK, WebkitMask: VENICE_MASK }} aria-hidden="true" />;
+
 /* ── Main Panel ───────────────────────────────────────────── */
 
 interface DevLineagePanelProps {
@@ -256,14 +218,14 @@ interface DevLineagePanelProps {
 export default function DevLineagePanel({
   initialAddress,
 }: DevLineagePanelProps) {
-  const translate = useToolText();
+  const translate = useOldText();
+  const t = useToolText();
+  const say = ([text, ...values]: Line) => t(text, ...values);
   const { lang } = useSiteLanguage();
   const [address, setAddress] = useState(initialAddress || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<DevLineageReport | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [showVenice, setShowVenice] = useState(false);
 
   async function runAnalysis(walletAddr?: string) {
     const target = walletAddr || address;
@@ -280,28 +242,19 @@ export default function DevLineagePanel({
       const data = await res.json();
 
       if (!res.ok || !data.ok) {
-        setError(data.error || `HTTP ${res.status}`);
+        setError(data.error || "We couldn’t look this up right now. Try again in a minute.");
         return;
       }
 
       setReport(data.report);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Network error. Please retry."
-      );
+    } catch {
+      setError("We couldn’t look this up right now. Try again in a minute.");
     } finally {
       setLoading(false);
     }
   }
 
-  function handleCopy() {
-    if (!report) return;
-    navigator.clipboard.writeText(
-      JSON.stringify(report, null, 2)
-    );
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
+  const root = report?.lineageNodes.find((node) => node.depth === 0);
 
   return (
     <div className="solshield-subpage min-h-screen bg-zinc-950 text-zinc-100 relative overflow-hidden">
@@ -334,9 +287,7 @@ export default function DevLineagePanel({
             </h1>
           </div>
           <div className="ml-auto flex items-center gap-3">
-            <span className="hidden sm:inline text-[10px] text-zinc-500 font-mono">
-              SolShield® × Venice AI
-            </span>
+            <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm font-semibold"><VeniceMark /> <span className="hidden sm:inline">Built in Venice</span></span>
             <ThemeToggleButton />
           </div>
         </div>
@@ -350,11 +301,9 @@ export default function DevLineagePanel({
           className="rounded-2xl border border-zinc-800/60 bg-zinc-900/60 p-6 backdrop-blur-sm"
         >
           <div className="space-y-3">
-            <p className="text-xs text-zinc-400">
-              {translate("Paste any Solana wallet address to trace its funding lineage, discover deployed tokens, and detect serial rugpuller patterns.")}
-              <span className="text-purple-400 ml-1">
-                {translate("100% read-only. Zero data retention.")}
-              </span>
+            <p className="text-base leading-relaxed text-zinc-300">
+              {t("Paste a Solana token. See which wallet made it and how many tokens that wallet has made before.")}{" "}
+              {t("You can also paste the wallet itself. We only read.")}
             </p>
 
             <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
@@ -365,7 +314,8 @@ export default function DevLineagePanel({
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && runAnalysis()}
-                  placeholder={translate("Solana wallet address (Base58)...")}
+                  aria-label={t("Token or wallet address")}
+                  placeholder={t("Token or wallet address")}
                   className="w-full pl-10 pr-4 py-2.5 bg-zinc-800/60 border border-zinc-700/50 rounded-lg text-sm font-mono text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-purple-500/40 focus:border-purple-500/40 transition-all"
                   spellCheck={false}
                 />
@@ -380,13 +330,14 @@ export default function DevLineagePanel({
                 ) : (
                   <Network className="w-4 h-4" />
                 )}
-                {translate("Trace Lineage")}
+                {t("Check the maker")}
               </button>
             </div>
 
             {/* Sample Wallets */}
-            <div className="flex flex-wrap gap-2">
-              {SAMPLE_WALLETS.map((s) => (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-base text-zinc-400">{t("Examples:")}</span>
+              {SAMPLES.map((s) => (
                 <button
                   key={s.address}
                   onClick={() => {
@@ -394,9 +345,9 @@ export default function DevLineagePanel({
                     runAnalysis(s.address);
                   }}
                   disabled={loading}
-                  className="px-2.5 py-1 text-[11px] bg-zinc-800/60 border border-zinc-700/40 rounded-md text-zinc-400 hover:text-zinc-200 hover:border-purple-500/30 transition-colors disabled:opacity-50"
+                  className="px-3 py-2 text-sm bg-zinc-800/60 border border-zinc-700/40 rounded-md text-zinc-400 hover:text-zinc-200 hover:border-purple-500/30 transition-colors disabled:opacity-50"
                 >
-                  <WalletLabel value={s.label} />
+                  {s.label}
                 </button>
               ))}
             </div>
@@ -407,7 +358,7 @@ export default function DevLineagePanel({
         {error && (
           <div className="flex items-center gap-2 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg">
             <ShieldAlert className="w-4 h-4 text-red-400 flex-shrink-0" />
-            <p className="text-sm text-red-300"><WalletLabel value={error} /></p>
+            <p className="text-base text-red-300">{t(error)}</p>
           </div>
         )}
 
@@ -415,274 +366,60 @@ export default function DevLineagePanel({
         {loading && (
           <div className="flex flex-col items-center justify-center py-16 space-y-4">
             <CobaltSphere3D className="w-20 h-20" />
-            <p className="text-sm text-zinc-400 animate-pulse">
-              {translate("Tracing wallet lineage on Solana Mainnet...")}
-            </p>
-            <p className="text-[10px] text-zinc-600">
-              {translate("Recursive RPC calls in progress — this may take 10-30 seconds")}
-            </p>
+            <p className="text-base text-zinc-300">{t("Looking up who made it. This can take up to 30 seconds.")}</p>
           </div>
         )}
 
         {/* Results */}
         {report && !loading && (
           <div className="space-y-6">
-            {report.rpcDegraded && (
-              <div className="flex items-center gap-2 px-4 py-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-200">
-                <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                <span>
-                  <WalletLabel value={report.rpcWarning ||
-                    "Solana RPC encountered rate limits during tracing; results may be incomplete."} source />
-                </span>
-              </div>
+            <SpotlightCard spotlightColor={LEVELS[report.level].glow} className={`rounded-2xl border p-6 sm:p-8 backdrop-blur-sm ${LEVELS[report.level].card}`}>
+              {report.token && (
+                <p className="mb-2 text-base text-zinc-300">
+                  {[report.token.name, report.token.symbol && report.token.symbol !== report.token.name ? `(${report.token.symbol})` : null].filter(Boolean).join(" ") || shortAddress(report.token.mint)}
+                  {report.token.createdAt && <span className="block text-zinc-400">{t("Made on {0}", new Date(report.token.createdAt).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }))}</span>}
+                </p>
+              )}
+              <h2 className={`text-2xl sm:text-3xl font-bold tracking-tight text-balance ${LEVELS[report.level].title}`}>{say(report.title)}</h2>
+
+              {report.points.length > 0 && (
+                <ul className="mt-6 space-y-2.5 text-base leading-relaxed text-zinc-200">
+                  {report.points.map((point, i) => <li key={i} className="flex gap-3"><span className="mt-2.5 h-1.5 w-1.5 shrink-0 bg-current" aria-hidden="true" />{say(point)}</li>)}
+                </ul>
+              )}
+
+              <p className="mt-6">
+                <a href={`https://solscan.io/account/${report.targetWallet}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 py-2 text-base text-zinc-200 underline underline-offset-4 hover:text-white">
+                  {t(report.token ? "See the wallet that made it" : "See this wallet")} <span className="font-mono text-sm">{shortAddress(report.targetWallet)}</span> <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </p>
+            </SpotlightCard>
+
+            {report.summary && (
+              <SpotlightCard spotlightColor="rgba(168,85,247,0.06)" className="rounded-2xl border border-zinc-800/60 bg-zinc-900/60 p-6 sm:p-8 backdrop-blur-sm">
+                <h3 className="flex items-center gap-2.5 text-base font-semibold"><VeniceMark /> Venice AI</h3>
+                <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-zinc-200"><WalletLabel value={report.summary} sourceLang={report.summaryLanguage} source /></p>
+              </SpotlightCard>
             )}
 
-            {/* Risk Overview Card */}
-            <SpotlightCard
-              spotlightColor={
-                report.riskScore >= 70
-                  ? "rgba(239,68,68,0.1)"
-                  : report.riskScore >= 40
-                    ? "rgba(249,115,22,0.1)"
-                    : report.riskScore >= 15
-                      ? "rgba(234,179,8,0.1)"
-                      : "rgba(16,185,129,0.1)"
-              }
-              className={`rounded-2xl border p-6 backdrop-blur-sm ${riskLevelBg(report.riskLevel)}`}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-2 min-w-0">
-                  <div className="flex items-center gap-2">
-                    {report.riskLevel === "SERIAL_RUGPULLER" ? (
-                      <ShieldAlert className="w-5 h-5 text-red-400 shrink-0" />
-                    ) : report.riskLevel === "HIGH_RISK" ? (
-                      <AlertTriangle className="w-5 h-5 text-orange-400 shrink-0" />
-                    ) : report.riskLevel === "SUSPICIOUS" ? (
-                      <Search className="w-5 h-5 text-yellow-400 shrink-0" />
-                    ) : (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                    )}
-                    <p
-                      className={`text-lg font-bold ${riskLevelColor(report.riskLevel)}`}
-                    >
-                      <WalletLabel value={report.verdictLabel} />
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-                    <span><WalletLabel value={"Risk Score:"} />{" "}
-                      <span className={`font-bold ${riskLevelColor(report.riskLevel)}`}>
-                        <CountUp
-                          from={0}
-                          to={report.riskScore}
-                          durationMs={800}
-                        />
-                        /100
-                      </span>
-                    </span>
-                    <span><WalletLabel value={"Wallets Traced:"} />{" "}
-                      <span className="text-zinc-200 font-medium">
-                        {report.totalUniqueWallets}
-                      </span>
-                    </span>
-                    <span><WalletLabel value={"Tokens Found:"} />{" "}
-                      <span className="text-zinc-200 font-medium">
-                        {report.totalDeployedTokens}
-                      </span>
-                    </span>
-                    <span><WalletLabel value={"Max Depth:"} />{" "}
-                      <span className="text-zinc-200 font-medium">
-                        {report.maxDepthReached}
-                      </span>
-                    </span>
-                  </div>
-                </div>
+            {report.advice.length > 0 && (
+              <section className="px-1">
+                <h3 className="text-lg font-semibold">{t("What to do now")}</h3>
+                <ul className="mt-3 space-y-2.5 text-base leading-relaxed text-zinc-300">
+                  {report.advice.map((item, i) => <li key={i} className="flex gap-3"><span className="mt-2.5 h-1.5 w-1.5 shrink-0 bg-purple-400" aria-hidden="true" />{say(item)}</li>)}
+                </ul>
+              </section>
+            )}
 
-                {/* Risk Dial */}
-                <div className="flex-shrink-0 w-20 h-20">
-                  <svg viewBox="0 0 100 100" className="w-full h-full">
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="42"
-                      fill="none"
-                      stroke="#27272a"
-                      strokeWidth="8"
-                    />
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="42"
-                      fill="none"
-                      stroke={riskDialColor(report.riskScore)}
-                      strokeWidth="8"
-                      strokeDasharray={`${(report.riskScore / 100) * 264} 264`}
-                      strokeLinecap="round"
-                      transform="rotate(-90 50 50)"
-                      className="transition-all duration-1000"
-                    />
-                    <text
-                      x="50"
-                      y="50"
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fill={riskDialColor(report.riskScore)}
-                      fontSize="18"
-                      fontWeight="bold"
-                      fontFamily="monospace"
-                    >
-                      {report.riskScore}
-                    </text>
-                  </svg>
-                </div>
-              </div>
-
-              {/* Cabal & Serial Deployer Badges */}
-              <div className="flex flex-wrap gap-2 mt-3">
-                {report.cabalDetected && (
-                  <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">
-                    <Users className="w-3 h-3" /><WalletLabel value={"CABAL DETECTED"} /></span>
-                )}
-                {report.serialDeployerCount > 0 && (
-                  <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-orange-500/20 text-orange-300 border border-orange-500/30">
-                    <ShieldAlert className="w-3 h-3" />
-                    {report.serialDeployerCount}{" "}<WalletLabel value={"SERIAL DEPLOYER"} />{report.serialDeployerCount > 1 ? "S" : ""}
-                  </span>
-                )}
-                <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] bg-zinc-800/60 text-zinc-400 border border-zinc-700/40">
-                  <Shield className="w-3 h-3" />
-                  {report.inferenceMode === "venice-live-api"
-                    ? <WalletLabel value={"Venice AI Live"} />
-                    : <WalletLabel value={"Deterministic Engine"} />}
-                </span>
-                <span className="text-[10px] text-zinc-500 self-center">
-                  {report.latencyMs}ms
-                </span>
-              </div>
-            </SpotlightCard>
-
-            {/* Lineage Tree */}
-            <SpotlightCard
-              spotlightColor="rgba(168,85,247,0.06)"
-              className="rounded-2xl border border-zinc-800/60 bg-zinc-900/60 p-6 backdrop-blur-sm"
-            >
-              <div className="flex items-center gap-2 mb-4">
-                <GitBranch className="w-4 h-4 text-purple-400" />
-                <h2 className="text-sm font-semibold"><WalletLabel value={"Funding Lineage Tree"} /></h2>
-                <span className="text-[10px] text-zinc-500 ml-auto">
-                  {report.totalUniqueWallets}{" "}<WalletLabel value={"wallets ·"} />{" "}{report.fundingEdges.length}{" "}<WalletLabel value={"funding edges"} /></span>
-              </div>
-
-              {report.lineageNodes.length > 0 ? (
+            {root && (report.fundingEdges.length > 0 || root.deployedTokens.length > 0) && (
+              <SpotlightCard spotlightColor="rgba(168,85,247,0.06)" className="rounded-2xl border border-zinc-800/60 bg-zinc-900/60 p-6 backdrop-blur-sm">
+                <h3 className="text-lg font-semibold">{t("Where its money came from, and the tokens it made")}</h3>
+                <p className="mt-1 mb-4 text-base text-zinc-400">{t("Only the part we could read.")}</p>
                 <div className="max-h-[500px] overflow-y-auto scrollbar-thin scrollbar-track-zinc-900 scrollbar-thumb-zinc-700">
-                  {(() => {
-                    const rootNode = report.lineageNodes.find(
-                      (n) => n.depth === 0
-                    );
-                    if (!rootNode) return null;
-                    return (
-                      <LineageTreeNode
-                        node={rootNode}
-                        edges={report.fundingEdges}
-                        allNodes={report.lineageNodes}
-                        isRoot
-                      />
-                    );
-                  })()}
+                  <LineageTreeNode node={root} edges={report.fundingEdges} allNodes={report.lineageNodes} isRoot />
                 </div>
-              ) : (
-                <p className="text-xs text-zinc-500 text-center py-4"><WalletLabel value={"No lineage data found for this wallet."} /></p>
-              )}
-            </SpotlightCard>
-
-            {/* Venice AI Analysis */}
-            <SpotlightCard
-              spotlightColor="rgba(168,85,247,0.06)"
-              className="rounded-2xl border border-zinc-800/60 bg-zinc-900/60 p-6 backdrop-blur-sm"
-            >
-              <button
-                onClick={() => setShowVenice(!showVenice)}
-                className="flex items-center gap-2 w-full text-left"
-              >
-                <Sparkles className="w-4 h-4 text-purple-400" />
-                <h2 className="text-sm font-semibold"><WalletLabel value={"Venice AI Forensic Analysis"} /></h2>
-                <span className="text-[10px] text-zinc-500 ml-1"><WalletLabel value={"Zero Data Retention"} /></span>
-                <span className="ml-auto text-zinc-500">
-                  {showVenice ? (
-                    <ChevronUp className="w-3 h-3" />
-                  ) : (
-                    <ChevronDown className="w-3 h-3" />
-                  )}
-                </span>
-              </button>
-
-              {showVenice && (
-                <div className="mt-4 space-y-3">
-                  <div className="p-3 bg-zinc-800/40 rounded-lg text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
-                    <WalletLabel value={report.veniceSummary} sourceLang={report.summaryLanguage} source />
-                  </div>
-
-                  {report.veniceRecommendations.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold text-zinc-300"><WalletLabel value={"Recommendations:"} /></p>
-                      {report.veniceRecommendations.map((rec, i) => (
-                        <div
-                          key={i}
-                          className="flex items-start gap-2 text-[11px] text-zinc-400"
-                        >
-                          <CheckCircle2 className="w-3 h-3 text-purple-400 mt-0.5 flex-shrink-0" />
-                          <span><WalletLabel value={rec} sourceLang={report.summaryLanguage} source /></span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-1 text-[10px] text-zinc-600">
-                    <Shield className="w-3 h-3" />
-                    <WalletLabel value={report.privacyAttestation} />
-                  </div>
-                </div>
-              )}
-            </SpotlightCard>
-
-            {/* Action Bar */}
-            <div className="flex items-center gap-3">
-              <Magnet>
-                <button
-                  onClick={handleCopy}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] bg-zinc-800/60 border border-zinc-700/40 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors"
-                >
-                  {copied ? (
-                    <Check className="w-3 h-3 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3 h-3" />
-                  )}
-                  {copied ? <WalletLabel value={"Copied!"} /> : <WalletLabel value={"Copy Report JSON"} />}
-                </button>
-              </Magnet>
-              <a
-                href={`https://solscan.io/account/${report.targetWallet}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] bg-zinc-800/60 border border-zinc-700/40 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors"
-              >
-                <ExternalLink className="w-3 h-3" /><WalletLabel value={"View on Solscan"} /></a>
-              <Link
-                href="/wallet-detox"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] bg-zinc-800/60 border border-zinc-700/40 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors"
-              >
-                <Shield className="w-3 h-3" />
-                Wallet Detox
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!report && !loading && !error && (
-          <div className="flex flex-col items-center justify-center py-20 space-y-4 text-center">
-            <Network className="w-12 h-12 text-zinc-700" />
-            <p className="text-sm text-zinc-500"><WalletLabel value={"Enter a wallet address above to trace its funding lineage and detect serial rugpuller patterns."} /></p>
-            <p className="text-[10px] text-zinc-600 max-w-md"><WalletLabel value={"SolShield traces who funded the deployer, discovers every token they created, and identifies cabal treasury wallets — all read-only via Solana RPC with zero data retention."} /></p>
+              </SpotlightCard>
+            )}
           </div>
         )}
       </main>
@@ -690,7 +427,7 @@ export default function DevLineagePanel({
       {/* Footer */}
       <footer className="border-t border-zinc-800/40 mt-16">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-4">
-          <div className="flex flex-wrap items-center justify-center gap-4 text-[10px] text-zinc-500">
+          <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-zinc-500">
             <Link href="/" className="hover:text-zinc-400 transition-colors">
               {translate("Home")}
             </Link>
@@ -711,7 +448,7 @@ export default function DevLineagePanel({
               className="hover:text-zinc-400 transition-colors"
             ><WalletLabel value={"Privacy"} /></Link>
           </div>
-          <span className="text-[10px] text-zinc-700 font-mono"><WalletLabel value={"SolShield® × Venice AI · Zero Data Retention"} /></span>
+          <span className="inline-flex items-center gap-2 text-base font-semibold text-zinc-200"><VeniceMark /> Built in Venice</span>
         </div>
       </footer>
     </div>

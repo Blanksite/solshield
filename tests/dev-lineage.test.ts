@@ -1,292 +1,166 @@
-import { describe, test, expect, vi } from "vitest";
+import { PublicKey, type ParsedTransactionWithMeta } from "@solana/web3.js";
+import bs58 from "bs58";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
-  computeLineageRisk,
-  buildDeterministicSummary,
-  buildDeterministicRecommendations,
-  synthesizeLineageWithVenice,
-  type LineageNode,
-  type FundingEdge,
-  type LineageRiskLevel,
+  analyzeDevLineage, explainLineage, extractDeployedTokensFromTxs, findTokenMaker, judgeLineage, LineageInputError,
+  type DeployedTokenInfo, type FundingEdge, type LineageNode, type TokenMaker,
 } from "../src/lib/dev-lineage";
+import catalog from "../src/lib/tool-messages.json";
 
-/* ── Helpers for test fixtures ───────────────────────────── */
+const WALLET = "Edwc4wHn1bfPHLfMu5SeydhwDKeuJwVSAuFfbgZ7aLqJ", FUNDER = "86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY";
+const MINT = "CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx";
+const PUMP = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 
-function makeNode(overrides: Partial<LineageNode> = {}): LineageNode {
+const token = (i: number): DeployedTokenInfo => ({ mint: "mint" + i, name: null, symbol: null, deploySlot: i, deployTxSignature: "sig" + i, deployBlockTime: null, deployPlatform: "Pump.fun" });
+function node(change: Partial<LineageNode> = {}, tokens = 0): LineageNode {
   return {
-    wallet: "11111111111111111111111111111112",
-    depth: 0,
-    isCex: false,
-    cexLabel: null,
-    isKnownProgram: false,
-    deployedTokens: [],
-    totalDeployedTokenCount: 0,
-    fundedBy: [],
-    fundedWallets: [],
-    solBalanceLamports: 1_000_000_000,
-    solBalance: 1,
-    firstSeenSlot: 100000,
-    firstSeenTimestamp: 1700000000,
-    isSerialDeployer: false,
-    ...overrides,
+    wallet: WALLET, depth: 0, isCex: false, cexLabel: null, isKnownProgram: false, deployedTokens: Array.from({ length: tokens }, (_, i) => token(i)), totalDeployedTokenCount: tokens,
+    fundedBy: [], fundedWallets: [], solBalanceLamports: 0, solBalance: 0, history: "full", transactionsFound: 20, transactionsRead: 20, ...change,
   };
 }
+const edge = (change: Partial<FundingEdge> = {}): FundingEdge => ({ from: FUNDER, to: WALLET, amountSol: 1, amountLamports: 1e9, txSignature: "s", slot: 1, blockTime: 1, isCex: false, cexLabel: null, ...change });
+const known = (made: number | null, reachedMarket: number | null = null, launchpad: string | null = "pump.fun") => ({ made, reachedMarket, launchpad });
+const texts = (lines: [string, ...unknown[]][]) => lines.map(([text]) => text).join("\n");
 
-function makeEdge(overrides: Partial<FundingEdge> = {}): FundingEdge {
-  return {
-    from: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1",
-    to: "11111111111111111111111111111112",
-    amountSol: 5,
-    amountLamports: 5_000_000_000,
-    txSignature: "sig_test_1",
-    slot: 100000,
-    blockTime: 1700000000,
-    isCex: false,
-    cexLabel: null,
-    ...overrides,
-  };
-}
+afterEach(() => vi.restoreAllMocks());
 
-/* ── Tests ────────────────────────────────────────────────── */
-
-describe("Dev Lineage: computeLineageRisk", () => {
-  test("clean wallet with no deployments returns CLEAN", () => {
-    const nodes = [makeNode()];
-    const edges: FundingEdge[] = [];
-    const result = computeLineageRisk(nodes, edges);
-
-    expect(result.riskLevel).toBe("CLEAN");
-    expect(result.riskScore).toBeLessThan(15);
-    expect(result.cabalDetected).toBe(false);
-    expect(result.serialDeployerCount).toBe(0);
+describe("Dev Lineage: the verdict", () => {
+  test("missing data is never good news", () => {
+    for (const history of ["none", "part"] as const) {
+      const result = judgeLineage([node({ history, transactionsRead: history === "none" ? 0 : 12 })], [], null);
+      expect(result.level).toBe("UNKNOWN");
+      expect(result.made).toBeNull();
+      expect(texts(result.points)).toMatch(/couldn’t see any transactions|could only read/);
+    }
+    expect(judgeLineage([], [], null).level).toBe("UNKNOWN");
   });
 
-  test("serial deployer (3+ tokens) scores HIGH_RISK or above", () => {
-    const nodes = [
-      makeNode({
-        isSerialDeployer: true,
-        totalDeployedTokenCount: 4,
-        deployedTokens: Array.from({ length: 4 }, (_, i) => ({
-          mint: `mint_${i}`,
-          name: `Token ${i}`,
-          symbol: `TKN${i}`,
-          deploySlot: 100000 + i,
-          deployTxSignature: `sig_deploy_${i}`,
-          deployBlockTime: 1700000000 + i * 3600,
-          liquidityEventDetected: false,
-          deployPlatform: "SPL" as const,
-        })),
-      }),
-    ];
-    const edges: FundingEdge[] = [];
-    const result = computeLineageRisk(nodes, edges);
-
-    expect(result.riskScore).toBeGreaterThanOrEqual(30);
-    expect(result.serialDeployerCount).toBe(1);
-    expect(["HIGH_RISK", "SERIAL_RUGPULLER"]).toContain(result.riskLevel);
+  test("a wallet with a full history and no tokens says exactly that", () => {
+    const result = judgeLineage([node()], [], null);
+    expect(result.title).toEqual(["This wallet hasn’t made any tokens"]);
+    expect(result.points).toEqual([]);
   });
 
-  test("cabal pattern: one wallet funds 2+ deployers", () => {
-    const hubWallet = "HUBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
-    const deployer1 = "DEPLOYER1111111111111111111111111111111111111";
-    const deployer2 = "DEPLOYER2222222222222222222222222222222222222";
-
-    const nodes = [
-      makeNode({
-        wallet: deployer1,
-        depth: 0,
-        totalDeployedTokenCount: 2,
-        deployedTokens: [
-          {
-            mint: "mint_a",
-            name: "Rug A",
-            symbol: "RUGA",
-            deploySlot: 100000,
-            deployTxSignature: "sig_a",
-            deployBlockTime: 1700000000,
-            liquidityEventDetected: false,
-            deployPlatform: "Pump.fun",
-          },
-          {
-            mint: "mint_b",
-            name: "Rug B",
-            symbol: "RUGB",
-            deploySlot: 100001,
-            deployTxSignature: "sig_b",
-            deployBlockTime: 1700003600,
-            liquidityEventDetected: false,
-            deployPlatform: "Pump.fun",
-          },
-        ],
-        fundedBy: [
-          makeEdge({ from: hubWallet, to: deployer1 }),
-        ],
-      }),
-      makeNode({
-        wallet: deployer2,
-        depth: 0,
-        totalDeployedTokenCount: 1,
-        deployedTokens: [
-          {
-            mint: "mint_c",
-            name: "Rug C",
-            symbol: "RUGC",
-            deploySlot: 100002,
-            deployTxSignature: "sig_c",
-            deployBlockTime: 1700007200,
-            liquidityEventDetected: false,
-            deployPlatform: "SPL",
-          },
-        ],
-        fundedBy: [
-          makeEdge({ from: hubWallet, to: deployer2 }),
-        ],
-      }),
-      makeNode({
-        wallet: hubWallet,
-        depth: 1,
-      }),
-    ];
-
-    const edges = [
-      makeEdge({ from: hubWallet, to: deployer1 }),
-      makeEdge({ from: hubWallet, to: deployer2 }),
-    ];
-
-    const result = computeLineageRisk(nodes, edges);
-
-    expect(result.cabalDetected).toBe(true);
-    expect(result.cabalHubWallet).toBe(hubWallet);
-    expect(result.riskScore).toBeGreaterThanOrEqual(40);
+  test("one token is a calm answer that still warns about throwaway wallets", () => {
+    const result = judgeLineage([node({ history: "none" })], [], known(1, 1, "raydium-launchlab"));
+    expect(result.level).toBe("NO_PATTERN");
+    expect(result.title).toEqual(["This wallet has made only 1 token"]);
+    expect(texts(result.points)).toContain("Scammers often use a new wallet for every token");
   });
 
-  test("CEX-funded clean wallet stays low risk", () => {
-    const nodes = [
-      makeNode({
-        fundedBy: [
-          makeEdge({
-            from: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
-            isCex: true,
-            cexLabel: "Binance Hot Wallet 1",
-          }),
-        ],
-      }),
-    ];
-    const edges = [
-      makeEdge({
-        from: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
-        isCex: true,
-        cexLabel: "Binance Hot Wallet 1",
-      }),
-    ];
-    const result = computeLineageRisk(nodes, edges);
-
-    expect(result.riskLevel).toBe("CLEAN");
-    expect(result.riskScore).toBeLessThan(15);
+  test("many tokens are a warning, with the numbers and without an accusation", () => {
+    expect(judgeLineage([node()], [], known(3)).level).toBe("SUSPICIOUS");
+    const mass = judgeLineage([node({ history: "none" })], [], known(736, 68));
+    expect(mass.level).toBe("HIGH_RISK");
+    expect(mass.title).toEqual(["This wallet has made {0} tokens", "736"]);
+    expect(mass.points[0]).toEqual(["{0} of them grew big enough for the open market. The others haven’t.", 68]);
+    expect(texts(mass.points)).toContain("doesn’t prove a scam");
+    expect(JSON.stringify(mass)).not.toMatch(/rug|scammer|clean/i);
   });
 
-  test("prolific deployer (5+ tokens) adds extra risk", () => {
-    const nodes = [
-      makeNode({
-        isSerialDeployer: true,
-        totalDeployedTokenCount: 7,
-        deployedTokens: Array.from({ length: 7 }, (_, i) => ({
-          mint: `mint_${i}`,
-          name: `Token ${i}`,
-          symbol: `TKN${i}`,
-          deploySlot: 100000 + i,
-          deployTxSignature: `sig_deploy_${i}`,
-          deployBlockTime: 1700000000 + i * 3600,
-          liquidityEventDetected: false,
-          deployPlatform: "Pump.fun" as const,
-        })),
-      }),
-    ];
-    const edges: FundingEdge[] = [];
-    const result = computeLineageRisk(nodes, edges);
-
-    // 30 (serial) + 20 (prolific) = 50
-    expect(result.riskScore).toBeGreaterThanOrEqual(50);
+  test("a company that issues many tokens without a launch page isn't put in the highest group", () => {
+    expect(judgeLineage([node({ history: "none" })], [], known(1601, null, null)).level).toBe("SUSPICIOUS");
   });
 
-  test("deep lineage (depth >= 3) adds risk", () => {
-    const nodes = [
-      makeNode({ wallet: "W0", depth: 0 }),
-      makeNode({ wallet: "W1", depth: 1 }),
-      makeNode({ wallet: "W2", depth: 2 }),
-      makeNode({ wallet: "W3", depth: 3 }),
-    ];
-    const edges = [
-      makeEdge({ from: "W1", to: "W0" }),
-      makeEdge({ from: "W2", to: "W1" }),
-      makeEdge({ from: "W3", to: "W2" }),
-    ];
-    const result = computeLineageRisk(nodes, edges);
+  test("tokens seen in part of the history are counted as a minimum", () => {
+    expect(judgeLineage([node({ history: "part" }, 4)], [], null).title[0]).toBe("This wallet has made at least {0} tokens");
+    const one = judgeLineage([node({ history: "part" }, 1)], [], null);
+    expect(one.level).toBe("UNKNOWN");
+    expect(one.points[0]).toEqual(["We saw it make 1 token."]);
+  });
 
-    expect(result.riskScore).toBeGreaterThanOrEqual(15);
+  test("a payer is only called the first one when we saw the wallet open", () => {
+    const paid = { fundedBy: [edge()] }, payer = node({ wallet: FUNDER, depth: 1 }, 4);
+    expect(texts(judgeLineage([node(paid), payer], [edge()], known(1)).points)).toMatch(/first money[^]*also made at least/);
+    expect(texts(judgeLineage([node({ ...paid, history: "part" }), payer], [edge()], known(1)).points)).not.toContain("first money");
+    const exchange = edge({ isCex: true, cexLabel: "Binance" });
+    expect(texts(judgeLineage([node({ fundedBy: [exchange] })], [exchange], known(1)).points)).toContain("came from an exchange");
+  });
+
+  test("a long chain of unknown wallets is normal and raises nothing", () => {
+    const chain = [node(), ...["W1", "W2", "W3"].map((wallet, i) => node({ wallet, depth: i + 1 }))];
+    expect(judgeLineage(chain, [edge({ from: "W1" }), edge({ from: "W2", to: "W1" }), edge({ from: "W3", to: "W2" })], known(1)).level).toBe("NO_PATTERN");
+  });
+
+  test("one wallet that pays for two token makers is a sign, an exchange isn't", () => {
+    const nodes = [node({}, 1), node({ wallet: "W1", depth: 1 }, 1)], edges = [edge({ from: "HUB" }), edge({ from: "HUB", to: "W1" })];
+    const result = judgeLineage(nodes, edges, known(1));
+    expect(result.cabalHub).toBe("HUB");
+    expect(result.level).toBe("SUSPICIOUS");
+    expect(judgeLineage(nodes, edges.map(item => ({ ...item, isCex: true })), known(1)).cabalHub).toBeNull();
+  });
+
+  test("every line has a translation", () => {
+    const cases = [
+      judgeLineage([node()], [], null), judgeLineage([node({ history: "none" })], [], null), judgeLineage([node({ history: "part" }, 1)], [], null), judgeLineage([node({ history: "part" }, 2)], [], null),
+      judgeLineage([node({ history: "part" }, 4)], [], null), judgeLineage([node()], [], known(1)), judgeLineage([node()], [], known(2)), judgeLineage([node()], [], known(90, 4)),
+      judgeLineage([node({ fundedBy: [edge()] }, 1), node({ wallet: FUNDER, depth: 1 }, 1)], [edge(), edge({ from: "HUB" }), edge({ from: "HUB", to: FUNDER })], known(1)),
+      judgeLineage([node({ fundedBy: [edge()] }), node({ wallet: FUNDER, depth: 1 }, 3)], [edge()], known(1)), judgeLineage([node({ fundedBy: [edge({ cexLabel: "Binance", isCex: true })] })], [], known(1)),
+      judgeLineage([node({}, 1), node({ wallet: "W1", depth: 1 }, 1)], [edge({ from: "HUB" }), edge({ from: "HUB", to: "W1" })], known(1)),
+    ];
+    for (const { title, points, advice } of cases) for (const [text] of [title, ...points, ...advice]) expect(Object.keys(catalog), text).toContain(text);
   });
 });
 
-describe("Dev Lineage: deterministic fallback", () => {
-  test("SERIAL_RUGPULLER summary mentions CRITICAL", () => {
-    const nodes = [
-      makeNode({
-        isSerialDeployer: true,
-        totalDeployedTokenCount: 5,
-      }),
-    ];
-    const summary = (computeLineageRisk as any).__proto__; // we test the exported function
-    // Use the actual function
-    const risk = computeLineageRisk(nodes, []);
-    expect(risk.verdictLabel).toContain("Serial Rugpuller");
+describe("Dev Lineage: finding launches", () => {
+  const code = (name: "create" | "buy") => bs58.encode(Uint8Array.from([...(name === "create" ? [24, 30, 200, 40, 5, 28, 7, 119] : [102, 6, 61, 18, 1, 218, 235, 234]), 1, 2, 3]));
+  const pumpTx = (name: "create" | "buy") => ({
+    meta: { err: null, innerInstructions: [], preBalances: [1], postBalances: [1] },
+    transaction: { message: { accountKeys: [{ pubkey: new PublicKey(WALLET) }], instructions: [{ programId: new PublicKey(PUMP), accounts: [new PublicKey(MINT)], data: code(name) }] } },
+  }) as unknown as ParsedTransactionWithMeta;
+  const run = (name: "create" | "buy") => extractDeployedTokensFromTxs(WALLET, [{ signature: "s", slot: 1, blockTime: null }], new Map([["s", pumpTx(name)]]));
+
+  test("a launch on Pump.fun counts, a purchase there doesn't", () => {
+    expect(run("create").map(item => item.mint)).toEqual([MINT]);
+    expect(run("buy")).toEqual([]);
+  });
+});
+
+describe("Dev Lineage: who made a token", () => {
+  const answer = (rows: unknown, status = 200) => vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(rows), { status }));
+  const row = { id: MINT, dev: WALLET, name: "SOLSHIELD", symbol: "SHIELD", launchpad: "raydium-launchlab", createdAt: "2026-11-13T16:08:08Z", audit: { devMints: 1, devMigrations: 1 } };
+
+  test("reads the maker and the counts", async () => {
+    answer([{ ...row, id: FUNDER, dev: FUNDER }, row]);
+    expect(await findTokenMaker(MINT)).toEqual({ mint: MINT, maker: WALLET, name: "SOLSHIELD", symbol: "SHIELD", launchpad: "raydium-launchlab", made: 1, reachedMarket: 1, createdAt: "2026-11-13T16:08:08Z" });
   });
 
-  test("CLEAN verdict for empty wallet", () => {
-    const nodes = [makeNode()];
-    const risk = computeLineageRisk(nodes, []);
-    expect(risk.verdictLabel).toContain("Clean");
+  test("never takes a lookalike, a broken row or an outage for an answer", async () => {
+    answer([{ ...row, id: FUNDER }]);
+    expect(await findTokenMaker(MINT)).toBeNull();
+    answer([{ ...row, dev: "<script>" }]);
+    expect(await findTokenMaker(MINT)).toBeNull();
+    answer({}, 503);
+    expect(await findTokenMaker(MINT)).toBe("unavailable");
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    expect(await findTokenMaker(MINT)).toBe("unavailable");
   });
 
-  test("synthesizeLineageWithVenice sends nested venice_parameters without leaking wallet addresses", async () => {
-    const capturedBodies: string[] = [];
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementationOnce(async (_url, init) => {
-        capturedBodies.push(String(init?.body || "{}"));
-        return new Response(
-          JSON.stringify({
-            choices: [
-              {
-                message: {
-                  content:
-                    "1) Clean wallet summary.\n2) Findings:\n- Low risk.\n3) Recommendations:\n- Verify LP lock.",
-                },
-              },
-            ],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      });
+  test("refuses text that isn't an address before asking anyone", async () => {
+    const calls = answer([]);
+    for (const bad of ["", "hello", "0x6982508145454Ce325dDbE47a25d4ec3d2311933", MINT + "1"]) await expect(analyzeDevLineage(bad)).rejects.toBeInstanceOf(LineageInputError);
+    expect(calls).not.toHaveBeenCalled();
+  });
+});
 
-    try {
-      const result = await synthesizeLineageWithVenice(
-        [makeNode()],
-        [],
-        0,
-        "CLEAN",
-        { apiKey: "test-venice-key-1234567890" }
-      );
-      expect(result.inferenceMode).toBe("venice-live-api");
-      expect(capturedBodies).toHaveLength(1);
-      const sentJson = JSON.parse(capturedBodies[0]) as Record<string, unknown>;
-      expect(sentJson.include_venice_system_prompt).toBeUndefined();
-      expect(sentJson.venice_parameters).toEqual({
-        include_venice_system_prompt: false,
-        disable_thinking: true,
-        strip_thinking_response: true,
-      });
-      expect(capturedBodies[0]).not.toContain("11111111111111111111111111111112");
-    } finally {
-      fetchSpy.mockRestore();
-    }
+describe("Dev Lineage: the explanation", () => {
+  test("Venice gets the verdict and the counts, never an address", async () => {
+    let sent = "";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      sent = String(init?.body);
+      return new Response(JSON.stringify({ choices: [{ message: { content: "## Summary\n**This wallet** made 736 tokens." } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const verdict = judgeLineage([node({ history: "none" })], [], known(736, 68));
+    const maker: TokenMaker = { mint: MINT, maker: WALLET, name: "Toad", symbol: "TOAD", made: 736, reachedMarket: 68, launchpad: "pump.fun", createdAt: null };
+    const result = await explainLineage(verdict, [node()], maker, { apiKey: "test-venice-key-1234567890" });
+    expect(result?.summary).toBe("Summary\nThis wallet made 736 tokens.");
+    expect(sent).toContain("This wallet has made 736 tokens");
+    for (const address of [WALLET, MINT, FUNDER]) expect(sent).not.toContain(address);
+  });
+
+  test("without an AI the verdict stands on its own", async () => {
+    vi.stubEnv("VENICE_API_KEY", "");
+    expect(await explainLineage(judgeLineage([node()], [], known(1)), [node()], null, {})).toBeNull();
+    vi.unstubAllEnvs();
   });
 });

@@ -2,7 +2,7 @@ import { isSiteLanguage } from "@/lib/site-language";
 import { NextRequest } from "next/server";
 import { buildGuardErrorResponse, guardApiRoute } from "@/lib/api-guard";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
-import { analyzeDevLineage } from "@/lib/dev-lineage";
+import { analyzeDevLineage, LineageInputError } from "@/lib/dev-lineage";
 
 export const maxDuration = 60; // lineage tracing can be slow with recursive RPC calls
 
@@ -16,13 +16,13 @@ async function handleLineageAnalysis(
   const address = rawAddress.trim();
   if (!address) {
     return corsJson(
-      { ok: false, error: "Please provide a Solana wallet address to trace." },
+      { ok: false, error: "Paste a Solana token or wallet address." },
       { status: 400, req, policy: "web" }
     );
   }
-  if (address.length > 64 || address.length < 32) {
+  if (address.length > 64) {
     return corsJson(
-      { ok: false, error: "Invalid Solana wallet address." },
+      { ok: false, error: "That isn’t a Solana address. Copy it again and paste the whole thing." },
       { status: 400, req, policy: "web" }
     );
   }
@@ -59,12 +59,12 @@ async function handleLineageAnalysis(
       }
     );
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Failed to analyze wallet lineage.";
+    const mistake = err instanceof LineageInputError;
+    if (!mistake) console.warn("dev lineage failed", err instanceof Error ? err.name : "unknown");
     return corsJson(
-      { ok: false, error: message },
+      { ok: false, error: mistake ? err.message : "We couldn’t look this up right now. Try again in a minute." },
       {
-        status: 400,
+        status: mistake ? 400 : 502,
         req,
         policy: "web",
         headers: {
