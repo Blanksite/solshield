@@ -40,6 +40,34 @@ const sites: Record<string, Record<string, string>> = {
       const list = document.querySelector("ul"); const draw = q => { list.innerHTML = all.filter(a => a.toLowerCase().includes(q)).map(a => "<li>" + a + "</li>").join("") || "<p>No results for “" + q + "”</p>"; };
       draw(""); document.querySelector("input").oninput = e => draw(e.target.value.toLowerCase());`),
   },
+  // The box is there before its script. A question then opens a chat page that stays empty while it loads.
+  slowchat: {
+    "/": page("Private AI", `<h1>Private AI</h1><form><textarea placeholder="Ask me anything privately..."></textarea><button type="button" disabled aria-label="Send message"><svg width="20" height="20"></svg></button></form>${FILL}`, `
+      setTimeout(() => { const box = document.querySelector("textarea"), send = document.querySelector("button"); let q = "";
+        box.oninput = () => { q = box.value; send.disabled = !q; };
+        box.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); if (q) start(q); };
+      }, 3400);
+      const start = first => { history.pushState({}, "", "/chat/1"); document.body.innerHTML = "";
+        setTimeout(() => { document.body.innerHTML = "<nav><p>Search</p><p>Studio</p><p>Get 42 credits</p></nav><h1>Ask our AI</h1><div id='log'></div><textarea placeholder='Ask anything privately...'></textarea>";
+          const log = document.getElementById("log"), box = document.querySelector("textarea");
+          const ask = async text => { log.insertAdjacentHTML("beforeend", "<p></p>"); log.lastChild.textContent = text; const reply = document.createElement("p"); reply.textContent = "Thinking..."; log.append(reply);
+            const r = await fetch("/api/chat", { method: "POST", body: text }); setTimeout(async () => { reply.textContent = (await r.json()).text; }, 900); };
+          box.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const text = box.value; box.value = ""; ask(text); };
+          ask(first); }, 4200); };`),
+  },
+  // The rows do not print what the search looks at.
+  models: {
+    "/": page("Models", `<main><h1>LLMs, image and video models</h1><input placeholder="Search by name or maker"><p id="n"></p><ul></ul></main>`, `
+      const all = [["Grok 4.5", "llms"], ["Seed 2.1 Turbo", "llms"], ["Flux Pro", "image"], ["Kling Motion", "video"], ["Whisper Large", "audio"], ["Nano Painter", "image"]];
+      const draw = q => { const hit = all.filter(m => (m[0] + " " + m[1]).toLowerCase().includes(q)); document.getElementById("n").textContent = "Showing " + hit.length + " of 6 models";
+        document.querySelector("ul").innerHTML = hit.map(m => "<div>" + m[0] + "</div>").join("") || "<div>No models match these filters</div>"; };
+      draw(""); document.querySelector("input").oninput = e => draw(e.target.value.toLowerCase());`),
+  },
+  // Nothing answers the search. A notice only happens to close in between.
+  notice: {
+    "/": page("Notice", `<main><h1>Models of tomorrow</h1><input type="search" placeholder="Search models"><li>Falcon</li></main><div id="c"><p>We value your privacy</p><p>Read the cookie policy</p><p>No tracking found</p></div>`, `
+      document.querySelector("input").oninput = e => { if (e.target.value.startsWith("z")) document.getElementById("c").remove(); };`),
+  },
   // The page shows the same names as its search results, like a real marketplace.
   market: {
     "/": page("Market", `<header><button id="open">Search products</button><input id="q" placeholder="Search users, agents and prompts"><div id="hits"></div></header><main><h1>Market</h1>${FILL}<h3>AudioMamba</h3><h3>Rate Kit</h3></main>`, `
@@ -168,6 +196,21 @@ describe.skipIf(!chromium)("trying a product in a real browser", () => {
     expect((await use("directory")).result).toMatchObject({ verdict: "works", proof: "We searched 127.0.0.1 for “Falcon” and it found real results." });
     expect((await use("echo")).result.verdict).toBe("quiet");
   }, 120_000);
+
+  it("waits for a chat that opens on a page of its own, and types again when the box was not ready", async () => {
+    const { result } = await use("slowchat", { budgetMs: 64_000 });
+    expect(result.steps.map(step => step.text)).toEqual([
+      "We opened 127.0.0.1.",
+      "We asked “What is 17 + 25?” and the answer was right.",
+      "We asked “What is the capital of Japan?” and the answer was right.",
+    ]);
+    expect(result.verdict).toBe("works");
+  }, 90_000);
+
+  it("recognizes a list that filters by something it does not print", async () => {
+    expect((await use("models")).result).toMatchObject({ verdict: "works" });
+    expect((await use("notice")).result.verdict).toBe("quiet");
+  }, 90_000);
 
   it("claims nothing from a search that it had no time to compare", async () => {
     const { result } = await use("directory", { budgetMs: 9_500 });

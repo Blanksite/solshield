@@ -82,6 +82,31 @@ describe("BuildCheck plain answers", () => {
     expect(answer.tech).toMatchObject({ tone: "none", label: "Behind a login" });
   });
 
+  it("answers for a coin that CoinGecko lists with the project's website", () => {
+    const listed = (listing: Record<string, unknown>, host: string | null = "venice.ai") => {
+      const value = report({ host, link: host ? open("unconfirmed") : null, stops: host ? [stop("https://" + host + "/")] : [] });
+      value.chain!.listing = { name: "Venice Token", site: "venice.ai", url: "https://www.coingecko.com/en/coins/venice-token", ...listing };
+      return buildPlainAnswer(value).token;
+    };
+    expect(listed({})).toMatchObject({ tone: "good", label: "Likely", lines: [{ text: "CoinGecko lists this exact address for venice.ai." }, {}] });
+    expect(listed({}, null)).toMatchObject({ label: "Likely", lines: [{ text: "CoinGecko lists this exact address as Venice Token." }] });
+    // Somebody else's website on a listed coin stays unproven.
+    expect(listed({ site: "other.xyz" })).toMatchObject({ tone: "warn", label: "Not proven" });
+  });
+
+  it("does not take a staking contract for the creator, or a stablecoin for an empty website", () => {
+    const holders = (totalHolders: number) => ({ holders: { verdict: "OK", totalHolders, distribution: { devPct: 0, insidersPct: 0, snipersPct: 0, controllerPct: 29.1 } } });
+    const minting = (ownerIsContract: boolean) => ({ honeypotStatus: "SELLABLE", ownerAddress: "0x1", ownershipRenounced: false, ownerIsContract, capabilities: { mintable: true } });
+    expect(buildPlainAnswer(report({ deep: holders(162_357), evm: minting(true) }))).toMatchObject({
+      coin: { tone: "good" }, open: expect.arrayContaining(["A contract can still create new coins. We did not check its rules."]) });
+    expect(buildPlainAnswer(report({ deep: holders(900) })).coin.lines[0].text).toBe("The contract that controls this coin holds 29.1% of the coins.");
+    expect(buildPlainAnswer(report({ evm: minting(false) })).coin).toMatchObject({ tone: "warn", lines: [{ text: "Someone can still create new coins, which makes yours worth less." }] });
+    const usdc = { symbol: "USDC", verifiedAsset: { symbol: "USDC", issuer: "Circle", officialDomain: "circle.com" } };
+    const answer = buildPlainAnswer(report({ host: "circle.com", stops: [stop("https://circle.com/")], token: usdc }));
+    expect(answer).toMatchObject({ tone: "good", lead: ["The coin itself is the product.", "This is the official coin."],
+      tech: { label: "The coin is the product", lines: [{ text: "USDC is the product here, and Circle issues it." }, { text: "120,000 wallets hold it." }] } });
+  });
+
   it("puts a coin that can trap you before everything else", () => {
     const answer = buildPlainAnswer(report({ host: "team.dev", github: repo(), link: open("unconfirmed", "unconfirmed"), stops: [stop("https://team.dev/")], evm: { honeypotStatus: "HONEYPOT", verdict: "CRITICAL", isDeployed: true, bytecodeBytes: 10 } }));
     expect(answer.lead[1]).toBe("The coin itself is dangerous.");

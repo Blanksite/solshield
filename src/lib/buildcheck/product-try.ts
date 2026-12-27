@@ -255,20 +255,27 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
   }
 
   /** Waits until the page has reacted and gone quiet again, or until the time is up. */
-  const settle = async (before: string[], fromUrl: string, probe: Probe | null, max: number, quiet: number) => {
+  const settle = async (before: string[], fromUrl: string, probe: Probe | null, max: number, quiet: number, chat = false) => {
     const from = Date.now();
+    let limit = max;
     const dataBefore = traffic.data;
     const sourcesBefore = traffic.fresh;
     const anyBefore = traffic.any;
     let last = "";
     let stableSince = Date.now();
     let now = { url: fromUrl, lines: before };
-    while (Date.now() - from < Math.min(max, left() - 2_500)) {
+    while (Date.now() - from < Math.min(limit, left() - 2_500)) {
       await pause(400);
       const read = await readLines(page).catch(() => null);
       if (!read) continue;
       now = read;
       const fresh = newLines(before, now.lines, probe);
+      // A question can open a separate chat page, which stays empty while it loads. The answer only comes after our question shows up there.
+      if (chat && now.url !== fromUrl && !now.lines.some(line => line.includes(probe!.ask)) && (Date.now() - from < 8_000 || !fresh.length) && !readWall(now.url, fresh, false)) {
+        limit = max * 1.8;
+        stableSince = Date.now();
+        continue;
+      }
       if (probe && isRight(probe, fresh)) break;
       const text = fresh.join("\n");
       if (text !== last) {
@@ -339,6 +346,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
     if (!handle) return null;
     await write(handle, probe.ask);
     const dataBefore = traffic.data;
+    const stillThere = () => handle!.evaluate((el, typed) => ((el as HTMLInputElement).value ?? el.textContent ?? "").includes(typed), probe.ask).catch(() => false);
     if (kind === "search") {
       // Most searches answer while you type. Pressing Enter could then open the first result instead.
       const live = await settle(from.lines, from.url, null, 2_800, 1_100);
@@ -350,9 +358,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
     await page.keyboard.press("Enter");
     await pause(900);
     // Many chat boxes only send with their own button. It must sit next to the field we typed in.
-    const waiting = await handle.evaluate((el, typed) => ((el as HTMLInputElement).value ?? el.textContent ?? "").includes(typed), probe.ask).catch(() => false);
-    if (waiting && traffic.data === dataBefore) {
-      await handle.evaluate(el => {
+    const pressSend = () => handle!.evaluate(el => {
         let area: Element | null = el.parentElement;
         for (let depth = 0; depth < 6 && area; depth++) {
           const whole = area === document.body;
@@ -363,14 +369,25 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
           });
           if (send.length) {
             send[send.length - 1].click();
-            return;
+            return true;
           }
-          if (whole) return;
+          if (whole) return false;
           area = area.parentElement;
         }
-      }).catch(() => undefined);
+        return false;
+      }).catch(() => true);
+    const unsent = async () => traffic.data === dataBefore && page.url() === from.url && await stillThere();
+    if (await unsent() && !await pressSend()) {
+      // The field was there before the script behind it. What we typed got lost, so type it once more.
+      await pause(1_600);
+      if (await unsent()) {
+        await write(handle, probe.ask);
+        await page.keyboard.press("Enter");
+        await pause(700);
+        if (await unsent()) await pressSend();
+      }
     }
-    return settle(from.lines, from.url, probe, 9_500, kind === "chat" ? 2_600 : 1_400);
+    return settle(from.lines, from.url, probe, 9_500, kind === "chat" ? 2_600 : 1_400, kind === "chat");
   };
 
   const tried = new Set<FieldKind>();
@@ -430,7 +447,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
 
     if (row.kind === "search") {
       const [word] = probes;
-      if (pages.length === 2 && isRealSearch(pages[0], pages[1], word)) {
+      if (pages.length === 2 && isRealSearch(pages[0], pages[1], word, start.lines)) {
         state.verdict = "works";
         proof = fillTemplate("We searched {0} for “{1}” and it found real results.", host, word.shown);
         addStep("answered", "We searched for “{0}” and got real results.", word.shown);

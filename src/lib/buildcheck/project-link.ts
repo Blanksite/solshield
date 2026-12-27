@@ -45,7 +45,7 @@ export function extractLinkedHosts(text: string): string[] {
   return [...hosts].slice(0, MAX_ADDRESSES);
 }
 
-function hostOf(value: string | null | undefined): string | null {
+export function hostOf(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     return new URL(/^https?:\/\//i.test(value) ? value : "https://" + value).hostname.toLowerCase().replace(/^www\./, "") || null;
@@ -67,7 +67,7 @@ function sameAddress(left: string, right: string): boolean {
   return left.startsWith("0x") || right.startsWith("0x") ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 
-function stopNamesToken(stop: BrowserStopCapture, address: string): boolean {
+export function stopNamesToken(stop: BrowserStopCapture, address: string): boolean {
   // A URL such as /token/<address> makes any explorer or launchpad echo the address back.
   if (stop.url.toLowerCase().includes(address.toLowerCase())) return false;
   if ((stop.statusCode ?? 200) >= 400) return false;
@@ -163,6 +163,51 @@ export function rankProjectSites(urls: string[]): string[] {
   };
   return [...new Set(urls)].map((url, index) => ({ url, index, cost: cost(url) }))
     .sort((left, right) => left.cost - right.cost || left.index - right.index).map(row => row.url);
+}
+
+export interface CoinPageHint {
+  address: string;
+  symbol?: string | null;
+  /** The project's own website. */
+  site: string;
+  /** Pages that the coin's own profile lists. */
+  listed?: string[];
+}
+
+const COIN_PAGE_WORDS: RegExp[] = [
+  /^(?:tokens?|tokenomics)$/,
+  /^(?:coin|ca|contracts?|contract-address(?:es)?|addresses)$/,
+  /^(?:buy|how-to-buy)$/,
+  /^faqs?$/,
+];
+/** News pages mention many coins, and an account page needs a login. */
+const NOT_A_COIN_PAGE = /^(?:blog|news|articles?|posts?|press|jobs|careers|login|sign-?in|auth|account|dashboard|api|cdn-cgi)$/;
+
+/** Front pages rarely print the coin's address. The project's own page about the coin does, so it is worth one or two extra visits. */
+export function coinPages(links: string[], coin: CoinPageHint, opened: string[]): string[] {
+  const site = hostOf(coin.site);
+  const symbol = coin.symbol?.toLowerCase().replace(/[^a-z0-9]/g, "") ?? "";
+  const plain = (url: URL) => (url.hostname.replace(/^www\./, "") + url.pathname.replace(/\/$/, "")).toLowerCase();
+  const seen = new Set<string>();
+  for (const value of opened) try { seen.add(plain(new URL(value))); } catch { /* Not a page. */ }
+  const found: Array<{ url: string; rank: number }> = [];
+  for (const value of [...(coin.listed ?? []), ...links]) {
+    try {
+      const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
+      if (!/^https?:$/.test(url.protocol) || url.username || !sameProjectHost(hostOf(url.href), site)) continue;
+      const parts = url.pathname.toLowerCase().split("/").filter(Boolean).map(part => part.replace(/\.html?$/, ""));
+      // The address in the link itself proves nothing: any explorer repeats it.
+      if (!parts.length || parts.length > 4 || url.href.toLowerCase().includes(coin.address.toLowerCase()) || parts.some(part => NOT_A_COIN_PAGE.test(part))) continue;
+      const word = COIN_PAGE_WORDS.findIndex(rule => parts.some(part => rule.test(part)));
+      const rank = symbol.length >= 2 && parts.some(part => part.split(/[-_]/).includes(symbol)) ? 0 : word < 0 ? -1 : word + 1;
+      if (rank < 0 || seen.has(plain(url))) continue;
+      seen.add(plain(url));
+      url.search = "";
+      url.hash = "";
+      found.push({ url: url.href, rank });
+    } catch { /* Not a link. */ }
+  }
+  return found.map((row, index) => ({ ...row, index })).sort((left, right) => left.rank - right.rank || left.index - right.index).slice(0, 2).map(row => row.url);
 }
 
 /** Places that sell a coin. Their pages run fine whether the project behind it exists or not. Their front pages can be a project of their own. */

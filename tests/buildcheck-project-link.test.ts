@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractLinkedHosts, extractMentionedAddresses, resolveProjectTokenLink } from "../src/lib/buildcheck/project-link";
+import { coinPages, extractLinkedHosts, extractMentionedAddresses, resolveProjectTokenLink } from "../src/lib/buildcheck/project-link";
+import { executeStopPlan } from "../src/lib/buildcheck/browser-agent";
+import { fetchCoinListing, readCoinListing } from "../src/lib/buildcheck/coin-listing";
 import { normalizeSavedBuildVerdict } from "../src/lib/buildcheck/evidence";
 import { projectPublicBuildCheckReport } from "../src/lib/buildcheck/report-store";
 import { assessmentLabel, resolveDisplayVerdict, shownBuildScore, shownBuildScoreText } from "../src/lib/buildcheck/report-presentation";
@@ -133,6 +135,50 @@ describe("token and project link", () => {
     expect(normalizeSavedBuildVerdict(old)).toMatchObject({ verdict: "UNPROVEN_HYPE", authenticityScore: 69 });
     // A repository scanned on its own has no token to confuse it with.
     expect(normalizeSavedBuildVerdict({ ...old, chain: null }).verdict).toBe("VERIFIED_BUILD");
+  });
+});
+
+describe("the project's own page about its coin", () => {
+  const vvv = "0xacfE6019Ed1A7Dc6f7B508C02d1b04ec88cC21bf";
+  const coin = { address: vvv, symbol: "VVV", site: "https://venice.ai/home", listed: ["https://venice.ai/home", "https://venice.ai/token", "https://venice.ai/chat"] };
+
+  it("picks pages about the coin on the project's own site only", () => {
+    expect(coinPages(["https://venice.ai/models", "https://venice.ai/lp/vvv", "https://docs.venice.ai/overview/vvv-diem", "https://basescan.org/token/" + vvv], coin, ["https://venice.ai/home"]))
+      .toEqual(["https://venice.ai/lp/vvv", "https://docs.venice.ai/overview/vvv-diem"]);
+    expect(coinPages([], coin, ["https://venice.ai/home"])).toEqual(["https://venice.ai/token"]);
+    expect(coinPages(["https://venice.ai/blog/vvv-launch", "https://venice.ai/token/" + vvv, "https://evil.example/token", "https://venice.ai/login/token"], { ...coin, listed: [] }, [])).toEqual([]);
+    // Other people share a host such as vercel.app.
+    expect(coinPages(["https://other.vercel.app/token"], { address: vvv, symbol: "X", site: "https://mine.vercel.app" }, [])).toEqual([]);
+  });
+
+  const plan = (pages: Record<string, string[]>, opened: string[]) => executeStopPlan(
+    { initialUrls: [{ url: "https://venice.ai/home", label: "Project Site · venice.ai" }], maxStops: 1, coin }, [], "chromium",
+    async (url, label) => { opened.push(url); return { stop: stop({ url, stepLabel: label, outboundGithub: [], mentionedAddresses: pages[url] ?? [] }), websiteUrls: [], links: ["https://venice.ai/lp/vvv"] }; });
+
+  it("opens it only when the first pages do not show the address, and stops once it does", async () => {
+    let opened: string[] = [];
+    const found = await plan({ "https://venice.ai/lp/vvv": [vvv.toLowerCase()] }, opened);
+    expect(opened).toEqual(["https://venice.ai/home", "https://venice.ai/lp/vvv"]);
+    expect(resolveProjectTokenLink({ address: vvv, browser: { mode: "remote-cdp", executableLabel: "", ...found }, github: null, domain: domain("venice.ai"), xPost: null }))
+      .toMatchObject({ website: "confirmed", sourceUrl: "https://venice.ai/lp/vvv" });
+    opened = [];
+    await plan({ "https://venice.ai/home": [vvv.toLowerCase()] }, opened);
+    expect(opened).toEqual(["https://venice.ai/home"]);
+    opened = [];
+    await plan({}, opened);
+    expect(opened).toEqual(["https://venice.ai/home", "https://venice.ai/lp/vvv", "https://venice.ai/token"]);
+  });
+
+  it("reads a CoinGecko listing only for the exact address", async () => {
+    const row = (extra = {}) => ({ data: { attributes: { address: vvv.toLowerCase(), name: "Venice Token", coingecko_coin_id: "venice-token", websites: ["https://www.venice.ai/home"], ...extra } } });
+    expect(readCoinListing(row(), vvv)).toEqual({ name: "Venice Token", site: "venice.ai", url: "https://www.coingecko.com/en/coins/venice-token" });
+    for (const extra of [{ address: "0x" + "1".repeat(40) }, { coingecko_coin_id: null }, { coingecko_coin_id: "../x" }]) expect(readCoinListing(row(extra), vvv)).toBeNull();
+    const asked: string[] = [];
+    const fetcher = (async (url: string) => { asked.push(url); return new Response(JSON.stringify(row())); }) as unknown as typeof fetch;
+    expect(await fetchCoinListing("base", vvv, fetcher)).toMatchObject({ site: "venice.ai" });
+    expect(await fetchCoinListing("unknown", vvv, fetcher)).toBeNull();
+    expect(asked).toEqual(["https://api.geckoterminal.com/api/v2/networks/base/tokens/" + vvv + "/info"]);
+    expect(await fetchCoinListing("base", vvv, (async () => { throw new Error("offline"); }) as typeof fetch)).toBeNull();
   });
 });
 

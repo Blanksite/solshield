@@ -1,6 +1,7 @@
 import type { BuildCheckReport, ClaimVsProofRow, GitHubForensicReport, ProductUsage } from "./types";
 import { hasObservedChainDeployment, SERIAL_LAUNCH_COUNT, THIN_LIQUIDITY_USD } from "./evidence";
 import { fillTemplate as fill } from "./plain-text";
+import { sameProjectHost } from "./project-link";
 import { answeredClick, PRODUCT_TRY_VERSION, projectAppAnswers, readProjectSite } from "./site-state";
 
 /**
@@ -27,7 +28,7 @@ export interface PlainPart {
 }
 
 /** Raise this when a rule changes, so saved results from the old rules are scanned again. */
-export const PLAIN_ANSWER_VERSION = 3;
+export const PLAIN_ANSWER_VERSION = 4;
 
 export interface PlainAnswer {
   version: number;
@@ -135,6 +136,7 @@ function readTech(report: BuildCheckReport, now: number) {
   const open: string[] = [];
   const change: string[] = [];
 
+  const issued = report.chain?.tokenReport?.verifiedAsset;
   const falseClaim = report.claimsVsProof?.find(row => row.status === "CONTRADICTED" && row.evidence.trim() && !isCoinRow(row));
   const deposit = report.stakingUsage?.status === "observed" && report.stakingUsage.receipt;
   const runtime = projectAppAnswers(report.browser, site.host) ||
@@ -201,6 +203,13 @@ function readTech(report: BuildCheckReport, now: number) {
     else if (wallLine ?? siteLine) open.push((wallLine ?? siteLine)!.text);
     else if (trial?.verdict === "quiet") open.push(fill("We used {0} like a visitor for {1} seconds and could not confirm that it works.", site.host ?? trial.host, Math.round(trial.elapsedMs / 1000)));
     else open.push("We did not see the finished product run.");
+  } else if (issued && code.quality === "none") {
+    const holders = report.chain?.deep?.holders?.totalHolders ?? 0;
+    part = { tone: "good", label: "The coin is the product", lines: [
+      { text: fill("{0} is the product here, and {1} issues it.", issued.symbol, issued.issuer), url: issued.officialDomain ? "https://" + issued.officialDomain : undefined },
+      ...(holders >= LARGE_HOLDER_BASE ? [{ text: fill("{0} wallets hold it.", holders.toLocaleString("en-US")) }] : []),
+    ] };
+    lead = "The coin itself is the product.";
   } else if (site.state === "parked" || site.state === "error") {
     part = { tone: "bad", label: "Website is gone", lines: [siteLine!, ...lines] };
     lead = "The project’s website is gone.";
@@ -273,17 +282,22 @@ function readToken(report: BuildCheckReport) {
   const listedLine: PlainLine = { text: "Jupiter lists this address as a verified coin.", url: "https://jup.ag/tokens/" + encodeURIComponent(chain.mintAddress) };
   const site = report.domain?.hostname.replace(/^www\./, "") ?? null;
   const repo = report.github?.exists ? report.github.fullName : null;
+  // A listing for another website says nothing about this project.
+  const listing = chain.listing && (!site || sameProjectHost(chain.listing.site, site)) ? chain.listing : null;
+  const knownLines: PlainLine[] = [
+    ...(listing && (site || listing.name) ? [{ text: site ? fill("CoinGecko lists this exact address for {0}.", site) : fill("CoinGecko lists this exact address as {0}.", listing.name), url: listing.url }] : []),
+    ...(listed ? [listedLine] : []),
+  ];
   if (link && (link.website === "confirmed" || link.repository === "confirmed")) {
     const owner = link.website === "confirmed" && site ? site : repo ?? site ?? "";
-    const lines: PlainLine[] = [{ text: fill("{0} shows this exact coin address.", owner), url: link.website === "confirmed" && site ? "https://" + site : link.sourceUrl }];
-    if (listed) lines.push(listedLine);
+    const lines: PlainLine[] = [{ text: fill("{0} shows this exact coin address.", owner), url: link.sourceUrl ?? (link.website === "confirmed" && site ? "https://" + site : undefined) }, ...knownLines];
     if (link.repository === "unconfirmed" && repo) lines.push({ text: fill("The code itself ({0}) does not mention the coin.", repo) });
     return { part: { tone: "good", label: "Yes", lines } as PlainPart, lead: "The project itself points to this coin.", change };
   }
   const missing = [link?.website === "unconfirmed" ? site : null, link?.repository === "unconfirmed" ? repo : null].filter((name): name is string => Boolean(name));
   const missingLine: PlainLine | null = missing.length ? { text: fill("We did not find this coin address on {0}. Anyone can attach a website or code to a new coin.", missing.join(", ")) } : null;
-  if (listed) {
-    return { part: { tone: "good", label: "Likely", lines: [listedLine, ...(missingLine ? [missingLine] : [])] } as PlainPart, lead: null, change: ["The project showing this coin address on its own website."] };
+  if (knownLines.length) {
+    return { part: { tone: "good", label: "Likely", lines: [...knownLines, ...(missingLine ? [missingLine] : [])] } as PlainPart, lead: null, change: ["The project showing this coin address on its own website."] };
   }
   if (missingLine) {
     return { part: { tone: "warn", label: "Not proven", lines: [missingLine] } as PlainPart, lead: "We found no proof that this coin belongs to the project.", change: ["The project showing this coin address on its own website."] };
@@ -319,6 +333,14 @@ function readCoin(report: BuildCheckReport) {
       care.push("Someone can still create new coins, which makes yours worth less.");
       change.push("Giving up the right to create new coins.");
     }
+    if (evm?.capabilities?.mintable && evm.ownerAddress && evm.ownershipRenounced === false) {
+      // A person can create coins at will. A contract follows its own rules, which we did not read.
+      if (evm.ownerIsContract) open.push("A contract can still create new coins. We did not check its rules.");
+      else {
+        care.push("Someone can still create new coins, which makes yours worth less.");
+        change.push("Giving up the right to create new coins.");
+      }
+    }
     if (codes.has("FREEZE_AUTHORITY_ACTIVE") || token?.freezeAuthority) {
       care.push("Someone can still freeze your coins.");
       change.push("Giving up the right to freeze coins.");
@@ -337,9 +359,11 @@ function readCoin(report: BuildCheckReport) {
 
     const holders = chain.deep?.holders;
     const dev = holders?.distribution.devPct ?? 0;
+    const controller = holders?.distribution.controllerPct ?? 0;
     const insiders = holders?.distribution.insidersPct ?? 0;
     if (holders?.verdict === "RIGGED") danger.push("A few linked wallets hold enough to crash the price.");
     if (dev >= 5) care.push(fill("The creator still holds {0}% of the coins.", pct(dev)));
+    if (controller >= 5 && (holders?.totalHolders ?? 0) < LARGE_HOLDER_BASE) care.push(fill("The contract that controls this coin holds {0}% of the coins.", pct(controller)));
     if (insiders >= 10) care.push(fill("Wallets that look linked hold {0}% of the coins.", pct(insiders)));
     const launched = chain.deep?.devHistory?.coinsLaunchedCount ?? 0;
     if (launched >= SERIAL_LAUNCH_COUNT) care.push(fill("The wallet that made it has launched {0} coins.", launched));

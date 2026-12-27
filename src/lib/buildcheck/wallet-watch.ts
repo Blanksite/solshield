@@ -1,4 +1,4 @@
-import { EVM_CHAINS, type EvmChainKey, ZERO_EVM_ADDRESS } from "../evm-security";
+import { EVM_CHAINS, isContractCode, type EvmChainKey, ZERO_EVM_ADDRESS } from "../evm-security";
 import type {
   HolderAuditCheckRow,
   HolderCabalCluster,
@@ -481,10 +481,11 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
         ? Math.max(0, s.firstBuyBlock - launchAnchorBlock)
         : null;
 
+    // A staking or vesting contract often owns the coin and hands out new ones. It holds other people's coins, not the creator's.
     const isDevOrCreator =
       s.address === creatorLower ||
-      s.address === ownerLower ||
-      (launchMintBlock !== null && s.firstBlock === launchMintBlock && s.totalOut > s.totalIn * BigInt(2));
+      (!s.isContractHint && (s.address === ownerLower ||
+        (launchMintBlock !== null && s.firstBlock === launchMintBlock && s.totalOut > s.totalIn * BigInt(2))));
 
     // Heuristic 1: Possible MM / Two-Way Liquidity Trader
     // Require >= 3 buys AND >= 3 sells with symmetrical turnover on non-contract EOAs
@@ -699,6 +700,8 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
   const retailPct = Number(
     Math.max(0, 100 - insidersPct - snipersPct - burnPct - devPct).toFixed(1)
   );
+  const controller = ownerLower && ownerLower !== creatorLower ? statsMap.get(ownerLower) : undefined;
+  const controllerPct = controller?.isContractHint && !reserves.has(controller.address) ? Number(getCurrentHoldingPct(controller).toFixed(1)) : 0;
 
   const checks: HolderAuditCheckRow[] = [];
   if (earlyBuyersCount > 0) {
@@ -773,6 +776,7 @@ export function analyzeEvmTransferLogsForWalletsToWatch(params: {
       burnedOrLockedPct: burnPct,
       devPct,
       retailPct,
+      ...(controllerPct > 0 ? { controllerPct } : {}),
     },
     earlyBuyersCount,
     possibleMmCount,
@@ -855,7 +859,7 @@ async function fetchErc20BalanceOfBatch(
       if (balRes.result && balRes.result.startsWith("0x") && balRes.result.length > 2) {
         balances[lower] = parseHexBigInt(balRes.result);
       }
-      if (codeRes.result && codeRes.result !== "0x" && codeRes.result.length > 4) {
+      if (isContractCode(codeRes.result)) {
         contractAddresses[lower] = true;
       }
     })

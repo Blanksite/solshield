@@ -6,7 +6,8 @@ import { isAccessLimitedBrowserStop, normalizeSavedBuildVerdict, withStakingDepo
 import { isParkedStop } from "./site-state";
 import { runLiveBrowserObservation } from "./browser-agent";
 import { buildPlainAnswer, PLAIN_ANSWER_VERSION } from "./plain-answer";
-import { isProjectOwnPage, rankProjectSites } from "./project-link";
+import { fetchCoinListing } from "./coin-listing";
+import { isProjectOwnPage, rankProjectSites, type CoinPageHint } from "./project-link";
 import {
   collectChainTokenIntel,
   collectDomainIntel,
@@ -519,6 +520,9 @@ async function executeFreshBuildCheckInvestigation(
   chainReport = chainRes;
   githubReport = ghRes;
   xPostReport = xRes;
+  const listingOf = (chain: ChainTokenIntelReport | null) =>
+    chain ? fetchCoinListing(chain.evmSecurity?.chainKey ?? (chain.mintAddress.startsWith("0x") ? "" : "solana"), chain.mintAddress) : Promise.resolve(null);
+  let listingWork = listingOf(chainReport);
 
   if (chainReport) {
     const deep = chainReport.deep;
@@ -573,6 +577,7 @@ async function executeFreshBuildCheckInvestigation(
   // Decide which public URLs the real Chromium browser should visit visually
   const browserUrls: Array<{ url: string; label: string }> = [];
   const otherSites: Array<{ url: string; label: string }> = [];
+  let coinPage: CoinPageHint | undefined;
   if (target.kind === "website" && target.normalizedUrl) {
     browserUrls.push({ url: target.normalizedUrl, label: `Site · ${target.hostname}` });
   } else if (target.kind === "github_repo" && target.normalizedUrl) {
@@ -602,6 +607,8 @@ async function executeFreshBuildCheckInvestigation(
       try {
         await assertSafePublicHttpUrl(linkedSite);
         browserUrls.push({ url: linkedSite, label: `Project Site · ${new URL(linkedSite).hostname}` });
+        const coinAddress = chainReport?.mintAddress ?? target.mintAddress;
+        if (coinAddress) coinPage = { address: coinAddress, symbol: chainReport?.tokenReport?.symbol, site: linkedSite, listed: [linkedSite, ...moreSites] };
       } catch {
         // Ignore unsafe URL in third-party DexScreener/metadata
       }
@@ -660,7 +667,8 @@ async function executeFreshBuildCheckInvestigation(
 
   const reportBrowserVisit: NonNullable<Parameters<typeof runLiveBrowserObservation>[0]["onNavigation"]> = receipt => {
     emit({ type: "step", stepId: "browser-navigation", elapsedMs: elapsed(), phase: "browser",
-      title: receipt.source === "linked-product" ? "Opening a linked product page" : "Opening a public page",
+      title: receipt.source === "linked-product" ? "Opening a linked product page"
+        : receipt.source === "coin-page" ? "Looking for the coin on the project's own site" : "Opening a public page",
       detail: receipt.target });
   };
   const browserSummary: BrowserRunSummary =
@@ -682,6 +690,7 @@ async function executeFreshBuildCheckInvestigation(
           otherSites,
           maxStops: 2,
           followPublicProductLink: !privateReport,
+          coin: coinPage,
           onNavigation: reportBrowserVisit,
           onFrame: (stop) => {
             emit({
@@ -916,6 +925,7 @@ async function executeFreshBuildCheckInvestigation(
 
   if (!chainReport && secChain) {
     chainReport = secChain;
+    listingWork = listingOf(chainReport);
     emit({
       type: "collector",
       elapsedMs: elapsed(),
@@ -1060,6 +1070,11 @@ async function executeFreshBuildCheckInvestigation(
         chainReport.deep.metadata.imageUrl = verifiedAvatar;
       }
     }
+  }
+
+  if (chainReport) {
+    const listing = await listingWork;
+    if (listing) chainReport.listing = listing;
   }
 
   let socialReport: SocialMindshareReport | null = null;

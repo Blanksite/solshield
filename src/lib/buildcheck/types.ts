@@ -51,7 +51,7 @@ export interface BrowserResponseReceipt {
 export interface BrowserNavigationReceipt {
   target: string;
   destination?: string;
-  source: "input" | "linked-product" | "repository" | "linked-site";
+  source: "input" | "linked-product" | "repository" | "linked-site" | "coin-page";
   transport: "chromium" | "http";
   outcome: "opened" | "access-limited" | "failed";
   status?: number;
@@ -273,6 +273,8 @@ export interface HoldersDeepAnalysis {
     burnedOrLockedPct: number;
     devPct: number;
     retailPct: number;
+    /** Held by the contract that owns the coin, such as a staking or vesting contract. */
+    controllerPct?: number;
   };
   clusters: HolderCabalCluster[];
   nodes: HolderClusterNode[];
@@ -400,8 +402,16 @@ export interface RobinhoodVerificationReport {
   blockscoutUrl?: string | null;
 }
 
+/** An independent site that lists this exact address next to the project's website. */
+export interface CoinListing {
+  name: string;
+  site: string | null;
+  url: string;
+}
+
 export interface ChainTokenIntelReport {
   mintAddress: string;
+  listing?: CoinListing | null;
   accountOwner?: string;
   tokenReport: TokenScanReport | null;
   dexPair: DexPairSummary | null;
