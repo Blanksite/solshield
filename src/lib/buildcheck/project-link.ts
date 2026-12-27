@@ -145,3 +145,22 @@ export function resolveProjectTokenLink(input: {
 
 export const isLinkOpen = (link: ProjectTokenLink | null | undefined) =>
   Boolean(link) && link!.website !== "confirmed" && link!.repository !== "confirmed";
+
+/**
+ * Coins often list several pages. The front page says most about the project, so it goes
+ * before documentation, manifestos and shops. Equal pages keep the order they were listed in.
+ */
+export function rankProjectSites(urls: string[]): string[] {
+  const cost = (value: string) => {
+    try {
+      const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
+      const host = url.hostname.toLowerCase().replace(/^www\./, "");
+      return (/^(?:docs?|help|blog|wiki|shop|store|status|forum|gitbook)\./.test(host) || /(?:gitbook\.io|medium\.com|notion\.site|linktr\.ee|farcaster\.xyz|warpcast\.com)$/.test(host) ? 2 : 0) +
+        (url.pathname.replace(/\/$/, "") ? 1 : 0);
+    } catch {
+      return 9;
+    }
+  };
+  return [...new Set(urls)].map((url, index) => ({ url, index, cost: cost(url) }))
+    .sort((left, right) => left.cost - right.cost || left.index - right.index).map(row => row.url);
+}

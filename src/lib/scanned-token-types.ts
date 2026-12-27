@@ -1,10 +1,19 @@
 import type { TokenScanReport } from "./token-scanner";
 import type { BuildCheckEvidenceSummary } from "./buildcheck/types";
+import type { AnswerTone } from "./buildcheck/plain-answer";
 
 export type ScannedTokenBuildEvidence = Omit<BuildCheckEvidenceSummary, "missing"> & {
   /** The scan checked whether the project names this token. */
   linkChecked?: boolean;
 };
+
+/** The three plain answers in short. Written by the server that ran the check, never by a visitor. */
+export interface ScannedTokenPlainAnswer {
+  lead: string[];
+  tech: { tone: AnswerTone; label: string };
+  token: { tone: AnswerTone; label: string };
+  coin: { tone: AnswerTone; label: string };
+}
 
 export type ScannedTokenSource = "token-xray" | "buildcheck" | "tx-firewall";
 
@@ -29,6 +38,7 @@ export interface ScannedTokenExtraMetadata {
   buildScore?: number | null;
   buildVerdict?: ScannedTokenBuildVerdict | null;
   buildEvidence?: ScannedTokenBuildEvidence;
+  plain?: ScannedTokenPlainAnswer;
   marketCapUsd?: number | null;
   priceUsd?: number | null;
   liquidityUsd?: number | null;
@@ -51,6 +61,7 @@ export interface ScannedTokenSummary {
   buildScore?: number | null;
   buildVerdict?: ScannedTokenBuildVerdict | null;
   buildEvidence?: ScannedTokenBuildEvidence;
+  plain?: ScannedTokenPlainAnswer;
   marketCapUsd?: number | null;
   priceUsd?: number | null;
   liquidityUsd?: number | null;
@@ -264,6 +275,8 @@ function mergeScannedTokenEntries(
   const buildEvidence = newer.buildCheckId === buildCheckId && newer.buildEvidence
     ? newer.buildEvidence
     : older.buildCheckId === buildCheckId ? older.buildEvidence : undefined;
+  // Answers belong to one report. A visitor's copy of the entry carries none, so the server's stay.
+  const plain = (newer.buildCheckId === buildCheckId && newer.plain) || (older.buildCheckId === buildCheckId ? older.plain : undefined);
 
   const prevHistory =
     prev.scoreHistory && prev.scoreHistory.length > 0
@@ -281,6 +294,7 @@ function mergeScannedTokenEntries(
     ...(buildScore !== null ? { buildScore } : {}),
     ...(buildVerdict ? { buildVerdict } : {}),
     buildEvidence,
+    plain,
     ...(priceUsd !== null ? { priceUsd } : {}),
     ...(marketCapUsd !== null ? { marketCapUsd } : {}),
     ...(liquidityUsd !== null ? { liquidityUsd } : {}),
@@ -326,6 +340,7 @@ export function tokenReportToSummary(
     ...(buildScore !== undefined ? { buildScore } : {}),
     ...(extra?.buildVerdict ? { buildVerdict: extra.buildVerdict } : {}),
     ...(extra?.buildEvidence && extra.buildCheckId ? { buildEvidence: extra.buildEvidence } : {}),
+    ...(extra?.plain && extra.buildCheckId ? { plain: extra.plain } : {}),
     ...(priceUsd !== null ? { priceUsd, firstPriceUsd: priceUsd } : {}),
     ...(marketCapUsd !== null
       ? { marketCapUsd, firstMarketCapUsd: marketCapUsd }

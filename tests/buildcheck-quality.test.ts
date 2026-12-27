@@ -326,7 +326,7 @@ describe("BuildCheck evidence replay", () => {
     ]));
   });
 
-  it("shows a fabrication warning and a separate risk label in the web ledger", () => {
+  it("shows a high-risk warning and a separate risk label in the web ledger", () => {
     const markup = renderToStaticMarkup(createElement(SiteLanguageProvider, null, createElement(AuditLedgerSection, {
       tokens: [{
         mintAddress: contract, symbol: "EX", name: "Example", tokenProgram: "ERC-20",
@@ -337,7 +337,7 @@ describe("BuildCheck evidence replay", () => {
       }],
       onOpenPermalink: () => {}, onRunAudit: () => {}, onRefresh: () => {}, onClearLocal: () => {},
     })));
-    expect(markup).toContain("HIGH FABRICATION RISK");
+    expect(markup).toContain("HIGH RISK");
     expect(markup).toMatch(/Token risk · Unverified/i);
     expect(markup).toMatch(/Evidence coverage 2\/4 · Chromium/i);
   });

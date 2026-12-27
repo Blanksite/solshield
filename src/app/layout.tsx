@@ -5,9 +5,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://sol-shield.xyz"),
-  title: "SolShield® — BuildCheck Forensics, Pre-Sign Tx Firewall & Venice AI Guard",
+  title: "SolShield: know before you sign",
   description:
-    "Open-source forensic BuildCheck V2 audits, non-custodial pre-sign Solana transaction firewall, Blinks inspector, Dev Lineage, and MCP agent guard powered by zero-retention Venice AI.",
+    "Safety for everyone who holds crypto: check a project before you buy, a request before you sign, and your wallet while you hold. Open source, built in Venice.",
   alternates: {
     canonical: "./",
   },
@@ -17,17 +17,17 @@ export const metadata: Metadata = {
     apple: "/logo.png?v=2",
   },
   openGraph: {
-    title: "SolShield® — BuildCheck Forensics & Non-Custodial Tx Firewall",
+    title: "SolShield: know before you sign",
     description:
-      "Forensic BuildCheck V2 audits, pre-sign bytecode firewall, Solana Blinks inspector, Dev Lineage & MCP agent guard powered by zero-retention Venice AI.",
+      "Check a project before you buy, a request before you sign, and your wallet while you hold.",
     url: "./",
     siteName: "SolShield Protocol",
     images: [
       {
-        url: "/og-image.jpg?v=2",
+        url: "/og-image.jpg?v=3",
         width: 1200,
         height: 630,
-        alt: "SolShield® — Built in Venice Forensic BuildCheck & Transaction Firewall",
+        alt: "SolShield. Know before you sign. Built in Venice.",
       },
     ],
     type: "website",
@@ -35,10 +35,10 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     creator: "@usesolshield",
-    title: "SolShield® — BuildCheck Forensics & Non-Custodial Tx Firewall",
+    title: "SolShield: know before you sign",
     description:
-      "Open-source BuildCheck V2 audits, pre-sign Solana tx firewall, Blinks inspector & MCP agent guard powered by zero-retention Venice AI.",
-    images: ["/og-image.jpg?v=2"],
+      "Check a project before you buy, a request before you sign, and your wallet while you hold.",
+    images: ["/og-image.jpg?v=3"],
   },
 };
 

@@ -3,7 +3,7 @@ import type { SiteLanguage } from "../../lib/site-language";
 import { holderMetric } from "../../lib/holder-concentration";
 import type { BuildCheckReport } from "@/lib/buildcheck/types";
 import { summarizeBuildCheckEvidence } from "@/lib/buildcheck/evidence";
-import { assessmentLabel, caSource, claimSummary, holderExclusions, holderReference, primaryClaim, shownBuildScore } from "@/lib/buildcheck/report-presentation";
+import { assessmentLabel, caSource, claimSummary, holderExclusions, holderReference, highRiskLabel, primaryClaim, shownBuildScore } from "@/lib/buildcheck/report-presentation";
 
 function wrapTextLines(
   ctx: CanvasRenderingContext2D,
@@ -106,7 +106,8 @@ export async function generateBuildCheckEvidencePng(
   let accentGlow = "rgba(16, 185, 129, 0.20)";
   const evidence = summarizeBuildCheckEvidence(report);
   const confirmedStake = claim?.claim === "Mainnet staking" && claim.status === "VERIFIED";
-  const verdictBadgeText = cardLabel?.toUpperCase() ?? (confirmedStake && report.verdict === "UNPROVEN_HYPE" ? "BUILD UNVERIFIED" : report.verdict.replaceAll("_", " "));
+  const verdictBadgeText = cardLabel?.toUpperCase() ?? (confirmedStake && report.verdict === "UNPROVEN_HYPE" ? "BUILD UNVERIFIED"
+    : report.verdict === "HIGH_FABRICATION_RISK" ? highRiskLabel(report).toUpperCase() : report.verdict.replaceAll("_", " "));
   const scoreSubLabel = `COVERAGE ${evidence.observed}/4 · ${evidence.browserLabel.toUpperCase()}`;
 
   if (cardLabel === "Insufficient evidence") {

@@ -2,6 +2,7 @@ import type { DomainEvaluation } from "../domain-guard";
 import type { EvmContractSecurityReport } from "../evm-security";
 import type { TokenScanReport } from "../token-scanner";
 import type { LeanProofAuditReport } from "./lean-audit";
+import type { PlainAnswer } from "./plain-answer";
 
 export type BuildCheckTargetKind =
   | "token_ca"
@@ -138,6 +139,8 @@ export interface GitHubForensicReport {
   mentionedAddresses?: string[];
   /** Hosts the README links to. */
   linkedHosts?: string[];
+  /** The X handle whose own GitHub account holds this code, when no page linked to it. */
+  foundVia?: string;
   signals: Array<{
     code: string;
     severity: "INFO" | "WARNING" | "CRITICAL";
@@ -172,6 +175,8 @@ export interface TokenDeepMetadata {
   telegramUrl: string | null;
   launchpad: string | null;
   createdAt: string | null;
+  /** Jupiter's own verification of this address. Null when Jupiter did not say. */
+  jupiterVerified?: boolean | null;
 }
 
 export interface TokenDeepMarketStats {
@@ -524,6 +529,8 @@ export interface StakingUsage {
 }
 
 export interface BuildCheckReport {
+  /** Three plain answers, written by fixed rules. Absent on reports saved before they existed. */
+  plain?: PlainAnswer;
   investigationSubjects?: InvestigationSubject[];
   claimInvestigations?: ClaimInvestigation[];
   escrowUsage?: RobinhoodEscrowUsage;
