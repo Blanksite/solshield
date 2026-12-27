@@ -4,6 +4,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as postDeepCheck } from "../src/app/api/buildcheck/deep-check/route";
+import { POST as postProductTry } from "../src/app/api/buildcheck/try/route";
 import { GET as getReportHandler, POST as postReportHandler } from "../src/app/api/buildcheck/report/route";
 import { resetApiGuardState } from "../src/lib/api-guard";
 import {
@@ -258,6 +259,34 @@ describe("BuildCheck Permalink Store, API & X Reply Links", () => {
       expect((await post({ reportId: old.id, claim: "scanner" })).status).toBe(409);
       expect((await post({ reportId: report.id, claim: "fee-flow", signature: "made-up" })).status).toBe(400);
       expect((await post({ reportId: report.id, claim: "scanner", surplus: "x".repeat(66000) })).status).toBe(413);
+    } finally {
+      network.mockRestore();
+    }
+  });
+
+  it("tries only the website of a saved report, never an address from the request", async () => {
+    const report = makeSampleReport("bc_try_none");
+    report.domain = null;
+    await saveBuildCheckReportPermalink(report);
+    const tried = makeSampleReport("bc_try_done");
+    tried.productTry = { version: 1, host: "example.org", checkedAt: new Date().toISOString(), elapsedMs: 20_000, verdict: "runs", chosenBy: "rules", pressed: 1,
+      proof: "We pressed “Dashboard” on example.org, and it loaded live data.", steps: [{ outcome: "opened", text: "We opened example.org." }] };
+    await saveBuildCheckReportPermalink(tried);
+    const post = (body: unknown, authenticated = true) => postProductTry(new NextRequest("http://localhost:3000/api/buildcheck/try", {
+      method: "POST", headers: { "Content-Type": "application/json", origin: "http://localhost:3000",
+        ...(authenticated ? { "x-solshield-api-key": "test-permalink-secret-987654321" } : {}) }, body: JSON.stringify(body),
+    }));
+    const network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected remote call"));
+    try {
+      expect((await post({ reportId: report.id }, false)).status).toBe(401);
+      expect((await post({ url: "https://example.org" })).status).toBe(400);
+      expect((await post({ reportId: "bc_try_missing", url: "https://example.org" })).status).toBe(404);
+      expect((await post({ reportId: report.id, url: "https://example.org", startUrl: "https://example.org" })).status).toBe(409);
+      // A fresh result is shown again without another visit to the project's site.
+      const again = await post({ reportId: tried.id });
+      expect(again.headers.get("content-type")).toContain("text/event-stream");
+      expect(JSON.parse((await again.text()).slice(6))).toMatchObject({ type: "done", result: { verdict: "runs" }, plain: { tech: { lines: expect.any(Array) } } });
+      expect(network).not.toHaveBeenCalled();
     } finally {
       network.mockRestore();
     }

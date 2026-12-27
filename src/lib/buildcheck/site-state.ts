@@ -1,4 +1,4 @@
-import type { BrowserRunSummary, BrowserStopCapture, DomainIntelReport } from "./types";
+import type { BuildCheckReport, BrowserRunSummary, BrowserStopCapture, DomainIntelReport } from "./types";
 import { isAccessLimitedBrowserStop } from "./evidence";
 
 /**
@@ -51,7 +51,7 @@ export function isParkedStop(stop: Pick<BrowserStopCapture, "url" | "title" | "t
   return copy.length < 900 && PARKING_COPY.test(copy);
 }
 
-const LOGIN_PATH = /\/(?:sign[-_]?in|log[-_]?in|auth(?:enticate)?|account\/login)\/?$/i;
+export const LOGIN_PATH = /\/(?:sign[-_]?in|log[-_]?in|auth(?:enticate)?|account\/login)\/?$/i;
 
 export function readProjectSite(browser: BrowserRunSummary | undefined, domain: Pick<DomainIntelReport, "hostname"> | null | undefined): ProjectSiteReading {
   const host = hostOf(domain?.hostname);
@@ -97,4 +97,11 @@ export function answeredClick(browser: BrowserRunSummary | undefined, host: stri
     if (probe) return probe.label;
   }
   return null;
+}
+
+/** The page our browser may try live, or null when this report leaves nothing to try. */
+export function productTryUrl(report: BuildCheckReport): string | null {
+  if (report.shareable === false) return null;
+  const site = readProjectSite(report.browser, report.domain);
+  return site.host && ["live", "login", "unbuilt"].includes(site.state) ? "https://" + (report.domain?.hostname ?? site.host) + "/" : null;
 }

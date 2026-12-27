@@ -1,5 +1,5 @@
 import { createCacheKeyHash, getCachedEntry, setCachedEntry, type CacheLookupResult } from "../scan-cache";
-import { runUpstashCommand } from "../upstash-rest";
+import { getUpstashConfig, runUpstashCommand } from "../upstash-rest";
 import { archiveBuildCheckReport, getArchivedBuildCheckReport } from "./archive-store";
 import { normalizeSavedBuildVerdict } from "./evidence";
 import { recordTokenHistoryReference } from "./token-history-index";
@@ -128,7 +128,7 @@ export function compactBuildCheckReportForPermalink(
 }
 
 const PUBLIC_FIELDS = [
-  "plain", "id", "createdAt", "elapsedMs", "target", "evidenceVersion", "evidenceCoverage",
+  "plain", "productTry", "usage", "id", "createdAt", "elapsedMs", "target", "evidenceVersion", "evidenceCoverage",
   "authenticityScore", "verdict", "headline", "contradictionCallout", "executiveSummary",
   "inferenceMode", "inferenceIssue", "projectLink", "modelsUsed", "inferenceUsage", "visionSummary", "privacyAttestation",
   "componentScores", "claimsVsProof", "verifiedSignals", "keyRedFlags", "browser",
@@ -466,7 +466,9 @@ export async function getBuildCheckReportPermalink(
     BUILDCHECK_REPORT_NAMESPACE,
     normalizedId
   );
-  if (cached?.value) {
+  // Another server may have tried the product since this copy was kept, so an untried copy is only trusted briefly.
+  const settled = !getUpstashConfig() || Boolean(cached?.value.productTry) || Date.now() - Date.parse(cached?.cachedAt ?? "") < 60_000;
+  if (cached?.value && settled) {
     return cached.value.shareable === false ? null : projectPublicBuildCheckReport(cached.value);
   }
 
@@ -498,6 +500,7 @@ export async function getBuildCheckReportPermalink(
   } catch {
     // Fall through to permanent archive lookup
   }
+  if (cached?.value) return cached.value.shareable === false ? null : projectPublicBuildCheckReport(cached.value);
 
   const archived = await getArchivedBuildCheckReport(normalizedId);
   if (archived && archived.shareable !== false) {

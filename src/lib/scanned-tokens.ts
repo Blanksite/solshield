@@ -6,6 +6,7 @@ import { getUpstashConfig, runUpstashCommand } from "./upstash-rest";
 import {
   mergeScannedTokenLists,
   ScannedTokenExtraMetadata,
+  ScannedTokenPlainAnswer,
   ScannedTokenSource,
   ScannedTokenSummary,
   tokenReportToSummary,
@@ -169,6 +170,16 @@ export async function recordScannedTokenSummary(
   return (
     store.items.find((i) => i.mintAddress === entry.mintAddress) ?? nextEntry
   );
+}
+
+/** Replaces the short answers of one saved report without counting it as another scan. */
+export async function updateScannedTokenAnswer(mintAddress: string, buildCheckId: string, plain: ScannedTokenPlainAnswer): Promise<void> {
+  const store = await ensureLoaded();
+  const entry = store.items.find(item => item.mintAddress === mintAddress && item.buildCheckId?.toLowerCase() === buildCheckId.toLowerCase());
+  if (!entry) return;
+  entry.plain = plain;
+  store.lastRemoteSyncAtMs = Date.now();
+  await persistItems(store.items);
 }
 
 /**

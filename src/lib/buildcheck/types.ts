@@ -528,7 +528,45 @@ export interface StakingUsage {
   };
 }
 
+export type ProductTryOutcome =
+  | "opened" | "answered" | "wrong" | "same-answer" | "loaded" | "moved" | "nothing" | "login" | "wallet" | "left" | "failed" | "made-up";
+
+export interface ProductTryStep {
+  outcome: ProductTryOutcome;
+  /** One filled English template. The interface translates it. */
+  text: string;
+}
+
+/** What happened when our browser used the product like a visitor. */
+export interface ProductTry {
+  version: 1;
+  host: string;
+  checkedAt: string;
+  elapsedMs: number;
+  /** works: it answered something we could check. runs: it loaded live data. quiet: we saw no product. */
+  verdict: "works" | "runs" | "same-answer" | "wall" | "quiet" | "failed";
+  wall?: "login" | "wallet";
+  /** The one sentence that supports the verdict. */
+  proof?: string;
+  /** Set when a number on the page moves without any data behind it. */
+  madeUp?: string;
+  /** Who chose the buttons from the safe list. */
+  chosenBy: "venice" | "rules";
+  pressed: number;
+  steps: ProductTryStep[];
+}
+
+/** Signs that people really use what the project made. */
+export interface ProductUsage {
+  checkedAt: string;
+  package?: { registry: "npm" | "crates.io" | "PyPI"; name: string; downloads: number; period: "week" | "90 days"; url: string };
+  app?: { downloads: number; url: string };
+  program?: { address: string; lastUsedAt: string; dayCount: number; capped: boolean; url: string };
+}
+
 export interface BuildCheckReport {
+  productTry?: ProductTry;
+  usage?: ProductUsage;
   /** Three plain answers, written by fixed rules. Absent on reports saved before they existed. */
   plain?: PlainAnswer;
   investigationSubjects?: InvestigationSubject[];

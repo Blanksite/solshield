@@ -48,9 +48,11 @@ import {
   setCachedEntry,
 } from "../scan-cache";
 import { recordScannedToken } from "../scanned-tokens";
+import { collectProductUsage } from "./product-usage";
 import {
   getSharedBuildCheckCacheEntry,
   projectPublicBuildCheckReport,
+  getBuildCheckReportPermalink,
   saveBuildCheckReportPermalink,
   storeSharedBuildCheckReference,
 } from "./report-store";
@@ -159,7 +161,9 @@ async function getReusableBuildCheckReport(
 ) {
   const local = await getCachedEntry<BuildCheckReport>(BUILDCHECK_CACHE_NAMESPACE, primaryKey, fallbackKeys);
   if (local && isReusableReport(target, local.value)) {
-    return { ...local, value: normalizeSavedBuildVerdict(local.value) };
+    // Somebody may have watched the product being tried since this copy was kept.
+    const tried = local.value.productTry ? null : await getBuildCheckReportPermalink(local.value.id).catch(() => null);
+    return { ...local, value: tried?.productTry ? tried : normalizeSavedBuildVerdict(local.value) };
   }
 
   const shared = await getSharedBuildCheckCacheEntry([primaryKey, ...fallbackKeys]);
@@ -1141,9 +1145,11 @@ async function executeFreshBuildCheckInvestigation(
     }
   );
 
-  const [finalReport, stakingUsage, escrowUsage] = await Promise.all([
+  const [finalReport, stakingUsage, escrowUsage, usage] = await Promise.all([
     synthesis, collectStakingUsage(chainReport, browserSummary), collectRobinhoodEscrow(target),
+    collectProductUsage(githubReport, browserSummary, { timeoutMs: Math.min(7_000, 48_000 - elapsed()) }).catch(() => undefined),
   ]);
+  if (usage) finalReport.usage = usage;
   const mint = chainReport?.mintAddress;
   if (mint) {
     const same = (address?: string) => mint.startsWith("0x") ? mint.toLowerCase() === address?.toLowerCase() : mint === address;

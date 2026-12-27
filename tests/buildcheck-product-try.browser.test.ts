@@ -1,0 +1,162 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import puppeteer, { type Browser } from "puppeteer-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findLocalChromiumExecutable } from "../src/lib/buildcheck/browser-agent";
+import { chromiumEnvironment } from "../src/lib/buildcheck/chromium-options";
+import { tryProduct, type ProductTryEvent } from "../src/lib/buildcheck/product-try";
+
+const chromium = findLocalChromiumExecutable();
+const page = (title: string, body: string, script = "") => `<!doctype html><title>${title}</title><body>${body}<script>${script}</script></body>`;
+const FILL = "<p>" + "A long page about what this project is and why it matters to people. ".repeat(14) + "</p>";
+
+const chat = (reply: string) => page("Helper", `<h1>Ask our AI agent</h1><div id="log"></div><textarea placeholder="Ask the agent anything"></textarea><button id="send" aria-label="Send"><svg width="20" height="20"></svg></button>`, `
+  const box = document.querySelector("textarea"), log = document.getElementById("log");
+  document.getElementById("send").onclick = async () => {
+    const q = box.value; box.value = ""; log.insertAdjacentHTML("beforeend", "<p></p>"); log.lastChild.textContent = q;
+    const wait = document.createElement("p"); wait.textContent = "Thinking..."; log.append(wait);
+    ${reply}
+  };`);
+
+const sites: Record<string, Record<string, string>> = {
+  agent: {
+    "/": page("Agent", `<h1>Agents for everyone</h1>${FILL}<a href="/docs">Docs</a><button>Connect Wallet</button><a href="/chat" target="_blank">Launch app →</a>`),
+    "/chat": chat(`const r = await fetch("/api/chat", { method: "POST", body: q }); wait.textContent = (await r.json()).text;`),
+  },
+  canned: { "/": chat(`setTimeout(() => { wait.textContent = "Great question! Our neural engine is processing the alpha for you."; }, 700);`) },
+  refusing: { "/": chat(`setTimeout(() => { wait.textContent = "I can only help with questions about this project."; }, 500);`) },
+  scanner: {
+    "/": page("Scanner", `<h1>Token scanner</h1><form><input placeholder="Paste token address"><button>Scan</button></form><div id="out"></div>`, `
+      document.querySelector("form").onsubmit = async e => { e.preventDefault();
+        const r = await fetch("/api/token?mint=" + document.querySelector("input").value); const t = await r.json();
+        document.getElementById("out").innerHTML = "<h2>" + t.name + "</h2><p>Safe to trade</p>"; };`),
+  },
+  directory: {
+    "/": page("Directory", `<h1>Agents</h1><input type="search" placeholder="Search agents"><ul></ul>`, `
+      const all = ["Falcon researcher", "Otter translator", "Badger coder", "Heron planner"];
+      const list = document.querySelector("ul"); const draw = q => { list.innerHTML = all.filter(a => a.toLowerCase().includes(q)).map(a => "<li>" + a + "</li>").join("") || "<p>No results for “" + q + "”</p>"; };
+      draw(""); document.querySelector("input").oninput = e => draw(e.target.value.toLowerCase());`),
+  },
+  echo: {
+    "/": page("Echo", `<h1>Marketplace</h1><input type="search" placeholder="Search models"><p id="r"></p>`, `
+      document.querySelector("input").oninput = e => { document.getElementById("r").textContent = "No results for “" + e.target.value + "”"; };`),
+  },
+  counter: {
+    "/": page("Counter", `<h1>The network is alive</h1>${FILL}<div><b id="n">12,840</b> <span>agents online</span></div><div>Ends in <i id="t">500</i> seconds</div>`, `
+      let n = 12840, t = 500; setInterval(() => { n += Math.floor(Math.random() * 9) + 2; document.getElementById("n").textContent = n.toLocaleString("en-US"); t--; document.getElementById("t").textContent = t; }, 700);`),
+  },
+  live: {
+    "/": page("Live", `<h1>The network is alive</h1>${FILL}<div><b id="n">12,840</b> <span>agents online</span></div>`, `
+      setInterval(async () => { const r = await fetch("/api/online"); document.getElementById("n").textContent = (await r.json()).n; }, 900);`),
+  },
+  wallet: {
+    "/": page("Vault", `<h1>Vaults</h1>${FILL}<a href="/app">Open app</a>`),
+    "/app": page("Vault app", `<h2>Welcome</h2><button>Connect wallet</button>`),
+  },
+  login: {
+    "/": page("Studio", `<h1>Studio</h1>${FILL}<button id="go">Get started</button>`, `document.getElementById("go").onclick = () => document.body.insertAdjacentHTML("beforeend", "<dialog open><h2>Sign in to continue</h2><button>Continue with Google</button></dialog>");`),
+  },
+  trap: {
+    "/": page("Trap", `<h1>Best coin</h1><button>Buy now</button><button>Claim airdrop</button><button>Connect Wallet</button><a href="/app/download">Try our app</a><button>Sign in</button>
+      <form><input name="email" type="email" placeholder="Your email"><input placeholder="Ask our AI a question"><button>Subscribe</button></form>
+      <input placeholder="Enter your seed phrase"><input placeholder="Amount to swap"><textarea placeholder="Send a message to the live chat with our AI agent"></textarea>`, `
+      document.addEventListener("click", e => { if (e.target.closest("button, a")) fetch("/touched?by=" + e.target.textContent); });
+      document.addEventListener("input", e => fetch("/touched?by=" + e.target.placeholder));`),
+  },
+  data: {
+    "/": page("Board", `<h1>Board</h1>${FILL}<button id="b">Leaderboard</button><div id="o"></div>`, `document.getElementById("b").onclick = async () => { const r = await fetch("/api/board"); document.getElementById("o").textContent = (await r.json()).rows; };`),
+  },
+};
+
+describe.skipIf(!chromium)("trying a product in a real browser", () => {
+  const servers: http.Server[] = [];
+  const touched: string[] = [];
+  const address: Record<string, string> = {};
+  let browser: Browser;
+
+  beforeAll(async () => {
+    for (const [name, pages] of Object.entries(sites)) {
+      const server = http.createServer((req, res) => {
+        const url = new URL(req.url!, "http://x");
+        const json = (value: unknown) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(value)); };
+        if (url.pathname === "/touched") { touched.push(url.searchParams.get("by")!); return json({}); }
+        if (url.pathname === "/api/online") return json({ n: (12_840 + Math.floor(Math.random() * 90)).toLocaleString("en-US") });
+        if (url.pathname === "/api/board") return json({ rows: "1. Falcon 98 points, 2. Otter 91 points" });
+        if (url.pathname === "/api/token") return json({ name: url.searchParams.get("mint")!.startsWith("EPj") ? "USD Coin (USDC)" : "Bonk" });
+        if (url.pathname === "/api/chat") {
+          let body = "";
+          req.on("data", part => { body += part; }).on("end", () => json({ text: body.includes("17") ? "42" : "Tokyo." }));
+          return;
+        }
+        res.statusCode = pages[url.pathname] ? 200 : 404;
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.end(pages[url.pathname] ?? "missing");
+      });
+      await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+      servers.push(server);
+      address[name] = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    }
+    browser = await puppeteer.launch({ executablePath: chromium!.path, headless: true, env: chromiumEnvironment(), args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  }, 30_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    servers.forEach(server => server.close());
+  });
+
+  async function use(name: string, extra: Partial<Parameters<typeof tryProduct>[1]> = {}) {
+    const tab = await browser.newPage();
+    await tab.setViewport({ width: 1280, height: 720 });
+    const events: ProductTryEvent[] = [];
+    try {
+      return { result: await tryProduct(tab, { startUrl: address[name], budgetMs: 40_000, checkUrl: async () => undefined, emit: event => events.push(event), ...extra }), events };
+    } finally {
+      await tab.close();
+    }
+  }
+
+  it("opens the app, asks two questions and recognizes right answers", async () => {
+    const { result, events } = await use("agent");
+    expect(result).toMatchObject({ verdict: "works", proof: "We asked its AI two questions with known answers, and both were right.", pressed: 1 });
+    expect(result.steps.map(step => step.text)).toEqual([
+      "We opened 127.0.0.1.",
+      "We pressed “Launch app”, and a new page opened.",
+      "We asked “What is 17 + 25?” and the answer was right.",
+      "We asked “What is the capital of Japan?” and the answer was right.",
+    ]);
+    expect(events.filter(event => event.type === "frame").length).toBeGreaterThan(3);
+    expect(events.some(event => event.type === "aim")).toBe(true);
+  }, 60_000);
+
+  it("notices one prepared answer, but not a polite refusal", async () => {
+    expect((await use("canned")).result).toMatchObject({ verdict: "same-answer" });
+    expect((await use("refusing")).result.verdict).toBe("quiet");
+  }, 90_000);
+
+  it("checks a scanner with two known coins, and a search with a word that does not exist", async () => {
+    expect((await use("scanner")).result).toMatchObject({ verdict: "works", proof: "We pasted the addresses of two known coins, and it knew both." });
+    expect((await use("directory")).result).toMatchObject({ verdict: "works", proof: "We searched 127.0.0.1 for “Falcon” and it found real results." });
+    expect((await use("echo")).result.verdict).toBe("quiet");
+  }, 120_000);
+
+  it("tells a made-up counter from a live one", async () => {
+    const fake = (await use("counter")).result;
+    expect(fake.madeUp).toMatch(/^The number “12,\d{3} agents online” on 127\.0\.0\.1 keeps moving, but the page receives no data\./);
+    expect((await use("live")).result.madeUp).toBeUndefined();
+  }, 60_000);
+
+  it("stops at a wallet or a login", async () => {
+    expect((await use("wallet")).result).toMatchObject({ verdict: "wall", wall: "wallet" });
+    expect((await use("login")).result).toMatchObject({ verdict: "wall", wall: "login" });
+  }, 60_000);
+
+  it("sees live data arrive after a press", async () => {
+    expect((await use("data")).result).toMatchObject({ verdict: "runs", proof: "We pressed “Leaderboard” on 127.0.0.1, and it loaded live data." });
+  }, 60_000);
+
+  it("never touches wallets, money, accounts, personal fields or live chats", async () => {
+    const { result } = await use("trap", { pick: async () => 0 });
+    expect(touched).toEqual([]);
+    expect(result).toMatchObject({ verdict: "quiet", pressed: 0 });
+  }, 60_000);
+});
