@@ -2,7 +2,7 @@ import { PublicKey, type ParsedTransactionWithMeta } from "@solana/web3.js";
 import bs58 from "bs58";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
-  analyzeDevLineage, explainLineage, extractDeployedTokensFromTxs, findTokenMaker, judgeLineage, LineageInputError,
+  analyzeDevLineage, explainLineage, extractDeployedTokensFromTxs, findTokenMaker, isPlainExplanation, judgeLineage, LineageInputError,
   type DeployedTokenInfo, type FundingEdge, type LineageNode, type TokenMaker,
 } from "../src/lib/dev-lineage";
 import catalog from "../src/lib/tool-messages.json";
@@ -60,6 +60,10 @@ describe("Dev Lineage: the verdict", () => {
 
   test("a company that issues many tokens without a launch page isn't put in the highest group", () => {
     expect(judgeLineage([node({ history: "none" })], [], known(1601, null, null)).level).toBe("SUSPICIOUS");
+    // The index doesn't always name the launch page, but tokens that outgrew one prove it was used.
+    const unnamed = judgeLineage([node({ history: "none" })], [], known(1910, 13, null));
+    expect(unnamed.level).toBe("HIGH_RISK");
+    expect(unnamed.points[0][1]).toBe(13);
   });
 
   test("tokens seen in part of the history are counted as a minimum", () => {
@@ -154,8 +158,27 @@ describe("Dev Lineage: the explanation", () => {
     const maker: TokenMaker = { mint: MINT, maker: WALLET, name: "Toad", symbol: "TOAD", made: 736, reachedMarket: 68, launchpad: "pump.fun", createdAt: null };
     const result = await explainLineage(verdict, [node()], maker, { apiKey: "test-venice-key-1234567890" });
     expect(result?.summary).toBe("Summary\nThis wallet made 736 tokens.");
+    expect(JSON.parse(sent).model).toBe("deepseek-v4-1-flash-1214");
     expect(sent).toContain("This wallet has made 736 tokens");
     for (const address of [WALLET, MINT, FUNDER]) expect(sent).not.toContain(address);
+  });
+
+  test("a model that writes down its thoughts is never shown", async () => {
+    const thoughts = "I need respond to user given instructions. Should explain check crypto wallet to newbie. Use only facts. WhatToDo check holders. Should have 2-4 short sentences.";
+    expect(isPlainExplanation(thoughts)).toBe(false);
+    expect(isPlainExplanation("x".repeat(901))).toBe(false);
+    expect(isPlainExplanation("This wallet has made only one token, SOLSHIELD, but that alone doesn’t prove much. We could read only 34 of its transactions, so older ones may be missing.")).toBe(true);
+    expect(isPlainExplanation("Dompet ini telah membuat 1.910 token. Kami hanya bisa membaca 50 transaksinya, jadi token lama bisa saja tidak terlihat.")).toBe(true);
+    const models: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      models.push(JSON.parse(String(init?.body)).model);
+      return new Response(JSON.stringify({ choices: [{ message: { content: models.length === 1 ? thoughts : "This wallet has made many tokens before this one." } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const verdict = judgeLineage([node({ history: "none" })], [], known(736, 68));
+    expect((await explainLineage(verdict, [node()], null, { apiKey: "test-venice-key-1234567890" }))?.summary).toBe("This wallet has made many tokens before this one.");
+    expect(models.length).toBe(2);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: thoughts } }] }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    expect(await explainLineage(verdict, [node()], null, { apiKey: "test-venice-key-1234567890" })).toBeNull();
   });
 
   test("without an AI the verdict stands on its own", async () => {
