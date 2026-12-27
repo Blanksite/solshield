@@ -1,4 +1,4 @@
-import { shownBuildScore, tokenRiskText } from "./report-presentation";
+import { highRiskLabel, shownBuildScore, tokenRiskText } from "./report-presentation";
 import { holderMetricText } from "../holder-concentration";
 import { normalizeHostname } from "../domain-guard";
 import { isSocialXHost } from "./input-parser";
@@ -130,10 +130,10 @@ export function buildReportPermalinkUrl(
   return base;
 }
 
-function verdictToTag(verdict: BuildCheckReport["verdict"]): string {
-  if (verdict === "VERIFIED_BUILD") return "VERIFIED BUILD";
-  if (verdict === "UNPROVEN_HYPE") return "UNPROVEN HYPE";
-  return "HIGH FABRICATION RISK";
+function verdictToTag(report: BuildCheckReport): string {
+  if (report.verdict === "VERIFIED_BUILD") return "VERIFIED BUILD";
+  if (report.verdict === "UNPROVEN_HYPE") return "BUILD UNVERIFIED";
+  return highRiskLabel(report).toUpperCase();
 }
 
 export function resolveDisplayTarget(report: BuildCheckReport): {
@@ -370,7 +370,7 @@ export function buildProofDispatch(
     indexScore: shownBuildScore(report),
     verdictLabel: report.evidenceVersion === 3 && report.verdict === "UNPROVEN_HYPE"
       ? dual.buildIntegrity.label
-      : verdictToTag(report.verdict),
+      : verdictToTag(report),
     buildScore: dual.buildIntegrity.score,
     buildLabel: dual.buildIntegrity.label,
     postureScore: dual.holderPosture.score,

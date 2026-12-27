@@ -17,6 +17,7 @@ import {
   ledgerVerdictLabel,
 } from "../../lib/buildcheck/war-room-metrics";
 import type { ScannedTokenSummary } from "../../lib/scanned-token-types";
+import { PLAIN_QUESTIONS } from "../../lib/buildcheck/plain-answer";
 
 interface AuditLedgerSectionProps {
   tokens: ScannedTokenSummary[];
@@ -25,6 +26,8 @@ interface AuditLedgerSectionProps {
   onRefresh: () => void;
   onClearLocal: () => void;
 }
+
+const ANSWER_TEXT = { good: "text-emerald-300", warn: "text-amber-300", bad: "text-rose-300", none: "text-slate-300" } as const;
 
 const FILTER_TABS = ["all", "verified", "watchlist", "critical"] as const;
 
@@ -177,7 +180,7 @@ export function AuditLedgerSection({
                     </div>
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      {isUncheckedLedgerVerdict(tok) ? (
+                      {tok.plain ? null : isUncheckedLedgerVerdict(tok) ? (
                         <span className={`px-1.5 py-0.5 rounded text-[10px] border ${tierBadgeCls}`}>{bt("Needs new scan")}</span>
                       ) : tok.buildCheckId && ledgerBuildScore(tok) === null ? (
                         <span className={`px-1.5 py-0.5 rounded text-[10px] border ${tierBadgeCls}`}>{bt("Not scored")}</span>
@@ -215,18 +218,31 @@ export function AuditLedgerSection({
                       {deltaPct !== null ? `${formatSignedPct(deltaPct, locale)} ${copy.base}` : "—"}
                     </span>
                   </div>
-                  {verdictLabel && (
+                  {tok.plain && (
+                    <div className="space-y-2">
+                      <p className="text-[13px] leading-snug text-slate-200">{tok.plain.lead.map((line) => bt(line)).join(" ")}</p>
+                      <dl className="space-y-1 text-[12px]">
+                        {(["tech", "token", "coin"] as const).map((key) => (
+                          <div key={key} className="flex items-baseline justify-between gap-3">
+                            <dt className="text-slate-400">{bt(PLAIN_QUESTIONS[key])}</dt>
+                            <dd className={`text-right font-semibold ${ANSWER_TEXT[tok.plain![key].tone]}`}>{bt(tok.plain![key].label)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
+                  {verdictLabel && !tok.plain && (
                     <p className="text-[10px] font-medium text-slate-300">
                       {bt(verdictLabel)}
                     </p>
                   )}
-                  <p className="text-[10px] text-slate-400">
+                  {!tok.plain && <p className="text-[10px] text-slate-400">
                     {copy.risk} · {bt(tok.buildEvidence?.tokenRiskLabel ??
                       (tok.classification === "SAFE"
                         ? tok.mintAddress.startsWith("0x") ? copy.unverified : copy.low
                         : tok.classification))}
-                  </p>
-                  {tok.buildEvidence && (
+                  </p>}
+                  {tok.buildEvidence && !tok.plain && (
                     <p className="text-[10px] text-slate-400">
                       {copy.coverage} {tok.buildEvidence.observed}/4 · {bt(tok.buildEvidence.browserLabel)}
                     </p>

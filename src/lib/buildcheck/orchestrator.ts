@@ -4,11 +4,14 @@ import { attachPrivacyReceipt } from "./privacy-claim";
 import { attachClaimInvestigations } from "./run-claim-investigation";
 import { normalizeSavedBuildVerdict, withStakingDepositClaim } from "./evidence";
 import { runLiveBrowserObservation } from "./browser-agent";
+import { buildPlainAnswer } from "./plain-answer";
+import { rankProjectSites } from "./project-link";
 import {
   collectChainTokenIntel,
   collectDomainIntel,
   collectGitHubForensics,
   collectXPostIntel,
+  discoverGithubFromXHandle,
   discoverGithubRepoFromNpmPackages,
 } from "./collectors";
 import {
@@ -572,7 +575,7 @@ async function executeFreshBuildCheckInvestigation(
         !isSocialXHost(u) &&
         !/t\.me|telegram\.me|discord\.gg/i.test(u)
     );
-    const linkedSite = linkedCandidates[0];
+    const linkedSite = rankProjectSites(linkedCandidates)[0];
     if (linkedSite) {
       try {
         await assertSafePublicHttpUrl(linkedSite);
@@ -847,8 +850,17 @@ async function executeFreshBuildCheckInvestigation(
     detail: "Running secondary forensic lookups on newly surfaced code, token & domain links...",
   });
 
+  // No page led to code. The project's own X account may name its GitHub, and the GitHub account must name it back.
+  const projectHandles = !githubReport && !discoveredGh && chainReport
+    ? Array.from(new Set([
+        ...(chainReport.dexPair?.socials ?? []).map((social) => social.url),
+        chainReport.deep?.metadata.twitterUrl ?? "",
+      ].map((url) => parseXUrl(url)?.handle?.toLowerCase()).filter((handle): handle is string => Boolean(handle)))).slice(0, 2)
+    : [];
+
   const [secGh, secChain, domRes] = await Promise.all([
-    discoveredGh ? collectGitHubForensics(discoveredGh) : Promise.resolve(null),
+    discoveredGh ? collectGitHubForensics(discoveredGh)
+      : projectHandles.length ? discoverGithubFromXHandle(projectHandles) : Promise.resolve(null),
     discoveredMint ? collectChainTokenIntel(discoveredMint) : Promise.resolve(null),
     primaryDomainHost
       ? collectDomainIntel(
@@ -1157,6 +1169,7 @@ async function executeFreshBuildCheckInvestigation(
     enableScanner: options.enableBrowser !== false && !privateReport,
     timeoutMs: Math.min(9_000, 49_000 - elapsed()),
   });
+  finalReport.plain = buildPlainAnswer(finalReport);
   finalReport.elapsedMs = elapsed();
 
   if (privateReport) finalReport.shareable = false;

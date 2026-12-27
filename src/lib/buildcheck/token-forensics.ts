@@ -1059,6 +1059,7 @@ export async function collectTokenDeepIntel(
         stats6h?: { priceChange?: number };
         stats24h?: { priceChange?: number; buyVolume?: number; sellVolume?: number; numBuys?: number; numSells?: number };
         audit?: { devMints?: number };
+        isVerified?: boolean | null;
       }>
     >(`https://lite-api.jup.ag/tokens/v2/search?query=${encodeURIComponent(mintAddress)}`),
     indexedReport,
@@ -1102,6 +1103,8 @@ export async function collectTokenDeepIntel(
     telegramUrl: metaPda.telegram,
     launchpad: jup?.launchpad || rc?.markets?.[0]?.marketType || null,
     createdAt: jup?.createdAt || geckoPool?.pool_created_at || null,
+    // Only an exact address match speaks for this token: search can return a namesake.
+    jupiterVerified: jup?.id === mintAddress && typeof jup.isVerified === "boolean" ? jup.isVerified : null,
   };
 
   const primaryMarket = rc?.markets?.[0];

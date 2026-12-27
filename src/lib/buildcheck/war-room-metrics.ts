@@ -5,8 +5,9 @@ import type {
   DexPairSummary,
   TokenDeepMarketStats,
 } from "./types";
-import type { ScannedTokenExtraMetadata } from "../scanned-token-types";
-import { shownBuildScore, assessmentLabel } from "./report-presentation";
+import type { ScannedTokenExtraMetadata, ScannedTokenPlainAnswer } from "../scanned-token-types";
+import { shownBuildScore, assessmentLabel, highRiskLabel } from "./report-presentation";
+import { plainAnswerOf } from "./plain-answer";
 
 export type AxisTone = "emerald" | "amber" | "rose" | "slate";
 
@@ -73,6 +74,7 @@ export interface AuditLedgerEntryLike {
   buildScore?: number | null;
   buildVerdict?: BuildCheckVerdict | null;
   buildEvidence?: { linkChecked?: boolean };
+  plain?: ScannedTokenPlainAnswer;
   marketCapUsd?: number | null;
   priceUsd?: number | null;
   liquidityUsd?: number | null;
@@ -142,7 +144,7 @@ export function computeDualAxisSummary(report: BuildCheckReport): DualAxisSummar
   const buildLabel = assessment?.toUpperCase() ?? (report.evidenceVersion
     ? report.evidenceVersion === 3 && report.verdict === "UNPROVEN_HYPE"
       ? "BUILD UNVERIFIED"
-      : report.verdict.replaceAll("_", " ")
+      : report.verdict === "HIGH_FABRICATION_RISK" ? highRiskLabel(report).toUpperCase() : report.verdict.replaceAll("_", " ")
     : buildScore >= 70
       ? "VERIFIED BUILD"
       : buildScore >= 42
@@ -283,7 +285,10 @@ export function toScannedTokenExtraFromReport(
 ): ScannedTokenExtraMetadata {
   const { priceUsd, marketCapUsd, liquidityUsd } =
     extractMarketSnapshotFromReport(report);
+  const plain = plainAnswerOf(report);
+  const short = (part: typeof plain.tech) => ({ tone: part.tone, label: part.label });
   return {
+    plain: { lead: plain.lead, tech: short(plain.tech), token: short(plain.token), coin: short(plain.coin) },
     buildCheckId: report.id || null,
     buildScore: shownBuildScore(report),
     buildVerdict: report.verdict,
@@ -457,6 +462,7 @@ export function ledgerBuildScore(entry: Pick<AuditLedgerEntryLike, "buildScore" 
 /** Same wording as the report: a scan with too little evidence is not a finding of hype. */
 export function ledgerVerdictLabel(entry: Pick<AuditLedgerEntryLike, "buildVerdict" | "buildScore" | "buildEvidence">): string | null {
   if (!entry.buildVerdict || isUncheckedLedgerVerdict(entry)) return null;
+  if (entry.buildVerdict === "HIGH_FABRICATION_RISK") return "HIGH RISK";
   if (entry.buildVerdict !== "UNPROVEN_HYPE") return entry.buildVerdict.replaceAll("_", " ");
   return ledgerBuildScore(entry) === null ? "INSUFFICIENT EVIDENCE" : "BUILD UNVERIFIED";
 }
@@ -465,8 +471,12 @@ export function ledgerVerdictLabel(entry: Pick<AuditLedgerEntryLike, "buildVerdi
  * Classifies an audited ledger token into SolShield directory filter buckets.
  */
 export function classifyLedgerTier(
-  entry: Pick<AuditLedgerEntryLike, "buildScore" | "buildVerdict" | "classification" | "buildEvidence">
+  entry: Pick<AuditLedgerEntryLike, "buildScore" | "buildVerdict" | "classification" | "buildEvidence" | "plain">
 ): Exclude<AuditLedgerFilter, "all"> {
+  if (entry.plain) {
+    const tones = [entry.plain.tech.tone, entry.plain.token.tone, entry.plain.coin.tone];
+    return tones.includes("bad") ? "critical" : tones.every(tone => tone === "good") ? "verified" : "watchlist";
+  }
   // Entries saved before the token link check could be verified through someone else's repository.
   const needsRecheck = isUncheckedLedgerVerdict(entry);
   if (entry.classification === "CRITICAL" || entry.buildVerdict === "HIGH_FABRICATION_RISK") return "critical";

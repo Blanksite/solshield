@@ -2,10 +2,16 @@ import type { SiteLanguage } from "./site-language";
 
 const titles = [
   {
-    "en": "SolShield® — BuildCheck Forensics, Pre-Sign Tx Firewall & Venice AI Guard",
-    "id": "SolShield® — Forensik BuildCheck dan perlindungan sebelum tanda tangan",
-    "nl": "SolShield® — BuildCheck-onderzoek en beveiliging vóór ondertekening",
-    "fr": "SolShield® — Analyse BuildCheck et protection avant signature"
+    "en": "SolShield: know before you sign",
+    "id": "SolShield: tahu dulu sebelum tanda tangan",
+    "nl": "SolShield: weet het voor je tekent",
+    "fr": "SolShield : savoir avant de signer"
+  },
+  {
+    "en": "SolShield BuildCheck: does the tech really work?",
+    "id": "SolShield BuildCheck: teknologinya beneran jalan?",
+    "nl": "SolShield BuildCheck: werkt de techniek echt?",
+    "fr": "SolShield BuildCheck : la technologie marche-t-elle vraiment ?"
   },
   {
     "en": "SolShield MCP | Pre-Sign Security for AI Trading Agents",

@@ -592,6 +592,58 @@ export async function collectGitHubForensics(
   });
 }
 
+type GithubOwner = { login: string; handle: string };
+
+/** Reads the X account a GitHub account names on its own profile. */
+async function readGithubOwner(handle: string): Promise<GithubOwner | null> {
+  const headers = { Accept: "application/vnd.github+json" };
+  const api = await fetchJsonWithTimeout<{ login?: string; twitter_username?: string | null }>(
+    `https://api.github.com/users/${encodeURIComponent(handle)}`, headers, 3500);
+  if (api.ok && api.data?.login) {
+    return api.data.twitter_username?.toLowerCase() === handle.toLowerCase() ? { login: api.data.login, handle } : null;
+  }
+  // The public profile page carries the same link when the API is out of quota.
+  if (api.status === 404) return null;
+  const page = await fetchTextWithTimeout(`https://github.com/${encodeURIComponent(handle)}`, 3500);
+  if (!page.ok) return null;
+  const linked = [...page.text.matchAll(/href=["']https:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/?["']/gi)]
+    .some((match) => match[1].toLowerCase() === handle.toLowerCase());
+  const login = page.text.match(/<meta\b[^>]*property=["']og:url["'][^>]*content=["']https:\/\/github\.com\/([A-Za-z0-9-]{1,39})["']/i)?.[1] ?? handle;
+  return linked ? { login, handle } : null;
+}
+
+/** The account's own most-starred code. Copies of other projects say nothing about it. */
+async function mainRepositoryOf(owner: GithubOwner): Promise<string | null> {
+  const list = await fetchJsonWithTimeout<Array<{ full_name?: string; fork?: boolean; archived?: boolean; stargazers_count?: number; size?: number }>>(
+    `https://api.github.com/users/${encodeURIComponent(owner.login)}/repos?sort=pushed&per_page=60`, { Accept: "application/vnd.github+json" }, 4000);
+  if (list.ok && Array.isArray(list.data)) {
+    return list.data.filter((repo) => repo.full_name && !repo.fork && !repo.archived && (repo.size ?? 1) > 0)
+      .sort((left, right) => (right.stargazers_count ?? 0) - (left.stargazers_count ?? 0))[0]?.full_name ?? null;
+  }
+  const page = await fetchTextWithTimeout(`https://github.com/${encodeURIComponent(owner.login)}`, 3500);
+  if (!page.ok) return null;
+  const login = owner.login.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Pinned projects come first on the profile page.
+  return page.text.match(new RegExp(`href=["']/(${login}/(?!followers|following|repositories|projects|packages|people|sponsoring)[A-Za-z0-9_.-]+)["']`, "i"))?.[1] ?? null;
+}
+
+/**
+ * Finds a project's code through the X account its coin links to. GitHub must name that
+ * X account back: a matching name alone would credit a stranger's code to the project.
+ */
+export async function discoverGithubFromXHandle(handles: string[]): Promise<GitHubForensicReport | null> {
+  for (const handle of handles) {
+    // An underscore cannot appear in a GitHub name, so there is nothing to look up.
+    if (!/^[A-Za-z0-9]{1,15}$/.test(handle)) continue;
+    const owner = await readGithubOwner(handle);
+    const repo = owner && await mainRepositoryOf(owner);
+    if (!repo) continue;
+    const report = await collectGitHubForensics(repo);
+    if (report.exists) return { ...report, foundVia: handle };
+  }
+  return null;
+}
+
 function normalizeXProfileAvatar(raw?: string | null): string | null {
   if (!raw || typeof raw !== "string") return null;
   const trimmed = raw.trim();

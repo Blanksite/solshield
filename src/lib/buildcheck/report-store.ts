@@ -128,7 +128,7 @@ export function compactBuildCheckReportForPermalink(
 }
 
 const PUBLIC_FIELDS = [
-  "id", "createdAt", "elapsedMs", "target", "evidenceVersion", "evidenceCoverage",
+  "plain", "id", "createdAt", "elapsedMs", "target", "evidenceVersion", "evidenceCoverage",
   "authenticityScore", "verdict", "headline", "contradictionCallout", "executiveSummary",
   "inferenceMode", "inferenceIssue", "projectLink", "modelsUsed", "inferenceUsage", "visionSummary", "privacyAttestation",
   "componentScores", "claimsVsProof", "verifiedSignals", "keyRedFlags", "browser",

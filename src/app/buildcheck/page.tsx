@@ -1,6 +1,7 @@
 import { isBrowserConfigured } from "../../lib/buildcheck/browser-agent";
 import type { Metadata } from "next";
-import { assessmentLabel, shownBuildScore } from "@/lib/buildcheck/report-presentation";
+import { plainAnswerOf, plainAnswerSummary } from "@/lib/buildcheck/plain-answer";
+import { reportName } from "@/lib/buildcheck/report-presentation";
 import BuildCheckWorkbench from "@/components/buildcheck/BuildCheckWorkbench";
 import {
   getBuildCheckReportPermalink,
@@ -10,10 +11,15 @@ import type { BuildCheckReport } from "@/lib/buildcheck/types";
 
 export const dynamic = "force-dynamic";
 
-const DEFAULT_TITLE =
-  "SolShield® BuildCheck — Check Project Claims Against Code & Onchain Activity";
+const DEFAULT_TITLE = "SolShield BuildCheck: does the tech really work?";
 const DEFAULT_DESC =
-  "Paste any Solana token CA, X post, website, or GitHub repo. BuildCheck compares its claims with public code, onchain activity and the live site, and shows what it could not verify.";
+  "Paste a coin address, website, GitHub link or X post. Get three plain answers: does the tech work, is this its coin, and can the coin hurt you.";
+const DEFAULT_PICTURE = { url: "/og-buildcheck.jpg", width: 1200, height: 630, alt: "Does the tech work? Is this its coin? Can this coin hurt you?" };
+const DEFAULT_METADATA: Metadata = {
+  title: DEFAULT_TITLE, description: DEFAULT_DESC,
+  openGraph: { title: DEFAULT_TITLE, description: DEFAULT_DESC, images: [DEFAULT_PICTURE] },
+  twitter: { card: "summary_large_image", title: DEFAULT_TITLE, description: DEFAULT_DESC, images: [DEFAULT_PICTURE.url] },
+};
 
 interface BuildCheckPageProps {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -29,38 +35,28 @@ function readSingleParam(
   return "";
 }
 
-function resolveTargetLabel(report: BuildCheckReport): string {
-  const sym =
-    report.chain?.deep?.metadata?.symbol || report.chain?.tokenReport?.symbol;
-  if (sym) return `$${sym.replace(/^\$/, "")}`;
-  return (
-    report.target.githubOwnerRepo ||
-    report.target.hostname ||
-    (report.target.xHandle ? `@${report.target.xHandle}` : null) ||
-    report.target.rawInput.slice(0, 32)
-  );
-}
-
 export async function generateMetadata({
   searchParams,
 }: BuildCheckPageProps): Promise<Metadata> {
   const resolved = searchParams ? await searchParams : undefined;
   const reportId = readSingleParam(resolved, "report");
   if (!isValidBuildCheckReportId(reportId)) {
-    return { title: DEFAULT_TITLE, description: DEFAULT_DESC };
+    return DEFAULT_METADATA;
   }
 
   const report = await getBuildCheckReportPermalink(reportId);
   if (!report) {
-    return { title: DEFAULT_TITLE, description: DEFAULT_DESC };
+    return DEFAULT_METADATA;
   }
 
-  const label = resolveTargetLabel(report);
-  const score = shownBuildScore(report);
-  const verdict = assessmentLabel(report) ?? report.verdict.replace(/_/g, " ");
+  const answer = plainAnswerOf(report);
+  const title = `${reportName(report)}: ${answer.tech.label} · SolShield BuildCheck`;
+  const description = plainAnswerSummary(answer);
+  const picture = `/buildcheck/picture/${encodeURIComponent(report.id.toLowerCase())}`;
   return {
-    title: `SolShield® BuildCheck — ${label} (${score === null ? verdict : `${score}/100 · ${verdict}`})`,
-    description: report.headline || DEFAULT_DESC,
+    title, description,
+    openGraph: { title, description, images: [{ url: picture, width: 1200, height: 630, alt: description }] },
+    twitter: { card: "summary_large_image", title, description, images: [picture] },
   };
 }
 
