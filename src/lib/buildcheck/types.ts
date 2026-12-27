@@ -560,6 +560,8 @@ export interface ProductTry {
   proof?: string;
   /** Set when a number on the page moves without any data behind it. */
   madeUp?: string;
+  /** Its chat took our question and showed an error. Other visitors may well get an answer. */
+  chatError?: true;
   /** Who chose the buttons from the safe list. */
   chosenBy: "venice" | "rules";
   pressed: number;

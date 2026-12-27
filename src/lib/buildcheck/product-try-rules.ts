@@ -118,6 +118,11 @@ const NO_ANSWER =
 
 export const replyOf = (fresh: string[]) => fresh.filter(line => line.length > 1 && !WAITING.test(line)).join(" ").replace(/\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]m)?/gi, "").replace(/\s+/g, " ").trim();
 
+const CHAT_ERROR = /\b(?:unexpected|internal|server|network) error\b|\ban error (?:has )?occurred\b|something went wrong|\b(?:please )?try again(?: later| in)?\b|too many requests|rate limit|limit reached|temporarily unavailable|(?:failed|unable) to (?:send|fetch|load|generate|get)/i;
+
+/** A chat that took the question and reported a fault has not answered it, neither right nor wrong. */
+export const isChatError = (fresh: string[]) => fresh.some(line => line.length <= 160 && CHAT_ERROR.test(line));
+
 /** One prepared sentence for two different questions. A refusal or an error message is not that. */
 export function isSameAnswer(first: string, second: string): boolean {
   return first.length >= 12 && first === second && !NO_ANSWER.test(first);

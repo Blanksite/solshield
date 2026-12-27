@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildPlainAnswer } from "../src/lib/buildcheck/plain-answer";
 import { plainAnswerMessages } from "../src/lib/buildcheck/plain-answer-copy";
 import {
-  isAnyData, isProductData, isRealSearch, isRight, isSameAnswer, movingNumbers, newLines, NONSENSE, probesFor, quoteNumber,
+  isAnyData, isChatError, isProductData, isRealSearch, isRight, isSameAnswer, movingNumbers, newLines, NONSENSE, probesFor, quoteNumber,
   readField, readWall, safeButtons, type PageField,
 } from "../src/lib/buildcheck/product-try-rules";
 import { anchorPrograms, collectProductUsage, repositoryOf } from "../src/lib/buildcheck/product-usage";
@@ -205,6 +205,17 @@ describe("the plain answer after a try", () => {
     const tried = buildPlainAnswer(report({ github: repo(), claimsVsProof: claims, productTry: trial({}) }));
     expect(tried.tech.label).toBe("Real code");
     expect(tried.open).toContain("We used tool.dev like a visitor for 31 seconds and could not confirm that it works.");
+  });
+  it("does not blame a product whose chat showed our browser an error", () => {
+    const claims = [{ id: "api", claim: "Observed project API responses", status: "VERIFIED", evidence: "x" }] as unknown as BuildCheckReport["claimsVsProof"];
+    const fault = "The chat on tool.dev showed our browser an error, so we could not test its answers.";
+    const productTry = trial({ chatError: true });
+    expect(buildPlainAnswer(report({ productTry })).tech).toMatchObject({ tone: "none", label: "Could not try it", lines: [{ text: fault }] });
+    const seen = buildPlainAnswer(report({ claimsVsProof: claims, productTry }));
+    expect(seen.tech.label).toBe("Running");
+    expect(seen.open).toContain(fault);
+    expect(isChatError(["Venice Guest", "An unexpected error occurred. Please try again."])).toBe(true);
+    expect(isChatError(["42", "Get Pro Access"])).toBe(false);
   });
   it("counts a result made inside the page only next to public code", () => {
     const productTry = trial({ verdict: "reacts", proof: "We pressed “Run” on tool.dev, and it showed a result." });
