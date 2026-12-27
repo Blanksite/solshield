@@ -7,7 +7,7 @@ import {
   readField, readWall, safeButtons, type PageField,
 } from "../src/lib/buildcheck/product-try-rules";
 import { anchorPrograms, collectProductUsage, repositoryOf } from "../src/lib/buildcheck/product-usage";
-import { PRODUCT_TRY_VERSION, productTryUrl } from "../src/lib/buildcheck/site-state";
+import { isTryFresh, PRODUCT_TRY_VERSION, productTryUrl } from "../src/lib/buildcheck/site-state";
 import { buildTechnicalText } from "../src/lib/buildcheck/technical-copy";
 import type { BuildCheckReport, GitHubForensicReport, ProductTry, ProductUsage } from "../src/lib/buildcheck/types";
 
@@ -59,6 +59,7 @@ describe("what our browser may touch", () => {
     expect(buttons("https://tool.dev/app", [["Tool", "https://tool.dev/"]])).toEqual([]);
     expect(buttons("https://one.vercel.app/", [["Launch app", "https://two.vercel.app/"]])).toEqual([]);
     expect(buttons(page, ["Launch app", "Demo"], ["launch app"])).toEqual(["Demo"]);
+    expect(buttons(page, ["Enter complex", "Demo"], ["enter compl"])).toEqual(["Demo"]);
     // Any short link inside the site may be followed, but never a button whose job we do not know.
     expect(buttons(page, [["Registry", "https://tool.dev/registry"], ["Our story", "https://tool.dev/about"], ["Read", "https://tool.dev/blog/one"], ["Home", "https://tool.dev/x"], "Activate"])).toEqual(["Registry"]);
   });
@@ -221,6 +222,13 @@ describe("the plain answer after a try", () => {
     expect(used.tech).toMatchObject({ tone: "good", label: "Real and used" });
     expect(used.tech.lines.map(line => line.text)).toContain("Developers downloaded its code package @team/core 4,200 times last week.");
     expect(buildPlainAnswer(report({ github: repo(), usage: usage({ package: { registry: "npm", name: "x", downloads: 90, period: "week", url: "https://www.npmjs.com/package/x" } }) })).tech.label).toBe("Real code");
+  });
+  it("keeps a proven visit for hours and lets an open one be repeated soon", () => {
+    const now = Date.parse("2026-12-27T13:01:00Z");
+    expect(isTryFresh(trial({ verdict: "works" }), now)).toBe(true);
+    expect(isTryFresh(trial({ verdict: "quiet" }), now)).toBe(false);
+    expect(isTryFresh(trial({ verdict: "works", version: 1 }), now)).toBe(false);
+    expect(isTryFresh(undefined, now)).toBe(false);
   });
   it("offers a try only where a website can be used", () => {
     expect(productTryUrl(report({}))).toBe("https://tool.dev/");
