@@ -110,6 +110,8 @@ export function newLines(before: string[], after: string[], typed: Probe | null)
 
 export const isRight = (probe: Probe, fresh: string[]) => fresh.some(line => probe.expect.test(line));
 
+/** The product is still working on its answer. */
+export const isWaiting = (line: string) => WAITING.test(line);
 const WAITING = /^(?:thinking|loading|generating|searching|analy[sz]ing|scanning|checking|typing|please wait|one moment)\b.{0,24}$/i;
 const NO_ANSWER =
   /sign ?in|log ?in|connect (?:your |a )?wallet|too many|rate limit|try again|limit reached|out of credits|insufficient|upgrade|unavailable|something went wrong|error|failed|subscribe|can(?:no|['’])t (?:help|answer)|cannot|unable to|only (?:help|answer|talk|discuss)|focus(?:ed)? on|outside (?:of )?my|not able to/i;
@@ -123,11 +125,15 @@ export function isSameAnswer(first: string, second: string): boolean {
 
 const ECHO = /^(?:["“”'‘’:.!]|\s|no|results?|matches|matching|found|nothing|search(?:ing|ed)?|showing|for|items?|\d+|we|could|n.t|did|not|find|any|you|with|query|term)*$/i;
 
-/** A real search shows something for a word that exists and hides it again for a word that does not. */
+/** A real search adds results for a word that exists and none for a word that does not. The page around it may show the word too. */
 export function isRealSearch(afterWord: string[], afterNonsense: string[], word: Probe): boolean {
-  const none = new Set(afterNonsense);
-  return afterWord.some(line => word.expect.test(line) && !ECHO.test(line.replace(word.expect, " ").trim()) && !none.has(line));
+  const count = (lines: string[], text: string) => lines.filter(line => line === text).length;
+  return wordHits(afterWord, word).some(line => count(afterWord, line) > count(afterNonsense, line));
 }
+
+/** Lines that name the word, without the ones that only repeat it, such as "No results for…". */
+export const wordHits = (lines: string[], word: Probe) =>
+  lines.filter(line => word.expect.test(line) && (!ECHO.test(line.replace(word.expect, " ").trim()) || line.toLowerCase() === word.ask.toLowerCase()));
 
 export type Wall = "login" | "wallet";
 const LOGIN_WALL = /\b(?:sign in|log in|sign up|create (?:an |your )?account|continue with (?:google|github|x|twitter|email|discord|apple)|enter your email|access code|join (?:the )?waitlist|request access)\b/i;
@@ -146,6 +152,10 @@ export function readWall(url: string, shown: string[], hasUsableField: boolean):
   if (WALLET_WALL.test(text)) return "wallet";
   return LOGIN_WALL.test(text) ? "login" : null;
 }
+
+/** Links to somewhere else on the same site only open a page, so any short one is safe to follow. */
+const isPlainLink = (label: string, path: string) =>
+  label.length <= 28 && label.split(" ").length <= 4 && path.split("/").filter(Boolean).length <= 2 && !ABOUT_ONLY.test(path.replace(/[-_/]+/g, " ")) && !/^home$|\d{3}/i.test(label);
 
 const NEVER_PRESS =
   /\blaunch (?:a |your |my |new )?(?:token|coin|meme)|\b(?:connect|wallet|phantom|solflare|metamask|sign|login|log\s*in|register|buy|sell|swap|trade|trading|claim|airdrop|approve|mint|stake|unstake|deposit|withdraw|download|install|authori[sz]e|confirm|submit|delete|remove|logout|log\s*out|pay|purchase|order|checkout|transfer|bridge|send|donate|invest|presale|subscribe|join|post|publish|vote|like|follow|report|contact|email|book|schedule|apply|hire|bet|play|spin|reset|cancel|unsubscribe|upload|record|allow|share|invite|refer)\b/i;
@@ -172,9 +182,9 @@ export function safeButtons(pageUrl: string, buttons: PageButton[], pressed: Rea
   for (const button of buttons.slice(0, 160)) {
     const label = cleanLabel(button.label);
     if (label.length < 3 || label.length > 40 || NEVER_PRESS.test(label) || ABOUT_ONLY.test(label)) continue;
-    const rank = PRESS_ORDER.findIndex(rule => rule.test(label));
+    let rank = PRESS_ORDER.findIndex(rule => rule.test(label));
     const id = label.toLowerCase();
-    if (rank < 0 || labels.has(id) || pressed.has(id)) continue;
+    if ((rank < 0 && !button.href) || labels.has(id) || pressed.has(id)) continue;
     if (button.href) {
       try {
         const url = new URL(button.href, page);
@@ -184,8 +194,10 @@ export function safeButtons(pageUrl: string, buttons: PageButton[], pressed: Rea
         // A jump to another part of the same page shows nothing new.
         if (url.origin === page.origin && url.pathname === page.pathname) continue;
         if (pressed.has(url.origin + url.pathname)) continue;
+        if (rank < 0 && isPlainLink(label, url.pathname)) rank = PRESS_ORDER.length;
       } catch { continue; }
     }
+    if (rank < 0) continue;
     labels.add(id);
     found.push({ ...button, label, rank });
   }

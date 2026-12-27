@@ -37,6 +37,24 @@ const sites: Record<string, Record<string, string>> = {
       const list = document.querySelector("ul"); const draw = q => { list.innerHTML = all.filter(a => a.toLowerCase().includes(q)).map(a => "<li>" + a + "</li>").join("") || "<p>No results for “" + q + "”</p>"; };
       draw(""); document.querySelector("input").oninput = e => draw(e.target.value.toLowerCase());`),
   },
+  // The page shows the same names as its search results, like a real marketplace.
+  market: {
+    "/": page("Market", `<header><button id="open">Search products</button><input id="q" placeholder="Search users, agents and prompts"><div id="hits"></div></header><main><h1>Market</h1>${FILL}<h3>AudioMamba</h3><h3>Rate Kit</h3></main>`, `
+      const hits = document.getElementById("hits"); document.getElementById("q").oninput = async e => { const r = await fetch("/api/search?q=" + e.target.value); hits.innerHTML = (await r.json()).map(n => "<p>" + n + "</p>").join(""); };`),
+  },
+  palette: {
+    "/": page("Palette", `<main><h1>Tools</h1>${FILL}<li>Falcon notes</li></main><input id="q" placeholder="Search tools">`, `
+      document.getElementById("q").onclick = () => { if (document.querySelector("dialog")) return; document.body.insertAdjacentHTML("beforeend", "<dialog open><input id='real' type='search' placeholder='Search tools'><ul></ul></dialog>");
+        const real = document.getElementById("real"); real.focus(); real.oninput = () => { document.querySelector("dialog ul").innerHTML = "falcon notes by kim".includes(real.value.toLowerCase()) && real.value ? "<li>Falcon notes by Kim</li>" : ""; }; };`),
+  },
+  loader: {
+    "/": page("Engine", `<h2>The Agent Engine</h2><p>Booting up the network...</p>`, `setTimeout(() => { location.href = "/sign-in"; }, 2500);`),
+    "/sign-in": page("Engine", `<h1>Welcome</h1><input type="email" placeholder="Email"><button>Send code</button><button>Sign In With Wallet</button>`),
+  },
+  pictures: {
+    "/": page("Pictures", `<h1>Complex</h1>${FILL}<a href="/registry"><img alt="Registry" width="80" height="20"></a><a href="/blog"><img alt="Blog" width="80" height="20"></a>`),
+    "/registry": page("Registry", `<h1>Registry</h1><div id="o"></div>`, `fetch("/api/board").then(r => r.json()).then(d => { document.getElementById("o").textContent = d.rows; });`),
+  },
   echo: {
     "/": page("Echo", `<h1>Marketplace</h1><input type="search" placeholder="Search models"><p id="r"></p>`, `
       document.querySelector("input").oninput = e => { document.getElementById("r").textContent = "No results for “" + e.target.value + "”"; };`),
@@ -81,6 +99,7 @@ describe.skipIf(!chromium)("trying a product in a real browser", () => {
         const json = (value: unknown) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(value)); };
         if (url.pathname === "/touched") { touched.push(url.searchParams.get("by")!); return json({}); }
         if (url.pathname === "/api/online") return json({ n: (12_840 + Math.floor(Math.random() * 90)).toLocaleString("en-US") });
+        if (url.pathname === "/api/search") return json(["AudioMamba", "AudioMamba"].filter(name => name.toLowerCase().includes(url.searchParams.get("q")!.toLowerCase())));
         if (url.pathname === "/api/board") return json({ rows: "1. Falcon 98 points, 2. Otter 91 points" });
         if (url.pathname === "/api/token") return json({ name: url.searchParams.get("mint")!.startsWith("EPj") ? "USD Coin (USDC)" : "Bonk" });
         if (url.pathname === "/api/chat") {
@@ -138,6 +157,16 @@ describe.skipIf(!chromium)("trying a product in a real browser", () => {
     expect((await use("directory")).result).toMatchObject({ verdict: "works", proof: "We searched 127.0.0.1 for “Falcon” and it found real results." });
     expect((await use("echo")).result.verdict).toBe("quiet");
   }, 120_000);
+
+  it("reads results beside the same names on the page, and in a search window of its own", async () => {
+    expect((await use("market")).result).toMatchObject({ verdict: "works", proof: "We searched 127.0.0.1 for “AudioMamba” and it found real results." });
+    expect((await use("palette")).result).toMatchObject({ verdict: "works", proof: "We searched 127.0.0.1 for “Falcon” and it found real results." });
+  }, 90_000);
+
+  it("waits for a loading screen, and follows menus made of pictures", async () => {
+    expect((await use("loader")).result).toMatchObject({ verdict: "wall", wall: "login" });
+    expect((await use("pictures")).result).toMatchObject({ verdict: "runs", proof: "We pressed “Registry” on 127.0.0.1, and it loaded live data." });
+  }, 60_000);
 
   it("tells a made-up counter from a live one", async () => {
     const fake = (await use("counter")).result;

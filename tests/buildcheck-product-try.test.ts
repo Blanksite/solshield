@@ -58,6 +58,8 @@ describe("what our browser may touch", () => {
     expect(buttons(page, [["Launch app", "https://evil.example/"], ["Try demo", "https://tool.dev/demo?ref=1"], ["Explore", "https://tool.dev/#explore"], ["Open app", "https://tool.dev/login"], ["App", "https://tool.dev/airdrop/claim"]])).toEqual([]);
     expect(buttons("https://one.vercel.app/", [["Launch app", "https://two.vercel.app/"]])).toEqual([]);
     expect(buttons(page, ["Launch app", "Demo"], ["launch app"])).toEqual(["Demo"]);
+    // Any short link inside the site may be followed, but never a button whose job we do not know.
+    expect(buttons(page, [["Registry", "https://tool.dev/registry"], ["Our story", "https://tool.dev/about"], ["Read", "https://tool.dev/blog/one"], ["Home", "https://tool.dev/x"], "Activate"])).toEqual(["Registry"]);
   });
 });
 
@@ -83,6 +85,7 @@ describe("how an answer is judged", () => {
     expect(isRealSearch(["Solana price feed", "Other"], ["No results"], word)).toBe(true);
     expect(isRealSearch(["No results for “solana”"], [`No results for “${NONSENSE}”`], word)).toBe(false);
     expect(isRealSearch(["Solana price feed"], ["Solana price feed"], word)).toBe(false);
+    expect(isRealSearch(["Solana", "Solana", "Solana"], ["Solana"], word)).toBe(true);
   });
 
   it("calls two equal answers canned, but not a refusal or an error", () => {

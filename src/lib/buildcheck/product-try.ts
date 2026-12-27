@@ -3,8 +3,8 @@ import { passPublicRequest, withGuardedPage } from "./browser-agent";
 import { fillTemplate } from "./plain-text";
 import { sameProjectHost } from "./project-link";
 import {
-  isAnyData, isProductData, isRealSearch, isRight, isSameAnswer, movingNumbers, newLines, probesFor, quoteNumber,
-  readField, readWall, replyOf, safeButtons,
+  NONSENSE, isAnyData, isProductData, isRealSearch, isRight, isSameAnswer, movingNumbers, newLines, probesFor, quoteNumber,
+  isWaiting, readField, readWall, replyOf, safeButtons, wordHits,
   type FieldKind, type PageButton, type PageField, type PageNumber, type Probe, type Wall,
 } from "./product-try-rules";
 import type { ProductTry, ProductTryOutcome, ProductTryStep } from "./types";
@@ -79,7 +79,8 @@ const readView = (page: Page): Promise<PageView> => page.evaluate((fieldSelector
     }];
   }),
   buttons: Array.from(document.querySelectorAll<HTMLElement>(buttonSelector)).slice(0, 240).flatMap((el, index) => {
-    const label = (el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+    // Some menus are pictures with a description.
+    const label = (el.innerText.trim() || el.getAttribute("aria-label") || el.title || el.querySelector("img[alt]")?.getAttribute("alt") || "").replace(/\s+/g, " ").trim();
     if (!label || label.length > 60 || !el.getClientRects().length || (el as HTMLButtonElement).disabled) return [];
     const style = getComputedStyle(el);
     if (style.visibility === "hidden" || style.display === "none") return [];
@@ -202,6 +203,11 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
   addStep("opened", "We opened {0}.", host);
 
   let view = await readView(page);
+  // Some sites show a loading screen first and only then decide where a visitor may go.
+  for (let wait = 0; wait < 5 && !view.fields.length && view.buttons.length < 3; wait++) {
+    await pause(900);
+    view = await readView(page).catch(() => view);
+  }
   if (!sameProjectHost(hostName(view.url), host)) {
     addStep("left", "{0} sent us to another website, so we stopped there.", host);
     state.verdict = "failed";
@@ -257,7 +263,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
         stableSince = Date.now();
       }
       const reacted = now.url !== fromUrl || (probe ? replyOf(fresh).length > 0 : fresh.length > 0) || traffic.data > dataBefore;
-      if (reacted && Date.now() - stableSince >= quiet) break;
+      if (reacted && !fresh.some(isWaiting) && Date.now() - stableSince >= quiet) break;
     }
     return { ...now, fresh: newLines(before, now.lines, probe), data: traffic.data - dataBefore };
   };
@@ -287,16 +293,44 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
     return handle;
   };
 
-  const type = async (field: PageField, kind: FieldKind, probe: Probe, from: PageView) => {
-    const handle = await point(FIELDS, field.index);
-    if (!handle) return null;
-    await handle.focus().catch(() => undefined);
+  const write = async (text: string) => {
     await page.keyboard.down("Control");
     await page.keyboard.press("KeyA");
     await page.keyboard.up("Control");
     await page.keyboard.press("Backspace");
-    await page.keyboard.type(probe.ask, { delay: 14 });
+    await page.keyboard.type(text, { delay: 14 });
+  };
+
+  /** Some searches open a window with a field of its own. Typing goes there only if that field is as harmless as the first. */
+  const focusField = async (kind: FieldKind) => {
+    await pause(250);
+    const active = await page.evaluate((selector: string) => Array.from(document.querySelectorAll(selector)).indexOf(document.activeElement as Element), FIELDS);
+    const now = await readView(page);
+    const field = now.fields.find(row => row.index === active);
+    return field && readField(field, now.lines.join(" ").slice(0, 4_000)) === kind
+      ? (await page.evaluateHandle((selector: string, at: number) => document.querySelectorAll<HTMLElement>(selector)[at], FIELDS, active)).asElement()
+      : null;
+  };
+
+  let searchNeedsEnter = false;
+  const type = async (field: PageField, kind: FieldKind, probe: Probe, from: PageView, again: boolean) => {
+    // The second time, the field that is still selected is the one that answered.
+    let handle = again ? await focusField(kind) : null;
+    if (!handle) {
+      await point(FIELDS, field.index);
+      handle = await focusField(kind);
+    }
+    if (!handle) return null;
+    await write(probe.ask);
     const dataBefore = traffic.data;
+    if (kind === "search") {
+      // Most searches answer while you type. Pressing Enter could then open the first result instead.
+      const live = await settle(from.lines, from.url, null, 2_800, 1_100);
+      if (probe.ask !== NONSENSE) searchNeedsEnter = wordHits(live.lines, probe).length === wordHits(from.lines, probe).length && live.lines.length >= from.lines.length;
+      if (!searchNeedsEnter) return live;
+      await page.keyboard.press("Enter");
+      return settle(from.lines, from.url, null, 3_600, 1_200);
+    }
     await page.keyboard.press("Enter");
     await pause(900);
     // Many chat boxes only send with their own button. It must sit next to the field we typed in.
@@ -320,8 +354,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
         }
       }).catch(() => undefined);
     }
-    // A search may only hide lines, so it gets a short fixed time. An answer that is being written gets longer.
-    return kind === "search" ? settle(from.lines, from.url, null, 3_200, 1_100) : settle(from.lines, from.url, probe, 9_500, kind === "chat" ? 2_600 : 1_400);
+    return settle(from.lines, from.url, probe, 9_500, kind === "chat" ? 2_600 : 1_400);
   };
 
   const tried = new Set<FieldKind>();
@@ -355,7 +388,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       if (row.kind === "chat") doing("Asking “{0}”", probe.shown);
       else if (row.kind === "coin") doing("Pasting the address of {0}", probe.shown);
       else doing("Searching for “{0}”", probe.shown);
-      const result = await type(field, row.kind, probe, current);
+      const result = await type(field, row.kind, probe, current, index > 0);
       if (!result) break;
       pages.push(result.lines);
       const reply = replyOf(result.fresh);
@@ -418,6 +451,12 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
     }
     const choices = safeButtons(view.url, view.buttons, pressed);
     if (!choices.length) {
+      const door = pressedCount ? null : readWall(view.url, view.lines, false);
+      if (door) {
+        wall = door;
+        addStep(door, door === "login" ? "We tried to use it, and it asked us to sign in." : "We tried to use it, and it asked for a wallet.");
+        break;
+      }
       if (returned || view.url === home) break;
       returned = true;
       await open(home).catch(() => undefined);
