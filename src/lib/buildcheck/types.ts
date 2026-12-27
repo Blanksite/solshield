@@ -529,7 +529,7 @@ export interface StakingUsage {
 }
 
 export type ProductTryOutcome =
-  | "opened" | "answered" | "wrong" | "same-answer" | "loaded" | "moved" | "nothing" | "login" | "wallet" | "left" | "failed" | "made-up";
+  | "opened" | "reacted" | "answered" | "wrong" | "same-answer" | "loaded" | "moved" | "nothing" | "login" | "wallet" | "left" | "failed" | "made-up";
 
 export interface ProductTryStep {
   outcome: ProductTryOutcome;
@@ -543,8 +543,8 @@ export interface ProductTry {
   host: string;
   checkedAt: string;
   elapsedMs: number;
-  /** works: it answered something we could check. runs: it loaded live data. quiet: we saw no product. */
-  verdict: "works" | "runs" | "same-answer" | "wall" | "quiet" | "failed";
+  /** works: it answered something we could check. runs: it loaded live data. reacts: it showed a result, without data from outside. quiet: we saw no product. */
+  verdict: "works" | "runs" | "reacts" | "same-answer" | "wall" | "quiet" | "failed";
   wall?: "login" | "wallet";
   /** The one sentence that supports the verdict. */
   proof?: string;

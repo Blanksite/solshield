@@ -89,6 +89,9 @@ const sites: Record<string, Record<string, string>> = {
       document.addEventListener("click", e => { if (e.target.closest("button, a")) fetch("/touched?by=" + e.target.textContent); });
       document.addEventListener("input", e => fetch("/touched?by=" + e.target.placeholder));`),
   },
+  local: {
+    "/": page("Local", `<h1>Simulator</h1>${FILL}<button id="b">Run locally</button><pre id="o"></pre>`, `document.getElementById("b").onclick = () => { document.getElementById("o").textContent = "Transfer accepted\\nCompute units used: 1,482 of 200,000"; };`),
+  },
   data: {
     "/": page("Board", `<h1>Board</h1>${FILL}<button id="b">Leaderboard</button><div id="o"></div>`, `document.getElementById("b").onclick = async () => { const r = await fetch("/api/board"); document.getElementById("o").textContent = (await r.json()).rows; };`),
   },
@@ -191,6 +194,10 @@ describe.skipIf(!chromium)("trying a product in a real browser", () => {
     const { result } = await use("corner");
     expect(result.verdict).toBe("quiet");
     expect(result.steps.map(step => step.text)).toEqual(["We opened 127.0.0.1.", "We pressed “View coins”, and a new page opened."]);
+  }, 60_000);
+
+  it("keeps a result that the page made by itself apart from live data", async () => {
+    expect((await use("local")).result).toMatchObject({ verdict: "reacts", proof: "We pressed “Run locally” on 127.0.0.1, and it showed a result." });
   }, 60_000);
 
   it("sees live data arrive after a press", async () => {

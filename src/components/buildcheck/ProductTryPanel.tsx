@@ -7,7 +7,7 @@ import { BuildTime, useBuildText } from "./BuildTechnicalText";
 import styles from "./product-try.module.css";
 
 const tones: Record<ProductTryStep["outcome"], "good" | "plain" | "warn" | "bad"> = {
-  answered: "good", loaded: "good", opened: "plain", moved: "plain",
+  answered: "good", loaded: "good", reacted: "good", opened: "plain", moved: "plain",
   wrong: "warn", nothing: "warn", login: "warn", wallet: "warn", left: "warn",
   "same-answer": "bad", "made-up": "bad", failed: "bad",
 };
@@ -15,9 +15,10 @@ const tones: Record<ProductTryStep["outcome"], "good" | "plain" | "warn" | "bad"
 const headlines: Record<ProductTry["verdict"], string> = {
   works: "It works. We tried it.",
   runs: "It runs. We saw live data.",
+  reacts: "It showed us a result",
   "same-answer": "Same answer every time",
   wall: "We were stopped at the door",
-  quiet: "We saw no product run",
+  quiet: "We could not confirm it",
   failed: "The website did not open",
 };
 

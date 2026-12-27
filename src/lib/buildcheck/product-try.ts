@@ -1,10 +1,10 @@
-import type { CDPSession, Page } from "puppeteer-core";
+import type { CDPSession, ElementHandle, Page } from "puppeteer-core";
 import { passPublicRequest, withGuardedPage } from "./browser-agent";
 import { fillTemplate } from "./plain-text";
 import { sameProjectHost } from "./project-link";
 import {
   NONSENSE, isAnyData, isProductData, isRealSearch, isRight, isSameAnswer, movingNumbers, newLines, probesFor, quoteNumber,
-  isWaiting, readField, readWall, replyOf, safeButtons, wordHits,
+  isResult, isWaiting, readField, readWall, replyOf, safeButtons, wordHits,
   type FieldKind, type PageButton, type PageField, type PageNumber, type Probe, type Wall,
 } from "./product-try-rules";
 import { PRODUCT_TRY_VERSION } from "./site-state";
@@ -144,14 +144,14 @@ async function watchTraffic(page: Page, session: CDPSession) {
 
 /** Sends the picture of the page whenever it changes, at a pace that a phone can follow. */
 async function filmPage(session: CDPSession, emit: (event: ProductTryEvent) => void) {
-  let left = 160;
+  let left = 120;
   session.on("Page.screencastFrame", event => {
     if (left > 0) emit({ type: "frame", image: event.data });
     left -= 1;
     // The next picture only comes after this one is confirmed, so waiting here sets the pace.
-    setTimeout(() => { void session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => undefined); }, 330);
+    setTimeout(() => { void session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => undefined); }, 420);
   });
-  await session.send("Page.startScreencast", { format: "jpeg", quality: 52, maxWidth: 960, maxHeight: 540, everyNthFrame: 1 });
+  await session.send("Page.startScreencast", { format: "jpeg", quality: 46, maxWidth: 832, maxHeight: 468, everyNthFrame: 1 });
 }
 
 const hostName = (url: string) => {
@@ -305,12 +305,14 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
     return handle;
   };
 
-  const write = async (text: string) => {
-    await page.keyboard.down("Control");
-    await page.keyboard.press("KeyA");
-    await page.keyboard.up("Control");
-    await page.keyboard.press("Backspace");
-    await page.keyboard.type(text, { delay: 14 });
+  /** Replaces the field's text in a few pieces. Sending every key on its own would take half a minute from far away. */
+  const write = async (handle: ElementHandle<Node>, text: string) => {
+    await handle.evaluate(el => {
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.select();
+      else getSelection()?.selectAllChildren(el);
+    });
+    const size = Math.max(3, Math.ceil(text.length / 4));
+    for (let at = 0; at < text.length; at += size) await page.keyboard.sendCharacter(text.slice(at, at + size));
   };
 
   /** Some searches open a window with a field of its own. Typing goes there only if that field is as harmless as the first. */
@@ -333,7 +335,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       handle = await focusField(kind);
     }
     if (!handle) return null;
-    await write(probe.ask);
+    await write(handle, probe.ask);
     const dataBefore = traffic.data;
     if (kind === "search") {
       // Most searches answer while you type. Pressing Enter could then open the first result instead.
@@ -439,7 +441,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       proof = row.kind === "chat"
         ? right === 2 ? "We asked its AI two questions with known answers, and both were right." : "We asked its AI two questions with known answers, and one was right."
         : "We pasted the addresses of two known coins, and it knew both.";
-    } else if (right && row.kind === "coin" && traffic.data > dataBefore && state.verdict === "quiet") {
+    } else if (right && row.kind === "coin" && traffic.data > dataBefore && ["quiet", "reacts"].includes(state.verdict)) {
       state.verdict = "runs";
       proof = "We pasted the address of a known coin, and it knew the coin.";
     } else if (row.kind === "chat" && replies.length === 2 && isSameAnswer(replies[0], replies[1])) {
@@ -451,7 +453,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
 
   const home = view.url;
   let returned = false;
-  while (left() > 8_000 && steps.length < MAX_STEPS) {
+  const use = async () => { while (left() > 8_000 && steps.length < MAX_STEPS) {
     view = await readView(page);
     const field = usableField(view);
     if (field) {
@@ -508,13 +510,25 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       await open(home).catch(() => undefined);
     } else if (result.sources > 0 && (result.fresh.length || result.url !== before.url)) {
       addStep("loaded", "We pressed “{0}”, and it loaded live data.", button.label);
-      if (state.verdict === "quiet") {
+      if (state.verdict === "quiet" || state.verdict === "reacts") {
         state.verdict = "runs";
         proof = fillTemplate("We pressed “{0}” on {1}, and it loaded live data.", button.label, host);
       }
     } else if (result.url !== before.url) addStep("moved", "We pressed “{0}”, and a new page opened.", button.label);
-    else if (result.fresh.length) addStep("moved", "We pressed “{0}”, and the page showed something new.", button.label);
-    else addStep("nothing", "We pressed “{0}”, and nothing happened.", button.label);
+    else if (isResult(button, result.fresh)) {
+      addStep("reacted", "We pressed “{0}”, and it showed a result.", button.label);
+      if (state.verdict === "quiet") {
+        state.verdict = "reacts";
+        proof = fillTemplate("We pressed “{0}” on {1}, and it showed a result.", button.label, host);
+      }
+    } else if (result.fresh.length) addStep("moved", "We pressed “{0}”, and the page showed something new.", button.label);
+    else addStep("nothing", "We pressed “{0}”, and saw no change.", button.label);
+  } };
+  try {
+    await use();
+  } catch (error) {
+    // The time can run out in the middle of a step. What was proven before that still stands.
+    if (state.verdict === "quiet") throw error;
   }
 
   if (state.verdict === "quiet" && wall) state.verdict = "wall";
