@@ -65,6 +65,7 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
           rel="stylesheet"
         />
+        <script src="/visitor-count.js" defer />
       </head>
       <body className="font-sans antialiased selection:bg-[#2934FF] selection:text-white">
         <SiteLanguageProvider>

@@ -159,9 +159,9 @@ export async function GET(req: NextRequest) {
     }, { req, policy: "web", headers: { "Cache-Control": "no-store" } });
   }
 
-  // Merge recently scanned tokens not yet indexed in the SQLite archive so
-  // fresh serverless instances still display live community scan history.
-  const recentScanned = await listScannedTokens(40);
+  // The shared archive holds every report. Adding recent scans to it would count the same check twice.
+  // Only a server without that archive falls back on them, so its feed is not empty.
+  const recentScanned = archived.backend === "neon" ? [] : await listScannedTokens(40);
   const seenIds = new Set(archived.items.map((item) => item.id.toLowerCase()));
   const seenAddresses = new Set(
     archived.items
