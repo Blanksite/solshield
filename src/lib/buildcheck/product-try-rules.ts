@@ -194,13 +194,17 @@ const NEVER_PRESS =
   /\blaunch (?:(?:a |your |my |new )?(?:token|coin|meme)|with|on\b)|\b(?:connect|wallet|phantom|solflare|metamask|sign|login|log\s*in|register|buy|sell|swap|trade|trading|claim|airdrop|approve|mint|stake|unstake|deposit|withdraw|download|install|authori[sz]e|confirm|submit|delete|remove|logout|log\s*out|pay|purchase|order|checkout|transfer|bridge|send|donate|invest|presale|subscribe|join|post|publish|vote|like|follow|report|contact|email|book|schedule|apply|hire|bet|play|spin|reset|cancel|unsubscribe|upload|record|allow|share|invite|refer)\b/i;
 /** Pages about the product instead of the product. */
 const ABOUT_ONLY =
-  /\b(?:source|docs?|documentation|guides?|how|learn|help|support|changelog|blog|news|white ?paper|litepaper|pricing|careers?|jobs|positions|roles|terms|privacy|policy|faq|about|team|roadmap|tokenomics|menu|sidebar|navigation|settings|language|theme|modal|dialog|panel|twitter|github|discord|telegram|community|partners?)\b/i;
+  /\b(?:source|docs?|documentation|guides?|how|learn|help|support|changelog|blog|news|white ?paper|litepaper|pricing|careers?|jobs|positions|roles|terms|privacy|policy|faqs?|about|team|roadmap|tokenomics|menu|sidebar|navigation|settings|language|theme|modal|dialog|panel|twitter|github|discord|telegram|community|partners?)\b/i;
 const PRESS_ORDER: RegExp[] = [
   /^(?:(?:launch|open|enter|go to|use|try|start using|visit|run|test)(?: the| our| a)?(?: [\w.]+){0,3}|(?:live |view |see |watch |interactive |free )*demo|play ?ground|(?:web ?)?app|chat|start chatting|ask(?: [\w.]+){0,3})$/i,
   /^(?:dashboard|terminal|console|explorer|scan(?:ner)?|agents?|ai agents?|marketplace|markets|pools|leader ?board|rankings?|tools?|models|studio|workspace|simulator|calculator|generator|analy[sz]er|tracker|monitor|search|catalog|library|projects|apps)$/i,
   /^(?:explore(?: [\w.]+){0,3}|browse(?: [\w.]+){0,3}|get started|start(?: now| here| free)?|see it (?:live|in action)|view (?:all|more|live)(?: [\w.]+){0,2}|discover(?: [\w.]+){0,2})$/i,
   /^(?:stats|statistics|analytics|activity|feed|live|status|network|gallery|templates|examples|showcase|overview|features|products?)$/i,
 ];
+
+/** Leads back to a chat that just showed an error. */
+export const leadsToChat = (button: PageButton) =>
+  /\bchat\b|^(?:try|start|ask|get started)\b/i.test(cleanLabel(button.label)) || /\/(?:chat|ask|agent)(?:\/|$)/i.test(button.href?.split(/[?#]/)[0] ?? "");
 
 export const cleanLabel = (value: string) => value.replace(/[^\p{L}\p{N}\s.’'&+/-]/gu, " ").replace(/\s+/g, " ").trim();
 

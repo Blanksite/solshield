@@ -57,7 +57,7 @@ const sites: Record<string, Record<string, string>> = {
   },
   // The chat refuses our browser. The list next door still works.
   faulty: {
-    "/": chat(`setTimeout(() => { wait.textContent = "An unexpected error occurred. Please try again."; }, 500);`).replace("<h1>", `<a href="/models">View all models</a><h1>`),
+    "/": chat(`setTimeout(() => { wait.textContent = "An unexpected error occurred. Please try again."; }, 500);`).replace("<h1>", `<a href="/chat/v2">TRY FREE TODAY</a><a href="/chat/v2">Launch app</a><a href="/models">View all models</a><h1>`),
     "/models": page("Models", `<main><h1>Models</h1><input type="search" placeholder="Search models"><ul></ul></main>`, `
       const draw = q => { document.querySelector("ul").innerHTML = ["Falcon large", "Otter mini", "Badger pro"].filter(n => n.toLowerCase().includes(q)).map(n => "<li>" + n + "</li>").join("") || "<p>No results</p>"; };
       draw(""); document.querySelector("input").oninput = e => draw(e.target.value.toLowerCase());`),

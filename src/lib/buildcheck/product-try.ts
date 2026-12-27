@@ -4,7 +4,7 @@ import { fillTemplate } from "./plain-text";
 import { sameProjectHost } from "./project-link";
 import {
   NONSENSE, isAnyData, isProductData, isRealSearch, isRight, isSameAnswer, movingNumbers, newLines, probesFor, quoteNumber,
-  isChatError, isResult, isWaiting, readField, readWall, replyOf, safeButtons, wordHits,
+  isChatError, isResult, isWaiting, leadsToChat, readField, readWall, replyOf, safeButtons, wordHits,
   type FieldKind, type PageButton, type PageField, type PageNumber, type Probe, type Wall,
 } from "./product-try-rules";
 import { PRODUCT_TRY_VERSION } from "./site-state";
@@ -483,8 +483,9 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
   let returned = false;
   const use = async () => { while (left() > 8_000 && steps.length < MAX_STEPS) {
     view = await readView(page);
-    // Two questions need time. Starting too late would only end in half an answer.
-    const field = left() > 16_000 ? usableField(view) : null;
+    // Two questions need time. Starting too late would only end in half an answer. A search answers while we type.
+    const next = usableField(view);
+    const field = next && left() > (next.kind === "search" ? 12_000 : 16_000) ? next : null;
     if (field) {
       picked = null;
       await ask(view, field);
@@ -493,7 +494,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       continue;
     }
     // After "Launch" hit a door, other buttons that start the same way will too.
-    const choices = safeButtons(view.url, view.buttons, pressed).filter(row => !blockedWords.has(row.label.split(" ")[0].toLowerCase()));
+    const choices = safeButtons(view.url, view.buttons, pressed).filter(row => !blockedWords.has(row.label.split(" ")[0].toLowerCase()) && !(chatError && leadsToChat(row)));
     if (!choices.length) {
       const door = pressedCount ? null : readWall(view.url, view.lines, false);
       if (door) {
