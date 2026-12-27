@@ -3065,5 +3065,305 @@
     "Kami hanya membaca. Jangan pernah mengirim frasa pemulihan Anda, termasuk lewat gambar.",
     "We lezen alleen. Stuur nooit je herstelzin, ook niet op een afbeelding.",
     "Nous ne faisons que lire. N’envoyez jamais votre phrase de récupération, même en image."
+  ],
+  "A wallet, address hidden": [
+    "Sebuah wallet, alamat disembunyikan",
+    "Een wallet, adres verborgen",
+    "Un portefeuille, adresse masquée"
+  ],
+  "A screenshot": [
+    "Sebuah tangkapan layar",
+    "Een schermafbeelding",
+    "Une capture d’écran"
+  ],
+  "A transaction on {0}": [
+    "Transaksi di {0}",
+    "Een transactie op {0}",
+    "Une transaction sur {0}"
+  ],
+  "A token on {0}": [
+    "Token di {0}",
+    "Een token op {0}",
+    "Un token sur {0}"
+  ],
+  "Check yours: {0}": [
+    "Cek punyamu: {0}",
+    "Check het zelf: {0}",
+    "Vérifiez : {0}"
+  ],
+  "Share result": [
+    "Bagikan hasil",
+    "Deel resultaat",
+    "Partager le résultat"
+  ],
+  "Making your picture…": [
+    "Membuat gambar…",
+    "Je afbeelding wordt gemaakt…",
+    "Création de votre image…"
+  ],
+  "We couldn’t make the picture. Close this and try again.": [
+    "Gambar gagal dibuat. Tutup ini lalu coba lagi.",
+    "We konden de afbeelding niet maken. Sluit dit en probeer het opnieuw.",
+    "Impossible de créer l’image. Fermez cette fenêtre et réessayez."
+  ],
+  "Send it": [
+    "Kirim",
+    "Versturen",
+    "Envoyer"
+  ],
+  "Copy picture": [
+    "Salin gambar",
+    "Afbeelding kopiëren",
+    "Copier l’image"
+  ],
+  "Save picture": [
+    "Simpan gambar",
+    "Afbeelding opslaan",
+    "Enregistrer l’image"
+  ],
+  "Now paste it in a chat or a post.": [
+    "Sekarang tempel di chat atau postingan.",
+    "Plak hem nu in een chat of bericht.",
+    "Collez-la maintenant dans une discussion ou une publication."
+  ],
+  "Your browser didn’t allow copying. Save the picture instead.": [
+    "Browser tidak mengizinkan penyalinan. Simpan gambarnya saja.",
+    "Je browser stond kopiëren niet toe. Sla de afbeelding op.",
+    "Votre navigateur a refusé la copie. Enregistrez plutôt l’image."
+  ],
+  "The wallet address isn’t in the picture. We don’t store it.": [
+    "Alamat wallet tidak ada di gambar. Kami tidak menyimpannya.",
+    "Het walletadres staat niet op de afbeelding. We slaan niets op.",
+    "L’adresse du portefeuille n’est pas sur l’image. Nous ne la conservons pas."
+  ],
+  "Your screenshot isn’t in the picture. We don’t store it.": [
+    "Tangkapan layar Anda tidak ada di gambar. Kami tidak menyimpannya.",
+    "Je schermafbeelding staat niet op de afbeelding. We slaan niets op.",
+    "Votre capture n’est pas sur l’image. Nous ne la conservons pas."
+  ],
+  "The picture is made on your device. We don’t store it.": [
+    "Gambar dibuat di perangkat Anda. Kami tidak menyimpannya.",
+    "De afbeelding wordt op je eigen apparaat gemaakt. We slaan niets op.",
+    "L’image est créée sur votre appareil. Nous ne la conservons pas."
+  ],
+  "Paste a Solana token. See which wallet made it and how many tokens that wallet has made before.": [
+    "Tempel token Solana. Lihat wallet mana yang membuatnya dan berapa token yang pernah dibuat wallet itu.",
+    "Plak een Solana-token. Zie welke wallet het maakte en hoeveel tokens die wallet eerder maakte.",
+    "Collez un token Solana. Voyez quel portefeuille l’a créé et combien de tokens il a déjà créés."
+  ],
+  "You can also paste the wallet itself. We only read.": [
+    "Anda juga bisa menempel wallet-nya langsung. Kami hanya membaca.",
+    "Je kunt ook de wallet zelf plakken. We lezen alleen.",
+    "Vous pouvez aussi coller le portefeuille. Nous ne faisons que lire."
+  ],
+  "Token or wallet address": [
+    "Alamat token atau wallet",
+    "Token- of walletadres",
+    "Adresse de token ou de portefeuille"
+  ],
+  "Check the maker": [
+    "Cek pembuatnya",
+    "Controleer de maker",
+    "Vérifier le créateur"
+  ],
+  "Looking up who made it. This can take up to 30 seconds.": [
+    "Mencari siapa pembuatnya. Ini bisa sampai 30 detik.",
+    "We zoeken op wie het maakte. Dit kan 30 seconden duren.",
+    "Recherche du créateur. Cela peut prendre 30 secondes."
+  ],
+  "See the wallet that made it": [
+    "Lihat wallet pembuatnya",
+    "Bekijk de wallet van de maker",
+    "Voir le portefeuille du créateur"
+  ],
+  "See this wallet": [
+    "Lihat wallet ini",
+    "Bekijk deze wallet",
+    "Voir ce portefeuille"
+  ],
+  "What to do now": [
+    "Yang bisa dilakukan sekarang",
+    "Wat je nu kunt doen",
+    "Que faire maintenant"
+  ],
+  "Where its money came from, and the tokens it made": [
+    "Asal uangnya, dan token yang dibuatnya",
+    "Waar het geld vandaan kwam en welke tokens hij maakte",
+    "D’où vient son argent, et les tokens qu’il a créés"
+  ],
+  "Made on {0}": [
+    "Dibuat pada {0}",
+    "Gemaakt op {0}",
+    "Créé le {0}"
+  ],
+  "Only the part we could read.": [
+    "Hanya bagian yang bisa kami baca.",
+    "Alleen het deel dat we konden lezen.",
+    "Seulement la partie que nous avons pu lire."
+  ],
+  "{0} of them grew big enough for the open market. The others haven’t.": [
+    "{0} di antaranya cukup besar untuk masuk pasar terbuka. Sisanya tidak.",
+    "{0} daarvan werden groot genoeg voor de open markt. De andere niet.",
+    "{0} ont assez grandi pour atteindre le marché ouvert. Les autres non."
+  ],
+  "People who make tokens one after another often leave them behind.": [
+    "Orang yang terus-menerus membuat token sering meninggalkannya begitu saja.",
+    "Mensen die de ene na de andere token maken, laten ze vaak in de steek.",
+    "Ceux qui créent des tokens à la chaîne les abandonnent souvent."
+  ],
+  "Launch services and companies also make many tokens, so this alone doesn’t prove a scam.": [
+    "Layanan peluncuran dan perusahaan juga membuat banyak token, jadi ini saja bukan bukti penipuan.",
+    "Lanceerdiensten en bedrijven maken ook veel tokens, dus dit alleen bewijst geen oplichting.",
+    "Des services de lancement et des entreprises créent aussi beaucoup de tokens. Cela seul ne prouve pas une arnaque."
+  ],
+  "The same wallet sent money to two or more wallets that make tokens. They may belong to one group.": [
+    "Satu wallet mengirim uang ke dua atau lebih wallet pembuat token. Mungkin mereka satu kelompok.",
+    "Dezelfde wallet stuurde geld naar twee of meer wallets die tokens maken. Mogelijk horen ze bij één groep.",
+    "Un même portefeuille a envoyé de l’argent à au moins deux portefeuilles qui créent des tokens. Ils forment peut-être un groupe."
+  ],
+  "The first money in this wallet came from an exchange: {0}.": [
+    "Uang pertama di wallet ini datang dari bursa: {0}.",
+    "Het eerste geld in deze wallet kwam van een beurs: {0}.",
+    "Le premier argent de ce portefeuille venait d’une plateforme : {0}."
+  ],
+  "The first money in this wallet came from a wallet we don’t know.": [
+    "Uang pertama di wallet ini datang dari wallet yang tidak kami kenal.",
+    "Het eerste geld in deze wallet kwam van een wallet die we niet kennen.",
+    "Le premier argent de ce portefeuille venait d’un portefeuille que nous ne connaissons pas."
+  ],
+  "The wallet that paid for it has made a token too.": [
+    "Wallet yang membiayainya juga pernah membuat token.",
+    "De wallet die ervoor betaalde, heeft ook een token gemaakt.",
+    "Le portefeuille qui l’a financé a aussi créé un token."
+  ],
+  "The wallet that paid for it has also made at least {0} tokens.": [
+    "Wallet yang membiayainya juga sudah membuat sedikitnya {0} token.",
+    "De wallet die ervoor betaalde, heeft ook minstens {0} tokens gemaakt.",
+    "Le portefeuille qui l’a financé a aussi créé au moins {0} tokens."
+  ],
+  "We couldn’t see any transactions of this wallet. It can be new, empty, or older than the records we can reach.": [
+    "Kami tidak bisa melihat transaksi wallet ini. Mungkin baru, kosong, atau lebih lama dari catatan yang bisa kami baca.",
+    "We konden geen transacties van deze wallet zien. Hij kan nieuw of leeg zijn, of ouder dan de gegevens waar we bij kunnen.",
+    "Nous n’avons vu aucune transaction de ce portefeuille. Il peut être nouveau, vide ou plus ancien que les données accessibles."
+  ],
+  "We could only read {0} of its transactions. Older tokens and payments can be missing.": [
+    "Kami hanya bisa membaca {0} transaksinya. Token dan pembayaran lama mungkin tidak terlihat.",
+    "We konden maar {0} van de transacties lezen. Oudere tokens en betalingen kunnen ontbreken.",
+    "Nous n’avons pu lire que {0} de ses transactions. Des tokens et paiements plus anciens peuvent manquer."
+  ],
+  "This wallet has made at least {0} tokens": [
+    "Wallet ini sudah membuat sedikitnya {0} token",
+    "Deze wallet heeft minstens {0} tokens gemaakt",
+    "Ce portefeuille a créé au moins {0} tokens"
+  ],
+  "This wallet has made {0} tokens": [
+    "Wallet ini sudah membuat {0} token",
+    "Deze wallet heeft {0} tokens gemaakt",
+    "Ce portefeuille a créé {0} tokens"
+  ],
+  "This wallet has made only 1 token": [
+    "Wallet ini baru membuat 1 token",
+    "Deze wallet heeft maar 1 token gemaakt",
+    "Ce portefeuille n’a créé qu’un seul token"
+  ],
+  "This wallet hasn’t made any tokens": [
+    "Wallet ini belum pernah membuat token",
+    "Deze wallet heeft geen tokens gemaakt",
+    "Ce portefeuille n’a créé aucun token"
+  ],
+  "One wallet paid for several token makers": [
+    "Satu wallet membiayai beberapa pembuat token",
+    "Eén wallet betaalde meerdere tokenmakers",
+    "Un portefeuille a financé plusieurs créateurs de tokens"
+  ],
+  "We can’t see enough to judge this wallet": [
+    "Data kami belum cukup untuk menilai wallet ini",
+    "We zien te weinig om deze wallet te beoordelen",
+    "Nous n’en voyons pas assez pour juger ce portefeuille"
+  ],
+  "We saw it make 1 token.": [
+    "Kami melihatnya membuat 1 token.",
+    "We zagen dat hij 1 token maakte.",
+    "Nous l’avons vu créer 1 token."
+  ],
+  "We saw it make {0} tokens.": [
+    "Kami melihatnya membuat {0} token.",
+    "We zagen dat hij {0} tokens maakte.",
+    "Nous l’avons vu créer {0} tokens."
+  ],
+  "Look up a few of its older tokens. Are they still traded?": [
+    "Cek beberapa token lamanya. Apakah masih diperdagangkan?",
+    "Zoek een paar oudere tokens op. Worden ze nog verhandeld?",
+    "Regardez quelques-uns de ses anciens tokens. S’échangent-ils encore ?"
+  ],
+  "Check who holds the token now, and whether you can sell it again.": [
+    "Cek siapa pemegang token itu sekarang, dan apakah bisa dijual lagi.",
+    "Controleer wie de token nu bezit en of je hem weer kunt verkopen.",
+    "Vérifiez qui détient le token et si vous pourrez le revendre."
+  ],
+  "Don’t buy because of a countdown or a promise in a chat.": [
+    "Jangan beli karena hitung mundur atau janji di chat.",
+    "Koop niet vanwege een aftelklok of een belofte in een chat.",
+    "N’achetez pas à cause d’un compte à rebours ou d’une promesse dans un chat."
+  ],
+  "Ask who is behind the project, and check it in more than one place.": [
+    "Cari tahu siapa di balik proyek ini, dan cek di lebih dari satu tempat.",
+    "Vraag wie er achter het project zit en controleer dat op meerdere plekken.",
+    "Demandez qui est derrière le projet et vérifiez-le à plusieurs endroits."
+  ],
+  "If you have the token’s address, paste that instead. It tells us more.": [
+    "Kalau punya alamat token, tempel itu saja. Datanya lebih lengkap.",
+    "Heb je het adres van de token? Plak dat dan, daar zien we meer aan.",
+    "Si vous avez l’adresse du token, collez-la plutôt. Elle nous en dit plus."
+  ],
+  "Scammers often use a new wallet for every token, so this doesn’t prove it’s safe.": [
+    "Penipu sering memakai wallet baru untuk tiap token, jadi ini bukan bukti aman.",
+    "Oplichters gebruiken vaak een nieuwe wallet per token, dus dit bewijst niet dat het veilig is.",
+    "Les escrocs utilisent souvent un nouveau portefeuille par token. Cela ne prouve donc pas que c’est sûr."
+  ],
+  "Paste a Solana token or wallet address.": [
+    "Tempel alamat token atau wallet Solana.",
+    "Plak een Solana-token- of walletadres.",
+    "Collez une adresse de token ou de portefeuille Solana."
+  ],
+  "That isn’t a Solana address. Copy it again and paste the whole thing.": [
+    "Itu bukan alamat Solana. Salin lagi dan tempel seluruhnya.",
+    "Dat is geen Solana-adres. Kopieer het opnieuw en plak het helemaal.",
+    "Ce n’est pas une adresse Solana. Copiez-la de nouveau en entier."
+  ],
+  "We can’t look up who made this token right now. Try again in a minute.": [
+    "Kami belum bisa mencari pembuat token ini. Coba lagi sebentar.",
+    "We kunnen nu niet opzoeken wie deze token maakte. Probeer het zo opnieuw.",
+    "Impossible de chercher le créateur de ce token pour l’instant. Réessayez dans une minute."
+  ],
+  "We don’t know who made this token. If you know the wallet, paste that instead.": [
+    "Kami tidak tahu siapa pembuat token ini. Kalau tahu wallet-nya, tempel itu saja.",
+    "We weten niet wie deze token maakte. Weet je de wallet, plak die dan.",
+    "Nous ne savons pas qui a créé ce token. Si vous connaissez le portefeuille, collez-le."
+  ],
+  "This is a program, not a wallet or a token.": [
+    "Ini program, bukan wallet atau token.",
+    "Dit is een programma, geen wallet of token.",
+    "C’est un programme, pas un portefeuille ni un token."
+  ],
+  "We couldn’t look this up right now. Try again in a minute.": [
+    "Kami belum bisa memeriksanya. Coba lagi sebentar.",
+    "We konden dit nu niet opzoeken. Probeer het zo opnieuw.",
+    "Recherche impossible pour l’instant. Réessayez dans une minute."
+  ],
+  "Close": [
+    "Tutup",
+    "Sluiten",
+    "Fermer"
+  ],
+  "Examples:": [
+    "Contoh:",
+    "Voorbeelden:",
+    "Exemples :"
+  ],
+  "day old": [
+    "hari",
+    "dag oud",
+    "jour"
   ]
 }

@@ -3,7 +3,7 @@ import type { Line, TerminalFacts } from "@/lib/wallet-terminal";
 export interface Readout { value: string; label: Line }
 
 const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const age = (days: number): Readout => days < 60 ? { value: String(days), label: ["days old"] }
+const age = (days: number): Readout => days < 60 ? { value: String(days), label: [days === 1 ? "day old" : "days old"] }
   : days < 730 ? { value: String(Math.round(days / 30.44)), label: ["months old"] } : { value: String(Math.floor(days / 365.25)), label: ["years old"] };
 
 /** The numbers that matter most, at most three, so a result can be read from across the room. */

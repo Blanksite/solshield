@@ -53,7 +53,7 @@
 .picture:hover { background: color-mix(in srgb, var(--signal) 20%, transparent); }
 .picture:disabled { opacity: .4; }
 .send { display: inline-flex; flex: none; align-items: center; gap: 8px; margin: 6px; padding: 0 24px; background: var(--ink); color: var(--on-ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
-.send:hover, .links a:hover { background: var(--signal); }
+.send:hover, .links > a:hover { background: var(--signal); }
 .send:disabled { opacity: .5; }
 
 .kinds { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 14px; border: solid var(--line); border-width: 1px 0 1px 1px; }
@@ -121,7 +121,10 @@
 .result li::before { content: ""; position: absolute; top: .52em; left: 0; width: 9px; height: 9px; background: var(--signal); }
 .links { display: flex; flex-wrap: wrap; gap: 10px; }
 .result .links { margin-top: 24px; }
-.links a { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 22px; background: var(--ink); color: var(--on-ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
+.links > a { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 22px; background: var(--ink); color: var(--on-ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
+.links:empty { display: none; }
+.share { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 20px; border: 1px solid var(--signal); color: var(--ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
+.share:hover { background: color-mix(in srgb, var(--signal) 20%, transparent); }
 .list { margin-top: 14px; }
 .result table { width: 100%; margin-top: 6px; border-collapse: collapse; color: var(--ink); font-size: 1.04rem; }
 .result th, .result td { padding: 12px 12px 12px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -129,6 +132,24 @@
 .result td:last-child { padding-right: 0; text-align: right; white-space: nowrap; }
 .result td b { color: var(--signal); font-weight: 600; }
 .result small { display: block; color: var(--soft); font-size: .92rem; }
+
+.sheet { width: min(560px, calc(100vw - 28px)); max-width: none; max-height: calc(100svh - 28px); margin: auto; padding: 0; border: 1px solid var(--signal); background: var(--deep); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+.sheet:focus { outline: none; }
+.sheet::backdrop { background: color-mix(in srgb, var(--deep) 78%, transparent); }
+.sheet > div { position: relative; display: grid; gap: 16px; padding: 60px 20px 20px; }
+.sheet p { margin: 0; }
+.close { position: absolute; top: 6px; right: 8px; display: grid; place-items: center; width: 48px; height: 48px; color: var(--ink); }
+.close:hover { background: color-mix(in srgb, var(--signal) 20%, transparent); }
+.preview { display: grid; place-items: center; aspect-ratio: 1; max-height: calc(100svh - 260px); margin: 0 auto; width: 100%; background: color-mix(in srgb, var(--signal) 12%, transparent); }
+.preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.preview p { padding: 20px; color: var(--soft); text-align: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; min-height: 54px; }
+.actions button, .actions a { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 18px; font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
+.actions > :first-child { background: var(--ink); color: var(--on-ink); }
+.actions > :not(:first-child) { border: 1px solid var(--signal); color: var(--ink); }
+.actions > :first-child:hover { background: var(--signal); }
+.actions > :not(:first-child):hover { background: color-mix(in srgb, var(--signal) 20%, transparent); }
+.sheetNote { min-height: 1.5em; color: var(--soft); font-size: 1rem; line-height: 1.5; }
 
 .foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(44rem, 50vw)); align-items: start; padding: 72px clamp(20px, 4vw, 64px) 80px; border-top: 1px solid var(--line); }
 .foot div { display: grid; gap: 14px; color: var(--soft); font-size: 1rem; line-height: 1.55; }
@@ -164,7 +185,7 @@
   .numbers div:nth-child(even) { padding-left: 18px; border-left: 1px solid var(--line); }
   .numbers div:nth-child(3) { grid-column: 1 / -1; border-top: 1px solid var(--line); }
   .result ul, .answer, .say { font-size: 1.08rem; }
-  .links a { flex: 1; justify-content: center; }
+  .links > a, .share { flex: 1; justify-content: center; }
   .foot { grid-template-columns: minmax(0, 1fr); gap: 34px; padding: 48px 18px 60px; }
 }
 /* Small phones: the result needs the room more than the statue does. */
