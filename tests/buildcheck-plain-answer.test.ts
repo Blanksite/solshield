@@ -3,7 +3,7 @@ import { buildPlainAnswer, plainAnswerShareText, plainAnswerSummary, PLAIN_QUEST
 import { plainAnswerMessages } from "../src/lib/buildcheck/plain-answer-copy";
 import { buildTechnicalText } from "../src/lib/buildcheck/technical-copy";
 import { isParkedStop, projectAppAnswers, readProjectSite } from "../src/lib/buildcheck/site-state";
-import { rankProjectSites, resolveProjectTokenLink } from "../src/lib/buildcheck/project-link";
+import { isProjectOwnPage, rankProjectSites, resolveProjectTokenLink } from "../src/lib/buildcheck/project-link";
 import type { BrowserStopCapture, BuildCheckReport, GitHubForensicReport } from "../src/lib/buildcheck/types";
 import fs from "node:fs";
 
@@ -141,6 +141,23 @@ describe("BuildCheck plain answers", () => {
     expect(isParkedStop({ url: "https://real.app/", title: "Real", textExcerpt: "Buy this domain and more. ".repeat(80) })).toBe(false);
     expect(isParkedStop({ url: "https://real.app/lander", title: "Real", textExcerpt: "Everything our product does. ".repeat(20) })).toBe(false);
     expect(readProjectSite({ mode: "remote-cdp", stops: [stop("https://x.dev/", { statusCode: 404 })] } as unknown as BuildCheckReport["browser"], { hostname: "x.dev" })).toMatchObject({ state: "error", status: 404 });
+  });
+
+  it("never mistakes the shop that sells a coin for the project's own product", () => {
+    expect(isProjectOwnPage("https://www.daos.fun/" + MINT, MINT)).toBe(false);
+    expect(isProjectOwnPage("https://pump.fun/coin/" + MINT)).toBe(false);
+    expect(isProjectOwnPage("https://some-new-launchpad.example/t/" + MINT, MINT)).toBe(false);
+    expect(isProjectOwnPage("https://dexscreener.com/")).toBe(false);
+    // Raydium and Jupiter have coins of their own, and their front page is the product.
+    expect(isProjectOwnPage("https://raydium.io/", MINT)).toBe(true);
+    expect(isProjectOwnPage("https://elizaos.ai/", MINT)).toBe(true);
+    expect(isProjectOwnPage("https://funpump.fun.dev/", MINT)).toBe(true);
+  });
+
+  it("says its own attempt failed instead of blaming the project", () => {
+    const answer = buildPlainAnswer({ ...report({ host: "griffain.com", link: open("unconfirmed") }), browser: { mode: "remote-cdp", stops: [], navigationLog: [{ target: "https://griffain.com/" }] } } as unknown as BuildCheckReport);
+    expect(answer.tech).toMatchObject({ tone: "none", label: "Could not open it" });
+    expect(answer.lead[0]).toContain("this time");
   });
 
   it("does not claim that a page failed when nobody opened it", () => {

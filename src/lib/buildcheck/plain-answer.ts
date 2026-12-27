@@ -26,7 +26,7 @@ export interface PlainPart {
 }
 
 /** Raise this when a rule changes, so saved results from the old rules are scanned again. */
-export const PLAIN_ANSWER_VERSION = 1;
+export const PLAIN_ANSWER_VERSION = 2;
 
 export interface PlainAnswer {
   version: number;
@@ -177,6 +177,11 @@ function readTech(report: BuildCheckReport, now: number) {
     part = { tone: "warn", label: "Only a website", lines: [{ text: fill("{0} opens, but we found no public code and saw no product run.", site.host!), url: siteUrl }] };
     lead = "There is a website, but no proof that a product works.";
     change.push("Original public code, or a product that runs in front of us.");
+  } else if (site.host) {
+    // Our attempt failed. That says nothing about the product.
+    part = { tone: "none", label: "Could not open it", lines: [siteLine ?? { text: fill("We could not open {0}.", site.host) }] };
+    lead = "We could not open the project’s website this time.";
+    change.push("Public code, or a demo that works without signing in.");
   } else {
     part = { tone: "none", label: "Nothing to check", lines: [siteLine ?? { text: "This coin links to no website and no public code." }] };
     lead = "There is no product to check.";

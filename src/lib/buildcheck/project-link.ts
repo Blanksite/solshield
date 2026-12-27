@@ -164,3 +164,22 @@ export function rankProjectSites(urls: string[]): string[] {
   return [...new Set(urls)].map((url, index) => ({ url, index, cost: cost(url) }))
     .sort((left, right) => left.cost - right.cost || left.index - right.index).map(row => row.url);
 }
+
+/** Places that sell a coin. Their pages run fine whether the project behind it exists or not. Their front pages can be a project of their own. */
+const COIN_VENUES =
+  /(?:^|\.)(?:pump\.fun|daos\.fun|bonk\.fun|letsbonk\.fun|bags\.fm|believe\.app|moonshot\.(?:money|com|cc)|boop\.fun|four\.meme|clanker\.world|virtuals\.io|raydium\.io|jup\.ag|orca\.so|meteora\.ag)$/;
+/** Charts, listings and social pages that anyone gets. */
+const LISTING_SITES =
+  /(?:^|\.)(?:dexscreener\.com|dextools\.io|geckoterminal\.com|birdeye\.so|solscan\.io|etherscan\.io|basescan\.org|coingecko\.com|coinmarketcap\.com|farcaster\.xyz|warpcast\.com|linktr\.ee|discord\.(?:gg|com)|t\.me|telegram\.me|tiktok\.com|instagram\.com|youtube\.com|reddit\.com|medium\.com)$/;
+
+/** A page is the project's own only when it is no coin venue and its address does not carry the coin. */
+export function isProjectOwnPage(value: string, coinAddress?: string | null): boolean {
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
+    const host = url.hostname.toLowerCase();
+    if (LISTING_SITES.test(host) || (COIN_VENUES.test(host) && url.pathname !== "/")) return false;
+    return !coinAddress || !url.href.toLowerCase().includes(coinAddress.toLowerCase());
+  } catch {
+    return false;
+  }
+}
