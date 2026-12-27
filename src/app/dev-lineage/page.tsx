@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title:
     "SolShield® Dev Lineage & Cabal Tree — Rugpuller Wallet Forensics",
   description:
-    "Trace the funding lineage of any Solana wallet to expose serial rugpullers, cabal treasuries, and suspicious deployer patterns. Powered by Venice AI zero-retention inference.",
+    "Paste a Solana token. See which wallet made it and how many tokens that wallet has made before. Built in Venice.",
 };
 
 export default function DevLineagePage() {
