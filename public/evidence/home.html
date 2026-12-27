@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101228">
-  <title>SolShield — Check projects and trace transfers</title>
+  <title>SolShield: does the tech really work?</title>
   <link rel="icon" href="/evidence/solshield.png">
   <link rel="preload" as="image" type="image/webp" href="/evidence/guardian-gallery.webp" imagesrcset="/evidence/guardian-gallery-small.webp 720w, /evidence/guardian-gallery.webp 1536w" imagesizes="(max-width: 760px) min(100vw, 535px), min(69vw, 1190px)">
   <link rel="stylesheet" href="/evidence/styles.css">
@@ -14,12 +14,12 @@
   <script src="/language-menu.js" defer></script>
   <script src="/evidence/language.js" defer></script>
   <script src="/evidence/demo.js" defer></script>
-<meta name="description" content="Check project claims against code and onchain evidence, trace a wallet transfer, and review token permissions before signing.">
+<meta name="description" content="SolShield opens a crypto project, uses it like a visitor, and tells you if the tech works. Ask about your wallet, check a link, and trace a transfer.">
   <link rel="canonical" href="https://sol-shield.xyz/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SolShield">
-  <meta property="og:title" content="SolShield — Check projects and trace transfers">
-  <meta property="og:description" content="Check project claims against code and onchain evidence, trace a wallet transfer, and review token permissions before signing.">
+  <meta property="og:title" content="SolShield: does the tech really work?">
+  <meta property="og:description" content="SolShield opens a crypto project, uses it like a visitor, and tells you if the tech works. Ask about your wallet, check a link, and trace a transfer.">
   <meta property="og:url" content="https://sol-shield.xyz/">
   <meta property="og:image" content="https://sol-shield.xyz/og-image.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -32,6 +32,7 @@
   <header class="masthead">
     <div class="wrap nav">
       <a class="brand" href="#top" aria-label="SolShield home"><img src="/evidence/solshield.png" alt="" width="35" height="35"><span>SolShield</span></a>
+      <a class="venice-badge" href="https://github.com/veniceai/builtinvenice/blob/main/content/projects/Blanksite-solshield.yaml"><img src="/evidence/tech/venice.svg" width="17" height="17" alt=""><span>Built in Venice</span></a>
       <nav aria-label="Main navigation">
         <details class="tool-menu">
           <summary aria-controls="nav-tool-directory">Tools <span class="menu-chevron" aria-hidden="true"></span></summary>
@@ -211,7 +212,7 @@
       </div>
       <div class="intro">
         <h1 id="headline"><span>What has</span> <span>this project</span> <em>actually built?</em></h1>
-        <p class="dek">BuildCheck compares a project’s claims with its website, code and onchain activity.</p>
+        <p class="dek">BuildCheck opens the project, uses it like a visitor, and tells you if the tech works.</p>
         <form id="check-form" action="/buildcheck" method="get" novalidate>
           <div class="form-row">
             <label class="contract-field" for="project-address">
@@ -224,8 +225,8 @@
                 <svg class="paste-symbol" viewBox="0 0 24 24" focusable="false"><path d="m5.5 12 4.5 4.5 8.5-9"/></svg>
               </span>
               <span class="contract-entry">
-                <span class="contract-label" id="project-address-label">Token contract address</span>
-                <input id="project-address" name="target" placeholder="Paste address" autocomplete="off" spellcheck="false" autocapitalize="none" aria-labelledby="project-address-label" aria-describedby="form-hint feedback">
+                <span class="contract-label" id="project-address-label">Coin address or website</span>
+                <input id="project-address" name="target" placeholder="Paste it here" autocomplete="off" spellcheck="false" autocapitalize="none" aria-labelledby="project-address-label" aria-describedby="form-hint feedback">
               </span>
             </label>
             <button type="submit" class="primary"><span class="check-label">Check project <svg class="check-arrow" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 10h12M10.5 5l5 5-5 5"/></svg></span></button>
@@ -239,7 +240,7 @@
                 <span>Address help</span>
                 <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg>
               </summary>
-              <p>Paste the token’s contract address from its project page or a block explorer.</p>
+              <p>Copy the coin’s address from its project page or a block explorer. A website, GitHub link or X post works too.</p>
             </details>
           </div>
         </form>
@@ -254,6 +255,49 @@
           </span>
           <svg class="incident-link-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m8 5 5 5-5 5"/></svg>
         </a>
+        <a class="venice-badge venice-badge-small" href="https://github.com/veniceai/builtinvenice/blob/main/content/projects/Blanksite-solshield.yaml"><img src="/evidence/tech/venice.svg" width="17" height="17" alt=""><span>Built in Venice</span></a>
+      </div>
+    </section>
+    <section class="watch" id="watch" aria-labelledby="watch-heading">
+      <div class="wrap">
+        <div class="watch-intro">
+          <h2 id="watch-heading">We don’t just read the website. <em>We use it.</em></h2>
+          <p>Our browser opens the project, presses its buttons and checks the answers. Here it tests Arc, an AI project on Solana.</p>
+        </div>
+        <div class="film" data-state="still">
+          <figure class="film-window">
+            <div class="film-bar">
+              <span class="film-address">arc.fun</span>
+              <button type="button" class="film-toggle" aria-label="Play the recording" hidden><span aria-hidden="true"></span></button>
+            </div>
+            <div class="film-screen">
+              <img src="/evidence/watch/arc-open.webp" width="760" height="426" loading="lazy" alt="The front page of arc.fun." data-shot="0">
+              <img src="/evidence/watch/arc-explore.webp" width="760" height="426" loading="lazy" alt="Buttons on arc.fun, with “explore” about to be pressed." data-shot="1">
+              <img src="/evidence/watch/arc-page.webp" width="760" height="426" loading="lazy" alt="The architecture page of arc.fun with a search field." data-shot="2">
+              <img src="/evidence/watch/arc-found.webp" width="760" height="426" loading="lazy" alt="A search for “framework” shows the rig framework." data-shot="3" data-on>
+              <img src="/evidence/watch/arc-none.webp" width="760" height="426" loading="lazy" alt="A search for “zqxvkwj” finds nothing." data-shot="4">
+              <span class="film-cursor" aria-hidden="true"></span>
+            </div>
+            <figcaption>
+              <span data-line="0">Opening arc.fun</span>
+              <span data-line="1">Pressing “explore”</span>
+              <span data-line="2">Looking for something to test</span>
+              <span data-line="3" data-on>Searching for “framework”</span>
+              <span data-line="4">Searching for “zqxvkwj”, a word that does not exist</span>
+            </figcaption>
+          </figure>
+          <div class="film-side">
+            <ol class="film-log">
+              <li data-step="0">We opened arc.fun.</li>
+              <li data-step="1">We pressed “explore”, and a new page opened.</li>
+              <li data-step="3">We searched for a real word. It found the right page.</li>
+              <li data-step="4">We searched for nonsense. It found nothing, so the search is real.</li>
+            </ol>
+            <p class="film-verdict"><span class="film-wait" aria-hidden="true">Checking…</span><strong>It works. We tried it.</strong></p>
+            <a class="film-action" href="#project-address">Check a project <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <p class="watch-note">Real recording from 28 December 2026, shortened. Not financial advice.</p>
       </div>
     </section>
     <section class="tool-section" id="tools" aria-labelledby="tools-heading">
@@ -269,6 +313,7 @@
           <h2 id="tools-heading">Find your <em>tool.</em></h2>
           <div class="tool-choices" role="tablist" aria-label="Choose a situation" hidden>
             <button type="button" role="tab" id="pick-project" data-flow="claim" aria-controls="path-project" aria-selected="true">Checking a project</button>
+            <button type="button" role="tab" id="pick-terminal" data-flow="terminal" aria-controls="path-terminal" aria-selected="false" tabindex="-1">Ask about my wallet</button>
             <button type="button" role="tab" id="pick-transfer" data-flow="transfer" aria-controls="path-transfer" aria-selected="false" tabindex="-1">Was my wallet drained?</button>
             <button type="button" role="tab" id="pick-signing" data-flow="signing" aria-controls="path-signing" aria-selected="false" tabindex="-1">Before signing</button>
             <button type="button" role="tab" id="pick-automate" data-flow="agent" aria-controls="path-automate" aria-selected="false" tabindex="-1">Automate &amp; verify</button>
@@ -279,33 +324,36 @@
             <div class="tool-copy">
               <img class="tool-engraving" src="/evidence/tool-art/buildcheck.webp" alt="" width="512" height="512" loading="lazy">
               <h3>BuildCheck</h3>
-              <p>Check a project’s claims against its code and transactions. A deposit and a reward payout need separate receipts.</p>
+              <p>Paste a coin and get three plain answers. Every answer shows where it comes from.</p>
               <div class="tool-actions">
                 <a class="tool-action" href="#project-address">Check a project <span aria-hidden="true">→</span></a>
-                <a class="method-link" href="#sample" id="try-sample">Explore a staking example <span aria-hidden="true">→</span></a>
+                <a class="method-link" href="/buildcheck/feed" data-app-route="/buildcheck/feed">See recent checks <span aria-hidden="true">→</span></a>
               </div>
             </div>
-            <figure class="tool-sample" id="sample" aria-labelledby="example-caption">
-              <figcaption id="example-caption"><strong>Stake Fast</strong><span>Sample report</span></figcaption>
-              <div class="tabs" aria-label="Choose an evidence source" role="group">
-                <button type="button" data-open="website" aria-controls="evidence-panel" aria-pressed="false">Website</button>
-                <button type="button" data-open="code" aria-controls="evidence-panel" aria-pressed="false">Code</button>
-                <button type="button" data-open="onchain" aria-controls="evidence-panel" aria-pressed="true">Onchain</button>
+            <figure class="tool-sample example-card" id="sample" aria-labelledby="example-caption">
+              <figcaption id="example-caption"><strong>Arc</strong><span>Checked on 28 December 2026</span></figcaption>
+              <div class="sample-finding"><strong>Does the tech work? <span class="finding-tag" data-tone="verified">Real and running</span></strong><div>We used its website. Its public code was last updated on 27 December 2026.</div></div>
+              <div class="sample-finding"><strong>Is this its coin? <span class="finding-tag" data-tone="verified">Yes</span></strong><div>arc.fun shows this exact coin address.</div></div>
+              <div class="sample-finding"><strong>Can this coin hurt you? <span class="finding-tag" data-tone="verified">No warning signs</span></strong><div>Nobody can create new coins or freeze yours.</div></div>
+              <p class="sample-note">An example, not financial advice.</p>
+            </figure>
+          </article>
+          <article class="tool-panel" id="path-terminal">
+            <div class="tool-copy">
+              <img class="tool-engraving" src="/evidence/tool-art/terminal.webp" alt="" width="620" height="620" loading="lazy">
+              <h3>Wallet Terminal</h3>
+              <p>Paste a wallet and ask in plain words. It reads the blockchain and tells you what it found.</p>
+              <a class="tool-action" data-app-route="/terminal" href="/terminal">Open the terminal <span aria-hidden="true">→</span></a>
+            </div>
+            <figure class="tool-sample example-card" aria-labelledby="terminal-caption">
+              <figcaption id="terminal-caption"><strong>Just ask</strong><span>Example</span></figcaption>
+              <div class="talk">
+                <p class="talk-ask">Is my wallet safe?</p>
+                <p class="talk-reply">Mostly. One old permission can still take your USDC. Remove that one first.</p>
+                <p class="talk-ask">Is this airdrop link real?</p>
+                <p class="talk-reply">Don’t open it. The address copies a well-known website.</p>
               </div>
-              <div id="evidence-panel" aria-live="polite">
-                <div data-sheet="onchain">
-                  <div class="sample-finding" data-evidence="found"><strong>Staking deposit</strong><div>Found on Solana <a class="receipt" href="https://solscan.io/tx/5gSGhEE7RhF1F1eGP3EDVoBBLMiMbvndzFm6RWY2bD3LGV7BxZMzrom7FYj1WUc8XF8Vui9QZYf5KbQU4JZPi6Hq" rel="noreferrer">View transaction <span aria-hidden="true">↗</span></a></div></div>
-                  <div class="sample-finding" data-evidence="open"><strong>Reward payout</strong><div>No payout verified in this sample.</div></div>
-                </div>
-                <div data-sheet="website" hidden>
-                  <div class="sample-finding"><strong>Project claim</strong><div>The website says staking is live on mainnet.</div></div>
-                  <div class="sample-finding"><strong>Evidence needed</strong><div>Look for a deposit and a payout to a staker.</div></div>
-                </div>
-                <div data-sheet="code" hidden>
-                  <div class="sample-finding"><strong>Source code</strong><div>No code was available in this sample to check how rewards are calculated.</div></div>
-                  <div class="sample-finding"><strong>What remains open</strong><div>The reward rate and when payments are due.</div></div>
-                </div>
-              </div>
+              <p class="sample-note">No need to connect your wallet.</p>
             </figure>
           </article>
           <article class="tool-panel" id="path-transfer">
@@ -347,6 +395,7 @@
               <figcaption id="signing-caption"><strong>Pre-Sign Intercept</strong><span>Browser Guard · Sample review</span></figcaption>
               <div class="tabs example-tabs" data-example-tabs="signing" role="tablist" aria-label="Choose a pre-sign check" hidden>
                 <button type="button" role="tab" id="signing-approval" aria-controls="signing-approval-view" aria-selected="true">Approval</button>
+                <button type="button" role="tab" id="signing-airdrop" aria-controls="signing-airdrop-view" aria-selected="false" tabindex="-1">Airdrop link</button>
                 <button type="button" role="tab" id="signing-recipient" aria-controls="signing-recipient-view" aria-selected="false" tabindex="-1">Recipient</button>
                 <button type="button" role="tab" id="signing-firewall" aria-controls="signing-firewall-view" aria-selected="false" tabindex="-1">Tx Firewall</button>
               </div>
@@ -356,6 +405,12 @@
                 </div></div>
                 <div class="sample-finding"><strong>Review outcome <span class="finding-tag" data-tone="verified">Rejected</span></strong><div>The user rejected the request before signing.
                   <div class="finding-actions"><a class="receipt" data-app-route="/wallet-detox" href="/wallet-detox">Audit your approvals <span aria-hidden="true">→</span></a></div>
+                </div></div>
+              </div>
+              <div id="signing-airdrop-view">
+                <div class="sample-finding"><strong>Claim page <span class="finding-tag" data-tone="warning">Lookalike</span></strong><div>The link copies the name of a known project, but the address is different.</div></div>
+                <div class="sample-finding"><strong>Before you connect</strong><div>Paste the link first. We open it so you don’t have to.
+                  <div class="finding-actions"><a class="receipt" data-app-route="/airdrop" href="/airdrop">Check an airdrop <span aria-hidden="true">→</span></a></div>
                 </div></div>
               </div>
               <div id="signing-recipient-view">
@@ -431,6 +486,18 @@
               <a class="flow-action" data-app-route="/buildcheck" href="/buildcheck">Check a project <span aria-hidden="true">→</span></a>
             </div>
           </details>
+          <details class="flow-detail" id="flow-terminal">
+            <summary>How the terminal finds its answer</summary>
+            <dl class="flow-stages">
+              <div><dt>Read your question</dt><dd>Ask about a wallet, a transaction or a link, in the words you would use yourself.</dd></div>
+              <div><dt>Look it up</dt><dd>Fixed checks read the blockchain or open the page. Nothing is guessed.</dd></div>
+              <div><dt>Answer in plain words</dt><dd>Venice AI explains what the checks found, and what you can do next.</dd></div>
+            </dl>
+            <div class="flow-footer">
+              <div class="flow-tools"><span>Tools</span><a data-app-route="/terminal" href="/terminal">Wallet Terminal</a><a data-app-route="/wallet-detox" href="/wallet-detox">Wallet Detox</a></div>
+              <a class="flow-action" data-app-route="/terminal" href="/terminal">Open the terminal <span aria-hidden="true">→</span></a>
+            </div>
+          </details>
           <details class="flow-detail" id="flow-transfer">
             <summary>How Wallet Incident traces a transfer</summary>
             <dl class="flow-stages">
@@ -469,9 +536,9 @@
           </details>
         </div>
         <ul class="tool-index" id="featured-tool-index" aria-label="More featured tools">
+          <li><a data-app-route="/airdrop" href="/airdrop"><strong>Airdrop Check</strong><span>Check a claim link before you open it</span></a></li>
           <li><a data-app-route="/buildcheck/pulse" href="/buildcheck/pulse"><strong>BuildCheck Pulse</strong><span>Explore new token launches</span></a></li>
           <li><a data-app-route="/privacy-check" href="/privacy-check"><strong>Privacy Check</strong><span>See what your wallet reveals</span></a></li>
-          <li><a data-app-route="/agent-firewall" href="/agent-firewall"><strong>SolShield MCP</strong><span>Check risks from your AI agent</span></a></li>
           <li><a class="tool-catalog" href="/tools">More tools <span aria-hidden="true">→</span></a></li>
         </ul>
         <ul class="tool-index automation-index" id="automation-tool-index" aria-label="More automation tools" hidden>

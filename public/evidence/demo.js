@@ -192,12 +192,86 @@ function setupTechnologyStrip() {
 }
 setupTechnologyStrip();
 
+/* Replays a real BuildCheck visit, scene by scene. Without motion or script, the page shows its result. */
+function setupFilm() {
+  const film = document.querySelector(".film");
+  const button = film.querySelector(".film-toggle");
+  const cursor = film.querySelector(".film-cursor");
+  const shots = film.querySelectorAll("[data-shot]");
+  const lines = film.querySelectorAll("[data-line]");
+  const steps = film.querySelectorAll("[data-step]");
+  // Which picture, where the browser points on it, and how long to look at it.
+  const scenes = [
+    { ms: 2300 },
+    { ms: 2700, at: [57.2, 62.6] },
+    { ms: 2000 },
+    { ms: 3000, at: [16.2, 50] },
+    { ms: 3200, at: [16.2, 50] },
+  ];
+  let scene = -1;
+  let timer = 0;
+  let stepTimer = 0;
+  let visible = false;
+  let paused = reducedMotion.matches;
+
+  function show(index) {
+    scene = index;
+    const done = index >= scenes.length;
+    const shot = Math.min(index, scenes.length - 1);
+    for (const image of shots) image.toggleAttribute("data-on", Number(image.dataset.shot) === shot);
+    for (const line of lines) line.toggleAttribute("data-on", Number(line.dataset.line) === shot);
+    const at = !done && scenes[shot].at;
+    cursor.toggleAttribute("data-on", Boolean(at));
+    if (at) {
+      cursor.style.left = at[0] + "%";
+      cursor.style.top = at[1] + "%";
+    }
+    for (const step of steps) {
+      const own = Number(step.dataset.step);
+      step.dataset.at = own < shot || done ? "done" : own === shot ? "now" : "next";
+    }
+    film.toggleAttribute("data-done", done);
+    clearTimeout(stepTimer);
+    if (!done) stepTimer = setTimeout(() => {
+      for (const step of steps) if (Number(step.dataset.step) === shot) step.dataset.at = "done";
+    }, scenes[shot].ms * .62);
+  }
+  function next() {
+    show(scene >= scenes.length ? 0 : scene + 1);
+    timer = setTimeout(next, scene >= scenes.length ? 6500 : scenes[scene].ms);
+  }
+  function sync() {
+    clearTimeout(timer);
+    const playing = visible && !paused && !document.hidden;
+    film.dataset.state = playing ? "playing" : paused && scene < 0 ? "still" : "paused";
+    const label = paused ? "Play the recording" : "Pause the recording";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.toggleAttribute("data-paused", paused);
+    if (playing) timer = setTimeout(next, scene < 0 ? 0 : 900);
+  }
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    paused = !paused;
+    sync();
+  });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    // The pictures must be there before the story starts.
+    if (visible) for (const image of shots) image.loading = "eager";
+    sync();
+  }, { threshold: .35 }).observe(film);
+  document.addEventListener("visibilitychange", sync);
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) paused = true;
+    sync();
+  });
+}
+setupFilm();
+
 const toolChoices = document.querySelector(".tool-choices");
 const projectTab = document.getElementById("pick-project");
 const sample = document.getElementById("sample");
-const sheets = sample.querySelectorAll("[data-sheet]");
-const sourceButtons = sample.querySelectorAll("[data-open]");
-const onchainButton = sample.querySelector('[data-open="onchain"]');
 
 function setupTabs(tablist, onSelect = () => {}, onActivate = () => {}) {
   const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
@@ -324,33 +398,16 @@ window.addEventListener("resize", () => {
   pendingToolResize = requestAnimationFrame(sizeToolExamples);
 });
 
-function showSheet(selected) {
-  for (const sheet of sheets) sheet.hidden = sheet.dataset.sheet !== selected.dataset.open;
-  for (const source of sourceButtons) source.setAttribute("aria-pressed", String(source === selected));
-}
-for (const source of sourceButtons) {
-  source.addEventListener("click", () => showSheet(source));
-}
-
 function openSample(behavior) {
   showTool(projectTab);
-  showSheet(onchainButton);
-  onchainButton.focus({ preventScroll: true });
   sample.scrollIntoView({ block: "center", behavior });
 }
-document.getElementById("try-sample").addEventListener("click", event => {
-  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  if (location.hash !== "#sample") history.pushState(null, "", "#sample");
-  openSample(reducedMotion.matches ? "instant" : "smooth");
-});
 // Store the view on this browser-history entry so two visits can return to different tools.
 function rememberLanding(trigger) {
   const view = {
     address: input.value,
     tool: toolChoices.querySelector('[aria-selected="true"]').id,
     examples: Object.fromEntries(exampleTabs.map(({key, list}) => [key, list.querySelector('[aria-selected="true"]').id])),
-    sheet: sample.querySelector('[aria-pressed="true"]').dataset.open,
     methodOpen: toolMethods.some(method => !method.hidden && method.open),
     storyOffset: stories.scrollLeft,
     scrollY: window.scrollY,
@@ -378,8 +435,6 @@ function restoreLanding() {
       const tab = savedId && document.getElementById(savedId);
       if (tab && list.contains(tab)) select(tab);
     }
-    const sheet = Array.from(sourceButtons).find(button => button.dataset.open === view.sheet);
-    if (sheet) showSheet(sheet);
     const method = toolMethods.find(item => !item.hidden);
     if (method) method.open = view.methodOpen === true;
     toolsMenu.open = view.menuOpen;
@@ -571,12 +626,14 @@ shieldCopyButton?.addEventListener("click", async () => {
 });
 
 function addressError(address) {
-  if (!address) return "Paste a token contract address to check this project.";
+  if (!address) return "Paste a coin address or a website to check it.";
   if (address === "11111111111111111111111111111111" || /^0x0{40}$/i.test(address)) {
-    return "This is a system address. Paste the token’s contract address instead.";
+    return "This is a system address. Paste the coin’s own address instead.";
   }
   if (/^0x[0-9a-fA-F]{40}$/.test(address) || isSolanaAddress(address)) return "";
-  return "Enter a complete Solana or EVM contract address.";
+  // A website, a repository or a post. BuildCheck reads the address itself.
+  if (/^(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:[\/?#]\S*)?$/i.test(address)) return "";
+  return "Paste a complete coin address, or a link to the project.";
 }
 
 document.querySelector("#check-form").addEventListener("submit", event => {
