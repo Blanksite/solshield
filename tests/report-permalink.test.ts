@@ -4,6 +4,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as postDeepCheck } from "../src/app/api/buildcheck/deep-check/route";
+import { PRODUCT_TRY_VERSION } from "../src/lib/buildcheck/site-state";
 import { POST as postProductTry } from "../src/app/api/buildcheck/try/route";
 import { GET as getReportHandler, POST as postReportHandler } from "../src/app/api/buildcheck/report/route";
 import { resetApiGuardState } from "../src/lib/api-guard";
@@ -269,7 +270,7 @@ describe("BuildCheck Permalink Store, API & X Reply Links", () => {
     report.domain = null;
     await saveBuildCheckReportPermalink(report);
     const tried = makeSampleReport("bc_try_done");
-    tried.productTry = { version: 1, host: "example.org", checkedAt: new Date().toISOString(), elapsedMs: 20_000, verdict: "runs", chosenBy: "rules", pressed: 1,
+    tried.productTry = { version: PRODUCT_TRY_VERSION, host: "example.org", checkedAt: new Date().toISOString(), elapsedMs: 20_000, verdict: "runs", chosenBy: "rules", pressed: 1,
       proof: "We pressed “Dashboard” on example.org, and it loaded live data.", steps: [{ outcome: "opened", text: "We opened example.org." }] };
     await saveBuildCheckReportPermalink(tried);
     const post = (body: unknown, authenticated = true) => postProductTry(new NextRequest("http://localhost:3000/api/buildcheck/try", {

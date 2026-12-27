@@ -1,7 +1,7 @@
 import type { BuildCheckReport, ClaimVsProofRow, GitHubForensicReport, ProductUsage } from "./types";
 import { hasObservedChainDeployment, SERIAL_LAUNCH_COUNT, THIN_LIQUIDITY_USD } from "./evidence";
 import { fillTemplate as fill } from "./plain-text";
-import { answeredClick, projectAppAnswers, readProjectSite } from "./site-state";
+import { answeredClick, PRODUCT_TRY_VERSION, projectAppAnswers, readProjectSite } from "./site-state";
 
 /**
  * The three questions people actually ask before they buy a "tech" coin, answered in
@@ -141,7 +141,7 @@ function readTech(report: BuildCheckReport, now: number) {
     Boolean(report.claimsVsProof?.some(row => row.status === "VERIFIED" && row.claim === "Observed project API responses"));
   const click = answeredClick(report.browser, site.host);
   const usable = site.state === "live" || site.state === "login";
-  const trial = report.productTry;
+  const trial = report.productTry?.version === PRODUCT_TRY_VERSION ? report.productTry : undefined;
   const worked = trial?.verdict === "works" || trial?.verdict === "runs";
   const usage = readUsage(report.usage);
 

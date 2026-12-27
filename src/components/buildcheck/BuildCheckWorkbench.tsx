@@ -5,7 +5,7 @@ import { TokenAvatar } from "./TokenAvatar";
 import { formatHolderPercentage, holderMetric, holderMetricText } from "../../lib/holder-concentration";
 import { PlainAnswer } from "./PlainAnswer";
 import { ProductTryPanel } from "./ProductTryPanel";
-import { productTryUrl } from "../../lib/buildcheck/site-state";
+import { PRODUCT_TRY_VERSION, productTryUrl } from "../../lib/buildcheck/site-state";
 import { plainAnswerOf, plainAnswerShareText } from "../../lib/buildcheck/plain-answer";
 import { assessmentLabel, buildAssessment, caSource, caSourceUrl, claimSummary, primaryClaim, reportName, reportVerdictSlug, stakingDepositAmount, shownBuildScore, shownBuildScoreText } from "../../lib/buildcheck/report-presentation";
 import React, { useEffect, useRef, useState } from "react";
@@ -2437,7 +2437,7 @@ export default function BuildCheckWorkbench({
 
                   {/* The answer comes first. Everything below it is the evidence. */}
                   <PlainAnswer answer={plainAnswerOf(report)} trial={(report.productTry || productTryUrl(report)) && (
-                    <ProductTryPanel key={report.id} reportId={report.id} host={report.domain?.hostname ?? report.productTry?.host ?? ""} saved={report.productTry}
+                    <ProductTryPanel key={report.id} reportId={report.id} host={report.domain?.hostname ?? report.productTry?.host ?? ""} saved={report.productTry?.version === PRODUCT_TRY_VERSION ? report.productTry : undefined}
                       onDone={(productTry, plain) => {
                         const tried = (current: BuildCheckReport): BuildCheckReport => ({ ...current, productTry, plain: plain ?? current.plain });
                         // The visitor may have added mindshare or opened another report while the browser worked.
