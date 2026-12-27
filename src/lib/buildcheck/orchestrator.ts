@@ -6,7 +6,7 @@ import { isAccessLimitedBrowserStop, normalizeSavedBuildVerdict, withStakingDepo
 import { isParkedStop } from "./site-state";
 import { runLiveBrowserObservation } from "./browser-agent";
 import { buildPlainAnswer, PLAIN_ANSWER_VERSION } from "./plain-answer";
-import { rankProjectSites } from "./project-link";
+import { isProjectOwnPage, rankProjectSites } from "./project-link";
 import {
   collectChainTokenIntel,
   collectDomainIntel,
@@ -587,7 +587,8 @@ async function executeFreshBuildCheckInvestigation(
         !isSocialXHost(u) &&
         !/t\.me|telegram\.me|discord\.gg/i.test(u)
     );
-    const [linkedSite, ...moreSites] = rankProjectSites(linkedCandidates).filter((url) => !/^https?:\/\/(?:www\.)?github\.com\//i.test(url));
+    const [linkedSite, ...moreSites] = rankProjectSites(linkedCandidates)
+      .filter((url) => !/^https?:\/\/(?:www\.)?github\.com\//i.test(url) && isProjectOwnPage(url, target.mintAddress));
     for (const url of moreSites) {
       const host = hostnameOf(url);
       if (!host || host === hostnameOf(linkedSite) || otherSites.length >= 2) continue;
@@ -842,12 +843,15 @@ async function executeFreshBuildCheckInvestigation(
         inlineEntities.evmAddresses[0]
       : null;
 
+  const coinAddress = chainReport?.mintAddress ?? target.mintAddress;
   const projectStops = browserSummary.stops.filter(
-    (s) => !isExcludedWebsiteHost(s.url) && !s.url.includes("dexscreener.com")
+    (s) => !isExcludedWebsiteHost(s.url) && (target.kind === "website" || isProjectOwnPage(s.url, coinAddress))
   );
   // A page the project lists and that opened says more than one that was blocked, broken or for sale.
   const listedHosts = new Set([...browserUrls, ...otherSites].map((site) => hostnameOf(site.url)));
-  const nonXBrowserStop = projectStops.find((s) => listedHosts.has(hostnameOf(s.url)) && (s.statusCode ?? 200) < 400 &&
+  // A domain that is for sale is the finding, so no other page may hide it.
+  const nonXBrowserStop = projectStops.find((s) => isParkedStop(s) && listedHosts.has(hostnameOf(s.url))) ??
+    projectStops.find((s) => listedHosts.has(hostnameOf(s.url)) && (s.statusCode ?? 200) < 400 &&
     !isAccessLimitedBrowserStop(s) && !isParkedStop(s)) ?? projectStops[0];
   const websiteCandidates = [
     nonXBrowserStop?.url,
@@ -858,7 +862,7 @@ async function executeFreshBuildCheckInvestigation(
     ...npmDiscovery.websiteUrls,
   ]
     .filter((u): u is string => Boolean(u))
-    .filter((u) => !isExcludedWebsiteHost(u) && !isSocialXHost(u));
+    .filter((u) => !isExcludedWebsiteHost(u) && !isSocialXHost(u) && isProjectOwnPage(u, coinAddress));
 
   const primaryDomainHost =
     target.kind === "website" ? target.hostname : websiteCandidates[0] || null;
