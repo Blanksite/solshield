@@ -81,7 +81,19 @@ export function buildAssessment(report: BuildCheckReport) {
   if (reading === "Claim contradicted") return { label: reading, tone: "rose" } as const;
   if (report.verdict === "VERIFIED_BUILD") return { label: "Verified Build", tone: "emerald" } as const;
   if (report.verdict === "UNPROVEN_HYPE") return { label: "Build Unverified", tone: "amber" } as const;
-  return { label: "High Fabrication Risk", tone: "rose" } as const;
+  return { label: highRiskLabel(report), tone: "rose" } as const;
+}
+
+/** Says what the red label is about. A risky coin, a copied name and weak evidence are different things. */
+export function highRiskLabel(report: BuildCheckReport): "Copied Name" | "Dangerous Token" | "Claim Contradicted" | "Weak Build Evidence" {
+  const identity = (report.robinhood ?? report.chain?.robinhood)?.status;
+  if (identity === "IMPOSTOR_ALERT" || identity === "TICKER_CLONE_WARNING" || report.domain?.domainEval?.status === "TYPOSQUAT_CRITICAL") return "Copied Name";
+  const evm = report.chain?.evmSecurity;
+  const token = report.chain?.tokenReport;
+  if (evm?.verdict === "CRITICAL" || evm?.honeypotStatus === "HONEYPOT" || token?.classification === "CRITICAL" ||
+    token?.flags?.some(flag => flag.severity === "CRITICAL" && flag.code !== "MINT_AUTHORITY_ACTIVE")) return "Dangerous Token";
+  if (report.claimsVsProof?.some(row => row.status === "CONTRADICTED" && row.evidence.trim())) return "Claim Contradicted";
+  return "Weak Build Evidence";
 }
 
 export function caSource(report: BuildCheckReport): string | undefined {
@@ -233,4 +245,12 @@ export function resolveDisplayVerdict(report: BuildCheckReport): DisplayVerdictI
 
 export function reportVerdictSlug(report: BuildCheckReport): string {
   return resolveDisplayVerdict(report).slug;
+}
+
+/** The name people know a checked target by. */
+export function reportName(report: BuildCheckReport): string {
+  const symbol = report.chain?.deep?.metadata?.symbol || report.chain?.tokenReport?.symbol;
+  if (symbol) return "$" + symbol.replace(/^\$/, "").slice(0, 24);
+  return report.target.githubOwnerRepo || report.target.hostname ||
+    (report.target.xHandle ? "@" + report.target.xHandle : "") || report.target.rawInput.slice(0, 32);
 }

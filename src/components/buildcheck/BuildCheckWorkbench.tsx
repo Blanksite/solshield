@@ -3,7 +3,9 @@
 import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import { TokenAvatar } from "./TokenAvatar";
 import { formatHolderPercentage, holderMetric, holderMetricText } from "../../lib/holder-concentration";
-import { assessmentLabel, buildAssessment, caSource, caSourceUrl, claimSummary, primaryClaim, reportVerdictSlug, stakingDepositAmount, shownBuildScore, shownBuildScoreText } from "../../lib/buildcheck/report-presentation";
+import { PlainAnswer } from "./PlainAnswer";
+import { plainAnswerOf, plainAnswerShareText } from "../../lib/buildcheck/plain-answer";
+import { assessmentLabel, buildAssessment, caSource, caSourceUrl, claimSummary, primaryClaim, reportName, reportVerdictSlug, stakingDepositAmount, shownBuildScore, shownBuildScoreText } from "../../lib/buildcheck/report-presentation";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSiteLanguage } from "@/components/SiteLanguage";
@@ -46,20 +48,17 @@ import {
   BlurText,
   ClickSpark,
   CobaltSphere3D,
-  CountUp,
   DecryptedText,
   InteractiveDotGrid,
   Magnet,
   ShinyText,
   SpotlightCard,
   StarBorder,
-  TiltedCard,
 } from "@/components/reactbits";
 import type {
   BuildCheckReport,
   BuildCheckStreamEvent,
 } from "@/lib/buildcheck/types";
-import { formatSolShieldDispatchText } from "@/lib/buildcheck/proof-dispatch";
 import {
   formatCompactUsd,
   toScannedTokenExtraFromReport,
@@ -259,12 +258,9 @@ export default function BuildCheckWorkbench({
     buildCollectorsFromReport(initialReport)
   );
   const [report, setReport] = useState<BuildCheckReport | null>(initialReport);
-  // The first two warnings the headline sentence does not already say.
-  const bannerWarnings = report
-    ? (report.keyRedFlags ?? []).filter((flag) => flag !== primaryClaim(report)?.evidence).slice(0, 2)
-    : [];
   // A configured browser can still be offline, and the latest report shows what really ran.
   const browserLive = enableBrowser && browserAvailable && report?.browser?.mode !== "http-fallback";
+
   const buildScore = report ? shownBuildScore(report) : null;
   const evidenceSummary = report ? summarizeBuildCheckEvidence(report) : null;
 
@@ -748,11 +744,15 @@ export default function BuildCheckWorkbench({
     if (!report) return;
     setIsExportingPng(true);
     try {
-      const dataUrl = await generateBuildCheckEvidencePng(report, lang);
+      // The same picture X shows for the shared link. The detailed card stands in when it cannot be drawn.
+      const picture = await fetch(`/buildcheck/picture/${encodeURIComponent(report.id.toLowerCase())}`)
+        .then((response) => response.ok ? response.blob() : null).catch(() => null);
+      const href = picture?.type === "image/png" ? URL.createObjectURL(picture) : await generateBuildCheckEvidencePng(report, lang);
       const link = document.createElement("a");
       link.download = `solshield-buildcheck-${report.id}.png`;
-      link.href = dataUrl;
+      link.href = href;
       link.click();
+      if (picture) setTimeout(() => URL.revokeObjectURL(href), 10_000);
     } catch {
       setErrorMsg("Unable to generate PNG evidence card.");
     } finally {
@@ -766,11 +766,8 @@ export default function BuildCheckWorkbench({
       typeof window !== "undefined"
         ? window.location.origin
         : "https://sol-shield.xyz";
-    const text = formatSolShieldDispatchText(report, {
-      appPublicUrl: shareOrigin,
-      maskAddresses: false,
-      includeUrl: true,
-    });
+    const text = plainAnswerShareText(plainAnswerOf(report), reportName(report), report.shareable === false ? `${shareOrigin}/buildcheck`
+      : `${shareOrigin}/buildcheck/c/${encodeURIComponent(report.id.toLowerCase())}/${encodeURIComponent(reportVerdictSlug(report))}`) + "\n\nBuilt in Venice @VeniceAI";
 
     try {
       await navigator.clipboard.writeText(text);
@@ -850,7 +847,7 @@ export default function BuildCheckWorkbench({
       emerald: { badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40", scoreText: "text-emerald-400", barColor: "bg-emerald-400", Icon: ShieldCheck },
       amber: { badge: "bg-amber-500/15 text-amber-300 border-amber-500/40", scoreText: "text-amber-300", barColor: "bg-amber-400", Icon: AlertTriangle },
     }[assessment?.tone ?? "rose"],
-    label: assessment?.label ?? "High Fabrication Risk",
+    label: assessment?.label ?? "Weak Build Evidence",
   };
 
   const renderBrowserStageCard = (colSpanClass = "lg:col-span-7") => (
@@ -2436,167 +2433,72 @@ export default function BuildCheckWorkbench({
                     </div>
                   )}
 
-                  {/* Verdict Banner Strip */}
-                  <TiltedCard rotateAmplitude={1.2} scaleOnHover={1.002} showGlare={true}>
-                    <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                      <div className="space-y-2 max-w-2xl">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-md text-xs font-mono uppercase tracking-wider border inline-flex items-center gap-1.5 ${verdictStyle.badge}`}
-                          >
-                            <verdictStyle.Icon className="w-3.5 h-3.5" />
-                            <span>{bt(verdictStyle.label)}</span>
-                          </span>
-                          <span className="text-xs font-mono text-slate-400">
-                            {report.inferenceMode === "venice-live-api"
-                              ? `Venice AI · ${report.modelsUsed.join(" + ")}`
-                              : bt("Deterministic Proof Engine")}
-                          </span>
-                          {report.cache?.hit && (
-                            <span
-                              title={bt(`Reused shared scan cached at ${report.cache.cachedAt}`)}
-                              className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-emerald-500/12 border border-emerald-500/30 text-emerald-300"
-                            >
-                              {copy.cached}
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="text-lg sm:text-xl font-semibold text-white">
-                          <BuildEvidence text={report.headline} />
-                        </h3>
-                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                          <BuildEvidence text={featuredClaim ? claimSummary(featuredClaim) : report.executiveSummary} />
-                        </p>
-                        {featuredClaim && <div className="text-xs text-slate-400"><BuildEvidence text={featuredClaim.claim} /> · {bt(featuredClaim.status)} · {bt(featuredClaim.source?.label)}</div>}
-                        {bannerWarnings.length > 0 && (
-                          <ul className="space-y-1 text-xs sm:text-sm text-amber-200">
-                            {bannerWarnings.map((warning) => (
-                              <li key={warning} className="flex items-start gap-2">
-                                <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                                <span><BuildEvidence text={warning} /></span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {report.claimReceipt && <a className="text-xs text-blue-300 underline" target="_blank" rel="noopener noreferrer"
-                          href={"https://solscan.io/tx/" + encodeURIComponent(report.claimReceipt.signature)}>{bt("View project-linked transaction · slot ")}{report.claimReceipt.slot}
-                        </a>}
-                        {evidenceSummary && (
-                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
-                            <span><strong>{copy.risk}</strong> {bt(evidenceSummary.tokenRiskLabel)}{evidenceSummary.tokenRiskReason ? ` · ${bt(evidenceSummary.tokenRiskReason)}` : ""}</span>
-                            <span><strong>{copy.coverage}</strong> {evidenceSummary.observed}/4 · {bt(evidenceSummary.browserLabel)}</span>
-                            {evidenceSummary.missing.length > 0 && (
-                              <span className="basis-full text-slate-400">{copy.missing}: {evidenceSummary.missing.join(", ")}</span>
-                            )}
-                            {!report.evidenceVersion && (
-                              <span className="basis-full text-slate-400">{copy.previous}</span>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                  {/* The answer comes first. Everything below it is the evidence. */}
+                  <PlainAnswer answer={plainAnswerOf(report)}>
+                    {report.shareable !== false && (
+                      <button type="button" data-main onClick={handleExportPng} disabled={isExportingPng}>
+                        {isExportingPng ? bt("Rendering PNG...") : bt("Save picture")}
+                      </button>
+                    )}
+                    {report.shareable !== false && (
+                      <button type="button" onClick={handleCopyShareLink}>{copiedShareLink ? bt("Link Copied") : bt("Copy Share Link")}</button>
+                    )}
+                    <button type="button" onClick={handleCopyXPost}>{copiedSummary ? bt("Text copied") : bt("Copy text")}</button>
+                    <button type="button" onClick={() => runCheck(report.target.rawInput, { forceRefresh: true })} disabled={isRunning}>{copy.again}</button>
+                    {report.social && (
+                      <button type="button" data-testid="verdict-mindshare-cta"
+                        onClick={() => {
+                          setForensicTab("mindshare");
+                          forensicPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }}>
+                        {bt("X Mindshare (")}{report.social.mindshareScore}/100)
+                      </button>
+                    )}
+                  </PlainAnswer>
 
-                      <div className="flex flex-col lg:items-end gap-3 lg:shrink-0">
-                        <span className="text-xs font-medium text-slate-300">{copy.integrity}</span>
-                        <div className="flex items-baseline gap-1.5">
-                          {buildScore === null ? (
-                            <span className="text-lg font-semibold text-slate-200">{bt("Not scored")}</span>
-                          ) : (
-                            <>
-                              <CountUp
-                                to={buildScore}
-                                durationMs={850}
-                                className={`text-4xl sm:text-5xl font-mono tabular-nums font-bold ${verdictStyle.scoreText}`}
-                              />
-                              <span className="text-base font-mono text-slate-500">
-                                / 100
-                              </span>
-                            </>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {report.social && (
-                            <button
-                              type="button"
-                              data-testid="verdict-mindshare-cta"
-                              onClick={() => {
-                                setForensicTab("mindshare");
-                                forensicPanelRef.current?.scrollIntoView({
-                                  behavior: "smooth",
-                                  block: "start",
-                                });
-                              }}
-                              className="min-h-[42px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#0284C7] to-[#2934FF] hover:brightness-110 border border-[#60A5FA]/55 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-[0_8px_22px_rgba(2,132,199,0.28)] cursor-pointer transition-all"
-                            >
-                              <Radio className="w-4 h-4 shrink-0" />
-                              <span>{bt("X Mindshare (")}{report.social.mindshareScore}/100)
-                              </span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={handleExportPng}
-                            disabled={isExportingPng}
-                            className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#2934FF] hover:bg-[#1E28E6] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>
-                              {isExportingPng
-                                ? bt("Rendering PNG...")
-                                : bt("Download X Evidence Card")}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleCopyShareLink}
-                            disabled={report.shareable === false}
-                            title={report.shareable === false ? bt("Private scan") : undefined}
-                            className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/12 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                          >
-                            {copiedShareLink ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                <span>{bt("Link Copied")}</span>
-                              </>
-                            ) : (
-                              <>
-                                <Link2 className="w-3.5 h-3.5" />
-                                <span>{report.shareable === false ? bt("Private scan") : bt("Copy Share Link")}</span>
-                              </>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => runCheck(report.target.rawInput, { forceRefresh: true })}
-                            disabled={isRunning}
-                            className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/12 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            <span>{copy.again}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleCopyXPost}
-                            className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/12 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                          >
-                            {copiedSummary ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                <span>{bt("Copied Summary")}</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" />
-                                <span>{bt("Copy X Verdict")}</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </TiltedCard>
+                  {/* The older scores measure narrower things, so they stay folded and never argue with the answer. */}
+                  <details className="group border-b border-white/[0.08]" data-testid="detailed-scores">
+                    <summary className="px-5 py-3.5 cursor-pointer text-sm font-medium text-slate-200 hover:text-white">{bt("Detailed scores")}</summary>
+                  <div className="px-5 py-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300 border-b border-white/[0.08]">
+                    <span className={`px-2.5 py-0.5 rounded-md font-mono uppercase tracking-wider border inline-flex items-center gap-1.5 ${verdictStyle.badge}`}>
+                      <verdictStyle.Icon className="w-3.5 h-3.5" />
+                      <span>{bt(verdictStyle.label)}</span>
+                    </span>
+                    <span><strong>{copy.integrity}</strong> {buildScore === null ? bt("Not scored") : `${buildScore}/100`}</span>
+                    {evidenceSummary && (
+                      <>
+                        <span><strong>{copy.risk}</strong> {bt(evidenceSummary.tokenRiskLabel)}{evidenceSummary.tokenRiskReason ? ` · ${bt(evidenceSummary.tokenRiskReason)}` : ""}</span>
+                        <span><strong>{copy.coverage}</strong> {evidenceSummary.observed}/4 · {bt(evidenceSummary.browserLabel)}</span>
+                        {evidenceSummary.missing.length > 0 && (
+                          <span className="text-slate-400">{copy.missing}: {evidenceSummary.missing.map(name =>
+                            bt(name === "Public code" && report.github?.exists ? "Code that names this token" : name)).join(", ")}</span>
+                        )}
+                      </>
+                    )}
+                    {!report.evidenceVersion && <span className="text-slate-400">{copy.previous}</span>}
+                    <span className="font-mono text-slate-400">
+                      {report.inferenceMode === "venice-live-api" ? `Venice AI · ${report.modelsUsed.join(" + ")}` : bt("Deterministic Proof Engine")}
+                    </span>
+                    {report.cache?.hit && (
+                      <span title={bt(`Reused shared scan cached at ${report.cache.cachedAt}`)}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-emerald-500/12 border border-emerald-500/30 text-emerald-300">
+                        {copy.cached}
+                      </span>
+                    )}
+                    {report.claimReceipt && <a className="text-blue-300 underline" target="_blank" rel="noopener noreferrer"
+                      href={"https://solscan.io/tx/" + encodeURIComponent(report.claimReceipt.signature)}>{bt("View project-linked transaction · slot ")}{report.claimReceipt.slot}
+                    </a>}
+                    {featuredClaim && featuredClaim.source?.label !== "Project link check" && (
+                      <p className="basis-full text-sm">
+                        <BuildEvidence text={claimSummary(featuredClaim)} />{" "}
+                        <span className="text-xs text-slate-400"><BuildEvidence text={featuredClaim.claim} /> · {bt(featuredClaim.status)} · {bt(featuredClaim.source?.label)}</span>
+                      </p>
+                    )}
+                  </div>
 
-                  {/* Dual-Axis Forensic Profile + Deployer Track Record */}
                   <WarRoomDualAxisStrip report={report} />
+                  </details>
+
 
                   {report.stakingUsage && (
                     <section aria-label={bt("Solana staking evidence")} className="border-y border-white/10 bg-[#0e1220] px-5 py-5 sm:px-7">

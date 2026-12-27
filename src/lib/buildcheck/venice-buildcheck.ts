@@ -361,7 +361,8 @@ export function buildDeterministicBuildCheck(
       evmSec?.verdict === "CRITICAL" ||
       evmSec?.honeypotStatus === "HONEYPOT" ||
       tok?.classification === "CRITICAL" ||
-      tok?.flags.some((flag) => flag.severity === "CRITICAL")
+      // An open mint is a risk for holders. It is no evidence that the project is fake.
+      tok?.flags.some((flag) => flag.severity === "CRITICAL" && flag.code !== "MINT_AUTHORITY_ACTIVE")
     );
 
     if (evmSec && hasObservedChain) {

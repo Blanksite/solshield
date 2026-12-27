@@ -1,9 +1,11 @@
 import type { SiteLanguage } from "../site-language";
 import { claimInvestigationMessages } from "./claim-investigation-copy";
+import { plainAnswerMessages } from "./plain-answer-copy";
 
 // Canonical fields stay in the archived report. Only presentation uses this catalogue.
 const messages: Record<string, readonly [string, string, string]> = {
   ...claimInvestigationMessages,
+  ...plainAnswerMessages,
   "Price history": ["Riwayat harga","Koersverloop","Historique des prix"],
   "Last available candles": ["Data harga terakhir","Laatst beschikbare koersdata","Dernières bougies disponibles"],
   "Chart data is temporarily unavailable.": ["Data grafik belum bisa dimuat. Coba lagi sebentar.","Grafiekgegevens zijn tijdelijk niet beschikbaar.","Les données du graphique sont temporairement indisponibles."],

@@ -1,4 +1,4 @@
-import { shownBuildScoreText, tokenRiskText } from "../src/lib/buildcheck/report-presentation";
+import { highRiskLabel, shownBuildScoreText, tokenRiskText } from "../src/lib/buildcheck/report-presentation";
 import { isValidEvmAddress } from "../src/lib/evm-security";
 import { holderMetricText } from "../src/lib/holder-concentration";
 import { extractEntitiesFromText, parseBuildCheckInput } from "../src/lib/buildcheck/input-parser";
@@ -638,8 +638,8 @@ export function formatTelegramAuditCaption(
     report.verdict === "VERIFIED_BUILD"
       ? "🟢 <b>VERIFIED BUILD</b>"
       : report.verdict === "UNPROVEN_HYPE"
-        ? "🟡 <b>UNPROVEN HYPE</b>"
-        : "🔴 <b>HIGH FABRICATION RISK</b>";
+        ? "🟡 <b>BUILD UNVERIFIED</b>"
+        : `🔴 <b>${highRiskLabel(report).toUpperCase()}</b>`;
 
   const tokenIdentity = formatTokenIdentityLabel(report, 34);
   let targetBlock = "";

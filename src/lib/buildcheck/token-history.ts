@@ -11,7 +11,7 @@ import type { BuildCheckReport } from "./types";
 const verdictLabels = {
   VERIFIED_BUILD: "Verified build",
   UNPROVEN_HYPE: "Build unverified",
-  HIGH_FABRICATION_RISK: "High fabrication risk",
+  HIGH_FABRICATION_RISK: "High risk",
 } as const;
 
 function historyEntry(report: BuildCheckReport) {
