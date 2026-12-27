@@ -62,7 +62,7 @@ flowchart LR
 | **Solana Wallet Detox Auditor** | Explains active SPL / Token-2022 delegate exposures and revoke priorities in plain language (EN / ID / NL / FR). | [`src/lib/wallet-detox.ts`](./src/lib/wallet-detox.ts) |
 | **Multi-Chain EVM Detox Auditor** | Synthesizes ERC-20 unlimited spending approval findings across Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, and Robinhood Chain L2. | [`src/lib/evm-detox.ts`](./src/lib/evm-detox.ts) |
 | **Token Security Scanner** | Produces grounded briefings on mint/freeze authorities, Token-2022 extensions, and holder risk signals. | [`src/lib/token-scanner.ts`](./src/lib/token-scanner.ts) |
-| **Dev Lineage &amp; Launch Forensics** | Uses `kimi-k3-1-pro` (`deep` lane) to summarize deployer history and linked sibling launches into concise analyst verdicts and action items. | [`src/lib/dev-lineage.ts`](./src/lib/dev-lineage.ts) |
+| **Dev Lineage &amp; Launch Forensics** | Explains in a few plain sentences which wallet made a token, how many tokens that wallet has made, and what could not be seen. Fixed rules decide the verdict. | [`src/lib/dev-lineage.ts`](./src/lib/dev-lineage.ts) |
 | **Privacy Rings Visibility Explainer** | Answers user privacy questions (`participants`, `payment`, `implication`) strictly grounded in observed cryptographic facts. | [`src/lib/rings-explanation.ts`](./src/lib/rings-explanation.ts) (`explainRingVisibility`) |
 | **Onchain Policy Vault Gate** | Experimental Anchor instruction `verify_and_record_execution` enforces `venice_risk_score <= policy.max_allowed_risk_score` onchain alongside a 24h lamport cap. | [`programs/solshield-policy/`](./programs/solshield-policy) · [`src/lib/anchor-idl.ts`](./src/lib/anchor-idl.ts) |
 
