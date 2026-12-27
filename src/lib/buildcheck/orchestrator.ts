@@ -2,9 +2,10 @@ import crypto from "node:crypto";
 import { venueForInput } from "./launch-links";
 import { attachPrivacyReceipt } from "./privacy-claim";
 import { attachClaimInvestigations } from "./run-claim-investigation";
-import { normalizeSavedBuildVerdict, withStakingDepositClaim } from "./evidence";
+import { isAccessLimitedBrowserStop, normalizeSavedBuildVerdict, withStakingDepositClaim } from "./evidence";
+import { isParkedStop } from "./site-state";
 import { runLiveBrowserObservation } from "./browser-agent";
-import { buildPlainAnswer } from "./plain-answer";
+import { buildPlainAnswer, PLAIN_ANSWER_VERSION } from "./plain-answer";
 import { rankProjectSites } from "./project-link";
 import {
   collectChainTokenIntel,
@@ -131,8 +132,18 @@ export function buildBuildCheckCacheKeys(
   return { primaryKey, fallbackKeys };
 }
 
+const hostnameOf = (value: string | undefined): string | null => {
+  try {
+    return value ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : null;
+  } catch {
+    return null;
+  }
+};
+
 function isReusableReport(target: ParsedTargetInput, report: BuildCheckReport): boolean {
   if (report.shareable === false) return false;
+  // A result saved by older rules would repeat an answer that a new scan no longer gives.
+  if (report.plain?.version !== PLAIN_ANSWER_VERSION) return false;
   if (target.kind === "token_ca" && report.chain?.tokenReport && !report.chain.tokenReport.holderSnapshot) return false;
   if (target.kind === "token_ca" || target.kind === "evm_contract") {
     return Boolean(report.chain?.deep?.metadata?.imageUrl || report.chain?.dexPair?.imageUrl);
@@ -557,6 +568,7 @@ async function executeFreshBuildCheckInvestigation(
 
   // Decide which public URLs the real Chromium browser should visit visually
   const browserUrls: Array<{ url: string; label: string }> = [];
+  const otherSites: Array<{ url: string; label: string }> = [];
   if (target.kind === "website" && target.normalizedUrl) {
     browserUrls.push({ url: target.normalizedUrl, label: `Site · ${target.hostname}` });
   } else if (target.kind === "github_repo" && target.normalizedUrl) {
@@ -575,7 +587,12 @@ async function executeFreshBuildCheckInvestigation(
         !isSocialXHost(u) &&
         !/t\.me|telegram\.me|discord\.gg/i.test(u)
     );
-    const linkedSite = rankProjectSites(linkedCandidates)[0];
+    const [linkedSite, ...moreSites] = rankProjectSites(linkedCandidates).filter((url) => !/^https?:\/\/(?:www\.)?github\.com\//i.test(url));
+    for (const url of moreSites) {
+      const host = hostnameOf(url);
+      if (!host || host === hostnameOf(linkedSite) || otherSites.length >= 2) continue;
+      if (await assertSafePublicHttpUrl(url).then(() => true, () => false)) otherSites.push({ url, label: `Project Site · ${host}` });
+    }
     if (linkedSite) {
       try {
         await assertSafePublicHttpUrl(linkedSite);
@@ -657,6 +674,7 @@ async function executeFreshBuildCheckInvestigation(
         }
       : await runLiveBrowserObservation({
           initialUrls: browserUrls,
+          otherSites,
           maxStops: 2,
           followPublicProductLink: !privateReport,
           onNavigation: reportBrowserVisit,
@@ -824,9 +842,13 @@ async function executeFreshBuildCheckInvestigation(
         inlineEntities.evmAddresses[0]
       : null;
 
-  const nonXBrowserStop = browserSummary.stops.find(
+  const projectStops = browserSummary.stops.filter(
     (s) => !isExcludedWebsiteHost(s.url) && !s.url.includes("dexscreener.com")
   );
+  // A page the project lists and that opened says more than one that was blocked, broken or for sale.
+  const listedHosts = new Set([...browserUrls, ...otherSites].map((site) => hostnameOf(site.url)));
+  const nonXBrowserStop = projectStops.find((s) => listedHosts.has(hostnameOf(s.url)) && (s.statusCode ?? 200) < 400 &&
+    !isAccessLimitedBrowserStop(s) && !isParkedStop(s)) ?? projectStops[0];
   const websiteCandidates = [
     nonXBrowserStop?.url,
     ...(chainReport?.dexPair?.websites ?? []),

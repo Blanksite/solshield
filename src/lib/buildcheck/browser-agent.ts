@@ -28,6 +28,7 @@ import {
   type SafeInteractiveCtaCandidate,
 } from "./browser-receipts";
 import { isAccessLimitedBrowserStop } from "./evidence";
+import { isParkedStop } from "./site-state";
 import { extractMentionedAddresses } from "./project-link";
 
 const PLACEHOLDER_RE =
@@ -480,6 +481,10 @@ const THIRD_PARTY_CAMPAIGN_REPOS = new Set([
   "solana-labs/solana",
 ]);
 
+/** Listings and hosting companies. Opening them says nothing about the project that links to them. */
+const THIRD_PARTY_SITES =
+  /(?:^|\.)(?:coinmarketcap|coingecko|birdeye|vercel|netlify|cloudflare|godaddy|solana|magiceden|opensea|discord|telegram|youtube|apple|google)\.(?:com|so|io|org)$/;
+
 const STATIC_ASSET_EXT_RE =
   /\.(css|js|mjs|cjs|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|map)(\?|#|$)/i;
 
@@ -673,7 +678,7 @@ export async function executeStopPlan(
   transport: BrowserNavigationReceipt["transport"],
   fetchStop: (url: string, stepLabel: string, timeout?: number) => Promise<ObservedStop>,
 ): Promise<Omit<BrowserRunSummary, "mode" | "executableLabel">> {
-  const maxStops = options.maxStops ?? 2;
+  let maxStops = options.maxStops ?? 2;
   const stops: BrowserStopCapture[] = [];
   const navigationLog: BrowserNavigationReceipt[] = [];
   const githubSet = new Set<string>();
@@ -716,8 +721,9 @@ export async function executeStopPlan(
   };
 
   let product: string | undefined;
-  for (let i = 0; i < Math.min(options.initialUrls.length, maxStops); i += 1) {
-    const target = options.initialUrls[i];
+  const unreadable = (stop: BrowserStopCapture) =>
+    (stop.statusCode ?? 200) >= 400 || isAccessLimitedBrowserStop(stop) || isParkedStop(stop);
+  const visit = async (target: { url: string; label: string }) => {
     try {
       const { stop, websiteUrls, productCandidates } = await observe(target.url, target.label, "input");
       recordStop(stop);
@@ -730,12 +736,21 @@ export async function executeStopPlan(
       stop.outboundX.forEach((x) => xSet.add(x));
       stop.outboundSolanaAddresses.forEach((s) => solSet.add(s));
       stop.outboundEvmAddresses?.forEach((e) => evmSet.add(e));
-      websiteUrls.forEach((w) => webSet.add(w));
+      // A block or parking page links to whoever serves it, not to the project.
+      if (!unreadable(stop)) websiteUrls.forEach((w) => webSet.add(w));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Stop fetch failed";
       notes.push(`Skipped ${target.url}: ${msg}`);
       options.onNote?.(msg);
     }
+  };
+  for (const target of options.initialUrls.slice(0, maxStops)) await visit(target);
+
+  // The first page said nothing about the project. Another page it lists may, and it does not use up a stop.
+  for (const target of (options.otherSites ?? []).slice(0, 2)) {
+    if (stops.some((stop) => !unreadable(stop))) break;
+    maxStops += 1;
+    await visit(target);
   }
 
   // Opportunistically follow newly discovered GitHub repo or linked project site if under cap
@@ -766,7 +781,7 @@ export async function executeStopPlan(
     const nextSite = Array.from(webSet).find((u) => {
       try {
         const h = new URL(u).hostname.toLowerCase();
-        return !stops.some((s) => s.url.toLowerCase().includes(h));
+        return !THIRD_PARTY_SITES.test(h) && !stops.some((s) => s.url.toLowerCase().includes(h));
       } catch {
         return false;
       }
@@ -821,6 +836,8 @@ export async function executeStopPlan(
 
 export interface BrowserObserveOptions {
   initialUrls: Array<{ url: string; label: string }>;
+  /** Other pages the project lists, for when the first one is blocked, broken or parked. */
+  otherSites?: Array<{ url: string; label: string }>;
   maxStops?: number;
   onFrame?: (stop: BrowserStopCapture) => void;
   onNote?: (note: string) => void;
