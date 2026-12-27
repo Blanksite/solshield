@@ -148,7 +148,7 @@ export function readWall(url: string, shown: string[], hasUsableField: boolean):
     if (LOGIN_PATH.test(new URL(url).pathname)) return "login";
   } catch { return null; }
   const text = shown.join(" ").replace(/\s+/g, " ");
-  if (!text || text.length > 700 || hasUsableField) return null;
+  if (!text || text.length > 600 || hasUsableField) return null;
   if (WALLET_WALL.test(text)) return "wallet";
   return LOGIN_WALL.test(text) ? "login" : null;
 }
@@ -158,7 +158,7 @@ const isPlainLink = (label: string, path: string) =>
   label.length <= 28 && label.split(" ").length <= 4 && path.split("/").filter(Boolean).length <= 2 && !ABOUT_ONLY.test(path.replace(/[-_/]+/g, " ")) && !/^home$|\d{3}/i.test(label);
 
 const NEVER_PRESS =
-  /\blaunch (?:a |your |my |new )?(?:token|coin|meme)|\b(?:connect|wallet|phantom|solflare|metamask|sign|login|log\s*in|register|buy|sell|swap|trade|trading|claim|airdrop|approve|mint|stake|unstake|deposit|withdraw|download|install|authori[sz]e|confirm|submit|delete|remove|logout|log\s*out|pay|purchase|order|checkout|transfer|bridge|send|donate|invest|presale|subscribe|join|post|publish|vote|like|follow|report|contact|email|book|schedule|apply|hire|bet|play|spin|reset|cancel|unsubscribe|upload|record|allow|share|invite|refer)\b/i;
+  /\blaunch (?:(?:a |your |my |new )?(?:token|coin|meme)|with|on\b)|\b(?:connect|wallet|phantom|solflare|metamask|sign|login|log\s*in|register|buy|sell|swap|trade|trading|claim|airdrop|approve|mint|stake|unstake|deposit|withdraw|download|install|authori[sz]e|confirm|submit|delete|remove|logout|log\s*out|pay|purchase|order|checkout|transfer|bridge|send|donate|invest|presale|subscribe|join|post|publish|vote|like|follow|report|contact|email|book|schedule|apply|hire|bet|play|spin|reset|cancel|unsubscribe|upload|record|allow|share|invite|refer)\b/i;
 /** Pages about the product instead of the product. */
 const ABOUT_ONLY =
   /\b(?:source|docs?|documentation|blog|news|white ?paper|litepaper|pricing|careers?|jobs|positions|roles|terms|privacy|policy|faq|about|team|roadmap|tokenomics|menu|sidebar|navigation|settings|language|theme|modal|dialog|panel|twitter|github|discord|telegram|community|partners?)\b/i;
@@ -191,6 +191,8 @@ export function safeButtons(pageUrl: string, buttons: PageButton[], pressed: Rea
         if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search) continue;
         if (!sameProjectHost(url.hostname.replace(/^www\./, ""), page.hostname.replace(/^www\./, ""))) continue;
         if (NEVER_PRESS.test(url.pathname.replace(/[-_/]+/g, " ")) || LOGIN_PATH.test(url.pathname)) continue;
+        // The logo leads back to the front page, which says nothing new either.
+        if (url.pathname === "/" && url.hostname.replace(/^www\./, "") === page.hostname.replace(/^www\./, "")) continue;
         // A jump to another part of the same page shows nothing new.
         if (url.origin === page.origin && url.pathname === page.pathname) continue;
         if (pressed.has(url.origin + url.pathname)) continue;

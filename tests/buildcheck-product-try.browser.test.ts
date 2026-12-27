@@ -10,6 +10,9 @@ const chromium = findLocalChromiumExecutable();
 const page = (title: string, body: string, script = "") => `<!doctype html><title>${title}</title><body>${body}<script>${script}</script></body>`;
 const FILL = "<p>" + "A long page about what this project is and why it matters to people. ".repeat(14) + "</p>";
 
+const CORNER = `<header><a href="/">Corner</a><button>Connect wallet</button><b id="p"></b></header>`;
+const TICKER = `fetch("/api/online").then(r => r.json()).then(d => { document.getElementById("p").textContent = "Price " + d.n; });`;
+
 const chat = (reply: string) => page("Helper", `<h1>Ask our AI agent</h1><div id="log"></div><textarea placeholder="Ask the agent anything"></textarea><button id="send" aria-label="Send"><svg width="20" height="20"></svg></button>`, `
   const box = document.querySelector("textarea"), log = document.getElementById("log");
   document.getElementById("send").onclick = async () => {
@@ -70,6 +73,11 @@ const sites: Record<string, Record<string, string>> = {
   wallet: {
     "/": page("Vault", `<h1>Vaults</h1>${FILL}<a href="/app">Open app</a>`),
     "/app": page("Vault app", `<h2>Welcome</h2><button>Connect wallet</button>`),
+  },
+  // Every page has the same wallet button, logo and price ticker, like most coin projects.
+  corner: {
+    "/": page("Corner", `${CORNER}<h1>Corner</h1>${FILL}<a href="/coins">View coins</a>`, TICKER),
+    "/coins": page("Coins", `${CORNER}<h2>Coins</h2><p>Falcon coin</p><p>Loading prices</p>`, TICKER),
   },
   login: {
     "/": page("Studio", `<h1>Studio</h1>${FILL}<button id="go">Get started</button>`, `document.getElementById("go").onclick = () => document.body.insertAdjacentHTML("beforeend", "<dialog open><h2>Sign in to continue</h2><button>Continue with Google</button></dialog>");`),
@@ -177,6 +185,12 @@ describe.skipIf(!chromium)("trying a product in a real browser", () => {
   it("stops at a wallet or a login", async () => {
     expect((await use("wallet")).result).toMatchObject({ verdict: "wall", wall: "wallet" });
     expect((await use("login")).result).toMatchObject({ verdict: "wall", wall: "login" });
+  }, 60_000);
+
+  it("does not take a wallet button in the corner, the logo or a repeated price for an answer", async () => {
+    const { result } = await use("corner");
+    expect(result.verdict).toBe("quiet");
+    expect(result.steps.map(step => step.text)).toEqual(["We opened 127.0.0.1.", "We pressed “View coins”, and a new page opened."]);
   }, 60_000);
 
   it("sees live data arrive after a press", async () => {

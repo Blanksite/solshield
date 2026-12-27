@@ -7,6 +7,7 @@ import {
   isWaiting, readField, readWall, replyOf, safeButtons, wordHits,
   type FieldKind, type PageButton, type PageField, type PageNumber, type Probe, type Wall,
 } from "./product-try-rules";
+import { PRODUCT_TRY_VERSION } from "./site-state";
 import type { ProductTry, ProductTryOutcome, ProductTryStep } from "./types";
 import { assertSafePublicHttpUrl } from "./url-safety";
 import { callVeniceRoutedChat, extractJsonObject } from "../venice-router";
@@ -110,7 +111,16 @@ const readLines = (page: Page) => page.evaluate(() => ({
 
 /** Counts what the page receives, from every source that can carry a live value. */
 async function watchTraffic(page: Page, session: CDPSession) {
-  const seen = { data: 0, any: 0 };
+  /** `fresh` counts sources that answered for the first time. Data that every page loads again is no reaction to a press. */
+  const seen = { data: 0, any: 0, fresh: 0 };
+  const sources = new Set<string>();
+  const countData = (url: string) => {
+    seen.data += 1;
+    const source = url.split(/[?#]/)[0];
+    if (sources.has(source)) return;
+    sources.add(source);
+    seen.fresh += 1;
+  };
   page.on("response", response => {
     const request = response.request();
     if (!["xhr", "fetch", "eventsource", "other"].includes(request.resourceType())) return;
@@ -118,23 +128,23 @@ async function watchTraffic(page: Page, session: CDPSession) {
     const status = response.status();
     if (!/^https?:/i.test(url)) return;
     if (isAnyData(url) && status !== 204 && status < 400) seen.any += 1;
-    if (status >= 200 && status < 300 && isProductData(url, response.headers()["content-type"] ?? "", request.method())) seen.data += 1;
+    if (status >= 200 && status < 300 && isProductData(url, response.headers()["content-type"] ?? "", request.method())) countData(url);
   });
   const sockets = new Map<string, string>();
   session.on("Network.webSocketCreated", event => { sockets.set(event.requestId, event.url.replace(/^ws/i, "http")); });
   session.on("Network.webSocketFrameReceived", event => {
     const url = sockets.get(event.requestId) ?? "";
     if (isAnyData(url)) seen.any += 1;
-    if (isProductData(url, "application/json")) seen.data += 1;
+    if (isProductData(url, "application/json")) countData(url);
   });
-  session.on("Network.eventSourceMessageReceived", () => { seen.any += 1; seen.data += 1; });
+  session.on("Network.eventSourceMessageReceived", () => { seen.any += 1; });
   await session.send("Network.enable");
   return seen;
 }
 
 /** Sends the picture of the page whenever it changes, at a pace that a phone can follow. */
 async function filmPage(session: CDPSession, emit: (event: ProductTryEvent) => void) {
-  let left = 110;
+  let left = 160;
   session.on("Page.screencastFrame", event => {
     if (left > 0) emit({ type: "frame", image: event.data });
     left -= 1;
@@ -173,7 +183,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
   let pressedCount = 0;
   let chosenBy: ProductTry["chosenBy"] = "rules";
   const finish = (): ProductTry => ({
-    version: 1, host, checkedAt: new Date().toISOString(), elapsedMs: Date.now() - started, verdict: state.verdict, chosenBy,
+    version: PRODUCT_TRY_VERSION, host, checkedAt: new Date().toISOString(), elapsedMs: Date.now() - started, verdict: state.verdict, chosenBy,
     pressed: pressedCount, steps: steps.slice(0, 12), ...(wall ? { wall } : {}), ...(proof ? { proof } : {}), ...(madeUp ? { madeUp } : {}),
   });
 
@@ -221,6 +231,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
   }, BUTTONS).catch(() => undefined);
 
   const pressed = new Set<string>();
+  const blockedWords = new Set<string>();
   let picked: Promise<number | null> | null = null;
   const askForPick = (from: PageView, choices: PageButton[]) => !options.pick || choices.length < 2 || left() < 14_000
     ? Promise.resolve(null)
@@ -247,6 +258,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
   const settle = async (before: string[], fromUrl: string, probe: Probe | null, max: number, quiet: number) => {
     const from = Date.now();
     const dataBefore = traffic.data;
+    const sourcesBefore = traffic.fresh;
     let last = "";
     let stableSince = Date.now();
     let now = { url: fromUrl, lines: before };
@@ -265,7 +277,7 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       const reacted = now.url !== fromUrl || (probe ? replyOf(fresh).length > 0 : fresh.length > 0) || traffic.data > dataBefore;
       if (reacted && !fresh.some(isWaiting) && Date.now() - stableSince >= quiet) break;
     }
-    return { ...now, fresh: newLines(before, now.lines, probe), data: traffic.data - dataBefore };
+    return { ...now, fresh: newLines(before, now.lines, probe), sources: traffic.fresh - sourcesBefore };
   };
 
   const point = async (selector: string, index: number) => {
@@ -449,7 +461,8 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       if (page.url() !== view.url && left() > 10_000) await open(home).catch(() => undefined);
       continue;
     }
-    const choices = safeButtons(view.url, view.buttons, pressed);
+    // After "Launch" hit a door, other buttons that start the same way will too.
+    const choices = safeButtons(view.url, view.buttons, pressed).filter(row => !blockedWords.has(row.label.split(" ")[0].toLowerCase()));
     if (!choices.length) {
       const door = pressedCount ? null : readWall(view.url, view.lines, false);
       if (door) {
@@ -486,18 +499,21 @@ export async function tryProduct(page: Page, options: ProductTryOptions): Promis
       continue;
     }
     const after = await readView(page).catch(() => null);
-    const door = after ? readWall(result.url, result.url === before.url ? result.fresh : after.lines, Boolean(usableField(after))) : null;
+    // "Connect wallet" in the corner of every page is no request. Only what this press added counts.
+    const door = after ? readWall(result.url, result.fresh, Boolean(usableField(after))) : null;
     if (door) {
       wall ??= door;
+      blockedWords.add(button.label.split(" ")[0].toLowerCase());
       addStep(door, door === "login" ? "We pressed “{0}”, and it asked us to sign in." : "We pressed “{0}”, and it asked for a wallet.", button.label);
       await open(home).catch(() => undefined);
-    } else if (result.data > 0 && (result.fresh.length || result.url !== before.url)) {
+    } else if (result.sources > 0 && (result.fresh.length || result.url !== before.url)) {
       addStep("loaded", "We pressed “{0}”, and it loaded live data.", button.label);
       if (state.verdict === "quiet") {
         state.verdict = "runs";
         proof = fillTemplate("We pressed “{0}” on {1}, and it loaded live data.", button.label, host);
       }
-    } else if (result.url !== before.url || result.fresh.length) addStep("moved", "We pressed “{0}”, and a new page opened.", button.label);
+    } else if (result.url !== before.url) addStep("moved", "We pressed “{0}”, and a new page opened.", button.label);
+    else if (result.fresh.length) addStep("moved", "We pressed “{0}”, and the page showed something new.", button.label);
     else addStep("nothing", "We pressed “{0}”, and nothing happened.", button.label);
   }
 
