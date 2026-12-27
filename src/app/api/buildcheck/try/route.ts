@@ -5,17 +5,14 @@ import { isBrowserConfigured } from "@/lib/buildcheck/browser-agent";
 import { buildPlainAnswer } from "@/lib/buildcheck/plain-answer";
 import { runProductTry } from "@/lib/buildcheck/product-try";
 import { getBuildCheckReportPermalink, isValidBuildCheckReportId, saveBuildCheckReportPermalink } from "@/lib/buildcheck/report-store";
-import { PRODUCT_TRY_VERSION, productTryUrl } from "@/lib/buildcheck/site-state";
+import { isTryFresh, productTryUrl } from "@/lib/buildcheck/site-state";
 import { toScannedTokenExtraFromReport } from "@/lib/buildcheck/war-room-metrics";
 import { corsJson, corsOptionsResponse } from "@/lib/cors";
 import { updateScannedTokenAnswer } from "@/lib/scanned-tokens";
 import { getUpstashConfig, runUpstashCommand } from "@/lib/upstash-rest";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
-
-/** A result this fresh is shown again instead of visiting the project's site once more. */
-const FRESH_MS = 6 * 60 * 60_000;
+export const maxDuration = 90;
 
 export function OPTIONS(req: NextRequest) {
   return corsOptionsResponse(req, "web");
@@ -43,7 +40,8 @@ export async function POST(req: NextRequest) {
   if (!report) return refuse(404, "This report is unavailable or has expired.");
 
   const saved = report.productTry;
-  if (saved?.version === PRODUCT_TRY_VERSION && Date.now() - Date.parse(saved.checkedAt) < FRESH_MS) {
+  // A fresh result is shown again instead of visiting the project's site once more.
+  if (isTryFresh(saved)) {
     return new Response("data: " + JSON.stringify({ type: "done", result: saved, plain: buildPlainAnswer(report) }) + "\n\n", {
       headers: { ...headers, "Content-Type": "text/event-stream; charset=utf-8" },
     });
@@ -56,7 +54,7 @@ export async function POST(req: NextRequest) {
   if (!release) return refuse(503, "Our browser is busy. Try again in a minute.");
   // Two visitors watching the same report must not send two browsers to the same site.
   const lock = "solshield:buildcheck:try:" + reportId.trim().toLowerCase();
-  if (getUpstashConfig() && await runUpstashCommand<string>(["SET", lock, "1", "NX", "EX", 70]) !== "OK") {
+  if (getUpstashConfig() && await runUpstashCommand<string>(["SET", lock, "1", "NX", "EX", 95]) !== "OK") {
     release();
     return refuse(503, "Our browser is already trying this product. Try again in a minute.");
   }

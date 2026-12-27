@@ -195,6 +195,8 @@ export function safeButtons(pageUrl: string, buttons: PageButton[], pressed: Rea
     let rank = PRESS_ORDER.findIndex(rule => rule.test(label));
     const id = label.toLowerCase();
     if ((rank < 0 && !button.href) || labels.has(id) || pressed.has(id)) continue;
+    // A label that types itself out is still the same button.
+    if (id.length > 5 && [...pressed].some(old => old.length > 5 && (old.startsWith(id) || id.startsWith(old)))) continue;
     if (button.href) {
       try {
         const url = new URL(button.href, page);

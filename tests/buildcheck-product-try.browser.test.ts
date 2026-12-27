@@ -169,6 +169,12 @@ describe.skipIf(!chromium)("trying a product in a real browser", () => {
     expect((await use("echo")).result.verdict).toBe("quiet");
   }, 120_000);
 
+  it("claims nothing from a search that it had no time to compare", async () => {
+    const { result } = await use("directory", { budgetMs: 9_500 });
+    expect(result.verdict).toBe("quiet");
+    expect(result.steps.map(step => step.outcome)).not.toContain("nothing");
+  }, 60_000);
+
   it("reads results beside the same names on the page, and in a search window of its own", async () => {
     expect((await use("market")).result).toMatchObject({ verdict: "works", proof: "We searched 127.0.0.1 for “AudioMamba” and it found real results." });
     expect((await use("palette")).result).toMatchObject({ verdict: "works", proof: "We searched 127.0.0.1 for “Falcon” and it found real results." });
