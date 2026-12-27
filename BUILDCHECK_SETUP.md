@@ -61,6 +61,18 @@ pm2 save
 pm2 startup
 ```
 
+### Update kode di server
+
+```bash
+cd solshield
+git fetch origin
+git reset --hard origin/main
+npm ci
+pm2 restart solshield-bot solshield-cdp
+```
+
+`git reset --hard` menyamakan semua file kode dengan GitHub, jadi editan langsung di server akan hilang. File `.env` tidak ikut berubah. Pakai ini, bukan `git pull`, karena riwayat repo pernah ditulis ulang pada 27 Desember 2026.
+
 ### (Opsional) Ekspos `solshield-cdp` via HTTPS (`wss://`) untuk Vercel
 Vercel perlu URL `wss://` (HTTPS WebSocket). Tidak harus subdomain baru: satu path di domain yang sudah punya HTTPS cukup.
 ```caddyfile
