@@ -269,146 +269,29 @@ function setupFilm() {
 }
 setupFilm();
 
-const toolChoices = document.querySelector(".tool-choices");
-const projectTab = document.getElementById("pick-project");
-const sample = document.getElementById("sample");
-
-function setupTabs(tablist, onSelect = () => {}, onActivate = () => {}) {
-  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
-  const pairs = tabs.map(tab => [tab, document.getElementById(tab.getAttribute("aria-controls"))]);
-  function select(selected) {
-    for (const [tab, panel] of pairs) {
-      const active = tab === selected;
-      tab.setAttribute("aria-selected", String(active));
-      tab.tabIndex = active ? 0 : -1;
-      panel.hidden = !active;
-    }
-    onSelect(selected);
-  }
-  function activate(tab) {
-    select(tab);
-    tab.focus({ preventScroll: true });
-    onActivate(tab);
-  }
-  for (const [tab, panel] of pairs) {
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", tab.id);
-    tab.addEventListener("click", () => activate(tab));
-    tab.addEventListener("keydown", event => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const index = tabs.indexOf(tab);
-      const next = { Home: 0, End: tabs.length - 1, ArrowLeft: index - 1, ArrowRight: index + 1 }[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      activate(tabs[(next + tabs.length) % tabs.length]);
-    });
-  }
-  select(tablist.querySelector('[aria-selected="true"]') ?? tabs[0]);
-  tablist.hidden = false;
-  return select;
-}
-const featuredToolIndex = document.getElementById("featured-tool-index");
-const automationToolIndex = document.getElementById("automation-tool-index");
-const toolMethods = Array.from(document.querySelectorAll("#how-solshield-checks details"));
-const signal = document.getElementById("tool-signal");
-const sealRings = signal.querySelectorAll(".seal-ring");
-let sealVisible = false;
-let selectedTool;
-function stopSealPulse() {
-  for (const ring of sealRings) {
-    for (const animation of ring.getAnimations()) animation.cancel();
+/* One question is always open. On a phone its answer sits right below it. */
+const asks = Array.from(document.querySelectorAll(".ask"));
+function openAsk(selected) {
+  for (const ask of asks) {
+    const active = ask === selected;
+    ask.setAttribute("aria-expanded", String(active));
+    document.getElementById(ask.getAttribute("aria-controls")).toggleAttribute("data-on", active);
   }
 }
-function pulseSeal() {
-  if (!sealVisible || document.hidden || reducedMotion.matches) return;
-  stopSealPulse();
-  sealRings.forEach((ring, index) => {
-    ring.animate([
-      { transform: "scale(1.06)", opacity: 0 },
-      { transform: "scale(1.22)", opacity: .56, offset: .16 },
-      { transform: "scale(1.94)", opacity: 0 }
-    ], { duration: 1200, delay: index * 260, easing: "ease-out" });
+for (const ask of asks) {
+  ask.addEventListener("click", () => {
+    const top = ask.getBoundingClientRect().top;
+    openAsk(ask);
+    // Closing the answer above must not push the question away from the finger.
+    const moved = ask.getBoundingClientRect().top - top;
+    if (Math.abs(moved) > 1) window.scrollBy({ top: moved, behavior: "instant" });
   });
-}
-if ("IntersectionObserver" in window) {
-  const observer = new IntersectionObserver(([entry]) => {
-    const visible = entry.intersectionRatio >= .2;
-    if (visible === sealVisible) return;
-    sealVisible = visible;
-    if (visible) pulseSeal();
-    else stopSealPulse();
-  }, {threshold: .2});
-  observer.observe(signal);
-}
-reducedMotion.addEventListener("change", stopSealPulse);
-const showTool = setupTabs(toolChoices, tab => {
-  if (tab !== selectedTool) {
-    selectedTool = tab;
-    pulseSeal();
-  }
-  const automation = tab.id === "pick-automate";
-  featuredToolIndex.hidden = automation;
-  automationToolIndex.hidden = !automation;
-  const methodOpen = toolMethods.some(method => !method.hidden && method.open);
-  for (const method of toolMethods) {
-    method.hidden = method.id !== "flow-" + tab.dataset.flow;
-    method.open = !method.hidden && methodOpen;
-  }
-}, tab => {
-  if (tab.id !== "pick-transfer" || !matchMedia("(max-width: 760px)").matches) return;
-  const action = document.querySelector("#path-transfer .tool-action");
-  const bounds = action.getBoundingClientRect();
-  if (bounds.top < 0 || bounds.bottom > document.documentElement.clientHeight) {
-    action.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
-  }
-});
-const exampleTabs = Array.from(document.querySelectorAll("[data-example-tabs]"), list => ({
-  key: list.dataset.exampleTabs,
-  list,
-  select: setupTabs(list)
-}));
-
-const toolSection = toolChoices.closest(".tool-section");
-function sizeToolExamples() {
-  // Read all examples together before paint. Normal tab switches only toggle hidden.
-  toolSection.removeAttribute("data-sized");
-  toolSection.setAttribute("data-measuring", "");
-  toolSection.style.removeProperty("--caption-height");
-  function reserveTallest(selector, property) {
-    const heights = Array.from(toolSection.querySelectorAll(selector), element => element.getBoundingClientRect().height);
-    toolSection.style.setProperty(property, Math.ceil(Math.max(...heights)) + "px");
-  }
-  reserveTallest(".tool-sample figcaption", "--caption-height");
-  reserveTallest(".tool-copy", "--copy-height");
-  reserveTallest(".tool-sample", "--report-height");
-  reserveTallest(".tool-index", "--index-height");
-  toolSection.removeAttribute("data-measuring");
-  toolSection.setAttribute("data-sized", "");
-}
-sizeToolExamples();
-document.fonts.ready.then(sizeToolExamples);
-document.addEventListener("solshield:languagechange", sizeToolExamples);
-let pendingToolResize;
-let toolViewportWidth = document.documentElement.clientWidth;
-window.addEventListener("resize", () => {
-  const width = document.documentElement.clientWidth;
-  if (width === toolViewportWidth) return;
-  toolViewportWidth = width;
-  cancelAnimationFrame(pendingToolResize);
-  pendingToolResize = requestAnimationFrame(sizeToolExamples);
-});
-
-function openSample(behavior) {
-  showTool(projectTab);
-  sample.scrollIntoView({ block: "center", behavior });
 }
 // Store the view on this browser-history entry so two visits can return to different tools.
 function rememberLanding(trigger) {
   const view = {
     address: input.value,
-    tool: toolChoices.querySelector('[aria-selected="true"]').id,
-    examples: Object.fromEntries(exampleTabs.map(({key, list}) => [key, list.querySelector('[aria-selected="true"]').id])),
-    methodOpen: toolMethods.some(method => !method.hidden && method.open),
+    ask: asks.find(ask => ask.getAttribute("aria-expanded") === "true")?.id,
     storyOffset: stories.scrollLeft,
     scrollY: window.scrollY,
     menuOpen: toolsMenu.open,
@@ -428,15 +311,8 @@ function restoreLanding() {
   const view = history.state?.landingView;
   if (view) {
     if (typeof view.address === "string") input.value = view.address;
-    const tool = document.getElementById(view.tool);
-    if (toolChoices.contains(tool)) showTool(tool);
-    for (const {key, list, select} of exampleTabs) {
-      const savedId = view.examples?.[key] ?? (key === "automation" ? view.automation : null);
-      const tab = savedId && document.getElementById(savedId);
-      if (tab && list.contains(tab)) select(tab);
-    }
-    const method = toolMethods.find(item => !item.hidden);
-    if (method) method.open = view.methodOpen === true;
+    const ask = asks.find(item => item.id === view.ask);
+    if (ask) openAsk(ask);
     toolsMenu.open = view.menuOpen;
     stories.scrollLeft = view.storyOffset;
     const source = view.href ? document.links[view.linkIndex] : input;
@@ -444,21 +320,10 @@ function restoreLanding() {
     window.scrollTo({top:view.scrollY,behavior:"instant"});
     return;
   }
-  if (location.hash === "#sample") {
-    openSample("instant");
-  } else if (location.hash === "#how-solshield-checks" || toolMethods.some(method => "#" + method.id === location.hash)) {
-    const tool = Array.from(toolChoices.children).find(tab => "#flow-" + tab.dataset.flow === location.hash);
-    if (tool) showTool(tool);
-    const method = toolMethods.find(item => !item.hidden);
-    method.open = true;
-    method.scrollIntoView({ block: "start", behavior: "instant" });
-  } else {
-    const tab = Array.from(toolChoices.querySelectorAll('[role="tab"]')).find(button =>
-      "#" + button.getAttribute("aria-controls") === location.hash);
-    if (tab) {
-      showTool(tab);
-      document.getElementById("tools").scrollIntoView({behavior:"instant"});
-    }
+  const ask = asks.find(item => "#" + item.getAttribute("aria-controls") === location.hash);
+  if (ask) {
+    openAsk(ask);
+    ask.scrollIntoView({ block: "start", behavior: "instant" });
   }
 }
 window.addEventListener("pageshow", () => requestAnimationFrame(restoreLanding));
