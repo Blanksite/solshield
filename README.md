@@ -18,6 +18,7 @@
 <p align="center">
   <a href="https://sol-shield.xyz/"><strong>Live App</strong></a> ·
   <a href="https://sol-shield.xyz/tools">All Tools</a> ·
+  <a href="https://sol-shield.xyz/terminal">Wallet Terminal</a> ·
   <a href="https://sol-shield.xyz/phishing-check">Phishing Vision</a> ·
   <a href="https://sol-shield.xyz/wallet-detox/monitor">Wallet Detox Monitor</a> ·
   <a href="https://sol-shield.xyz/buildcheck">BuildCheck</a> ·
@@ -39,7 +40,7 @@ SolShield is an open-source, non-custodial security suite for inspecting public 
 
 Pre-sign transaction ASTs, unsigned wallet payloads, active token approvals, deployer graphs, and wallet incident traces are sensitive financial security telemetry. Sending them to centralized LLM APIs that retain prompts or train on user inputs breaks the exact privacy guarantees security-conscious crypto users expect.
 
-SolShield uses the **[Venice AI API](https://venice.ai)** (`https://api.venice.ai/api/v1/chat/completions` &amp; `/audio/speech`, `@VeniceAI`) with `venice_parameters: { include_venice_system_prompt: false }` and `cache: "no-store"` across **10 live production modules** routed over **5 flagship zero-data-retention private lanes** (`fast`, `deep`, `code`, `vision`, `flagship`) plus **Private Zero-Retention TTS** — and an onchain Anchor policy gate that consumes `venice_risk_score` directly. Every Venice call supports native strict JSON Schema validation, live Venice Web Search Citations, automatic primary→fallback failover, and a deterministic local fallback engine so security checks remain reliable even offline or without an API key.
+SolShield uses the **[Venice AI API](https://venice.ai)** (`https://api.venice.ai/api/v1/chat/completions` &amp; `/audio/speech`, `@VeniceAI`) with `venice_parameters: { include_venice_system_prompt: false }` and `cache: "no-store"` across the live production modules listed below, routed over **5 flagship zero-data-retention private lanes** (`fast`, `deep`, `code`, `vision`, `flagship`) plus **Private Zero-Retention TTS** — and an onchain Anchor policy gate that consumes `venice_risk_score` directly. Every Venice call supports native strict JSON Schema validation, live Venice Web Search Citations, automatic primary→fallback failover, and a deterministic local fallback engine so security checks remain reliable even offline or without an API key.
 
 ```mermaid
 flowchart LR
@@ -62,6 +63,8 @@ flowchart LR
 | **Solana Wallet Detox Auditor** | Explains active SPL / Token-2022 delegate exposures and revoke priorities in plain language (EN / ID / NL / FR). | [`src/lib/wallet-detox.ts`](./src/lib/wallet-detox.ts) |
 | **Multi-Chain EVM Detox Auditor** | Synthesizes ERC-20 unlimited spending approval findings across Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, and Robinhood Chain L2. | [`src/lib/evm-detox.ts`](./src/lib/evm-detox.ts) |
 | **Token Security Scanner** | Produces grounded briefings on mint/freeze authorities, Token-2022 extensions, and holder risk signals. | [`src/lib/token-scanner.ts`](./src/lib/token-scanner.ts) |
+| **BuildCheck Live Try** | Reads the page of a crypto project and picks which button to press next, only from a list that fixed rules call safe. Fixed rules, not the AI, judge what happened. | [`src/lib/buildcheck/product-try.ts`](./src/lib/buildcheck/product-try.ts) (`pickWithVenice`) |
+| **Wallet Terminal** | Explains a finished wallet, token, link, transaction or screenshot check in plain words and answers follow-up questions. Recovery phrases are stopped before they reach the AI. | [`src/lib/terminal-answer.ts`](./src/lib/terminal-answer.ts) · [`/terminal`](https://sol-shield.xyz/terminal) |
 | **Dev Lineage &amp; Launch Forensics** | Explains in a few plain sentences which wallet made a token, how many tokens that wallet has made, and what could not be seen. Fixed rules decide the verdict. | [`src/lib/dev-lineage.ts`](./src/lib/dev-lineage.ts) |
 | **Privacy Rings Visibility Explainer** | Answers user privacy questions (`participants`, `payment`, `implication`) strictly grounded in observed cryptographic facts. | [`src/lib/rings-explanation.ts`](./src/lib/rings-explanation.ts) (`explainRingVisibility`) |
 | **Onchain Policy Vault Gate** | Experimental Anchor instruction `verify_and_record_execution` enforces `venice_risk_score <= policy.max_allowed_risk_score` onchain alongside a 24h lamport cap. | [`programs/solshield-policy/`](./programs/solshield-policy) · [`src/lib/anchor-idl.ts`](./src/lib/anchor-idl.ts) |
@@ -76,7 +79,9 @@ flowchart LR
 
 | Tool | What it does |
 | --- | --- |
-| [BuildCheck](https://sol-shield.xyz/buildcheck) | Compare project claims against source code, live sites, onchain activity, and formal proof registries (Lean 4 &amp; Harmonic Aristotle Rust verification). [BuildCheck Pulse](https://sol-shield.xyz/buildcheck/pulse) tracks launches and migrations. |
+| [BuildCheck](https://sol-shield.xyz/buildcheck) | Paste a coin, website, GitHub link or X post and get three plain answers: does the tech work, is this its coin, and can this coin hurt you. Then watch our browser [try the product live](#buildcheck-try-the-product-live). [BuildCheck Pulse](https://sol-shield.xyz/buildcheck/pulse) tracks launches and migrations. |
+| [Wallet Terminal](https://sol-shield.xyz/terminal) (early version) | Paste a wallet, token, link or transaction, or send a screenshot, and get a plain answer about what can go wrong on Solana and EVM networks. No wallet connection. |
+| [Airdrop Check](https://sol-shield.xyz/airdrop) | Inspect an airdrop link and preview its transaction before signing. |
 | [Wallet Detox](https://sol-shield.xyz/wallet-detox) | Scan active Solana delegates and EVM spending approvals across **8 chains** (Solana, Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, Robinhood Chain L2) and review revoke transactions before signing. |
 | [Wallet Detox Monitor](https://sol-shield.xyz/wallet-detox/monitor) | Mobile-first multi-chain physical wallet card deck &amp; stacked reminder schedule. Monitor Solana &amp; EVM wallets (2 free slots, expandable up to 20) with scheduled email digests for approvals that remain active, plus a warning if an approved EVM contract joins the exploited list. |
 | [Wallets to Watch](https://sol-shield.xyz/wallets) | Track smart money, early buyers, and dev wallets across Solana &amp; EVM with chain-differentiated physical cards, live activity timelines, and EIP-7702 delegation drift checks. |
@@ -88,6 +93,31 @@ flowchart LR
 | [Formal Proofs](https://sol-shield.xyz/proofs) | Inspect machine-checked security proofs across **Harmonic Aristotle Rust kernels** and **Lean 4 / sBPF** verification suites. |
 
 The [tool catalog](https://sol-shield.xyz/tools) also includes **Dev Lineage**, **Rug Autopsy**, **Token Audit**, **Recipient Check**, **Privacy Check**, and **Proof-of-Ship Watchdog**. The app supports **English, Indonesian, Dutch, and French**.
+
+---
+
+## BuildCheck: Try the Product Live
+
+Many coins claim to have a working product. BuildCheck opens the project's own website in a real browser and uses it, while you watch every step.
+
+<p align="center">
+  <img src="./.github/assets/buildcheck-live-try.png" alt="BuildCheck result for the $arc coin: real and running, the project shows this coin address, and no warning signs. Below it, the steps our browser took on arc.fun." width="860" />
+</p>
+<p align="center"><sub>A real check of $arc on 27 December 2026. Not an endorsement and not financial advice.</sub></p>
+
+| What the browser tries | What it proves |
+| --- | --- |
+| Asks the project's AI two questions with known answers | A real AI gets them right. One prepared reply to both questions is called out. |
+| Pastes the addresses of two well-known coins | A real scanner names both. |
+| Searches for a word on the page, then for a made-up word | A real search shows results for the first and none for the second. |
+| Presses buttons that look like the product | Live data arrives, or a result appears. |
+| Watches numbers that move by themselves | A counter that keeps moving while the page receives no data is not a live number. |
+
+Every check also looks for signs that people use the project: code package downloads, app downloads from GitHub, and recent activity on the Solana program named in its code.
+
+**What it never does:** connect a wallet, sign in, pay, download, fill in personal details or write in a chat with real people. It stays on the project's own website.
+
+**What it cannot tell you:** a product that opens only with a wallet or an account is reported as exactly that, not as fake. A visit takes up to about a minute, and one that proves nothing says so. The rules are in [`product-try-rules.ts`](./src/lib/buildcheck/product-try-rules.ts), and the visit itself is in [`product-try.ts`](./src/lib/buildcheck/product-try.ts).
 
 ---
 
@@ -144,7 +174,7 @@ Open [http://localhost:3000](http://localhost:3000). See [`.env.example`](./.env
 ### Test &amp; Build Commands
 
 ```bash
-npm test              # Full Vitest suite (1,050+ unit & integration tests)
+npm test              # Full Vitest suite (1,350+ unit & integration tests)
 npm run build         # Next.js production build
 npm run ext:typecheck # Chrome Browser Guard TypeScript check
 npm run ext:build     # Build Chrome Browser Guard MV3 bundle into extension/dist
