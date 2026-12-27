@@ -1,3 +1,4 @@
+import { buildPlainAnswer } from "../src/lib/buildcheck/plain-answer";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
@@ -190,7 +191,10 @@ describe("BuildCheck Permalink Store, API & X Reply Links", () => {
     const target = parseBuildCheckInput(input);
     const report = { ...makeSampleReport(), target };
     const { primaryKey } = buildBuildCheckCacheKeys(target, false);
+    // A result from before the plain answers would repeat an old verdict, so it is scanned again.
     await setCachedEntry("buildcheck-evidence-v7", primaryKey, projectPublicBuildCheckReport(report), 60_000);
+    await expect(runBuildCheckInvestigation(input, { enableBrowser: false, requireReuse: true })).rejects.toBeInstanceOf(BuildCheckReuseExpiredError);
+    await setCachedEntry("buildcheck-evidence-v7", primaryKey, projectPublicBuildCheckReport({ ...report, plain: buildPlainAnswer(report) }), 60_000);
     const events: string[] = [];
     const reused = await runBuildCheckInvestigation(input, {
       enableBrowser: false, requireReuse: true, onEvent: event => events.push(event.type),

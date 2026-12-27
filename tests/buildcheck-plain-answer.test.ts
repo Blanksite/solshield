@@ -63,7 +63,7 @@ describe("BuildCheck plain answers", () => {
     const answer = buildPlainAnswer(report({ host: "www.arc.fun", github: repo(), link: open("confirmed", "unconfirmed"), stops: [stop("https://www.arc.fun/")] }));
     expect(answer.tech).toMatchObject({ tone: "good", label: "Real code" });
     expect(answer.token).toMatchObject({ tone: "good", label: "Yes" });
-    expect(answer.token.lines[0].text).toBe("arc.fun shows this exact coin address.");
+    expect(answer.token.lines[0]).toEqual({ text: "arc.fun shows this exact coin address.", url: "https://arc.fun" });
     expect(answer.coin.label).toBe("No warning signs");
     expect(answer.tone).toBe("good");
   });
@@ -141,6 +141,11 @@ describe("BuildCheck plain answers", () => {
     expect(isParkedStop({ url: "https://real.app/", title: "Real", textExcerpt: "Buy this domain and more. ".repeat(80) })).toBe(false);
     expect(isParkedStop({ url: "https://real.app/lander", title: "Real", textExcerpt: "Everything our product does. ".repeat(20) })).toBe(false);
     expect(readProjectSite({ mode: "remote-cdp", stops: [stop("https://x.dev/", { statusCode: 404 })] } as unknown as BuildCheckReport["browser"], { hostname: "x.dev" })).toMatchObject({ state: "error", status: 404 });
+  });
+
+  it("does not claim that a page failed when nobody opened it", () => {
+    const untouched = buildPlainAnswer(report({ chain: null, github: repo(), host: "elizaresearch.ai" }));
+    expect(JSON.stringify(untouched)).not.toContain("elizaresearch.ai");
   });
 
   it("opens a project's front page before its docs or shop", () => {

@@ -13,6 +13,8 @@ export interface ProjectSiteReading {
   status?: number;
   /** The page was opened in a real browser, not only read as HTML. */
   ran: boolean;
+  /** We tried the address. A homepage that is only mentioned somewhere was not tested. */
+  tried: boolean;
 }
 
 const hostOf = (value: string | null | undefined): string | null => {
@@ -55,24 +57,24 @@ export function readProjectSite(browser: BrowserRunSummary | undefined, domain: 
   const host = hostOf(domain?.hostname);
   const stops = browser?.stops ?? [];
   const ran = Boolean(browser) && browser!.mode !== "http-fallback";
-  if (!host) return { state: "none", host: null, ran };
+  if (!host) return { state: "none", host: null, ran, tried: false };
   const own = stops.filter(stop => hostOf(stop.url) === host);
-  if (!own.length) return { state: "none", host, ran };
+  if (!own.length) return { state: "none", host, ran, tried: Boolean(browser?.navigationLog?.some(entry => hostOf(entry.target) === host)) };
 
-  if (own.some(isParkedStop)) return { state: "parked", host, ran };
+  if (own.some(isParkedStop)) return { state: "parked", host, ran, tried: true };
   const usable = own.find(stop => (stop.statusCode ?? 200) < 400 && !isAccessLimitedBrowserStop(stop));
   if (!usable) {
     const status = own.map(stop => stop.statusCode).find(code => code != null && code >= 400);
     const limited = own.some(isAccessLimitedBrowserStop) || status === 401 || status === 403 || status === 429;
-    return { state: limited ? "blocked" : "error", host, status, ran };
+    return { state: limited ? "blocked" : "error", host, status, ran, tried: true };
   }
-  if (own.every(stop => stop.hasPlaceholderCopy)) return { state: "unbuilt", host, ran };
+  if (own.every(stop => stop.hasPlaceholderCopy)) return { state: "unbuilt", host, ran, tried: true };
   let path = "";
   try {
     path = new URL(usable.url).pathname;
   } catch { /* keep the page as readable */ }
-  if (LOGIN_PATH.test(path)) return { state: "login", host, ran };
-  return { state: "live", host, ran };
+  if (LOGIN_PATH.test(path)) return { state: "login", host, ran, tried: true };
+  return { state: "live", host, ran, tried: true };
 }
 
 /** The page's own server answered with data, so there is a running backend behind the design. */
