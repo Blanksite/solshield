@@ -245,25 +245,6 @@ h1 em{font:italic 400 1.09em/.99 var(--serif);letter-spacing:-.04em;color:#f1ebf
 .address-help[open] summary svg{transform:rotate(180deg)}
 .address-help::details-content{grid-column:1 / -1}
 .address-help p{margin:0 0 8px;max-width:43ch}
-.incident-link{
-  display:grid;grid-template-columns:24px minmax(0,1fr) 20px;align-items:center;gap:14px;
-  width:100%;max-width:520px;min-height:57px;margin-top:8px;padding:9px 12px;
-  border-top:1px solid #c9c9ff33;color:#f2efff;
-}
-.incident-link-copy{
-  display:grid;gap:2px;font-size:13px;line-height:1.35;color:#c5c5da;
-}
-.incident-link-copy strong{color:#f2efff;font-size:14px;font-weight:600}
-.incident-link svg{
-  display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.6;
-  stroke-linecap:round;stroke-linejoin:round;color:#bcbdff;
-}
-.incident-link:is(:hover,:focus-visible){border-color:#bcbaff80;background:#c9c9ff0d}
-.hero .incident-link:focus-visible{outline-offset:2px}
-@media(prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
-  .incident-link-chevron{transition:transform .16s ease}
-  .incident-link:hover .incident-link-chevron{transform:translateX(3px)}
-}
 #feedback:not(:empty){margin:9px 2px 0;font-size:14px;line-height:1.5;color:#ffd2cd}
 .about{scroll-margin-top:0;color:var(--ink);background:#fff}
 .about-layout{padding-block:clamp(40px,4.4vw,64px)}
@@ -580,7 +561,6 @@ h1 em{font:italic 400 1.09em/.99 var(--serif);letter-spacing:-.04em;color:#f1ebf
   h1 span{display:inline}
   .dek{font-size:15px;max-width:37ch;margin:12px 0 14px}
   #check-form{max-width:none}
-  .incident-link{max-width:none}
   .form-row{min-height:60px;gap:6px}
   .primary{padding-inline:11px;font-size:13px}
   .contract-field{gap:8px;padding-left:5px}
