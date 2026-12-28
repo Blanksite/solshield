@@ -5,6 +5,8 @@
   color: #f3f5ff;
   background: radial-gradient(120% 130% at 88% -20%, rgba(41, 52, 255, .85), rgba(41, 52, 255, 0) 62%), #060a2c;
 }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 28px; }
+.top .guard { width: 128px; margin: -14px 6px -10px 0; }
 .lead {
   margin: 0;
   max-width: 24ch;
@@ -55,5 +57,7 @@
 }
 @media (max-width: 560px) {
   .answer { padding: 24px 16px 20px; }
+  .top { gap: 8px 12px; }
+  .top .guard { width: 82px; margin: -6px 0; }
   .actions button { flex: 1 1 auto; }
 }

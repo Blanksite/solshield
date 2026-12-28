@@ -762,7 +762,18 @@ export interface SocialMindshareReport {
   errorNote: string | null;
 }
 
+/** The checkers that a scan can put to work. */
+export type BuildCheckerId = "browser" | "code" | "link" | "site" | "coin" | "wallets" | "xpost";
+export type BuildCheckerState = "working" | "done" | "skipped";
+
 export type BuildCheckStreamEvent =
+  | {
+      /** Sent when the work itself starts and ends, so the page never shows a checker busy for show. */
+      type: "checker";
+      elapsedMs: number;
+      checker: BuildCheckerId;
+      state: BuildCheckerState;
+    }
   | {
       type: "step";
       stepId: string;

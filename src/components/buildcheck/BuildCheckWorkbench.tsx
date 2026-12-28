@@ -3,10 +3,12 @@
 import { BuildEvidence, useBuildText } from "@/components/buildcheck/BuildTechnicalText";
 import { TokenAvatar } from "./TokenAvatar";
 import { formatHolderPercentage, holderMetric, holderMetricText } from "../../lib/holder-concentration";
+import { CheckerSwarm } from "./CheckerSwarm";
+import type { CheckerStates } from "@/lib/buildcheck/swarm";
 import { PlainAnswer } from "./PlainAnswer";
 import { ProductTryPanel } from "./ProductTryPanel";
 import { PRODUCT_TRY_VERSION, productTryUrl } from "../../lib/buildcheck/site-state";
-import { plainAnswerOf, plainAnswerShareText } from "../../lib/buildcheck/plain-answer";
+import { plainAnswerOf, plainAnswerShareText, type PlainAnswer as PlainAnswerData } from "../../lib/buildcheck/plain-answer";
 import { assessmentLabel, buildAssessment, caSource, caSourceUrl, claimSummary, primaryClaim, reportName, reportVerdictSlug, stakingDepositAmount, shownBuildScore, shownBuildScoreText } from "../../lib/buildcheck/report-presentation";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -246,6 +248,9 @@ export default function BuildCheckWorkbench({
   const [enableBrowser, setEnableBrowser] = useState(true);
 
   const [isRunning, setIsRunning] = useState(false);
+  const [checkers, setCheckers] = useState<CheckerStates>({});
+  const [finale, setFinale] = useState<PlainAnswerData | null>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(
     initialReportMissingId
       ? `Shared BuildCheck report "${initialReportMissingId}" was not found or expired. Paste a CA or link below to run a fresh live scan.`
@@ -279,6 +284,13 @@ export default function BuildCheckWorkbench({
   >("proof");
   const [isScanningMindshare, setIsScanningMindshare] = useState(false);
   const [mindshareScanError, setMindshareScanError] = useState<string | null>(null);
+
+  // The report takes the place of the picture, so start reading it from the top.
+  useEffect(() => {
+    if (!report || isRunning || !finale) return;
+    setFinale(null);
+    window.scrollTo({ top: 0 });
+  }, [report, isRunning, finale]);
 
   useEffect(() => {
     const refreshWatchCount = () => {
@@ -590,6 +602,8 @@ export default function BuildCheckWorkbench({
     setFrames([]);
     setSelectedFrameIdx(0);
     setCollectors(INITIAL_COLLECTORS);
+    setCheckers({});
+    setFinale(null);
     setForensicTab("proof");
 
     try {
@@ -686,7 +700,15 @@ export default function BuildCheckWorkbench({
                 text: event.summary,
               },
             }));
+          } else if (event.type === "checker") {
+            setCheckers((prev) => ({ ...prev, [event.checker]: event.state }));
           } else if (event.type === "verdict") {
+            // The three answers land in the picture first. A saved result has no work to show, so it opens at once.
+            if (!event.report.cache?.hit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              setFinale(plainAnswerOf(event.report));
+              await new Promise((resolve) => setTimeout(resolve, 1_700));
+              if (controller.signal.aborted) return;
+            }
             setReport(event.report);
             setShowResultLedger(false);
             if (event.report.shareable !== false) {
@@ -1023,8 +1045,8 @@ export default function BuildCheckWorkbench({
         </span>
       </div>
 
-      {/* 5 Collector Pills */}
-      <div className="p-3.5 grid grid-cols-2 gap-2">
+      {/* While a check runs, the picture above shows who is working. */}
+      <div className={isRunning ? "hidden" : "p-3.5 grid grid-cols-2 gap-2"}>
         {[
           { key: "github" as const, label: "GitHub", Icon: Code2, span: "" },
           {
@@ -2168,6 +2190,7 @@ export default function BuildCheckWorkbench({
                   <div className="relative flex-1 flex items-center min-w-0">
                     <Search className="w-4 h-4 text-slate-400 ml-3 shrink-0" />
                     <input
+                      ref={fieldRef}
                       type="text"
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
@@ -2217,44 +2240,15 @@ export default function BuildCheckWorkbench({
             </div>
           )}
 
-          {/* MODE 1 IDLE LANDING CAPABILITIES (Replaces giant empty Waiting box) */}
+          {(!report || isRunning) && (
+            <CheckerSwarm running={isRunning} input={input} checkers={checkers} answer={finale} status={logs.at(-1)?.title} field={fieldRef} />
+          )}
+
           {!isRunning && !report && (
             <Link href="/buildcheck/compare?example=shield" className="inline-flex items-center gap-1 text-sm text-blue-300 hover:underline">
               {copy.compare} <ExternalLink size={14}/>
             </Link>
           )}
-          {!isRunning && !report && (
-            <section className="rounded-xl border border-white/[0.08] bg-[#0D1017] divide-y md:divide-y-0 md:divide-x divide-white/[0.07] grid grid-cols-1 md:grid-cols-3">
-              <div className="p-5 space-y-2">
-                <div className="inline-flex items-center gap-2 text-xs font-medium text-[#93C5FD]">
-                  <Network className="w-4 h-4" />
-                  <span>{copy.feature1}</span>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {copy.desc1}
-                </p>
-              </div>
-              <div className="p-5 space-y-2">
-                <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-300">
-                  <Monitor className="w-4 h-4" />
-                  <span>{copy.feature2}</span>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {copy.desc2}
-                </p>
-              </div>
-              <div className="p-5 space-y-2">
-                <div className="inline-flex items-center gap-2 text-xs font-medium text-amber-300">
-                  <Layers className="w-4 h-4" />
-                  <span>{copy.feature3}</span>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {copy.desc3}
-                </p>
-              </div>
-            </section>
-          )}
-
           {/* RECENTLY SCANNED TOKENS (Real Audits Only — Zero Dummy Presets) */}
           {!isRunning && !report && recentTokens.length > 0 && (
             <AuditLedgerSection

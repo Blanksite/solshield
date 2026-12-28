@@ -3,6 +3,7 @@
 import localFont from "next/font/local";
 import { PLAIN_QUESTIONS, type PlainAnswer as Answer, type PlainPart } from "@/lib/buildcheck/plain-answer";
 import { useBuildText } from "./BuildTechnicalText";
+import ShieldGuard from "./ShieldGuard";
 import styles from "./plain-answer.module.css";
 
 // The same square dots as the terminal, so one answer looks alike across SolShield.
@@ -38,7 +39,10 @@ export function PlainAnswer({ answer, trial, children }: { answer: Answer; trial
   const { bt } = useBuildText();
   return (
     <section className={styles.answer + " " + pixel.variable} data-testid="plain-answer" data-tone={answer.tone}>
-      <p className={styles.lead}>{answer.lead.map(line => bt(line)).join(" ")}</p>
+      <div className={styles.top}>
+        <p className={styles.lead}>{answer.lead.map(line => bt(line)).join(" ")}</p>
+        <ShieldGuard className={styles.guard} mood={answer.tone} lights={[answer.tech.tone, answer.token.tone, answer.coin.tone]} label={bt("SolShield guard. Press to say hello.")} />
+      </div>
       <div className={styles.tiles}>
         <Tile question={PLAIN_QUESTIONS.tech} part={answer.tech} />
         <Tile question={PLAIN_QUESTIONS.token} part={answer.token} />
