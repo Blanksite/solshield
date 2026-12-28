@@ -13,6 +13,7 @@
   <script src="/evidence/translations.js" defer></script>
   <script src="/language-menu.js" defer></script>
   <script src="/evidence/language.js" defer></script>
+  <script src="/evidence/guard.js" defer></script>
   <script src="/evidence/demo.js" defer></script>
 <meta name="description" content="SolShield opens a crypto project, uses it like a visitor, and tells you if the tech works. Ask about your wallet, check a link, and trace a transfer.">
   <link rel="canonical" href="https://sol-shield.xyz/">
@@ -292,22 +293,31 @@
     <section class="tool-section" id="tools" aria-labelledby="tools-heading">
       <div class="wrap">
         <h2 id="tools-heading">What are you <em>worried about?</em></h2>
-        <div class="asks">
+        <div class="asks" data-idle>
+            <svg class="ask-lines" aria-hidden="true" focusable="false"></svg>
+            <div class="ask-guard">
+              <button type="button" class="guard" aria-label="SolShield guard. Press to say hello." hidden></button>
+              <p class="ask-says">
+                <span data-says="idle" data-on>Pick one. I’ll show you.</span><span data-says="work">Let me look.</span>
+                <span data-says="path-project">I found nothing bad.</span><span data-says="path-terminal">Fix one thing first.</span><span data-says="path-transfer">I found where it went.</span><span data-says="path-airdrop">Stay away from this one.</span><span data-says="path-signing">Don’t sign this.</span>
+                <span data-says="poke">I don’t trust promises. I test them.</span>
+              </p>
+            </div>
             <button type="button" class="ask" id="ask-project" aria-expanded="true" aria-controls="path-project"><span>Is this project real?</span><small>BuildCheck</small></button>
-            <div class="ask-screen" id="path-project" role="region" aria-labelledby="ask-project" data-on>
+            <div class="ask-screen" id="path-project" data-tone="good" role="region" aria-labelledby="ask-project" data-on>
               <p class="ask-bar"><span>BuildCheck</span><small>Example</small></p>
               <div class="ask-body">
-                <p class="ask-lead">Its AI gives the same answer to every question.</p>
+                <p class="ask-lead">Yes. The product runs, and this is its coin.</p>
                 <dl class="ask-tiles">
-                  <div data-tone="warn"><dt>Does the tech work?</dt><dd>Same answer every time</dd></div>
-                  <div data-tone="warn"><dt>Is this its coin?</dt><dd>Not proven</dd></div>
-                  <div data-tone="bad"><dt>Can this coin hurt you?</dt><dd>Yes, it can</dd></div>
+                  <div data-tone="good"><dt>Does the tech work?</dt><dd>Real and running</dd></div>
+                  <div data-tone="good"><dt>Is this its coin?</dt><dd>Yes</dd></div>
+                  <div data-tone="good"><dt>Can this coin hurt you?</dt><dd>No warning signs</dd></div>
                 </dl>
               </div>
               <a class="film-action" href="#project-address">Check a project <span aria-hidden="true">→</span></a>
             </div>
             <button type="button" class="ask" id="ask-terminal" aria-expanded="false" aria-controls="path-terminal"><span>Is my wallet safe?</span><small>Wallet Terminal</small></button>
-            <div class="ask-screen" id="path-terminal" role="region" aria-labelledby="ask-terminal">
+            <div class="ask-screen" id="path-terminal" data-tone="warn" role="region" aria-labelledby="ask-terminal">
               <p class="ask-bar"><span>Wallet Terminal</span><small>Example</small></p>
               <div class="ask-body">
                 <div class="ask-talk">
@@ -320,7 +330,7 @@
               <a class="film-action" href="/terminal" data-app-route="/terminal">Open the terminal <span aria-hidden="true">→</span></a>
             </div>
             <button type="button" class="ask" id="ask-transfer" aria-expanded="false" aria-controls="path-transfer"><span>Where did my money go?</span><small>Wallet Incident Check</small></button>
-            <div class="ask-screen" id="path-transfer" role="region" aria-labelledby="ask-transfer">
+            <div class="ask-screen" id="path-transfer" data-tone="bad" role="region" aria-labelledby="ask-transfer">
               <p class="ask-bar"><span>Wallet Incident Check</span><small>Example</small></p>
               <div class="ask-body">
                 <p class="ask-lead">It went to an address that looks like your friend’s.</p>
@@ -333,7 +343,7 @@
               <a class="film-action" href="/wallet-incident" data-app-route="/wallet-incident">Trace my transfer <span aria-hidden="true">→</span></a>
             </div>
             <button type="button" class="ask" id="ask-airdrop" aria-expanded="false" aria-controls="path-airdrop"><span>Is this airdrop a scam?</span><small>Airdrop Check</small></button>
-            <div class="ask-screen" id="path-airdrop" role="region" aria-labelledby="ask-airdrop">
+            <div class="ask-screen" id="path-airdrop" data-tone="bad" role="region" aria-labelledby="ask-airdrop">
               <p class="ask-bar"><span>Airdrop Check</span><small>Example</small></p>
               <div class="ask-body">
                 <p class="ask-lead">Do not connect your wallet here.</p>
@@ -346,7 +356,7 @@
               <a class="film-action" href="/airdrop" data-app-route="/airdrop">Check an airdrop <span aria-hidden="true">→</span></a>
             </div>
             <button type="button" class="ask" id="ask-signing" aria-expanded="false" aria-controls="path-signing"><span>What am I about to sign?</span><small>Browser Guard</small></button>
-            <div class="ask-screen" id="path-signing" role="region" aria-labelledby="ask-signing">
+            <div class="ask-screen" id="path-signing" data-tone="bad" role="region" aria-labelledby="ask-signing">
               <p class="ask-bar"><span>Browser Guard</span><small>Example</small></p>
               <div class="ask-body">
                 <p class="ask-lead">This lets them take all your USDT.</p>
