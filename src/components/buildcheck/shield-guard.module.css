@@ -1,0 +1,63 @@
+.guard {
+  --look-x: 0;
+  --look-y: 0;
+  --eye: #d9e0ff;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  perspective: 620px;
+  -webkit-tap-highlight-color: transparent;
+}
+.guard:focus-visible { outline: 2px solid #f3f5ff; outline-offset: 4px; }
+.guard[data-mood="good"] { --eye: #3ae2a4; }
+.guard[data-mood="warn"] { --eye: #ffb83c; }
+.guard[data-mood="bad"] { --eye: #ff6a40; }
+.body {
+  display: block;
+  transform: rotateY(calc(var(--look-x) * 17deg)) rotateX(calc(var(--look-y) * -11deg));
+  transform-style: preserve-3d;
+}
+.body svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Each layer moves by its own depth, so the flat drawing turns like a head. */
+.fins { fill: #2632cf; stroke: #8b9aff; stroke-width: 1.5; transform: translate(calc(var(--look-x) * -6px), calc(var(--look-y) * -2px)); }
+.fins rect { fill: var(--eye); stroke: none; }
+.plate { transform: translate(calc(var(--look-x) * 2px), calc(var(--look-y) * 2px)); }
+.left { fill: #4353ff; }
+.right { fill: #1d29c9; }
+.edge { fill: none; stroke: #aab5ff; stroke-width: 2.5; }
+.inner { fill: #0c1468; stroke: #5a68ff; stroke-width: 1.5; }
+.tip { fill: var(--eye); transform: translate(calc(var(--look-x) * -3px), 0); }
+.visor { transform: translate(calc(var(--look-x) * 8px), calc(var(--look-y) * 6px)); }
+.glass { fill: #04061f; stroke: #8b9aff; stroke-width: 2; }
+.dot { fill: var(--eye); }
+.scan { fill: none; stroke: var(--eye); stroke-width: 2; opacity: 0; }
+.lights { transform: translate(calc(var(--look-x) * 5px), calc(var(--look-y) * 4px)); }
+.lights rect { fill: #2a3590; transition: fill .2s steps(3, end); }
+.lights rect[data-tone="good"] { fill: #3ae2a4; }
+.lights rect[data-tone="warn"] { fill: #ffb83c; }
+.lights rect[data-tone="bad"] { fill: #ff5424; }
+.lights rect[data-tone="none"] { fill: #a3aeff; }
+.ring { fill: none; stroke: #5a68ff; stroke-width: 7; stroke-dasharray: 7 23.15; opacity: 0; transform-origin: 100px 106px; }
+.shadow { fill: #020417; opacity: .6; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .body svg { animation: hover 4.2s ease-in-out infinite; }
+  .shadow { transform-origin: 100px 229px; animation: shade 4.2s ease-in-out infinite; }
+  .ring { transition: opacity .4s; }
+  .guard[data-mood="work"] .ring { opacity: .85; animation: turn 14s linear infinite; }
+  .guard[data-mood="work"] .tip { animation: pulse .9s steps(2, end) infinite; }
+  .guard[data-mood="work"] .scan { opacity: .8; animation: scan 1.6s linear infinite alternate; }
+  .guard[data-mood="bad"] .tip { animation: pulse .4s steps(2, end) infinite; }
+  .guard[data-asleep] .body svg { animation-duration: 7s; }
+  .body[data-poked] { animation: boop .5s cubic-bezier(.3, 1.6, .5, 1); }
+}
+@keyframes hover { 50% { transform: translateY(-7px); } }
+@keyframes shade { 50% { transform: scaleX(.8); opacity: .38; } }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { fill: #2a3590; } }
+@keyframes scan { from { transform: translateY(0); } to { transform: translateY(52px); } }
+@keyframes boop { 0% { transform: scale(1); } 30% { transform: scale(1.09, .88) translateY(6%); } 60% { transform: scale(.95, 1.06) translateY(-4%); } 100% { transform: rotateY(calc(var(--look-x) * 17deg)) rotateX(calc(var(--look-y) * -11deg)); } }

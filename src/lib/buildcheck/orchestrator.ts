@@ -32,6 +32,8 @@ import type {
   BrowserRunSummary,
   BuildCheckReport,
   BuildCheckStreamEvent,
+  BuildCheckerId,
+  BuildCheckerState,
   ChainTokenIntelReport,
   DomainIntelReport,
   GitHubForensicReport,
@@ -477,6 +479,17 @@ async function executeFreshBuildCheckInvestigation(
       target.rawInput,
   });
 
+  const checkers = new Map<BuildCheckerId, BuildCheckerState>();
+  const mark = (id: BuildCheckerId, state: BuildCheckerState) => {
+    if (checkers.get(id) === state) return;
+    checkers.set(id, state);
+    emit({ type: "checker", elapsedMs: elapsed(), checker: id, state });
+  };
+  const during = <T>(ids: BuildCheckerId[], work: Promise<T>): Promise<T> => {
+    ids.forEach((id) => mark(id, "working"));
+    return work.finally(() => ids.forEach((id) => mark(id, "done")));
+  };
+
   // Also parse extra entities if user pasted multi-token context around a link or bot mention context
   const supplementaryText = options.supplementaryContext?.extraText || "";
   const combinedSeedText = [target.rawInput, supplementaryText].filter(Boolean).join("\n");
@@ -510,10 +523,10 @@ async function executeFreshBuildCheckInvestigation(
   });
 
   const [chainRes, ghRes, xRes] = await Promise.all([
-    initialMint ? collectChainTokenIntel(initialMint) : Promise.resolve(null),
-    initialGh ? collectGitHubForensics(initialGh) : Promise.resolve(null),
+    initialMint ? during(["coin", "wallets"], collectChainTokenIntel(initialMint)) : Promise.resolve(null),
+    initialGh ? during(["code"], collectGitHubForensics(initialGh)) : Promise.resolve(null),
     initialXUrl
-      ? collectXPostIntel(initialXUrl, supplementaryText || undefined)
+      ? during(["xpost"], collectXPostIntel(initialXUrl, supplementaryText || undefined))
       : Promise.resolve(null),
   ]);
 
@@ -523,6 +536,7 @@ async function executeFreshBuildCheckInvestigation(
   const listingOf = (chain: ChainTokenIntelReport | null) =>
     chain ? fetchCoinListing(chain.evmSecurity?.chainKey ?? (chain.mintAddress.startsWith("0x") ? "" : "solana"), chain.mintAddress) : Promise.resolve(null);
   let listingWork = listingOf(chainReport);
+  if (chainReport) mark("link", "working");
 
   if (chainReport) {
     const deep = chainReport.deep;
@@ -685,7 +699,7 @@ async function executeFreshBuildCheckInvestigation(
           totalXhrObserved: 0,
           notes: [],
         }
-      : await runLiveBrowserObservation({
+      : await during(["browser"], runLiveBrowserObservation({
           initialUrls: browserUrls,
           otherSites,
           maxStops: 2,
@@ -713,7 +727,7 @@ async function executeFreshBuildCheckInvestigation(
               detail: note,
             });
           },
-        });
+        }));
 
   // Check npm registry when CLI commands (e.g. `npx archivums init`) are present and resolve GitHub/site links
   const detectedNpmPackages = Array.from(
@@ -898,15 +912,15 @@ async function executeFreshBuildCheckInvestigation(
     : [];
 
   const [secGh, secChain, domRes] = await Promise.all([
-    discoveredGh ? collectGitHubForensics(discoveredGh)
-      : projectHandles.length ? discoverGithubFromXHandle(projectHandles) : Promise.resolve(null),
-    discoveredMint ? collectChainTokenIntel(discoveredMint) : Promise.resolve(null),
+    discoveredGh ? during(["code"], collectGitHubForensics(discoveredGh))
+      : projectHandles.length ? during(["code"], discoverGithubFromXHandle(projectHandles)) : Promise.resolve(null),
+    discoveredMint ? during(["coin", "wallets"], collectChainTokenIntel(discoveredMint)) : Promise.resolve(null),
     primaryDomainHost
-      ? collectDomainIntel(
+      ? during(["site"], collectDomainIntel(
           primaryDomainHost,
           target.kind === "website" ? browserSummary.stops[0]?.title || null : nonXBrowserStop?.title || null,
           []
-        )
+        ))
       : Promise.resolve(null),
   ]);
 
@@ -926,6 +940,7 @@ async function executeFreshBuildCheckInvestigation(
   if (!chainReport && secChain) {
     chainReport = secChain;
     listingWork = listingOf(chainReport);
+    mark("link", "working");
     emit({
       type: "collector",
       elapsedMs: elapsed(),
@@ -1075,7 +1090,10 @@ async function executeFreshBuildCheckInvestigation(
   if (chainReport) {
     const listing = await listingWork;
     if (listing) chainReport.listing = listing;
+    mark("link", "done");
   }
+  // What this target did not need, such as wallets for a website without a coin.
+  for (const id of ["browser", "code", "link", "site", "coin", "wallets"] as const) if (!checkers.has(id)) mark(id, "skipped");
 
   let socialReport: SocialMindshareReport | null = null;
   if (options.enableSocial) {
