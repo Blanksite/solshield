@@ -278,10 +278,88 @@ function openAsk(selected) {
     document.getElementById(ask.getAttribute("aria-controls")).toggleAttribute("data-on", active);
   }
 }
+
+/* The guard takes the question, looks it up and turns to the answer. */
+function setupGuard() {
+  const stage = document.querySelector(".asks"), post = stage.querySelector(".ask-guard"), button = post.querySelector(".guard");
+  const lines = stage.querySelector(".ask-lines"), says = Array.from(post.querySelectorAll("[data-says]"));
+  const phone = window.matchMedia("(max-width: 900px)");
+  const guard = window.solshieldGuard(button);
+  let timers = [], spoken = "idle";
+  const current = () => asks.find(ask => ask.getAttribute("aria-expanded") === "true");
+  const screenOf = ask => document.getElementById(ask.getAttribute("aria-controls"));
+  const say = key => { for (const line of says) line.toggleAttribute("data-on", line.dataset.says === key); };
+  const later = (wait, run) => timers.push(setTimeout(run, wait));
+
+  // On a phone the guard stands in the answer itself, so it is never out of sight.
+  function place() {
+    const home = phone.matches ? screenOf(current()).querySelector(".ask-body") : stage;
+    if (post.parentElement !== home) home.prepend(post);
+  }
+  function draw() {
+    if (phone.matches) return lines.replaceChildren();
+    const base = stage.getBoundingClientRect(), box = button.getBoundingClientRect(), ask = current(), screen = screenOf(ask);
+    const middle = box.top - base.top + box.height * .46;
+    const curve = (x1, y1, x2, y2) => `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
+    const wires = asks.map(item => {
+      const from = item.getBoundingClientRect();
+      return [item === ask ? "in" : "", curve(from.right - base.left, from.top - base.top + from.height / 2, box.left - base.left + 6, middle)];
+    }).sort((a, b) => a[0].length - b[0].length);
+    wires.push(["out", `M${box.right - base.left - 6} ${middle}H${screen.getBoundingClientRect().left - base.left}`]);
+    lines.setAttribute("viewBox", `0 0 ${base.width} ${base.height}`);
+    lines.innerHTML = wires.map(([role, d]) => `<g data-role="${role}"><path class="ask-wire" d="${d}"/><path class="ask-packet" d="${d}"/></g>`).join("");
+  }
+  function settle(ask) {
+    const screen = screenOf(ask), tone = screen.dataset.tone;
+    stage.dataset.tone = tone;
+    stage.removeAttribute("data-busy");
+    guard.mood(tone);
+    guard.lights([tone, tone, tone]);
+    say(spoken = screen.id);
+  }
+  function play(ask) {
+    timers.forEach(clearTimeout);
+    timers = [];
+    stage.removeAttribute("data-idle");
+    place();
+    draw();
+    if (reducedMotion.matches) return settle(ask);
+    stage.dataset.busy = "";
+    delete stage.dataset.tone;
+    guard.mood("work");
+    guard.lights([]);
+    guard.look(ask);
+    say(spoken = "work");
+    later(420, () => guard.look(screenOf(ask)));
+    later(760, () => settle(ask));
+    later(2300, () => guard.look(null));
+  }
+  button.addEventListener("click", () => {
+    say("poke");
+    later(2600, () => say(spoken));
+  });
+  for (const ask of asks) {
+    ask.addEventListener("focus", () => { if (ask.matches(":focus-visible")) guard.look(ask); });
+    ask.addEventListener("blur", () => guard.look(null));
+  }
+  place();
+  phone.addEventListener("change", () => { place(); draw(); });
+  new ResizeObserver(draw).observe(stage);
+  const seen = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    seen.disconnect();
+    if (stage.hasAttribute("data-idle")) play(current());
+  }, { threshold: .5 });
+  seen.observe(stage);
+  return play;
+}
+const playAsk = setupGuard();
+
 for (const ask of asks) {
   ask.addEventListener("click", () => {
     const top = ask.getBoundingClientRect().top;
     openAsk(ask);
+    playAsk(ask);
     // Closing the answer above must not push the question away from the finger.
     const moved = ask.getBoundingClientRect().top - top;
     if (Math.abs(moved) > 1) window.scrollBy({ top: moved, behavior: "instant" });
@@ -312,7 +390,7 @@ function restoreLanding() {
   if (view) {
     if (typeof view.address === "string") input.value = view.address;
     const ask = asks.find(item => item.id === view.ask);
-    if (ask) openAsk(ask);
+    if (ask) { openAsk(ask); playAsk(ask); }
     toolsMenu.open = view.menuOpen;
     stories.scrollLeft = view.storyOffset;
     const source = view.href ? document.links[view.linkIndex] : input;
@@ -323,6 +401,7 @@ function restoreLanding() {
   const ask = asks.find(item => "#" + item.getAttribute("aria-controls") === location.hash);
   if (ask) {
     openAsk(ask);
+    playAsk(ask);
     ask.scrollIntoView({ block: "start", behavior: "instant" });
   }
 }
