@@ -107,7 +107,6 @@ window.solshieldLandingCopy = new Map([
   ["Copy manually", {"id":"Salin manual","nl":"Handmatig kopiëren","fr":"Copier manuellement"}],
   ["Select the address to copy it manually.", {"id":"Pilih teks alamat untuk menyalinnya secara manual.","nl":"Selecteer het adres om het handmatig te kopiëren.","fr":"Sélectionnez l’adresse pour la copier manuellement."}],
   ["Check project", {"id":"Cek proyek","nl":"Controleer project","fr":"Vérifier le projet"}],
-  ["Trace a suspicious transfer.", {"id":"Lacak transfer mencurigakan.","nl":"Volg een verdachte overboeking.","fr":"Suivez un transfert suspect."}],
   ["Find your", {"id":"Temukan","nl":"Vind je","fr":"Trouvez votre"}],
   ["Check a project", {"id":"Cek proyek","nl":"Controleer een project","fr":"Vérifier un projet"}],
   ["How we check", {"id":"Cara kami memeriksa","nl":"Zo controleren we","fr":"Notre méthode"}],
