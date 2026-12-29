@@ -308,7 +308,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     update(entry, item => item.type !== "check" ? item : { ...item, done: !unread, steps: [
       { id: "signer", label: signer, state: unread ? "fail" : other || seen.way === "attached" ? "warn" : "ok", note: unread ? ["not available"] : other ? ["another wallet"] : seen.way === "attached" ? ["unknown contract"] : ["your wallet"] },
       { id: "more", label: more, state: !seen.history ? "fail" : seen.times > 1 ? "warn" : "ok", note: !seen.history ? ["not available"] : seen.times > 1 ? ["found: {0}", seen.times - 1] : ["nothing"] },
-      { id: "place", label: place, state: unread ? "fail" : seen.lookalike ? "warn" : "ok", note: unread ? ["not available"] : seen.lookalike ? ["a lookalike address"] : ["a new address"] },
+      { id: "place", label: place, state: unread ? "fail" : seen.lookalike ? "warn" : "ok", note: unread ? ["not available"] : seen.lookalike ? ["a lookalike address"] : ["no lookalike"] },
     ] });
     let found: CauseFacts = { kind: "cause", ...seen, ...NO_ANSWERS };
     for (let question = nextQuestion(found); question; question = nextQuestion(found)) {
@@ -316,7 +316,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
       found = { ...found, [question]: QUESTIONS[question].many ? values : values[0] } as CauseFacts;
     }
     const { level } = verdictFor(found);
-    showResult(found, level === "danger" ? [{ label: ["Free emergency help"], href: "https://securityalliance.org/seal-911" }] : other || seen.way === "signed" ? [{ label: ["Remove permissions"], href: "/wallet-detox" }] : [], unread ? {} : { follow: id });
+    showResult(found, level === "danger" ? [{ label: ["Free help from SEAL 911"], href: "https://securityalliance.org/seal-911" }] : other || seen.way === "signed" ? [{ label: ["Remove permissions"], href: "/wallet-detox" }] : [], unread ? {} : { follow: id });
   }
 
   function start(text: string, task: (signal: AbortSignal) => Promise<void>) {
@@ -647,7 +647,7 @@ function Ask({ entry, say, onAnswer }: { entry: Extract<Entry, { type: "ask" }>;
   return <div className={s.ask} data-ask="" role="group" aria-label={say(text)}>
     <p>{say(text)}{many && <small>{say(["Pick everything that fits."])}</small>}</p>
     {options.map(item => <button key={item.value} type="button" aria-pressed={many ? picked.includes(item.value) : undefined} onClick={() => many ? toggle(item.value) : onAnswer([item.value])}>
-      <i aria-hidden="true">{many && picked.includes(item.value) && <Check size={15} />}</i>{say(item.label)}</button>)}
+      {many && <i aria-hidden="true">{picked.includes(item.value) && <Check size={15} />}</i>}{say(item.label)}</button>)}
     {many && <button type="button" className={s.main} disabled={!picked.length} onClick={() => onAnswer(picked)}>{say(["Show me the cause"])}</button>}
     <small>{say(["We don’t store your answers."])}</small>
   </div>;

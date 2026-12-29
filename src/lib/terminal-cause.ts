@@ -106,15 +106,16 @@ export function causeVerdict(facts: CauseFacts): Verdict {
   } else if (cause === "lookalike") {
     points.push(["This address starts and ends like one you used before, but it’s a different one."], ["Scammers put lookalikes in your history and wait until you copy the wrong one."]);
   } else if (facts.way === "attached") points.push(["A contract we don’t recognize is attached to this wallet. Only you or someone with your key can do that."]);
-  else if (facts.way !== "unread") points.push([facts.way === "sent" ? "Your own wallet sent this. That takes the key, or your own confirmation." : "Your own wallet signed this. That takes the key, or your own confirmation."]);
+  else if (facts.way !== "unread") points.push([keyed ? "Your own wallet signed this. If that wasn’t you, someone has the key." : "Your own wallet signed this, and you say that was you."]);
   if (keyed && swept(facts)) {
     points.push(facts.networks > 1 ? ["{0} coins left on {1} networks, right after each other.", facts.coins, facts.networks] : ["Money left this wallet {0} times, right after each other.", facts.times]);
     if (facts.minutes !== null) points.push(span(facts.minutes));
   }
   if (keyed && facts.wallets === "different") points.push(["Wallets with different phrases were emptied too. What they share is your device."]);
   if (keyed && facts.wallets === "same") points.push(["Only wallets with the same phrase were emptied."]);
+  if (cause !== "device" && cause !== "phrase") did.clear();
   if (did.has("command")) points.push(["A command you paste can install a program that steals wallets. Real checks never ask for that."]);
-  if (did.has("installed")) points.push(["Fake apps, games and updates are a common way to steal wallets."]);
+  else if (did.has("installed")) points.push(["Fake apps, games and updates are a common way to steal wallets."]);
   if (did.has("typed")) points.push(["No real site or app asks for your phrase, except when you set up a wallet again."]);
   if (did.has("shared")) points.push(["Real support never asks to see your phrase or your screen."]);
   if (did.has("stored")) points.push(["A photo, note or file can be read by anyone who gets into your phone or cloud account."]);
