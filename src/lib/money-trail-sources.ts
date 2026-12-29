@@ -18,7 +18,7 @@ import type { IncidentReport } from "./wallet-incident";
 
 /* Public records the trail is read from. Each source answers the same few questions. */
 
-const HOUR = 3600;
+export const HOUR = 3600;
 /** Look close to the arrival first. Stolen money usually moves within hours. */
 const SPANS = [6 * HOUR, 48 * HOUR, 14 * 24 * HOUR, 90 * 24 * HOUR];
 const wait = (time: number) => new Promise(resolve => setTimeout(resolve, time));
@@ -27,7 +27,7 @@ const wait = (time: number) => new Promise(resolve => setTimeout(resolve, time))
 const REST = 60_000;
 let resting = 0;
 
-async function getJson(url: string): Promise<Record<string, unknown>> {
+export async function getJson(url: string): Promise<Record<string, unknown>> {
   for (let attempt = 0; ; attempt++) {
     const response = await incidentPublicFetch(url, { cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8_000) });
     if (response.ok) return asRecord(await response.json());
@@ -234,7 +234,7 @@ async function crossedEvm(network: EvmChainKey, from: Holding, out: Outflow): Pr
 /* Solana */
 
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
-async function solanaRpc(method: string, params: unknown[]): Promise<unknown> {
+export async function solanaRpc(method: string, params: unknown[]): Promise<unknown> {
   try {
     const response = await finalizedMainnetRpc(method, params);
     if (!response.error) return response.result;
@@ -280,7 +280,7 @@ export function solanaFlow(report: IncidentReport, programs: string[], from: Pic
   } };
 }
 
-const programsOf = (transaction: ParsedTransactionWithMeta) => transaction.transaction.message.instructions.map(item => item.programId.toBase58());
+export const programsOf = (transaction: ParsedTransactionWithMeta) => transaction.transaction.message.instructions.map(item => item.programId.toBase58());
 
 function solanaSource(): TrailSource {
   const back = new Map<string, SolanaFlow["back"]>();
@@ -351,7 +351,7 @@ const MARKETS: Partial<Record<TrailNetwork, [slug: string, wrapped: string]>> = 
   optimism: ["optimism", "0x4200000000000000000000000000000000000006"], bsc: ["bsc", "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"],
   arbitrum: ["arbitrum", "0x82af49447d8a07e3bd95bd0d56f35241523fbab1"], polygon: ["polygon", "0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270"],
 };
-/** Only used to pick which of several stolen coins to follow. */
+/** Only used to pick which of several stolen coins matters most. */
 async function coinPrices(network: TrailNetwork, ids: string[]): Promise<Map<string, number>> {
   const market = MARKETS[network], prices = new Map<string, number>();
   if (!market || ids.length < 2) return prices;
@@ -370,13 +370,17 @@ async function coinPrices(network: TrailNetwork, ids: string[]): Promise<Map<str
   return prices;
 }
 
+/** The wallet that lost something in this transaction, and where that went. */
+export async function startOf({ report, names }: { report: IncidentReport; names: ReadonlyMap<string, string> }, source: Pick<TrailSource, "isContract"> = publicSource()) {
+  const prices = await coinPrices(report.network as TrailNetwork, [...new Set(leavers(report, names).map(item => item.coin.id ?? ""))]);
+  return findStart(report, names, prices, source.isContract);
+}
+
 /** Follows the money of one transaction as far as public records allow. */
 export async function* traceMoney(id: string, deadline: number, source: TrailSource = publicSource()): AsyncGenerator<TrailEvent> {
   const loaded = await loadReport(id);
   if (!loaded) return yield { type: "none", reason: "missing" };
-  const { report, names } = loaded, network = report.network as TrailNetwork;
-  const prices = await coinPrices(network, [...new Set(leavers(report, names).map(item => item.coin.id ?? ""))]);
-  const start = await findStart(report, names, prices, source.isContract);
+  const start = await startOf(loaded, source);
   if (!start) return yield { type: "none", reason: "nothing" };
   yield* followMoney(start, source, deadline);
 }

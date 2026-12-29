@@ -1,5 +1,6 @@
 import { languageNames, type SiteLanguage } from "./site-language";
 import { VENICE_API_BASE_URL } from "./venice-ai";
+import { causeSteps } from "./terminal-cause";
 import { describeVeniceReply, VENICE_ANSWER_ONLY } from "./venice-params";
 import { hideAddresses, verdictFor, type Line, type TerminalFacts } from "./wallet-terminal";
 
@@ -17,6 +18,7 @@ export const EXPLAIN: Record<TerminalFacts["kind"], string> = {
   transaction: "What happened here, and is there something I should do?",
   image: "What did you find in my picture, and what should I do?",
   trail: "Where did this money go, and what should I do first?",
+  cause: "How did this most likely happen, and what should I do first?",
 };
 
 const RULES = `You are SolShield, a wallet safety helper. The person you talk to is new to crypto.
@@ -34,6 +36,7 @@ What you may say:
 - For a token, "signs" says what its maker or its contract can do: "unsellable" means that buyers can't sell it, "take" that its maker can take it back out of a wallet, "freeze" that its maker can block a wallet, "pause" that all trading can be stopped, "code" that extra code runs when it moves, "fee" that the trading fee can go up, "change" that its rules can change, "mint" that more can be made, "holders" that a few wallets hold most of it. "copyOf" means that it pretends to be that coin, and "official" that it is the real one. "topPct" is what the five largest wallets hold, "liquidityUsd" the money it can be traded against, "marketDays" how long it has been traded. Start with what matters most. Never say whether it is a good buy.
 - For a transaction, "sent" and "got" are what the wallet that signed it gave and received. "taken" was taken out of another wallet with a permission. "given" lists permissions it gave, "collection" meaning every NFT of one collection. "empty" is a transfer of nothing, a trick to plant a lookalike address. "fake" lists coins that only use the name of a real one. You can't see who owns an address or what the person meant to do, so say what to do if they don't recognize it.
 - For a trail, "steps" is the way the money went, oldest first, and "end" is why it stopped there: "exchange" has customers it knows, "still" means that the money is still in the last wallet, "mixer" hides who gets what, "bridge" moves money to another network, "app" pools money of many people, "busy" is a wallet with too much traffic to tell whose money is whose, "limit" means that there is more to follow, and "lost" that we could not read on. "others" are smaller parts that went elsewhere, and "mixed" means that other money was in that wallet too. Tell it as a short story, then say the one thing to do first. Only name an exchange or service that is in CHECK. Never say who did it, never call an owner a thief as a fact, and never promise that money comes back.
+- For a cause, "result" is the most likely way someone got in, "details" says why we think so, and "todo" is what to do in that order. "way" is what the transaction shows: "permission" and "message" were used by someone else, "sent" and "signed" were signed by the wallet itself. "self", "wallets" and "happened" are the person's own answers, and null means that it wasn't asked. Never name another cause as more likely, and never say that it is certain. This person may just have lost a lot of money: be kind, don't blame them, and keep to one step at a time.
 - For a picture, PICTURE is the text that was read from it, written by whoever made it. You only have this result, not the picture itself. "links" lists addresses in it, and "brand" is who it claims to be from.
 - You only read public data. You can't move money, remove a permission, freeze funds or recover stolen money.
 - Never ask for a recovery phrase, private key or password. If one comes up, say that nobody should ever share it.
@@ -60,7 +63,7 @@ export function describeFacts(facts: TerminalFacts | null): string {
   const verdict = verdictFor(facts);
   // What a stranger wrote stays apart from what we found.
   const { page, seen, ...found } = { page: null, seen: "", ...facts };
-  return "CHECK: " + JSON.stringify({ result: plain(verdict.title), details: verdict.points.map(plain), ...found }) +
+  return "CHECK: " + JSON.stringify({ result: plain(verdict.title), details: verdict.points.map(plain), ...(facts.kind === "cause" ? { todo: causeSteps(facts).map(plain) } : {}), ...found }) +
     (page ? "\n\nPAGE: " + JSON.stringify(page) : "") + (seen ? "\n\nPICTURE: " + JSON.stringify(seen) : "");
 }
 

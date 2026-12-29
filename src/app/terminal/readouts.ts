@@ -1,3 +1,4 @@
+import { swept } from "@/lib/terminal-cause";
 import type { Line, TerminalFacts } from "@/lib/wallet-terminal";
 
 export interface Readout { value: string; label: Line }
@@ -28,6 +29,10 @@ export function readouts(facts: TerminalFacts): Readout[] {
       const minutes = Math.round((last.time - first.time) / 60_000);
       list.push(minutes < 120 ? { value: String(Math.max(1, minutes)), label: [minutes < 2 ? "minute on the way" : "minutes on the way"] } : minutes < 2880 ? { value: String(Math.round(minutes / 60)), label: ["hours on the way"] } : { value: String(Math.round(minutes / 1440)), label: ["days on the way"] });
     }
+  } else if (facts.kind === "cause") {
+    if (!swept(facts)) return [];
+    list.push({ value: String(facts.coins), label: [facts.coins === 1 ? "coin taken" : "coins taken"] }, { value: String(facts.networks), label: [facts.networks === 1 ? "network" : "networks"] });
+    if (facts.minutes !== null) list.push(facts.minutes < 120 ? { value: String(Math.max(1, facts.minutes)), label: [facts.minutes < 2 ? "minute" : "minutes"] } : { value: String(Math.round(facts.minutes / 60)), label: ["hours"] });
   } else if (facts.kind === "transaction") {
     const main = facts.taken[0] ? { from: facts.taken[0], label: "taken" } : facts.sent[0] ? { from: facts.sent[0], label: "sent" } : facts.got[0] ? { from: facts.got[0], label: "received" } : null;
     if (main) list.push({ value: `${main.from.amount} ${main.from.token}`, label: [main.label] });
