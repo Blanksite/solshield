@@ -119,7 +119,9 @@ async function logOutflows(network: EvmChainKey, from: Holding, decimals: number
   for (let round = 0, at = first; at <= last; round++) {
     if (round === 5) throw new Error("Too far back");
     const parts = await Promise.all(Array.from({ length: 5 }, (_, index) => at + index * node.blocks).filter(block => block <= last).map(async block => {
-      const logs = await receiptRpc<unknown[]>([node.url], "eth_getLogs", [{ address: from.coin.id, topics: [TRANSFER, topic], fromBlock: "0x" + block.toString(16), toBlock: "0x" + Math.min(last, block + node.blocks - 1).toString(16) }], { timeoutMs: 8_000 });
+      const range = [{ address: from.coin.id, topics: [TRANSFER, topic], fromBlock: "0x" + block.toString(16), toBlock: "0x" + Math.min(last, block + node.blocks - 1).toString(16) }];
+      const read = (timeoutMs: number) => receiptRpc<unknown[]>([node.url], "eth_getLogs", range, { timeoutMs }).catch(() => null);
+      const logs = await read(3_000) ?? await read(7_000);
       if (!Array.isArray(logs)) throw new Error("Logs unavailable");
       return logs;
     }));
