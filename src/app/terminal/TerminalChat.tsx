@@ -121,7 +121,8 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const ended = entries.filter(entry => entry.type === "result" && entry.facts.kind === "trail").length;
   useEffect(() => {
     const box = log.current, trails = box?.querySelectorAll(growing ? "ol[data-running]" : "[data-trail]"), item = trails?.[trails.length - 1];
-    if (!box || !item || readerScrolled.current) return;
+    // Before the first step, the new message itself is still on its way to the top.
+    if (!box || !item || growing === 1 || readerScrolled.current) return;
     const view = box.getBoundingClientRect(), { top, bottom } = item.getBoundingClientRect();
     const move = growing ? bottom + 30 - view.bottom : top + Math.min(300, view.height - 110) - view.bottom;
     if (move > 0) box.scrollTo({ top: box.scrollTop + move, behavior: scrolling() });
