@@ -167,6 +167,8 @@ export async function* followMoney(start: TrailStart, source: TrailSource, deadl
       const left = await source.balance(at).catch(() => null);
       return yield left !== null && left >= at.amount * 0.5 ? end("still", null, { amount: readable(left), token: at.coin.symbol }) : end("lost");
     }
+    // This money is a drop in what this wallet sends on, so the next step would say little about it.
+    if (out.amount > at.amount * 50) return yield end("busy");
     const others = part.length - 1, mixed = out.amount > at.amount * 1.02;
 
     const key = [at.network, at.wallet, at.coin.id].join();

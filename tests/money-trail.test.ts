@@ -96,6 +96,7 @@ describe("following the money", () => {
     expect((await walk(start(), source({ [THIEF]: "busy" }))).end.reason).toBe("busy");
     expect((await walk(start(), source({ [THIEF]: Array.from({ length: 45 }, (_, i) => out({ hash: hash(50 + i), amount: 100, to: wallet(60 + i) })) }))).end.reason).toBe("busy");
     expect((await walk(start(), source({}, { balance: async () => 3 }))).end.reason).toBe("lost");
+    expect((await walk(start(), source({ [THIEF]: [out({ amount: 80_000 })] }))).end.reason).toBe("busy");
     // A small part left, and the rest is gone without a payment we can read.
     expect((await walk(start(), source({ [THIEF]: [out({ amount: 150 })] }, { balance: async () => 3 }))).end.reason).toBe("lost");
     expect((await walk(start(), source({}, { outflows: async () => { throw new Error("offline"); } }))).end.reason).toBe("lost");
