@@ -5,6 +5,7 @@ import { validateRecipientAddress } from "./recipient-check";
 import { cleanImage, imageVerdict, type ImageFacts } from "./terminal-image";
 import { count, label, one, record, siteCopy, siteName, type Line, type Verdict } from "./terminal-text";
 import { cleanCoin, tokenVerdict, type CoinFacts } from "./terminal-token";
+import { cleanTrail, trailVerdict, type TrailFacts } from "./terminal-trail";
 import { cleanTransaction, txVerdict, type TxFacts } from "./terminal-transaction";
 import type { WalletDetoxReport } from "./wallet-detox";
 
@@ -162,7 +163,7 @@ export interface LinkFacts {
   page: { title: string; about: string; text: string } | null;
 }
 
-export type TerminalFacts = WalletFacts | LinkFacts | CoinFacts | TxFacts | ImageFacts;
+export type TerminalFacts = WalletFacts | LinkFacts | CoinFacts | TxFacts | ImageFacts | TrailFacts;
 
 const MAX_TOP = 6;
 export function emptyWalletFacts(family: "evm" | "solana"): WalletFacts {
@@ -378,6 +379,7 @@ export function linkVerdict(facts: LinkFacts): Verdict {
 export function verdictFor(facts: TerminalFacts): Verdict {
   if (facts.kind === "wallet") return walletVerdict(facts);
   if (facts.kind === "link") return linkVerdict(facts);
+  if (facts.kind === "trail") return trailVerdict(facts);
   return facts.kind === "token" ? tokenVerdict(facts) : facts.kind === "transaction" ? txVerdict(facts) : imageVerdict(facts);
 }
 
@@ -390,6 +392,7 @@ export function cleanFacts(value: unknown): TerminalFacts | null {
   if (raw.kind === "token") return cleanCoin(raw);
   if (raw.kind === "transaction") return cleanTransaction(raw);
   if (raw.kind === "image") return cleanImage(raw);
+  if (raw.kind === "trail") return cleanTrail(raw);
   if (raw.kind === "link") {
     const host = typeof raw.host === "string" && /^[a-z0-9.-]{3,120}$/i.test(raw.host) ? raw.host.toLowerCase() : null;
     const status = (["VERIFIED", "SUSPICIOUS", "TYPOSQUAT_CRITICAL", "UNVERIFIED"] as const).find(item => item === raw.status);

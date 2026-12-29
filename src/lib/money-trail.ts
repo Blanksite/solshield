@@ -159,6 +159,11 @@ export async function* followMoney(start: TrailStart, source: TrailSource, deadl
     let sum = 0;
     const part = list.slice(0, 8).filter(item => { const wanted = sum < at.amount * ENOUGH; if (wanted) sum += item.amount; return wanted; });
     const out = part.reduce((best, item) => item.amount > best.amount ? item : best);
+    // Most of it can still be there while small amounts leave.
+    if (sum < at.amount * 0.5) {
+      const left = await source.balance(at).catch(() => null);
+      if (left !== null && left >= at.amount * 0.5) return yield end("still", null, { amount: readable(left), token: at.coin.symbol });
+    }
     const others = part.length - 1, mixed = out.amount > at.amount * 1.02;
 
     const key = [at.network, at.wallet, at.coin.id].join();

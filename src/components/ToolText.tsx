@@ -936,6 +936,11 @@ const copy = {
     nl: "Vroege versie",
     fr: "Version préliminaire",
   },
+  "When you follow money, we ask public indexes about every wallet it passed. Names of exchanges come from public lists.": {
+    id: "Saat kamu mengikuti uang, kami menanyakan setiap wallet yang dilewati ke indeks publik. Nama bursa berasal dari daftar publik.",
+    nl: "Als je geld volgt, vragen we openbare indexen naar elke wallet op de route. Namen van beurzen komen uit openbare lijsten.",
+    fr: "Quand vous suivez de l’argent, nous interrogeons des index publics sur chaque wallet traversé. Les noms des plateformes viennent de listes publiques.",
+  },
   "Automated checks can miss risks. Always read what your wallet shows before you sign.": {
     id: "Pemeriksaan otomatis bisa melewatkan risiko. Selalu baca apa yang ditampilkan wallet sebelum menandatangani.",
     nl: "Automatische controles kunnen risico’s missen. Lees altijd wat je wallet toont voordat je ondertekent.",

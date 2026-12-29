@@ -12,11 +12,12 @@ export interface ShareContent {
 }
 
 /** Results that tell nobody anything, or that nobody should pass on. */
-const NOT_SHARED = new Set(["We couldn’t finish this check", "We couldn’t read this picture", "This picture shows a recovery phrase", "This transaction isn’t finished yet"]);
+const NOT_SHARED = new Set(["We couldn’t finish this check", "We couldn’t read this picture", "This picture shows a recovery phrase", "This transaction isn’t finished yet", "We lost the trail"]);
 
 function subjectOf(facts: TerminalFacts): Line {
   if (facts.kind === "link") return ["{0}", facts.host];
   if (facts.kind === "image") return ["A screenshot"];
+  if (facts.kind === "trail") return ["{0} on the move", `${facts.steps[0].amount} ${facts.steps[0].token}`];
   if (facts.kind === "transaction") return ["A transaction on {0}", facts.network];
   if (facts.kind === "wallet") return ["A wallet, address hidden"];
   const name = facts.name ?? facts.symbol;

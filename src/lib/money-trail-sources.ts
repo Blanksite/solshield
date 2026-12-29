@@ -138,6 +138,13 @@ async function logOutflows(network: EvmChainKey, from: Holding, decimals: number
 function evmSource(network: EvmChainKey): TrailSource {
   const chain = EVM_CHAINS[network], rabby = historyChainIds[network];
   const rows = new Map<string, RabbyItem>();
+  // One wallet can hold the money in several coins, one after the other.
+  const pages = new Map<string, Promise<Record<string, unknown>>>();
+  const page = (query: string) => {
+    const known = pages.get(query) ?? getJson("https://api.rabby.io/v1/user/history_list?" + query);
+    pages.set(query, known);
+    return known;
+  };
   const code = new Map<string, Promise<boolean>>();
   const isContract = (address: string) => {
     const known = code.get(address) ?? receiptRpc<string>(chain.rpcUrls, "eth_getCode", [address, "latest"], { timeoutMs: 4_000 })
@@ -154,7 +161,7 @@ function evmSource(network: EvmChainKey): TrailSource {
   };
   async function fromIndex(from: Holding) {
     const { list, busy } = await scanAfter<RabbyItem>(async until => {
-      const data = await getJson("https://api.rabby.io/v1/user/history_list?" + new URLSearchParams({ id: from.wallet, chain_id: rabby, page_count: "20", ...(until ? { start_time: String(until) } : {}) }));
+      const data = await page(new URLSearchParams({ id: from.wallet, chain_id: rabby, page_count: "20", ...(until ? { start_time: String(until) } : {}) }).toString());
       const items = rabbyRows(data, from, rabby, chain.nativeSymbol), all = Array.isArray(data.history_list) ? data.history_list : [];
       for (const item of items) rows.set(item.hash, item);
       const oldest = asRecord(all.at(-1)).time_at;
