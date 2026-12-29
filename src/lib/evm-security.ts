@@ -82,7 +82,8 @@ export const EVM_CHAINS: Record<EvmChainKey, EvmChainConfig> = {
     nativeSymbol: "ETH",
     rpcUrls: [
       "https://ethereum-rpc.publicnode.com",
-      "https://eth.llamarpc.com",
+      "https://eth.drpc.org",
+      "https://gateway.tenderly.co/public/mainnet",
     ],
     explorerUrl: "https://etherscan.io",
     geckoNetwork: "eth",
