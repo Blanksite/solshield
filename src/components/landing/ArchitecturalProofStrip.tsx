@@ -1,7 +1,7 @@
 "use client";
 
 import type { SiteLanguage } from "@/lib/site-language";
-import { browserGuardDownloadUrl, browserGuardVersion } from "@/lib/browser-guard-release";
+import { browserGuardDownloadUrl, browserGuardStoreUrl, browserGuardVersion } from "@/lib/browser-guard-release";
 import { landingCopy } from "./landing-copy";
 
 import Link from "next/link";
@@ -11,6 +11,7 @@ import {
   Globe2,
   Layers,
   LockKeyhole,
+  Puzzle,
   ShieldCheck,
   Terminal,
 } from "lucide-react";
@@ -70,7 +71,7 @@ export default function ArchitecturalProofStrip({
           <div className="min-w-0">
             <div className="mb-4 flex flex-wrap items-center gap-3">
               <span className={styles.featureIcon}><ShieldCheck aria-hidden="true" size={24} /></span>
-              <span className={styles.eyebrow}>Chrome MV3 · v{browserGuardVersion}</span>
+              <span className={styles.eyebrow}>Chrome extension</span>
             </div>
             <Heading id="browser-guard-heading" className={styles.browserTitle}>SolShield Browser Guard</Heading>
             <p className={styles.cardDescription}>
@@ -81,13 +82,22 @@ export default function ArchitecturalProofStrip({
             </p>
           </div>
           <div className="min-w-0">
-            <a href={browserGuardDownloadUrl} download className={styles.primaryAction}>
-              <Download aria-hidden="true" size={17} />
-              {copy.downloadChrome} v{browserGuardVersion} (ZIP)
+            <a href={browserGuardStoreUrl} target="_blank" rel="noreferrer" className={styles.primaryAction}>
+              <Puzzle aria-hidden="true" size={17} />
+              {copy.addChrome}
             </a>
-            <p className={styles.cardDescription}>
-              {copy.unzipChrome} <code className="whitespace-nowrap">chrome://extensions</code>{copy.loadChrome}
-            </p>
+            <p className={styles.cardDescription}>{copy.storeNote}</p>
+            <details className={styles.byHand}>
+              <summary>{copy.byHand}</summary>
+              <p className={styles.cardDescription}>{copy.byHandNote}</p>
+              <a href={browserGuardDownloadUrl} download className={styles.secondaryAction}>
+                <Download aria-hidden="true" size={15} />
+                {copy.downloadChrome} v{browserGuardVersion} (ZIP)
+              </a>
+              <p className={styles.cardDescription}>
+                {copy.unzipChrome} <code className="whitespace-nowrap">chrome://extensions</code>{copy.loadChrome}
+              </p>
+            </details>
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <Link href="/demos/browser-guard/index.html" className={styles.secondaryAction}>
                 {copy.demo}

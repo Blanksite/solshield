@@ -131,6 +131,11 @@
   outline-offset: 3px;
 }
 
+.byHand { margin-top: 1rem; }
+.byHand summary { width: fit-content; cursor: pointer; font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.byHand summary:focus-visible { outline: 2px solid var(--suite-focus); outline-offset: 4px; }
+.byHand .secondaryAction { margin-top: 1rem; }
+
 .feature,
 .browserCard {
   border: 1px solid var(--suite-border);

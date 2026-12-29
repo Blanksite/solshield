@@ -53,17 +53,10 @@
   margin-inline: auto;
   padding-block: clamp(50px, 6vw, 92px);
 }
-.index-heading-copy::before {
-  display: block;
-  width: 52px;
-  height: 2px;
-  margin-bottom: clamp(15px, 2vw, 25px);
-  background: linear-gradient(90deg, #9faaff, #5867ed 64%, transparent);
-  content: "";
-}
 .index-heading h1 {
   margin: 0 0 18px;
-  font-size: clamp(4rem, 8.7vw, 7.5rem);
+  color: #fff;
+  font-size: clamp(3.6rem, 7.4vw, 6.4rem);
   line-height: .98;
 }
 .index-heading p {
@@ -82,7 +75,7 @@
   padding: 0;
   list-style: none;
 }
-.article-list li { border-bottom: 1px solid #cfcac2; }
+.article-list li { border-bottom: 1px solid var(--line); }
 .article-list article {
   position: relative;
   display: grid;
@@ -97,9 +90,8 @@
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  border-radius: 5px;
   object-fit: cover;
-  background: #ebe7dc;
+  background: #eef0fc;
 }
 .article-topic {
   margin: 0 0 7px;
@@ -109,7 +101,7 @@
 }
 .article-summary h2 {
   margin: 0;
-  font-size: clamp(1.35rem, 2.4vw, 2.05rem);
+  font-size: clamp(1.3rem, 2.1vw, 1.75rem);
   line-height: 1.13;
   letter-spacing: -.035em;
   text-wrap: pretty;
@@ -129,7 +121,7 @@
 }
 .article-summary h2 + p {
   margin: 10px 0 0;
-  color: #42424c;
+  color: var(--text);
   font-size: .93rem;
   line-height: 1.5;
 }
@@ -148,7 +140,6 @@
     background: linear-gradient(180deg, transparent 17%, #0b0d1899 45%, #0b0d18 70%);
   }
   .index-heading-copy { padding-block: clamp(162px, 44vw, 300px) clamp(30px, 6vw, 46px); }
-  .index-heading-copy::before { margin-bottom: 12px; width: 37px; }
   .index-heading h1 { margin-bottom: 12px; font-size: clamp(3.45rem, 12vw, 5rem); }
   .index-heading p { max-width: 43ch; }
 }
