@@ -43,4 +43,5 @@ export function readouts(facts: TerminalFacts): Readout[] {
 }
 
 /** Lines that only repeat a number shown above them. */
-export const SHOWN_AS_NUMBER = new Set(["The network fee was {0}.", "This happened about {0} hours ago.", "This happened about {0} days ago.", "This address is about {0} months old.", "This address is about {0} years old.", "This address is about a month old."]);
+export const SHOWN_AS_NUMBER = new Set(["The network fee was {0}.", "This happened about {0} hours ago.", "This happened about {0} days ago.", "This address is about {0} months old.", "This address is about {0} years old.", "This address is about a month old.",
+  "This happened within a minute or two.", "This happened within {0} minutes.", "This happened within {0} hours."]);

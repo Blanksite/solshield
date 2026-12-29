@@ -23,8 +23,13 @@ export function validBase58(value: string, bytes: 32 | 64) {
 
 async function loadFinalizedTransaction<T>(read: (connection: Connection) => Promise<T | null>, matches: (tx: T) => boolean) {
   const endpoints = new Set([SOLANA_MAINNET_RPC_URL, "https://solana-rpc.publicnode.com"]);
-  let returnedNull = false;
-  for (const endpoint of endpoints) {
+  let missing = 0;
+  // Some nodes only keep recent transactions, so "not here" from one of them isn't an answer while the other is too busy.
+  for (const [attempt, endpoint] of [...endpoints, SOLANA_MAINNET_RPC_URL].entries()) {
+    if (attempt === endpoints.size) {
+      if (missing !== 1 || endpoints.size === 1) break;
+      await new Promise(resolve => setTimeout(resolve, 1_200));
+    }
     try {
       const connection = new Connection(endpoint, {
         disableRetryOnRateLimit: true,
@@ -35,12 +40,12 @@ async function loadFinalizedTransaction<T>(read: (connection: Connection) => Pro
         if (!matches(transaction)) continue;
         return transaction;
       }
-      returnedNull = true;
+      missing++;
     } catch {
       // Keep provider details private and retry with the configured fallback.
     }
   }
-  if (returnedNull) return null;
+  if (missing >= endpoints.size) return null;
   throw new Error("No Solana RPC returned transaction data.");
 }
 

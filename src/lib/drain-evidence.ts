@@ -27,6 +27,8 @@ export interface HistoryRow {
 }
 
 const BEFORE = 2 * HOUR, AFTER = 6 * HOUR;
+/** After this, a payment to a new wallet is just as often the owner saving what is left. */
+const AT_ONCE = HOUR / 2;
 
 /** Two addresses that look the same at a glance: people compare the start and the end. */
 export function looksLike(a: string, b: string): boolean {
@@ -40,12 +42,12 @@ export function looksLike(a: string, b: string): boolean {
   return start >= 3 && end >= 3 && start + end >= (evm ? 7 : 6);
 }
 
-/** What left around the same time, for wallets this one never paid before. */
+/** What else left for the same place within hours, or for other wallets this one never paid before within minutes. */
 export function aroundTheft(rows: HistoryRow[], theft: { id: string; time: number; to: string[] }) {
-  const near = (row: HistoryRow) => row.time >= theft.time - BEFORE && row.time <= theft.time + AFTER;
+  const near = (row: HistoryRow) => row.time >= theft.time - BEFORE && row.time <= theft.time + AFTER, atOnce = (row: HistoryRow) => Math.abs(row.time - theft.time) <= AT_ONCE;
   const earlier = rows.filter(row => row.time < theft.time - BEFORE), known = new Set(earlier.flatMap(row => row.met));
   const taken = rows.filter(row => row.id !== theft.id && near(row) && row.own).flatMap(row => {
-    const lost = row.lost.filter(item => theft.to.includes(item.to) || !known.has(item.to));
+    const lost = row.lost.filter(item => theft.to.includes(item.to) || (atOnce(row) && !known.has(item.to)));
     return lost.length ? [{ ...row, lost }] : [];
   });
   const times = [theft.time, ...taken.map(row => row.time)];
@@ -63,9 +65,11 @@ const PAYMENT = /^0x(?:$|a9059cbb|23b872dd|42842e0e|b88d4fde|f242432a)/i;
 /** Ways to use a permission that was only signed as a message, also when they are wrapped in another call. */
 const MESSAGES = ["d505accf", "8fcbaf0c", "2b67b570", "2a2d80d1", "30f28b7a", "edd9444b", "137c29fe", "fe8ec1a7", "e3ee160e", "ef55bec6", "cf092995"];
 
+/** `attached`: a contract we don't know can act for this wallet. That says nothing when the wallet simply sent the money itself. */
 export function evmWay(report: IncidentReport, wallet: string, input: string, attached: boolean): Way {
-  if (attached || report.attachedContract) return "attached";
+  if (report.attachedContract) return "attached";
   if (report.feePayer === wallet) return PAYMENT.test(input) ? "sent" : "signed";
+  if (attached) return "attached";
   const data = input.toLowerCase(), order = (instruction: string) => Number(instruction.replace(/\D/g, ""));
   const first = Math.min(...report.transfers.filter(item => item.source === wallet).map(item => order(item.instruction)));
   // Some tokens also log what is left of a permission, but only after the transfer.
@@ -89,7 +93,7 @@ export function indexRows(data: Record<string, unknown>, wallet: string): Histor
   });
 }
 
-async function evmHistory(wallet: string, theft: number, pages: number, chain?: string): Promise<HistoryRow[]> {
+async function evmHistory(wallet: string, theft: number, pages: number, older: boolean, chain?: string): Promise<HistoryRow[]> {
   const rows: HistoryRow[] = [];
   let until = theft + AFTER;
   for (let page = 0; page < pages; page++) {
@@ -98,6 +102,8 @@ async function evmHistory(wallet: string, theft: number, pages: number, chain?: 
     rows.push(...indexRows(data, wallet));
     if (all.length < 20 || typeof oldest !== "number") break;
     until = Math.floor(oldest);
+    // Older payments only matter to find a lookalike or the permission. The index is shared, so ask no more than needed.
+    if (!older && until < theft - BEFORE) break;
   }
   return rows;
 }
@@ -111,7 +117,7 @@ async function evmEvidence(report: IncidentReport, start: TrailStart, network: E
   const delegate = parseEip7702Code(code), attached = delegate.isDelegated && (!delegate.knownDelegate || delegate.knownDelegate.tier === "suspicious");
   const way = evmWay(report, wallet, tx?.input ?? "0x", attached), used = way === "permission";
   const to = [...new Set([start.holding.wallet, ...report.transfers.filter(item => item.source === wallet).map(item => item.destination)])];
-  const rows = await evmHistory(wallet, time, used ? 4 : 3, used ? historyChainIds[network] : undefined).catch(() => null);
+  const rows = await evmHistory(wallet, time, 3, used || way === "sent", used ? historyChainIds[network] : undefined).catch(() => null);
   const around = aroundTheft(rows ?? [], { id: report.signature, time, to });
   const coin = start.holding.coin.id, spenders = [evmAddress(tx?.to), report.feePayer, ...report.transfers.filter(item => item.source === wallet).map(item => item.destination)];
   const given = used ? (rows ?? []).filter(row => row.time < time && row.approved && row.approved.coin === coin && spenders.includes(row.approved.spender)).sort((a, b) => b.time - a.time)[0] : undefined;
