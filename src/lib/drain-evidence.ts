@@ -176,7 +176,13 @@ export function emptiedBy(report: IncidentReport, thief: string): string | null 
   return leavers(report, new Map()).find(item => item.signer && item.owner !== thief && (item.transfer.destinationOwner ?? item.transfer.destination) === thief)?.owner ?? null;
 }
 
-const OTHERS_TIME = 10_000, OTHERS_EACH_SIDE = 28;
+const OTHERS_TIME = 10_000, OTHERS_READ = 56;
+/** The closest ones first, from both sides. When one side is short, the other gets its place. */
+export function nearest(before: string[], after: string[], size: number): string[] {
+  const list: string[] = [];
+  for (let i = 0; i < Math.max(before.length, after.length) && list.length < size; i++) for (const item of [after[i], before[i]]) if (item && list.length < size) list.push(item);
+  return list;
+}
 /** Reads what the same wallet did right before and after. We don't read all of it, so the number is a minimum. */
 async function solanaOthers(id: string, wallet: string, thief: string): Promise<number | null> {
   const deadline = Date.now() + OTHERS_TIME;
@@ -185,8 +191,8 @@ async function solanaOthers(id: string, wallet: string, thief: string): Promise<
     return (Array.isArray(result) ? result : []).map(asRecord).filter(row => row.err === null && typeof row.signature === "string").map(row => String(row.signature));
   };
   const [older, newer] = await Promise.all([list({ before: id }), list({ until: id })]);
-  // Closest to this theft first, one after and one before.
-  const after = newer.reverse().slice(0, OTHERS_EACH_SIDE), before = older.slice(0, OTHERS_EACH_SIDE), wanted = after.flatMap((item, index) => before[index] ? [item, before[index]] : [item]).concat(before.slice(after.length));
+  // With a thousand newer ones, the last of the list isn't the first one after the theft.
+  const wanted = nearest(older, newer.length >= 1000 ? [] : newer.reverse(), OTHERS_READ);
   const found = new Set<string>();
   let read = 0;
   for (let i = 0; i < wanted.length && Date.now() < deadline; i += 7) {
@@ -208,7 +214,8 @@ async function solanaEvidence(report: IncidentReport, start: TrailStart): Promis
   const to = [...new Set([start.holding.wallet, ...lost.map(item => item.transfer.destinationOwner ?? item.transfer.destination)])];
   const rows = way === "permission" ? null : await solanaHistory(report.signature, wallet, time).catch(() => null);
   const around = aroundTheft(rows ?? [], { id: report.signature, time, to }), thief = start.holding.wallet;
-  const others = way !== "permission" && emptiedBy(report, thief) === wallet ? await solanaOthers(report.signature, wallet, thief).catch(() => null) : null;
+  // An exchange also collects deposits this way, so not for a known place.
+  const others = way !== "permission" && !start.place && emptiedBy(report, thief) === wallet ? await solanaOthers(report.signature, wallet, thief).catch(() => null) : null;
   return {
     network: "Solana", others, way, lookalike: way === "sent" && around.lookalike, history: !!rows, coins: new Set([...around.coins, ...lost.map(item => "sol" + (item.coin.id ?? ""))]).size,
     times: around.times.size + 1, networks: 1, minutes: rows ? around.minutes : null, permissionDays: null,

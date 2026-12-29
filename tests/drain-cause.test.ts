@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import catalog from "../src/lib/tool-messages.json";
-import { aroundTheft, emptiedBy, evmWay, indexRows, looksLike, solanaWay, type HistoryRow } from "../src/lib/drain-evidence";
+import { aroundTheft, emptiedBy, evmWay, nearest, indexRows, looksLike, solanaWay, type HistoryRow } from "../src/lib/drain-evidence";
 import { describeFacts } from "../src/lib/terminal-answer";
 import { causeOf, causeSteps, causeVerdict, cleanCause, HAPPENED, nextQuestion, NO_ANSWERS, QUESTIONS, SELF, swept, WALLETS, WAYS, type CauseFacts } from "../src/lib/terminal-cause";
 import { shareContent } from "../src/lib/terminal-share";
@@ -157,6 +157,10 @@ describe("who else was hit", () => {
     expect(emptiedBy(on({ status: "failed" }), THIEF)).toBeNull();
     // A service that pays the fee for someone else's payment.
     expect(emptiedBy(on({ transfers: [move({ sourceOwner: W, destinationOwner: APP, source: "a", destination: "c" })] }), THIEF)).toBeNull();
+  });
+  it("reads the closest ones first and fills up from the longer side", () => {
+    expect(nearest(["b1", "b2"], ["a1", "a2", "a3", "a4"], 5)).toEqual(["a1", "b1", "a2", "b2", "a3"]);
+    expect(nearest(["b1", "b2", "b3"], [], 2)).toEqual(["b1", "b2"]);
   });
   it("says how many, and that it's a minimum", () => {
     expect(said(facts({ ...sweep, others: 11, wallets: "one", happened: ["none"] }))).toContain("at least {0} other wallets");
