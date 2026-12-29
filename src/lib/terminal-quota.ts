@@ -6,6 +6,9 @@ const DEFAULT_TOTAL = 500;
 /** A picture costs more to read than a question. */
 export const IMAGES_PER_ADDRESS = 15;
 const DEFAULT_IMAGE_TOTAL = 150;
+/** Following money asks public indexes dozens of questions, so it has a budget too. */
+export const TRAILS_PER_ADDRESS = 25;
+const DEFAULT_TRAIL_TOTAL = 400;
 
 export type QuotaResult = "ok" | "yours" | "everyone";
 
@@ -35,6 +38,9 @@ async function add(name: string, day: string): Promise<number> {
 export const takeTerminalAnswer = (clientIp: string, now = new Date()) => take("", clientIp, ANSWERS_PER_ADDRESS, dailyTotal(), now);
 export const takeTerminalImage = (clientIp: string, now = new Date()) =>
   take("image:", clientIp, IMAGES_PER_ADDRESS, configured(process.env.TERMINAL_DAILY_IMAGES, DEFAULT_IMAGE_TOTAL), now);
+
+export const takeTerminalTrail = (clientIp: string, now = new Date()) =>
+  take("trail:", clientIp, TRAILS_PER_ADDRESS, configured(process.env.TERMINAL_DAILY_TRAILS, DEFAULT_TRAIL_TOTAL), now);
 
 async function take(kind: string, clientIp: string, perAddress: number, total: number, now: Date): Promise<QuotaResult> {
   const day = now.toISOString().slice(0, 10);

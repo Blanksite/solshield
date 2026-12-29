@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, ArrowUp, ChevronDown, Coins, ImageUp, Link2, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ArrowUp, Check, ChevronDown, Coins, Copy, ImageUp, Link2, Route, Wallet, X } from "lucide-react";
 import { useSiteLanguage } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/ToolText";
 import type { Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
@@ -11,6 +11,7 @@ import type { WalletDetoxReport } from "@/lib/wallet-detox";
 import type { TerminalTurn } from "@/lib/terminal-answer";
 import type { ImageFacts } from "@/lib/terminal-image";
 import type { CoinFacts } from "@/lib/terminal-token";
+import { gap, stepLine, trailReport, type TrailEvent, type TrailFacts, type TrailProof, type TrailStep } from "@/lib/terminal-trail";
 import type { TxFacts } from "@/lib/terminal-transaction";
 import {
   addEvmReport, emptyWalletFacts, isSolanaPrivateKey, planEvmCheck, readTerminalInput, solanaFacts, verdictFor,
@@ -29,7 +30,8 @@ type Entry = { id: number } & (
   | { type: "you"; text: string; picture?: string }
   | { type: "say"; lines: Line[]; tone?: "warn" | "alarm"; go?: Go }
   | { type: "check"; steps: Step[]; done?: boolean }
-  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean; tokenAddress?: string }
+  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean; tokenAddress?: string; follow?: string; proofs?: TrailProof[] }
+  | { type: "trail"; steps: TrailStep[]; proofs: TrailProof[]; running: boolean }
   /** `ai` marks what Venice wrote. The fixed answers are ours. */
   | { type: "answer"; text: string | null; ai?: boolean }
 );
@@ -56,6 +58,8 @@ const READY: Record<string, string> = {
   "How do I remove a permission?": "Open Wallet Detox and connect the wallet that gave the permission. Pick the permission and confirm in your wallet. You pay a small network fee. Disconnecting your wallet from a site doesn’t remove it.",
   "How do I stay safe?": "Keep your recovery phrase offline and never type it on a website. Read what your wallet shows before you confirm. Open sites from the project’s official profile, not from messages. Check your permissions now and then and remove the ones you don’t use.",
   "I already opened it. What now?": "Only opening a page usually doesn’t move any money. If you connected your wallet or confirmed something, paste your wallet address here so I can check it. If you typed your recovery phrase, move everything to a new wallet with a new phrase now.",
+  "Can I get it back?": "Sometimes. A crypto payment can’t be undone, but when the money sits at an exchange, that exchange can freeze it while the police look into it. Speed matters most, so report it today. Anyone who asks for a fee to get your money back is almost always another scammer.",
+  "How do I report it?": "Copy the report and send it to two places. First the exchange, through the support page on its official website: say that stolen money arrived there. Then the police where you live, and give the exchange your case number. Never share your recovery phrase, not even with support.",
 };
 const START = ["What is a permission?", "How do scammers empty wallets?"];
 const AFTER_RISK = ["What should I do first?", "What does “no limit” mean?", "How do I remove a permission?"];
@@ -64,6 +68,7 @@ const AFTER_CLEAR = ["What did you check?", "How do I stay safe?"];
 const AFTER_LINK = ["What should I do now?", "I already opened it. What now?"];
 const AFTER_COIN = ["Is this token a scam?", "What should I check before I buy?"];
 const AFTER_TX = ["What does this mean for me?", "What should I do now?"];
+const AFTER_TRAIL = ["Can I get it back?", "How do I report it?"];
 const AFTER_SITE = ["Is this a scam?", "Can I connect my wallet here?"];
 
 const PICTURES = "image/png,image/jpeg,image/webp";
@@ -97,6 +102,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
+  const readerScrolled = useRef(false);
 
   useEffect(() => () => running.current?.abort(), []);
   // Bring each new message to the top once, then leave the scroll position to the reader.
@@ -107,9 +113,19 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   useEffect(() => {
     const box = log.current, turn = box?.lastElementChild as HTMLElement | null;
     if (!box || !turn || !turns.length) return;
-    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    box.scrollTo({ top: turn.offsetTop - 10, behavior });
+    readerScrolled.current = false;
+    box.scrollTo({ top: turn.offsetTop - 10, behavior: scrolling() });
   }, [turns.length]);
+  // A money trail grows while people watch: keep its newest step in view, then show where it ended.
+  const growing = entries.reduce((sum, entry) => entry.type === "trail" && entry.running ? sum + entry.steps.length + 1 : sum, 0);
+  const ended = entries.filter(entry => entry.type === "result" && entry.facts.kind === "trail").length;
+  useEffect(() => {
+    const box = log.current, trails = box?.querySelectorAll(growing ? "ol[data-running]" : "[data-trail]"), item = trails?.[trails.length - 1];
+    if (!box || !item || readerScrolled.current) return;
+    const view = box.getBoundingClientRect(), { top, bottom } = item.getBoundingClientRect();
+    const move = growing ? bottom + 30 - view.bottom : top + Math.min(300, view.height - 110) - view.bottom;
+    if (move > 0) box.scrollTo({ top: box.scrollTop + move, behavior: scrolling() });
+  }, [growing, ended]);
 
   type NewEntry = Entry extends infer E ? E extends Entry ? Omit<E, "id"> : never : never;
   function add(entry: NewEntry): number {
@@ -144,7 +160,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     }
   }
 
-  function showResult(found: TerminalFacts, go: Go[], extra: { example?: boolean; tokenAddress?: string } = {}) {
+  function showResult(found: TerminalFacts, go: Go[], extra: { example?: boolean; tokenAddress?: string; follow?: string; proofs?: TrailProof[] } = {}) {
     facts.current = found;
     history.current = [];
     add({ type: "result", facts: found, go, ...extra });
@@ -239,7 +255,43 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     showResult(found, [
       ...(found.given.length ? [{ label: ["Remove permissions"], href: "/wallet-detox" } as Go] : []),
       { label: ["See the full record"], href: "/wallet-incident?" + new URLSearchParams({ tx: id, network }) },
-    ]);
+    ], found.status === "success" && (found.taken.length || found.sent.length || found.other.length) ? { follow: id } : {});
+  }
+
+  /** Shows every step as soon as it is found. */
+  async function followTrail(id: string, signal: AbortSignal): Promise<void> {
+    const steps: TrailStep[] = [], proofs: TrailProof[] = [];
+    const entry = add({ type: "trail", steps, proofs, running: true });
+    const show = (running: boolean) => update(entry, () => ({ id: entry, type: "trail", steps: [...steps], proofs: [...proofs], running }));
+    const stopWith = (line: Line) => { if (steps.length) show(false); else setEntries(list => list.filter(item => item.id !== entry)); add({ type: "say", tone: "warn", lines: [line] }); };
+    let found: TrailFacts | null = null;
+    for await (const event of trailEvents(id, signal)) {
+      if (event.type === "step") { steps.push(event.step); proofs.push(event.proof); show(true); }
+      else if (event.type === "end") found = { kind: "trail", steps, end: event.end };
+      else if (event.type === "none") return stopWith(event.reason === "missing" ? ["We couldn’t find this transaction on the networks we check. If it’s new, try again in a minute."] : ["No wallet lost money in this transaction, so there’s nothing to follow."]);
+      else return stopWith(["Something went wrong. Please try again."]);
+    }
+    if (signal.aborted) return;
+    if (!found) return stopWith(["Something went wrong. Please try again."]);
+    show(false);
+    showResult(found, [], { proofs });
+    await ask("", signal, true);
+  }
+
+  function follow(id: string) {
+    if (running.current) return;
+    const controller = new AbortController(), { signal } = controller;
+    running.current = controller;
+    setBusy(true);
+    add({ type: "you", text: t("Follow the money") });
+    void followTrail(id, signal).catch(error => {
+      if (signal.aborted) return;
+      setEntries(list => list.flatMap(item => item.type !== "trail" || !item.running ? [item] : item.steps.length ? [{ ...item, running: false }] : []));
+      add({ type: "say", tone: "warn", lines: [error instanceof Busy && error.limit ? ["That’s the maximum number of money trails for today. You can still check wallets, links and transactions."] : error instanceof Busy ? ["That’s a lot of questions at once. Wait a few minutes, then ask again."] : ["Something went wrong. Please try again."]] });
+    }).finally(() => {
+      if (running.current === controller) running.current = null;
+      if (!signal.aborted) setBusy(false);
+    });
   }
 
   async function checkPicture(file: File) {
@@ -376,7 +428,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     running.current = null;
     setBusy(false);
     setEntries(list => list.filter(entry => !(entry.type === "answer" && entry.text === null))
-      .map(entry => entry.type !== "check" ? entry : { ...entry, steps: entry.steps.map(item => item.state === "run" ? { ...item, state: "fail", note: ["stopped"] } : item) }));
+      .map((entry): Entry => entry.type === "trail" ? { ...entry, running: false } : entry.type !== "check" ? entry : { ...entry, steps: entry.steps.map(item => item.state === "run" ? { ...item, state: "fail" as const, note: ["stopped"] as Line } : item) }));
   }
 
   async function paste() {
@@ -404,7 +456,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const current = facts.current;
   const hints = !entries.length || !current ? START
     : current.kind === "link" ? ["danger", "look"].includes(verdictFor(current).level) ? AFTER_LINK : AFTER_SITE
-    : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "image" ? AFTER_LINK
+    : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "trail" ? AFTER_TRAIL : current.kind === "image" ? AFTER_LINK
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;
 
   const shown = [...entries].reverse().find(entry => entry.type === "result" || (entry.type === "say" && entry.tone === "alarm"));
@@ -431,14 +483,15 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     <ScanFigure signal={signal} className={s.figure} />
     <div className={s.work}>
       <div className={started ? s.hidden : s.intro}>{intro}</div>
-      <div className={s.log} ref={log} role="log" aria-live="polite" tabIndex={started ? 0 : -1} aria-label={t("Conversation")}>
+      <div className={s.log} ref={log} onWheel={() => { readerScrolled.current = true; }} onTouchMove={() => { readerScrolled.current = true; }} role="log" aria-live="polite" tabIndex={started ? 0 : -1} aria-label={t("Conversation")}>
         {turns.map(turn => <div key={turn[0].id} className={s.turn}>{turn.map(entry => {
           if (entry.type === "you") return <p key={entry.id} className={s.you}><Decode text={entry.text} />{entry.picture && <img src={entry.picture} alt="" />}</p>;
           if (entry.type === "say") return <div key={entry.id} className={entry.tone ? s.say + " " + s.warn : s.say}>{entry.lines.map((line, i) => <p key={i}>{say(line)}</p>)}
             {entry.go && <p className={s.links}><Link href={entry.go.href}>{say(entry.go.label)} <ArrowRight size={18} aria-hidden="true" /></Link></p>}</div>;
           if (entry.type === "check") return <Steps key={entry.id} steps={entry.steps} done={entry.done} say={say} />;
           if (entry.type === "answer") return <Answer key={entry.id} text={entry.text} ai={entry.ai} thinking={t("Thinking…")} />;
-          return <Result key={entry.id} entry={entry} say={say} />;
+          if (entry.type === "trail") return <Trail key={entry.id} entry={entry} say={say} />;
+          return <Result key={entry.id} entry={entry} say={say} onFollow={busy ? undefined : follow} />;
         })}</div>)}
       </div>
       <div className={s.dock}>
@@ -455,6 +508,24 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
       </div>
     </div>
   </section>;
+}
+
+/** One JSON object per line, as they arrive. */
+async function* trailEvents(id: string, signal: AbortSignal): AsyncGenerator<TrailEvent> {
+  const response = await fetch("/api/terminal/trail", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }), signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]) });
+  if (!response.ok || !response.body) {
+    const data = await response.json().catch(() => null);
+    if (response.status === 429) throw new Busy(data?.limit);
+    throw new Error("Unavailable");
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let rest = ""; ;) {
+    const { value, done } = await reader.read();
+    const lines = (rest + (value ?? "")).split("\n");
+    rest = done ? "" : lines.pop() ?? "";
+    for (const line of lines) if (line.trim()) yield JSON.parse(line) as TrailEvent;
+    if (done) return;
+  }
 }
 
 const SCRAMBLE = "0123456789abcdefABCDEF";
@@ -493,16 +564,48 @@ function Steps({ steps, done, say }: { steps: Step[]; done?: boolean; say: SayLi
   return <details className={s.done}><summary>{say(["{0} checks done", steps.length])}<ChevronDown size={18} aria-hidden="true" /></summary>{list}</details>;
 }
 
-function Result({ entry, say }: { entry: Extract<Entry, { type: "result" }>; say: SayLine }) {
+const ends = (address: string) => address.slice(0, address.startsWith("0x") ? 6 : 4) + "…" + address.slice(-4);
+
+/** The way the money went, one stop under the other. */
+const scrolling = (): ScrollBehavior => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+function Trail({ entry, say }: { entry: Extract<Entry, { type: "trail" }>; say: SayLine }) {
+  return <ol className={s.trail} data-running={entry.running || undefined} aria-label={say(["The way the money went"])}>
+    {entry.steps.map((step, index) => {
+      const proof = entry.proofs[index], later = index ? gap(entry.steps[index - 1].time, step.time) : null;
+      return <li key={index} data-place={step.place?.kind ?? step.kind}>
+        <span className={s.node} aria-hidden="true" />
+        <p>{say(stepLine(step))}{later && <em>{say(later)}</em>}</p>
+        <small>{step.network} · {step.kind === "swap" ? say(["stays in the same wallet"]) : step.place && step.kind !== "move" ? step.place.name : ends(proof.to)}{step.mixed && <> · {say(["mixed with other money"])}</>}{step.place?.kind === "reported" && <b>{say(["reported before"])}</b>} · <a href={proof.url} target="_blank" rel="noreferrer noopener">{say(["Proof"])}</a></small>
+      </li>;
+    })}
+    {entry.running && <li className={s.next}><Pulse /><p>{say([entry.steps.length ? "Looking for the next step…" : "Finding where it started…"])}</p></li>}
+  </ol>;
+}
+
+/** Everything an exchange or the police need, as plain text. */
+function CopyReport({ facts, proofs, say }: { facts: TrailFacts; proofs: TrailProof[]; say: SayLine }) {
+  const [state, setState] = useState<"done" | "failed" | null>(null);
+  async function copy() {
+    try { await navigator.clipboard.writeText(trailReport(facts, proofs)); setState("done"); }
+    catch { setState("failed"); }
+  }
+  return <button type="button" className={s.main} onClick={() => void copy()}>{state === "done" ? <Check size={20} aria-hidden="true" /> : <Copy size={20} aria-hidden="true" />}
+    <span aria-live="polite">{say([state === "done" ? "Report copied" : state === "failed" ? "Couldn’t copy. Try again." : "Copy the report"])}</span></button>;
+}
+
+function Result({ entry, say, onFollow }: { entry: Extract<Entry, { type: "result" }>; say: SayLine; onFollow?: (id: string) => void }) {
   const { level, title, points } = verdictFor(entry.facts);
   const numbers = readouts(entry.facts), rest = numbers.length ? points.filter(([text]) => !SHOWN_AS_NUMBER.has(text)) : points;
   const top = entry.facts.kind === "wallet" ? entry.facts.top : [];
-  return <section className={s.result} data-level={level}>
+  return <section className={s.result} data-level={level} data-trail={entry.facts.kind === "trail" || undefined}>
     {entry.example && <p className={s.example}>{say(["Example, not a real wallet"])}</p>}
     <h2>{say(title)}</h2>
     {numbers.length > 0 && <dl className={s.numbers}>{numbers.map(({ value, label }) => <div key={label[0]}><dt>{say(label)}</dt><dd>{value}</dd></div>)}</dl>}
     <ul>{rest.map((point, i) => <li key={i}>{say(point)}</li>)}</ul>
-    <div className={s.links}>{entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={18} aria-hidden="true" /></Link>)}
+    <div className={s.links}>{entry.follow && <button type="button" className={s.main} disabled={!onFollow} onClick={() => onFollow?.(entry.follow!)}><Route size={20} aria-hidden="true" />{say(["Follow the money"])}</button>}
+      {entry.proofs && entry.facts.kind === "trail" && <CopyReport facts={entry.facts} proofs={entry.proofs} say={say} />}
+      {entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={18} aria-hidden="true" /></Link>)}
       <ShareResult facts={entry.facts} tokenAddress={entry.tokenAddress} example={entry.example} say={say} /></div>
     {top.length > 0 && <details className={s.list}><summary>{say(["Who can take what"])}<ChevronDown size={18} aria-hidden="true" /></summary><table><tbody>{top.map((item, i) => <tr key={i}>
       <th scope="row">{item.token === "unnamed token" ? say(["unnamed token"]) : item.token}</th>
