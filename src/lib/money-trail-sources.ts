@@ -23,10 +23,15 @@ const HOUR = 3600;
 const SPANS = [6 * HOUR, 48 * HOUR, 14 * 24 * HOUR, 90 * 24 * HOUR];
 const wait = (time: number) => new Promise(resolve => setTimeout(resolve, time));
 
+/** When the index told us to slow down, leave it alone for a while and use the nodes. */
+const REST = 60_000;
+let resting = 0;
+
 async function getJson(url: string): Promise<Record<string, unknown>> {
   for (let attempt = 0; ; attempt++) {
     const response = await incidentPublicFetch(url, { cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8_000) });
     if (response.ok) return asRecord(await response.json());
+    if (response.status === 429) resting = Date.now() + REST;
     if (response.status !== 429 || attempt) throw new Error("Public index unavailable: " + response.status);
     await wait(1_500);
   }
@@ -98,6 +103,8 @@ function rabbyRows(data: Record<string, unknown>, from: Holding, chain: string, 
 
 const LOG_NODES: Partial<Record<EvmChainKey, { url: string; blocks: number }>> = {
   ethereum: { url: "https://rpc.mevblocker.io", blocks: 9_900 }, base: { url: "https://base-rpc.publicnode.com", blocks: 45_000 },
+  arbitrum: { url: "https://arb1.arbitrum.io/rpc", blocks: 45_000 }, optimism: { url: "https://mainnet.optimism.io", blocks: 9_900 },
+  polygon: { url: "https://polygon-bor-rpc.publicnode.com", blocks: 9_900 }, robinhood: { url: "https://rpc.mainnet.chain.robinhood.com", blocks: 45_000 },
 };
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const hexNumber = (value: unknown) => typeof value === "string" && /^0x[0-9a-f]{1,13}$/i.test(value) ? Number(value) : null;
@@ -172,11 +179,11 @@ function evmSource(network: EvmChainKey): TrailSource {
   return {
     isContract: (_, address) => isContract(address),
     async outflows(from) {
+      const fromNodes = async (token: string) => logOutflows(network, from, await decimalsOf(token), isContract);
+      const token = LOG_NODES[network] ? from.coin.id : null;
+      if (token && Date.now() < resting) return fromNodes(token);
       try { return await fromIndex(from); }
-      catch (error) {
-        if (!from.coin.id || !LOG_NODES[network]) throw error;
-        return logOutflows(network, from, await decimalsOf(from.coin.id), isContract);
-      }
+      catch (error) { if (token) return fromNodes(token); throw error; }
     },
     async received(from, out) {
       const row = rows.get(out.hash);
