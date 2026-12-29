@@ -85,7 +85,7 @@ export const EIP7702_SCAN_CHAINS: Eip7702ChainDescriptor[] = [
     chainId: 1,
     name: "Ethereum Mainnet",
     shortName: "Ethereum",
-    rpcUrls: ["https://ethereum-rpc.publicnode.com", "https://eth.llamarpc.com"],
+    rpcUrls: ["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org", "https://gateway.tenderly.co/public/mainnet"],
     explorerUrl: "https://etherscan.io",
   },
   {
