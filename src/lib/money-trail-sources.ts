@@ -8,12 +8,12 @@ import { matchNearIntents } from "./incident-near-trace";
 import { incidentPublicFetch } from "./incident-public-http";
 import { hasRelayDeposit, matchRelayBridge, RELAY_SOLANA_CHAIN_ID } from "./incident-relay-trace";
 import { isTraceNetwork } from "./incident-trace-types";
-import { knownPlace, placeFromProject, placeFromTags, SOLANA_BRIDGES, type AddressTag } from "./known-places";
+import { knownPlace, placeFromProject, SOLANA_BRIDGES } from "./known-places";
 import { findStart, followMoney, keeper, leavers, type Arrival, type Coin, type Holding, type Outflow, type TrailNetwork, type TrailSource } from "./money-trail";
 import { loadReport, solanaNames } from "./read-transaction";
 import { finalizedMainnetRpc } from "./rings-receipt";
 import { analyzeIncident, loadIncidentTransaction } from "./solana-incident";
-import type { Place, TrailEvent } from "./terminal-trail";
+import type { TrailEvent } from "./terminal-trail";
 import type { IncidentReport } from "./wallet-incident";
 
 /* Public records the trail is read from. Each source answers the same few questions. */
@@ -31,99 +31,43 @@ async function getJson(url: string): Promise<Record<string, unknown>> {
     await wait(1_500);
   }
 }
-const units = (value: unknown, decimals: unknown) => {
-  const digits = Number(decimals ?? 18);
-  return typeof value === "string" && /^\d{1,78}$/.test(value) && Number.isInteger(digits) && digits >= 0 && digits <= 36 ? Number(value) / 10 ** digits : 0;
-};
-
 /* Pages that run from new to old */
 
-export interface Page<T> { items: T[]; more: boolean }
-type Dated = { block: number; time: number | null; amount: number };
+/** `oldest` is the last row of the page, also when that row says nothing about this coin. */
+export interface Page<T> { items: T[]; more: boolean; oldest: number | null }
+type Dated = { hash: string; time: number | null; amount: number };
 
-/** Everything after a moment, oldest first, from an index that only reads backwards. */
-export async function scanAfter<T extends Dated>(
-  load: (before: { block: number; time: number } | null, last?: T) => Promise<Page<T>>, after: { block: number; time: number | null; amount: number },
-): Promise<{ list: T[]; busy: boolean }> {
-  const start = after.time ?? 0;
-  const isAfter = (item: T) => item.block > after.block || (item.block === after.block && after.block > 0 ? false : (item.time ?? 0) > start);
-  const reached = (page: Page<T>) => !page.more || !page.items.length || !isAfter(page.items.at(-1)!);
-  const order = (items: T[]) => items.filter(isAfter).sort((a, b) => (a.time ?? 0) - (b.time ?? 0) || a.block - b.block);
+/** Everything after a moment, oldest first, from an index that only reads backwards in time. */
+export async function scanAfter<T extends Dated>(load: (until: number | null) => Promise<Page<T>>, after: { hash: string; time: number; amount: number }): Promise<{ list: T[]; busy: boolean }> {
+  // Fast networks can pass money on within the same second.
+  const isAfter = (item: T) => (item.time ?? 0) >= after.time && item.hash !== after.hash;
+  const reached = (page: Page<T>) => !page.more || page.oldest === null || page.oldest < after.time;
+  const order = (items: T[]) => [...new Map(items.filter(isAfter).map(item => [item.hash, item])).values()].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
   const newest = await load(null);
   if (reached(newest)) return { list: order(newest.items), busy: false };
-  const top = newest.items[0], pace = Math.max(0.05, ((top.time ?? start) - start) / Math.max(1, top.block - after.block));
   for (const span of SPANS) {
-    const before = { block: after.block + Math.ceil(span / pace), time: start + span };
-    if (before.time >= (newest.items.at(-1)!.time ?? 0)) break;
-    let page = await load(before);
+    if (after.time + span >= newest.oldest!) break;
+    let page = await load(after.time + span);
     const items = [...page.items];
-    for (let extra = 0; extra < 2 && !reached(page); extra++) {
-      page = await load(before, page.items.at(-1));
+    for (let extra = 0; extra < 3 && !reached(page); extra++) {
+      page = await load(page.oldest! + 1);
       items.push(...page.items);
     }
     if (!reached(page)) return { list: order(items), busy: true };
     const list = order(items);
     if (list.some(item => item.amount >= after.amount * 0.01)) return { list, busy: false };
   }
-  return { list: [], busy: true };
-}
-
-/* Blockscout: tells us who an address belongs to as well */
-
-const SCOUT: Partial<Record<EvmChainKey, string>> = {
-  ethereum: "https://eth.blockscout.com", base: "https://base.blockscout.com", arbitrum: "https://arbitrum.blockscout.com",
-  optimism: "https://explorer.optimism.io", polygon: "https://polygon.blockscout.com", robinhood: "https://robinhoodchain.blockscout.com",
-};
-type ScoutItem = Outflow & { index: number; method: string };
-
-function scoutParty(value: unknown): { address: string; contract: boolean; place: Place | null } | null {
-  const row = asRecord(value), address = evmAddress(row.hash);
-  if (!address) return null;
-  // A normal wallet with a helper contract attached (EIP-7702) is still a wallet.
-  const contract = row.is_contract === true && row.proxy_type !== "eip7702";
-  const tags = Array.isArray(asRecord(row.metadata).tags) ? (asRecord(row.metadata).tags as unknown[]).map(asRecord).filter(tag => typeof tag.slug === "string" && typeof tag.name === "string") as unknown as AddressTag[] : [];
-  const name = typeof row.name === "string" ? row.name : "";
-  return { address, contract, place: knownPlace(address) ?? placeFromTags(tags, contract ? name : null) };
-}
-const seconds = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value)) ? Math.floor(Date.parse(value) / 1000) : null;
-
-async function scoutPage(host: string, from: Holding, before: { block: number } | null, last?: ScoutItem): Promise<Page<ScoutItem>> {
-  const { id } = from.coin;
-  const query = new URLSearchParams(id ? { type: "ERC-20", filter: "from", token: id } : { filter: "from" });
-  const cursor = last ? { block_number: String(last.block), index: String(last.index) } : before ? { block_number: String(before.block), index: "0" } : null;
-  if (cursor) for (const [key, value] of Object.entries({ ...cursor, items_count: "50" })) query.set(key, value);
-  const data = await getJson(`${host}/api/v2/addresses/${from.wallet}/${id ? "token-transfers" : "transactions"}?${query}`);
-  const items = (Array.isArray(data.items) ? data.items : []).flatMap((entry): ScoutItem[] => {
-    const row = asRecord(entry), to = scoutParty(row.to), hash = id ? row.transaction_hash : row.hash;
-    const total = asRecord(row.total), block = Number(row.block_number), index = Number(id ? row.log_index : row.position ?? 0);
-    if (typeof hash !== "string" || !to || !Number.isSafeInteger(block)) return [];
-    const failed = !id && (row.status !== "ok" || (row.result !== undefined && row.result !== "success"));
-    return [{
-      hash: hash.toLowerCase(), block, index: Number.isSafeInteger(index) ? index : 0, time: seconds(row.timestamp), to: to.address, place: to.place, contract: to.contract,
-      amount: failed ? 0 : units(id ? total.value : row.value, id ? total.decimals : 18), method: typeof row.method === "string" ? row.method : "",
-    }];
-  });
-  return { items, more: !!data.next_page_params };
-}
-
-async function scoutReceived(host: string, from: Holding, out: Outflow, native: string) {
-  const data = await getJson(`${host}/api/v2/transactions/${out.hash}/token-transfers?type=ERC-20`);
-  const got = new Map<string, { coin: Coin; amount: number; value: number }>();
-  for (const entry of Array.isArray(data.items) ? data.items : []) {
-    const row = asRecord(entry), token = asRecord(row.token), id = evmAddress(token.address_hash ?? token.address), total = asRecord(row.total);
-    if (evmAddress(asRecord(row.to).hash) !== from.wallet || !id || id === from.coin.id) continue;
-    const amount = units(total.value, total.decimals), before = got.get(id);
-    if (amount > 0) got.set(id, { coin: { id, symbol: typeof token.symbol === "string" ? token.symbol : "unnamed token" }, amount: amount + (before?.amount ?? 0), value: (amount + (before?.amount ?? 0)) * Number(token.exchange_rate ?? 0) });
+  // What is left lies between the last look and the newest page.
+  const items = [...newest.items];
+  let page = newest;
+  for (let extra = 0; extra < 3 && !reached(page); extra++) {
+    page = await load(page.oldest! + 1);
+    items.push(...page.items);
   }
-  const best = [...got.values()].sort((a, b) => b.value - a.value || b.amount - a.amount)[0];
-  if (best || !from.coin.id) return best ? { coin: best.coin, amount: best.amount } : null;
-  const inside = await getJson(`${host}/api/v2/transactions/${out.hash}/internal-transactions`);
-  const amount = (Array.isArray(inside.items) ? inside.items : []).map(asRecord)
-    .filter(row => row.success !== false && evmAddress(asRecord(row.to).hash) === from.wallet).reduce((sum, row) => sum + units(row.value, 18), 0);
-  return amount > 0.0005 ? { coin: { id: null, symbol: native }, amount } : null;
+  return { list: order(items), busy: !reached(page) };
 }
 
-/* Rabby: covers BNB Chain too, and what a wallet got back is in the same row */
+/* Rabby: reads every network, knows exchange addresses, and shows what a wallet got back in the same row */
 
 type RabbyItem = Outflow & { method: string; back: { coin: Coin; amount: number } | null };
 
@@ -138,7 +82,7 @@ function rabbyRows(data: Record<string, unknown>, from: Holding, chain: string, 
     const sent = moves(row.sends, "to_addr").filter(item => (item.token === chain ? null : item.id) === from.coin.id && item.amount > 0 && (item.id || item.token === chain));
     const main = sent.sort((a, b) => b.amount - a.amount)[0];
     const base = { hash: row.id.toLowerCase(), block: 0, time: Math.floor(row.time_at) };
-    if (!main?.other) return [{ ...base, to: "", amount: 0, place: null, contract: false, method: "", back: null }];
+    if (!main?.other) return [];
     const got = moves(row.receives, "from_addr").filter(item => item.amount > 0 && item.id !== from.coin.id).sort((a, b) => b.price * b.amount - a.price * a.amount || b.amount - a.amount)[0];
     const exchange = asRecord(exchanges[main.other]).name, project = asRecord(projects[String(row.project_id)]).name;
     return [{
@@ -150,51 +94,100 @@ function rabbyRows(data: Record<string, unknown>, from: Holding, chain: string, 
   });
 }
 
+/* Public nodes: a second way to find token transfers when the index is busy */
+
+const LOG_NODES: Partial<Record<EvmChainKey, { url: string; blocks: number }>> = {
+  ethereum: { url: "https://rpc.mevblocker.io", blocks: 9_900 }, base: { url: "https://base-rpc.publicnode.com", blocks: 45_000 },
+};
+const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const hexNumber = (value: unknown) => typeof value === "string" && /^0x[0-9a-f]{1,13}$/i.test(value) ? Number(value) : null;
+
+async function logOutflows(network: EvmChainKey, from: Holding, decimals: number, isContract: (address: string) => Promise<boolean>): Promise<{ list: Outflow[]; busy: boolean }> {
+  const node = LOG_NODES[network], urls = EVM_CHAINS[network].rpcUrls;
+  if (!node || !from.coin.id) throw new Error("No second source for this coin");
+  const [head, sent] = await Promise.all([receiptRpc<string>(urls, "eth_blockNumber", []), from.block ? null : receiptRpc<{ blockNumber?: string }>(urls, "eth_getTransactionByHash", [from.hash])]);
+  const last = hexNumber(head), first = (from.block || hexNumber(sent?.blockNumber) || 0) + 1;
+  if (last === null || first < 2) throw new Error("Block unknown");
+  const topic = "0x" + from.wallet.slice(2).padStart(64, "0"), found: Outflow[] = [];
+  for (let round = 0, at = first; at <= last; round++) {
+    if (round === 5) throw new Error("Too far back");
+    const parts = await Promise.all(Array.from({ length: 5 }, (_, index) => at + index * node.blocks).filter(block => block <= last).map(async block => {
+      const logs = await receiptRpc<unknown[]>([node.url], "eth_getLogs", [{ address: from.coin.id, topics: [TRANSFER, topic], fromBlock: "0x" + block.toString(16), toBlock: "0x" + Math.min(last, block + node.blocks - 1).toString(16) }], { timeoutMs: 8_000 });
+      if (!Array.isArray(logs)) throw new Error("Logs unavailable");
+      return logs;
+    }));
+    for (const entry of parts.flat()) {
+      const log = asRecord(entry), topics = Array.isArray(log.topics) ? log.topics : [], to = typeof topics[2] === "string" ? evmAddress("0x" + topics[2].slice(-40)) : null;
+      const amount = typeof log.data === "string" && /^0x[0-9a-f]{64}$/i.test(log.data) ? Number(BigInt(log.data)) / 10 ** decimals : 0;
+      if (to && amount > 0 && typeof log.transactionHash === "string") found.push({ hash: log.transactionHash.toLowerCase(), block: hexNumber(log.blockNumber) ?? 0, time: hexNumber(log.blockTimestamp), to, amount, place: knownPlace(to), contract: false });
+    }
+    if (found.length > 150) return { list: found, busy: true };
+    if (found.some(item => item.amount >= from.amount * 0.01)) break;
+    at += 5 * node.blocks;
+  }
+  const list = found.sort((a, b) => a.block - b.block).slice(0, 12);
+  await Promise.all(list.map(async item => {
+    item.contract = !item.place && await isContract(item.to);
+    item.time ??= hexNumber((await receiptRpc<{ timestamp?: string }>(urls, "eth_getBlockByNumber", ["0x" + item.block.toString(16), false]))?.timestamp);
+  }));
+  return { list, busy: false };
+}
+
 /* Everything we need to know about the EVM networks */
 
 function evmSource(network: EvmChainKey): TrailSource {
-  const chain = EVM_CHAINS[network], host = SCOUT[network], rabby = historyChainIds[network];
+  const chain = EVM_CHAINS[network], rabby = historyChainIds[network];
   const rows = new Map<string, RabbyItem>();
   const code = new Map<string, Promise<boolean>>();
-  const isContract = (_: TrailNetwork, address: string) => {
+  const isContract = (address: string) => {
     const known = code.get(address) ?? receiptRpc<string>(chain.rpcUrls, "eth_getCode", [address, "latest"], { timeoutMs: 4_000 })
+      // A normal wallet with a helper contract attached (EIP-7702) is still a wallet.
       .then(value => typeof value === "string" && value.length > 2 && !value.toLowerCase().startsWith("0xef0100"), () => false);
     code.set(address, known);
     return known;
   };
+  const read = (to: string, data: string) => receiptRpc<string>(chain.rpcUrls, "eth_call", [{ to, data }, "latest"]).then(value => value && /^0x[0-9a-f]{1,64}$/i.test(value) ? BigInt(value) : null);
+  const decimalsOf = async (token: string) => {
+    const known = chain.canonicalTokens.find(item => item.address.toLowerCase() === token)?.decimals ?? Number(await read(token, "0x313ce567") ?? NaN);
+    if (!Number.isInteger(known) || known > 36) throw new Error("Unknown token size");
+    return known;
+  };
+  async function fromIndex(from: Holding) {
+    const { list, busy } = await scanAfter<RabbyItem>(async until => {
+      const data = await getJson("https://api.rabby.io/v1/user/history_list?" + new URLSearchParams({ id: from.wallet, chain_id: rabby, page_count: "20", ...(until ? { start_time: String(until) } : {}) }));
+      const items = rabbyRows(data, from, rabby, chain.nativeSymbol), all = Array.isArray(data.history_list) ? data.history_list : [];
+      for (const item of items) rows.set(item.hash, item);
+      const oldest = asRecord(all.at(-1)).time_at;
+      return { items, more: all.length >= 20, oldest: typeof oldest === "number" ? Math.floor(oldest) : null };
+    }, { hash: from.hash, time: from.time ?? 0, amount: from.amount });
+    return { busy, list: await Promise.all(list.map(async item => ({ ...item, contract: item.contract || (!item.place && item.method !== "" && item.method !== "transfer" && await isContract(item.to)) }))) };
+  }
   return {
-    isContract,
+    isContract: (_, address) => isContract(address),
     async outflows(from) {
-      if (host) {
-        try { return await scanAfter<ScoutItem>((before, last) => scoutPage(host, from, before, last), from); }
-        catch { /* The other index can still know. */ }
+      try { return await fromIndex(from); }
+      catch (error) {
+        if (!from.coin.id || !LOG_NODES[network]) throw error;
+        return logOutflows(network, from, await decimalsOf(from.coin.id), isContract);
       }
-      const { list, busy } = await scanAfter<RabbyItem>(async (before, last) => {
-        const until = last?.time ?? before?.time;
-        const url = "https://api.rabby.io/v1/user/history_list?" + new URLSearchParams({ id: from.wallet, chain_id: rabby, page_count: "20", ...(until ? { start_time: String(until + (last ? 0 : 1)) } : {}) });
-        const items = rabbyRows(await getJson(url), from, rabby, chain.nativeSymbol);
-        for (const item of items) rows.set(item.hash, item);
-        return { items, more: items.length >= 12 };
-      }, { ...from, block: 0 });
-      return { list: await Promise.all(list.filter(item => item.to).map(async item => ({ ...item, contract: item.contract || (!item.place && item.method !== "" && item.method !== "transfer" && await isContract(network, item.to)) }))), busy };
     },
     async received(from, out) {
       const row = rows.get(out.hash);
       if (row) return row.back;
-      // Plain transfers never give anything back.
-      if (!host || (!out.contract && (out as Partial<ScoutItem>).method === "transfer")) return null;
-      return scoutReceived(host, from, out, chain.nativeSymbol);
+      if (!out.contract) return null;
+      const report = await loadEvmIncident(out.hash, chain, from.wallet);
+      const got = report?.transfers.filter(item => item.destination === from.wallet && item.mint !== from.coin.id && item.tokenId === undefined && Number(item.unit === "base units" ? item.currentTokenAmount : item.amount) > 0)
+        .sort((a, b) => Number(b.tokenLabelSource === "registry") - Number(a.tokenLabelSource === "registry"))[0];
+      return got ? { coin: { id: got.mint, symbol: got.tokenSymbol ?? "unnamed token" }, amount: Number(got.unit === "base units" ? got.currentTokenAmount : got.amount) } : null;
     },
     crossed: (from, out) => crossedEvm(network, from, out),
     async balance({ wallet, coin }) {
-      const hex = (value: string | null) => value && /^0x[0-9a-f]{1,64}$/i.test(value) ? Number(BigInt(value)) : null;
       if (!coin.id) {
-        const raw = hex(await receiptRpc<string>(chain.rpcUrls, "eth_getBalance", [wallet, "latest"]));
-        return raw === null ? null : raw / 1e18;
+        const raw = await receiptRpc<string>(chain.rpcUrls, "eth_getBalance", [wallet, "latest"]);
+        return raw && /^0x[0-9a-f]{1,64}$/i.test(raw) ? Number(BigInt(raw)) / 1e18 : null;
       }
-      const call = (data: string) => receiptRpc<string>(chain.rpcUrls, "eth_call", [{ to: coin.id, data }, "latest"]).then(hex);
-      const [raw, decimals] = await Promise.all([call("0x70a08231" + wallet.slice(2).padStart(64, "0")), call("0x313ce567")]);
-      return raw === null || decimals === null || decimals > 36 ? null : raw / 10 ** decimals;
+      const [raw, decimals] = await Promise.all([read(coin.id, "0x70a08231" + wallet.slice(2).padStart(64, "0")), decimalsOf(coin.id)]);
+      return raw === null ? null : Number(raw) / 10 ** decimals;
     },
   };
 }
