@@ -57,6 +57,7 @@ const money = (item: Amount) => `${item.amount} ${item.token}`;
 /** One line per step, for the screen. */
 export function stepLine(step: TrailStep): Line {
   if (step.kind === "swap") return step.got ? ["Changed {0} into {1}", money(step), money(step.got)] : ["Changed {0} into another coin", money(step)];
+  if (step.kind === "bridge" && step.toNetwork && step.got) return ["Moved {0} to {1} as {2}", money(step), step.toNetwork, money(step.got)];
   if (step.kind === "bridge") return step.toNetwork ? ["Moved {0} to {1}", money(step), step.toNetwork] : ["Sent {0} to another network", money(step)];
   if (step.place && step.place.kind !== "reported") return ["Sent {0} to {1}", money(step), step.place.name];
   return [step.kind === "start" ? "{0} left the first wallet" : "Sent {0} to a new wallet", money(step)];
@@ -112,7 +113,7 @@ export function trailReport(facts: TrailFacts, proofs: TrailProof[], now = new D
   const utc = (time: number) => new Date(time).toISOString().slice(0, 16).replace("T", " ") + " UTC";
   const fill = ([text, ...values]: Line) => text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)]));
   const what = (step: TrailStep) => step.kind === "swap" ? `Changed ${money(step)} into ${step.got ? money(step.got) : "another coin"}`
-    : step.kind === "bridge" ? `Moved ${money(step)} to ${step.toNetwork ?? "another network"}` : `Transfer of ${money(step)}`;
+    : step.kind === "bridge" ? `Moved ${money(step)} to ${step.toNetwork ?? "another network"}${step.got ? ` as ${money(step.got)}` : ""}` : `Transfer of ${money(step)}`;
   return [
     "MONEY TRAIL", `Made with SolShield on ${utc(now.getTime())}, from public blockchain records.`, "",
     `Result: ${fill(trailVerdict(facts).title)}.`, "",

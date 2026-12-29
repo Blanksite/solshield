@@ -127,6 +127,9 @@ export async function* followMoney(start: TrailStart, source: TrailSource, deadl
       kind, network: networkName(holding.network), time: ms(holding.time), amount: readable(moved.amount), token: moved.token, got: null, place: null, toNetwork: null, others: 0, mixed: false, ...extra,
     } };
   };
+  const across = (sent: string, arrived: Arrival): Partial<TrailStep> => ({
+    toNetwork: networkName(arrived.network), place: { kind: "bridge", name: arrived.via }, got: arrived.coin.symbol === sent ? null : { amount: readable(arrived.amount), token: arrived.coin.symbol },
+  });
   const end = (reason: TrailEnd["reason"], name: string | null = null, balance: TrailEnd["balance"] = null): TrailEvent => ({ type: "end", end: { reason, name, balance } });
 
   yield step("start", start.from, at.wallet, at, { amount: at.amount, token: at.coin.symbol }, { place, others: start.others });
@@ -138,7 +141,7 @@ export async function* followMoney(start: TrailStart, source: TrailSource, deadl
 
   for (;;) {
     if (crossing) {
-      yield step("bridge", start.from, crossing.wallet, at, { amount: at.amount, token: at.coin.symbol }, { toNetwork: networkName(crossing.network), place: { kind: "bridge", name: crossing.via } }, crossing);
+      yield step("bridge", start.from, crossing.wallet, at, { amount: at.amount, token: at.coin.symbol }, across(at.coin.symbol, crossing), crossing);
       at = crossing; place = knownPlace(at.wallet); contract = false; crossing = null;
     }
     if (place && place.kind !== "reported") return yield end(place.kind, place.name);
@@ -159,10 +162,10 @@ export async function* followMoney(start: TrailStart, source: TrailSource, deadl
     let sum = 0;
     const part = list.slice(0, 8).filter(item => { const wanted = sum < at.amount * ENOUGH; if (wanted) sum += item.amount; return wanted; });
     const out = part.reduce((best, item) => item.amount > best.amount ? item : best);
-    // Most of it can still be there while small amounts leave.
-    if (sum < at.amount * 0.5) {
+    // Most of it can still be there while small amounts leave. If it isn't, a small part must not pass for the whole.
+    if (list.reduce((total, item) => total + item.amount, 0) < at.amount * 0.5) {
       const left = await source.balance(at).catch(() => null);
-      if (left !== null && left >= at.amount * 0.5) return yield end("still", null, { amount: readable(left), token: at.coin.symbol });
+      return yield left !== null && left >= at.amount * 0.5 ? end("still", null, { amount: readable(left), token: at.coin.symbol }) : end("lost");
     }
     const others = part.length - 1, mixed = out.amount > at.amount * 1.02;
 
@@ -180,7 +183,7 @@ export async function* followMoney(start: TrailStart, source: TrailSource, deadl
     }
     crossing = await source.crossed(at, out).catch(() => null);
     if (crossing) {
-      yield step("bridge", at.wallet, crossing.wallet, here, moved, { toNetwork: networkName(crossing.network), place: { kind: "bridge", name: crossing.via }, others, mixed }, crossing);
+      yield step("bridge", at.wallet, crossing.wallet, here, moved, { ...across(at.coin.symbol, crossing), others, mixed }, crossing);
       at = crossing; place = knownPlace(at.wallet); contract = false; crossing = null;
       continue;
     }
