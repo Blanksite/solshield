@@ -6,6 +6,19 @@ export const dynamic = "force-dynamic";
 /** Only on this test branch. Never merge. */
 export async function GET(request: Request) {
   if (process.env.VERCEL_ENV !== "preview") return NextResponse.json({ error: "Not here." }, { status: 404 });
+  const find = new URL(request.url).searchParams.get("find");
+  if (find) {
+    const url = find === "base" ? "https://mainnet.base.org" : find === "bsc" ? "https://bsc-dataseed.binance.org" : "https://ethereum-rpc.publicnode.com", back = Number(new URL(request.url).searchParams.get("back") ?? 40);
+    const ask = async (method: string, params: unknown[]) => (await (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(9000) })).json()).result;
+    const last = Number(await ask("eth_blockNumber", [])), out: string[] = [];
+    const blocks = await Promise.all(Array.from({ length: 24 }, (_, i) => ask("eth_getBlockByNumber", ["0x" + (last - back - i).toString(16), true]).catch(() => null)));
+    for (const b of blocks) for (const t of (b?.transactions ?? []) as { hash: string; from: string; to: string; input: string }[]) {
+      const d = t.input?.toLowerCase() ?? "", me = t.from.slice(2).toLowerCase();
+      if (d.startsWith("0x23b872dd") && d.slice(34, 74) !== me) out.push("transferFrom " + t.hash);
+      else if (/d505accf|2b67b570|30f28b7a|2a2d80d1/.test(d) && !d.includes(me) && !["0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45"].includes(t.to)) out.push("signed " + d.slice(0, 10) + " " + t.hash);
+    }
+    return NextResponse.json({ blocks: blocks.filter(Boolean).length, out: out.slice(0, 40) });
+  }
   const cause = new URL(request.url).searchParams.get("cause");
   if (cause) { const t = Date.now(); try { return NextResponse.json({ evidence: await readEvidence(cause), ms: Date.now() - t }); } catch (e) { return NextResponse.json({ error: String(e), ms: Date.now() - t }); } }
   const probe = new URL(request.url).searchParams.get("probe");
