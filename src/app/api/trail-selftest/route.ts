@@ -19,6 +19,29 @@ export async function GET(request: Request) {
       return [url, await ask("eth_getTransactionByHash"), await ask("eth_getTransactionReceipt"), Date.now() - t];
     })));
   }
+  const wide = new URL(request.url).searchParams.get("wide");
+  if (wide) {
+    const topic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", wallet = "0x000000000000000000000000ecbe1fbe570291af2c5ecdc0f7ba4d5e02624ece";
+    const SETS: Record<string, { token: string; month: number; urls: string[] }> = {
+      bsc: { token: "0x55d398326f99059ff775485246999027b3197955", month: 5_700_000, urls: ["https://bsc-rpc.publicnode.com", "https://rpc-bsc.48.club", "https://0.48.club", "https://bsc.rpc.blxrbdn.com", "https://1rpc.io/bnb", "https://bsc.meowrpc.com", "https://bnb.rpc.subquery.network/public", "https://bnb.api.onfinality.io/public", "https://public-bsc.nownodes.io", "https://bsc-pokt.nodies.app", "https://bsc-dataseed.bnbchain.org", "https://bsc-dataseed1.ninicoin.io", "https://api.zan.top/bsc-mainnet", "https://bsc.drpc.org", "https://gateway.tenderly.co/public/bsc", "https://bsc.gateway.tenderly.co", "https://rpc.owlracle.info/bsc/70d38ce1826c4a60bb2a8e05a6c8b20f", "https://bsc.therpc.io", "https://binance.nodereal.io", "https://bsc.blockrazor.xyz", "https://bsc-mainnet.rpcfast.com", "https://bsc-mainnet.gateway.tatum.io", "https://api-bsc-mainnet-full.n.dwellir.com/public", "https://bsc-public.nodies.app"] },
+      arbitrum: { token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831", month: 10_300_000, urls: ["https://arbitrum-one-rpc.publicnode.com", "https://arb1.arbitrum.io/rpc", "https://arbitrum.drpc.org", "https://1rpc.io/arb", "https://gateway.tenderly.co/public/arbitrum", "https://arbitrum.gateway.tenderly.co", "https://arbitrum.meowrpc.com", "https://arb-pokt.nodies.app"] },
+      optimism: { token: "0x0b2c639c533813f4aa9d7837caf62653d097ff85", month: 1_300_000, urls: ["https://optimism-rpc.publicnode.com", "https://mainnet.optimism.io", "https://optimism.drpc.org", "https://1rpc.io/op", "https://gateway.tenderly.co/public/optimism", "https://optimism.gateway.tenderly.co", "https://op-pokt.nodies.app"] },
+      polygon: { token: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", month: 1_290_000, urls: ["https://polygon-bor-rpc.publicnode.com", "https://polygon.drpc.org", "https://1rpc.io/matic", "https://gateway.tenderly.co/public/polygon", "https://polygon.gateway.tenderly.co", "https://polygon-public.nodies.app", "https://polygon.api.onfinality.io/public", "https://polygon-mainnet.gateway.tatum.io", "https://rpc-mainnet.matic.quiknode.pro", "https://polygon.rpc.subquery.network/public"] },
+      robinhood: { token: "0x5fc5360d0400a0fd4f2af552add042d716f1d168", month: 1_000_000, urls: ["https://rpc.mainnet.chain.robinhood.com"] },
+    };
+    const set = SETS[wide]; if (!set) return NextResponse.json({ error: "no" });
+    const ask = async (url: string, method: string, params: unknown[]) => { const t = Date.now(); try { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(9000), body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }); const text = await r.text(); let b: { result?: unknown; error?: unknown } | null = null; try { b = JSON.parse(text); } catch { /* not json */ } return { status: r.status, result: b?.result, error: JSON.stringify(b?.error ?? text).slice(0, 90), ms: Date.now() - t }; } catch (e) { return { status: 0, result: undefined, error: String(e).slice(0, 60), ms: Date.now() - t }; } };
+    return NextResponse.json(await Promise.all(set.urls.map(async url => {
+      const head = await ask(url, "eth_blockNumber", []), last = typeof head.result === "string" ? Number(head.result) : 0;
+      if (!last) return `${url.slice(8)} head ${head.status} ${head.error}`;
+      const out = [url.slice(8), String(last)];
+      for (const [name, back] of [["new", 60_000], ["old", set.month]] as const) for (const span of [2_000, 9_900, 45_000]) {
+        const from = last - back, r = await ask(url, "eth_getLogs", [{ address: set.token, topics: [topic, wallet], fromBlock: "0x" + from.toString(16), toBlock: "0x" + (from + span).toString(16) }]);
+        out.push(`${name}${span}:${Array.isArray(r.result) ? "OK" + r.result.length : r.status + " " + r.error} ${r.ms}ms`);
+      }
+      return out.join(" | ");
+    })));
+  }
   if (new URL(request.url).searchParams.get("logs")) {
     const topic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", wallet = "0x000000000000000000000000ecbe1fbe570291af2c5ecdc0f7ba4d5e02624ece";
     const cases: [string, string, number][] = [];
