@@ -176,7 +176,7 @@ export function emptiedBy(report: IncidentReport, thief: string): string | null 
   return leavers(report, new Map()).find(item => item.signer && item.owner !== thief && (item.transfer.destinationOwner ?? item.transfer.destination) === thief)?.owner ?? null;
 }
 
-const OTHERS_TIME = 14_000, OTHERS_EACH_SIDE = 28;
+const OTHERS_TIME = 10_000, OTHERS_EACH_SIDE = 28;
 /** Reads what the same wallet did right before and after. We don't read all of it, so the number is a minimum. */
 async function solanaOthers(id: string, wallet: string, thief: string): Promise<number | null> {
   const deadline = Date.now() + OTHERS_TIME;
