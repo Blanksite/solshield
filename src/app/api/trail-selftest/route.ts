@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { traceMoney } from "@/lib/money-trail-sources";
+import { readEvidence } from "@/lib/drain-evidence";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 /** Only on this test branch. Never merge. */
 export async function GET(request: Request) {
   if (process.env.VERCEL_ENV !== "preview") return NextResponse.json({ error: "Not here." }, { status: 404 });
+  const cause = new URL(request.url).searchParams.get("cause");
+  if (cause) { const t = Date.now(); try { return NextResponse.json({ evidence: await readEvidence(cause), ms: Date.now() - t }); } catch (e) { return NextResponse.json({ error: String(e), ms: Date.now() - t }); } }
   const probe = new URL(request.url).searchParams.get("probe");
   if (probe) {
     const NODES: Record<string, string[]> = {
