@@ -30,6 +30,8 @@ export interface CauseEvidence {
   permissionDays: number | null;
   /** False when only this one transaction could be read. */
   history: boolean;
+  /** Other wallets that lost money to the same one in the same way, among those we read. Null when we didn't look. */
+  others: number | null;
 }
 export interface CauseAnswers { self: Self | null; wallets: Wallets | null; happened: Happened[] | null }
 export interface CauseFacts extends CauseEvidence, CauseAnswers { kind: "cause" }
@@ -111,6 +113,7 @@ export function causeVerdict(facts: CauseFacts): Verdict {
     points.push(facts.networks > 1 ? ["{0} coins left on {1} networks, right after each other.", facts.coins, facts.networks] : ["Money left this wallet {0} times, right after each other.", facts.times]);
     if (facts.minutes !== null) points.push(span(facts.minutes));
   }
+  if (facts.others) points.push(one(facts.others, "The same wallet took money from another wallet in the same way.", "The same wallet took money from at least {0} other wallets in the same way."));
   if (keyed && facts.wallets === "different") points.push(["Wallets with different phrases were emptied too. What they share is your device."]);
   if (keyed && facts.wallets === "same") points.push(["Only wallets with the same phrase were emptied."]);
   if (cause !== "device" && cause !== "phrase") did.clear();
@@ -170,7 +173,7 @@ export function cleanEvidence(raw: Record<string, unknown>): CauseEvidence {
   const maybe = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? count(value) : null;
   return {
     network: label(raw.network, 48) ?? "unknown network", way: oneOf(WAYS, raw.way) ?? "unread", lookalike: raw.lookalike === true,
-    coins: count(raw.coins), times: count(raw.times), networks: count(raw.networks), minutes: maybe(raw.minutes), permissionDays: maybe(raw.permissionDays), history: raw.history === true,
+    coins: count(raw.coins), times: count(raw.times), networks: count(raw.networks), minutes: maybe(raw.minutes), permissionDays: maybe(raw.permissionDays), history: raw.history === true, others: maybe(raw.others),
   };
 }
 

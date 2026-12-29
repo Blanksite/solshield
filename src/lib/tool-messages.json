@@ -3532,5 +3532,11 @@
   "network": ["jaringan", "netwerk", "réseau"],
   "minute": ["menit", "minuut", "minute"],
   "minutes": ["menit", "minuten", "minutes"],
-  "hours": ["jam", "uur", "heures"]
+  "hours": ["jam", "uur", "heures"],
+  "It came out on {0}. We can’t follow it there yet.": ["Uangnya keluar di {0}. Kami belum bisa mengikutinya di sana.", "Het kwam eruit op {0}. Daar kunnen we het nog niet volgen.", "L’argent est ressorti sur {0}. Nous ne pouvons pas encore le suivre là-bas."],
+  "The same wallet took money from another wallet in the same way.": ["Wallet yang sama mengambil uang dari satu wallet lain dengan cara yang sama.", "Dezelfde wallet nam op dezelfde manier geld uit nog een wallet.", "Le même portefeuille a pris l’argent d’un autre portefeuille de la même façon."],
+  "The same wallet took money from at least {0} other wallets in the same way.": ["Wallet yang sama mengambil uang dari sedikitnya {0} wallet lain dengan cara yang sama.", "Dezelfde wallet nam op dezelfde manier geld uit minstens {0} andere wallets.", "Le même portefeuille a pris l’argent d’au moins {0} autres portefeuilles de la même façon."],
+  "Other wallets it emptied": ["Wallet lain yang dikurasnya", "Andere wallets die het leeghaalde", "Autres portefeuilles vidés"],
+  "at least {0}": ["sedikitnya {0}", "minstens {0}", "au moins {0}"],
+  "none found": ["tidak ditemukan", "geen gevonden", "aucun trouvé"]
 }

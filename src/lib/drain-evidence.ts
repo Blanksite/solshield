@@ -125,7 +125,7 @@ async function evmEvidence(report: IncidentReport, start: TrailStart, network: E
   return {
     network: chain.shortName, way, lookalike: way === "sent" && around.lookalike, history: !!rows,
     coins: new Set([...around.coins, own + (coin ?? own)]).size, times: around.times.size + 1, networks: new Set([...around.networks, own]).size,
-    minutes: rows ? around.minutes : null, permissionDays: given ? Math.floor((time - given.time) / 86_400) : null,
+    minutes: rows ? around.minutes : null, permissionDays: given ? Math.floor((time - given.time) / 86_400) : null, others: null,
   };
 }
 
@@ -170,15 +170,47 @@ async function solanaHistory(id: string, wallet: string, time: number): Promise<
   return rows;
 }
 
+/** The wallet that was emptied, when the one who got the money also paid the fee: only someone with the key of both can do that. */
+export function emptiedBy(report: IncidentReport, thief: string): string | null {
+  if (report.status !== "success" || report.feePayer !== thief) return null;
+  return leavers(report, new Map()).find(item => item.signer && item.owner !== thief && (item.transfer.destinationOwner ?? item.transfer.destination) === thief)?.owner ?? null;
+}
+
+const OTHERS_TIME = 14_000, OTHERS_EACH_SIDE = 28;
+/** Reads what the same wallet did right before and after. We don't read all of it, so the number is a minimum. */
+async function solanaOthers(id: string, wallet: string, thief: string): Promise<number | null> {
+  const deadline = Date.now() + OTHERS_TIME;
+  const list = async (params: Record<string, unknown>) => {
+    const result = await solanaRpc("getSignaturesForAddress", [thief, { commitment: "finalized", limit: 1000, ...params }]);
+    return (Array.isArray(result) ? result : []).map(asRecord).filter(row => row.err === null && typeof row.signature === "string").map(row => String(row.signature));
+  };
+  const [older, newer] = await Promise.all([list({ before: id }), list({ until: id })]);
+  // Closest to this theft first, one after and one before.
+  const after = newer.reverse().slice(0, OTHERS_EACH_SIDE), before = older.slice(0, OTHERS_EACH_SIDE), wanted = after.flatMap((item, index) => before[index] ? [item, before[index]] : [item]).concat(before.slice(after.length));
+  const found = new Set<string>();
+  let read = 0;
+  for (let i = 0; i < wanted.length && Date.now() < deadline; i += 7) {
+    await Promise.all(wanted.slice(i, i + 7).map(async signature => {
+      const transaction = await loadIncidentTransaction(signature).catch(() => null);
+      if (!transaction) return;
+      read++;
+      const owner = emptiedBy(analyzeIncident(signature, transaction, thief), thief);
+      if (owner && owner !== wallet) found.add(owner);
+    }));
+  }
+  return read || !wanted.length ? found.size : null;
+}
+
 async function solanaEvidence(report: IncidentReport, start: TrailStart): Promise<CauseEvidence> {
   const wallet = start.from, time = report.time ?? Math.floor(Date.now() / 1000);
   const transaction = await loadIncidentTransaction(report.signature);
   const way = solanaWay(report, transaction ? programsOf(transaction) : [], wallet), lost = leavers(report, new Map()).filter(item => item.owner === wallet);
   const to = [...new Set([start.holding.wallet, ...lost.map(item => item.transfer.destinationOwner ?? item.transfer.destination)])];
   const rows = way === "permission" ? null : await solanaHistory(report.signature, wallet, time).catch(() => null);
-  const around = aroundTheft(rows ?? [], { id: report.signature, time, to });
+  const around = aroundTheft(rows ?? [], { id: report.signature, time, to }), thief = start.holding.wallet;
+  const others = way !== "permission" && emptiedBy(report, thief) === wallet ? await solanaOthers(report.signature, wallet, thief).catch(() => null) : null;
   return {
-    network: "Solana", way, lookalike: way === "sent" && around.lookalike, history: !!rows, coins: new Set([...around.coins, ...lost.map(item => "sol" + (item.coin.id ?? ""))]).size,
+    network: "Solana", others, way, lookalike: way === "sent" && around.lookalike, history: !!rows, coins: new Set([...around.coins, ...lost.map(item => "sol" + (item.coin.id ?? ""))]).size,
     times: around.times.size + 1, networks: 1, minutes: rows ? around.minutes : null, permissionDays: null,
   };
 }

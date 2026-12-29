@@ -24,6 +24,8 @@ export interface Outflow {
 }
 export interface Holding { network: TrailNetwork; wallet: string; coin: Coin; amount: number; hash: string; block: number; time: number | null }
 export interface Arrival extends Holding { via: string }
+/** It came out on a network we can't read. */
+export interface Beyond { via: string; beyond: string; to: string; got: { amount: number; symbol: string } | null }
 
 export interface TrailSource {
   /** What left the wallet in this coin after the money arrived, oldest first. `busy` means there is too much to read. */
@@ -31,7 +33,7 @@ export interface TrailSource {
   /** What the wallet got back in the same transaction, when it traded. */
   received(from: Holding, out: Outflow): Promise<{ coin: Coin; amount: number } | null>;
   /** Where the money came out, when this transaction went through a bridge we can match. */
-  crossed(from: Holding, out: Outflow): Promise<Arrival | null>;
+  crossed(from: Holding, out: Outflow): Promise<Arrival | Beyond | null>;
   balance(from: Holding): Promise<number | null>;
   isContract(network: TrailNetwork, address: string): Promise<boolean>;
 }
@@ -130,16 +132,24 @@ export async function* followMoney(start: TrailStart, source: TrailSource, deadl
   const across = (sent: string, arrived: Arrival): Partial<TrailStep> => ({
     toNetwork: networkName(arrived.network), place: { kind: "bridge", name: arrived.via }, got: arrived.coin.symbol === sent ? null : { amount: readable(arrived.amount), token: arrived.coin.symbol },
   });
+  const left = (from: string, to: string, holding: Pick<Holding, "network" | "hash" | "time">, moved: { amount: number; token: string }, found: Beyond, extra: Partial<TrailStep> = {}) => step("bridge", from, to, holding, moved, {
+    toNetwork: found.beyond, place: { kind: "bridge", name: found.via }, got: found.got ? { amount: readable(found.got.amount), token: found.got.symbol } : null, ...extra,
+  });
   const end = (reason: TrailEnd["reason"], name: string | null = null, balance: TrailEnd["balance"] = null): TrailEvent => ({ type: "end", end: { reason, name, balance } });
 
   yield step("start", start.from, at.wallet, at, { amount: at.amount, token: at.coin.symbol }, { place, others: start.others });
   // The first transfer can go straight into a bridge.
-  let crossing: Arrival | null = null;
-  if (contract || place?.kind === "bridge") {
+  let crossing: Arrival | Beyond | null = null;
+  // Some bridges on Solana take money in with an ordinary address.
+  if (contract || place?.kind === "bridge" || (at.network === "solana" && !place)) {
     crossing = await source.crossed({ ...at, wallet: start.from }, { hash: at.hash, block: at.block, time: at.time, to: at.wallet, amount: at.amount, place, contract }).catch(() => null);
   }
 
   for (;;) {
+    if (crossing && "beyond" in crossing) {
+      yield left(start.from, at.wallet, at, { amount: at.amount, token: at.coin.symbol }, crossing);
+      return yield end("bridge", crossing.via);
+    }
     if (crossing) {
       yield step("bridge", start.from, crossing.wallet, at, { amount: at.amount, token: at.coin.symbol }, across(at.coin.symbol, crossing), crossing);
       at = crossing; place = knownPlace(at.wallet); contract = false; crossing = null;
@@ -184,6 +194,10 @@ export async function* followMoney(start: TrailStart, source: TrailSource, deadl
       continue;
     }
     crossing = await source.crossed(at, out).catch(() => null);
+    if (crossing && "beyond" in crossing) {
+      yield left(at.wallet, out.to, here, moved, crossing, { others, mixed });
+      return yield end("bridge", crossing.via);
+    }
     if (crossing) {
       yield step("bridge", at.wallet, crossing.wallet, here, moved, { ...across(at.coin.symbol, crossing), others, mixed }, crossing);
       at = crossing; place = knownPlace(at.wallet); contract = false; crossing = null;
