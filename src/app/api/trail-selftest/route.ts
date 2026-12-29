@@ -19,6 +19,16 @@ export async function GET(request: Request) {
       return [url, await ask("eth_getTransactionByHash"), await ask("eth_getTransactionReceipt"), Date.now() - t];
     })));
   }
+  const pick = new URL(request.url).searchParams.get("pick");
+  if (pick) {
+    const P: Record<string, [string, string, number, number]> = { arbitrum: ["https://arb1.arbitrum.io/rpc", "0xaf88d065e77c8cc2239327c5edb3a432268e5831", 700_000, 60], optimism: ["https://mainnet.optimism.io", "0x0b2c639c533813f4aa9d7837caf62653d097ff85", 90_000, 60], polygon: ["https://polygon-bor-rpc.publicnode.com", "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", 90_000, 20], base: ["https://base-rpc.publicnode.com", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", 90_000, 8] };
+    const [url, address, back, span] = P[pick];
+    const ask = async (method: string, params: unknown[]) => (await (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json()).result;
+    const last = Number(await ask("eth_blockNumber", []));
+    const logs = await ask("eth_getLogs", [{ address, topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"], fromBlock: "0x" + (last - back).toString(16), toBlock: "0x" + (last - back + span).toString(16) }]) as { transactionHash: string; data: string }[];
+    const count = new Map<string, number>(); for (const l of logs) count.set(l.transactionHash, (count.get(l.transactionHash) ?? 0) + 1);
+    return NextResponse.json(logs.filter(l => count.get(l.transactionHash) === 1).map(l => [l.transactionHash, Number(BigInt(l.data)) / 1e6]).filter(l => Number(l[1]) > 300).slice(0, 12));
+  }
   const wide = new URL(request.url).searchParams.get("wide");
   if (wide) {
     const topic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", wallet = "0x000000000000000000000000ecbe1fbe570291af2c5ecdc0f7ba4d5e02624ece";
@@ -62,6 +72,7 @@ export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id") ?? "", log: string[] = [], began = Date.now(), real = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = String(input instanceof Request ? input.url : input), t = Date.now();
+    if (request.url.includes("norabby") && url.includes("rabby")) return new Response("{}", { status: 429 });
     try { const response = await real(input, init); log.push(`${response.status} ${Date.now() - t}ms ${url.slice(0, 150)}`); return response; }
     catch (error) { log.push(`ERR ${Date.now() - t}ms ${url.slice(0, 150)} ${String(error).slice(0, 60)}`); throw error; }
   };
