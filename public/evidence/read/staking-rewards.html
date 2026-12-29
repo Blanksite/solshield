@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>How to verify a Solana token staking payout · SolShield</title>
+  <title>How to check that a Solana staking reward was really paid · SolShield</title>
   <link rel="icon" href="/evidence/solshield.png">
   <link rel="stylesheet" href="/evidence/article.css">
 <link rel="stylesheet" href="/evidence/language.css">
@@ -12,12 +12,12 @@
   <script src="/evidence/story-translations.js" defer></script>
   <script src="/language-menu.js" defer></script>
   <script src="/evidence/language.js" defer></script>
-  <meta name="description" content="Compare a Stake Fast deposit with a Kamino Farms payout of 23.045016 USDC. See how the instruction, recipient and token balances establish what was paid.">
+  <meta name="description" content="A rewards number on a website isn’t proof. Learn the four things to check in the transaction, with two real examples.">
   <link rel="canonical" href="https://sol-shield.xyz/evidence/read/staking-rewards">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="SolShield">
-  <meta property="og:title" content="How to verify a Solana token staking payout · SolShield">
-  <meta property="og:description" content="Compare a Stake Fast deposit with a Kamino Farms payout of 23.045016 USDC. See how the instruction, recipient and token balances establish what was paid.">
+  <meta property="og:title" content="How to check that a Solana staking reward was really paid · SolShield">
+  <meta property="og:description" content="A rewards number on a website isn’t proof. Learn the four things to check in the transaction, with two real examples.">
   <meta property="og:url" content="https://sol-shield.xyz/evidence/read/staking-rewards">
   <meta property="og:image" content="https://sol-shield.xyz/evidence/latest-buildcheck.webp">
   <meta name="twitter:card" content="summary_large_image">
@@ -30,21 +30,104 @@
   <main id="story"><article itemscope itemtype="https://schema.org/Article" itemid="https://sol-shield.xyz/evidence/read/staking-rewards">
     <header class="article-heading">
       <p class="category" itemprop="articleSection">BuildCheck</p>
-      <h1 itemprop="headline">How to verify a Solana token staking payout</h1>
-      <p class="intro" itemprop="description">To check whether a Solana token farm paid a reward, find the finalized claim transaction. Follow the reward tokens from the farm’s vault to the recipient’s token account and check how much its balance increased.</p>
-      <p class="byline"><span itemprop="author" itemscope itemtype="https://schema.org/Organization"><a itemprop="url" href="/#about"><span itemprop="name">SolShield</span></a></span> · <span>Updated</span> <time itemprop="dateModified" datetime="2026-12-08">8 December 2026</time></p>
+      <h1 itemprop="headline">How to check that a Solana staking reward was really paid</h1>
+      <p class="intro" itemprop="description">Any website can show you a rewards number that keeps growing. Here is how to check that the money reached your wallet, with two real transactions you can open yourself.</p>
+      <p class="byline"><span itemprop="author" itemscope itemtype="https://schema.org/Organization"><a itemprop="url" href="/#about"><span itemprop="name">SolShield</span></a></span> · <span>Updated</span> <time itemprop="dateModified" datetime="2026-12-29">29 December 2026</time></p>
     </header>
     <img class="cover" itemprop="image" src="/evidence/latest-buildcheck.webp" alt="" width="420" height="360">
-    <div class="copy"><h2>What the Stake Fast deposit shows</h2>
-      <p>Open the receipt used in the BuildCheck sample. The transfer moves about 17.38 million STKFST from the depositor’s token account into the staking vault. The direction matters. The vault received the tokens. The sample records a deposit and leaves the reward payout unverified.</p>
-      <p><a href="https://solscan.io/tx/5gSGhEE7RhF1F1eGP3EDVoBBLMiMbvndzFm6RWY2bD3LGV7BxZMzrom7FYj1WUc8XF8Vui9QZYf5KbQU4JZPi6Hq" target="_blank" rel="noopener noreferrer">Inspect the Stake Fast deposit on Solscan</a></p>
-      <h2>What a reward looks like on Solscan</h2>
-      <p>For a separate example, open the Kamino Farms receipt below. In the program logs, find HarvestReward. The transfer under that instruction sent 23.045016 USDC from the reward vault to the recipient’s USDC account. In the token balance changes, that account gained the same amount.</p>
-      <p><a href="https://solscan.io/tx/ztPAcAKoEmj2yodmasMVRqWBN5suFPaUe5poK8UhKFMJX6bTnmhKJy5xnchWLicQooC4VvfjXNqQUGgYQxHAWgG" target="_blank" rel="noopener noreferrer">Inspect the Kamino Farms reward on Solscan</a></p>
-      <h2>What can you conclude from one payout?</h2>
-      <p>The Kamino transaction confirms one payment to one wallet. To check another claim, match the token’s mint address, the recipient and the amount credited. If the same transaction also returns the original stake, count only the transfer attributable to the reward. Checking a promised rate or payment schedule takes additional records.</p>
-      <p><a href="https://solana.com/developers/docs/tokens/basics/transfer-tokens">How token transfers work on Solana</a></p>
-      <p class="action"><a href="/buildcheck">Check a project yourself <span aria-hidden="true">→</span></a></p>
+    <nav class="contents" aria-labelledby="contents-title">
+      <h2 id="contents-title">On this page</h2>
+      <ol><li><a href="#short">The short answer</a></li><li><a href="#why">Why the number on the website isn’t proof</a></li><li><a href="#need">What you need</a></li><li><a href="#checks">Four things to check</a></li><li><a href="#paid">A reward that was paid</a></li><li><a href="#deposit">A transaction that isn’t a reward</a></li><li><a href="#no-claim">Some rewards have no claim</a></li><li><a href="#limits">What one payout doesn’t prove</a></li><li><a href="#warnings">Warning signs</a></li></ol>
+    </nav>
+    <div class="copy">
+      <section class="answer" aria-labelledby="short">
+        <h2 id="short">The short answer</h2>
+        <p>Open the claim transaction on a block explorer such as Solscan and check four things.</p>
+        <ul>
+          <li>The transaction succeeded.</li>
+          <li>The tokens moved from the project to your wallet.</li>
+          <li>Your balance went up by the amount you were told.</li>
+          <li>It’s the real token, not a copy with the same name.</li>
+        </ul>
+        <p>If one of these is missing, you haven’t been paid what the website says.</p>
+      </section>
+
+      <h2 id="why">Why the number on the website isn’t proof</h2>
+      <p>The rewards counter on a staking page is just text that the website draws. It may be an honest estimate of what you can claim. It may also be invented. The FBI has warned about crypto apps that showed people fake returns so they would put in more money.</p>
+      <p>A real payment leaves a public record. When a project pays you, tokens move on Solana, and anyone can look that up for free.</p>
+
+      <h2 id="need">What you need</h2>
+      <ul class="needs">
+        <li><strong>The transaction ID of your claim.</strong> <span>Find it in your wallet’s activity list. Solana also calls it a signature.</span></li>
+        <li><strong>A block explorer.</strong> <span>This is a website that shows every transaction on Solana. We use Solscan here.</span></li>
+        <li><strong>The token’s address.</strong> <span>Copy it from the project’s official documentation. Solana calls it the mint address.</span></li>
+      </ul>
+      <p>You never have to connect your wallet, sign anything or type your recovery phrase to look up a payment. If a site asks for that, close it.</p>
+
+      <h2 id="checks">Four things to check</h2>
+      <ol class="steps">
+        <li><h3>Did the transaction succeed?</h3><p>On Solscan, look at “Result”. You want to see “Success” and “Finalized”. A failed transaction can still appear in your history, even though no tokens were paid. Finalized means the network can’t reverse it.</p></li>
+        <li><h3>Who paid whom?</h3><p>Read the “Summary” line. In a reward, tokens leave the project’s account, often called a reward vault, and arrive in your wallet. If they went from you to the project, you’re looking at a deposit.</p></li>
+        <li><h3>How much did your balance change?</h3><p>Open the “Balance Changes” tab and find your wallet under “Token Balance Change”. If the same transaction also returned the tokens you staked, subtract them. Getting your own money back isn’t a reward.</p></li>
+        <li><h3>Is it the right token?</h3><p>Anyone can create a token and call it USDC. Click the token’s name and compare its address with the official one. This is the real USDC on Solana:</p><p><code>EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v</code></p></li>
+      </ol>
+
+      <h2 id="paid">A reward that was paid</h2>
+      <p>On 8 September 2026, someone claimed a reward on Kamino, a lending app on Solana. Kamino pays extra rewards to people who deposit or borrow there.</p>
+      <figure class="flow flow-in">
+        <div class="flow-stage">
+          <div class="flow-side"><p>Kamino’s reward vault</p><strong>−23.045016 USDC</strong><dl><div><dt>Before</dt><dd>33,667.491190</dd></div><div><dt>After</dt><dd>33,644.446174</dd></div></dl></div>
+          <div class="flow-arrow"><span>Reward</span><i aria-hidden="true"></i></div>
+          <div class="flow-side"><p>The user’s wallet</p><strong>+23.045016 USDC</strong><dl><div><dt>Before</dt><dd>0</dd></div><div><dt>After</dt><dd>23.045016</dd></div></dl></div>
+        </div>
+        <figcaption>Real payout on Kamino, 8 September 2026. The wallet gained exactly what the vault lost.</figcaption>
+      </figure>
+      <p>It passes all four checks. The transaction succeeded. The USDC went from Kamino’s reward vault to the wallet that made the claim. That wallet’s balance rose from 0 to 23.045016 USDC, and the token has the real USDC address.</p>
+      <p><a href="https://solscan.io/tx/ztPAcAKoEmj2yodmasMVRqWBN5suFPaUe5poK8UhKFMJX6bTnmhKJy5xnchWLicQooC4VvfjXNqQUGgYQxHAWgG" target="_blank" rel="noopener noreferrer">Open this payout on Solscan</a></p>
+
+      <h2 id="deposit">A transaction that isn’t a reward</h2>
+      <p>On 23 November 2026, someone moved about 17.38 million STKFST into a vault on Stake Fast, a staking app on Solana.</p>
+      <figure class="flow flow-out">
+        <div class="flow-stage">
+          <div class="flow-side"><p>Stake Fast’s vault</p><strong>+17,376,518 STKFST</strong></div>
+          <div class="flow-arrow"><span>Deposit</span><i aria-hidden="true"></i></div>
+          <div class="flow-side"><p>The user’s wallet</p><strong>−17,376,518 STKFST</strong></div>
+        </div>
+        <figcaption>Real deposit on Stake Fast, 23 November 2026. The tokens left the wallet.</figcaption>
+      </figure>
+      <p>The arrow points the other way. This person put tokens in, and nothing in the transaction paid them a reward.</p>
+      <p>That’s normal for a deposit, and it’s no mark against Stake Fast. Its website didn’t advertise a reward when we checked on 29 December 2026. But if a project shows you a transaction like this to prove that it pays, it has only proved that someone deposited.</p>
+      <p><a href="https://solscan.io/tx/5gSGhEE7RhF1F1eGP3EDVoBBLMiMbvndzFm6RWY2bD3LGV7BxZMzrom7FYj1WUc8XF8Vui9QZYf5KbQU4JZPi6Hq" target="_blank" rel="noopener noreferrer">Open this deposit on Solscan</a></p>
+
+      <h2 id="no-claim">Some rewards have no claim</h2>
+      <p>Staking SOL itself works differently. The network adds new SOL to your stake account by itself every one to three days, so there’s nothing to claim. Look up your stake account in Solana Explorer and open the “Rewards” tab.</p>
+      <p>Liquid staking tokens such as JitoSOL don’t send you a payment either. You keep the same number of tokens, and each one becomes worth more SOL over time. Compare what one token was worth in SOL when you got it with what it’s worth now.</p>
+
+      <h2 id="limits">What one payout doesn’t prove</h2>
+      <p>One payout proves that one wallet was paid once. It doesn’t prove that the advertised rate is right, that everyone gets paid or that the payments will continue. To test a rate, add up your payouts over a few weeks and compare the total with what was promised.</p>
+      <p>Ask where the money comes from too. It can come from fees, from newly created tokens or from the project’s own budget. In a Ponzi scheme the payouts can be real as well, because they’re paid with money from newer investors.</p>
+
+      <h2 id="warnings">Warning signs</h2>
+      <ul class="warnings">
+        <li>High returns that are guaranteed, such as 1% to 3% a day.</li>
+        <li>A tax or fee you have to pay before you can withdraw.</li>
+        <li>Rewards that exist only on the website, without a transaction ID.</li>
+        <li>A claim button that asks for permission to spend your tokens.</li>
+        <li>Nobody can explain where the rewards come from.</li>
+      </ul>
+      <p>If a site wants a fee before it lets you withdraw, don’t pay it. The FBI says people who paid still didn’t get their money back.</p>
+
+      <section class="tools" aria-labelledby="tools">
+        <h2 id="tools">Let SolShield read it for you</h2>
+        <p>Paste the transaction ID into Wallet Terminal. It tells you in plain words what came in and what went out. BuildCheck looks at the project itself. It opens the website, uses it like a visitor and tells you if the tech works.</p>
+        <p class="action"><a href="/terminal">Check a transaction</a><a class="quiet" href="/buildcheck">Check a project</a></p>
+      </section>
+
+      <section class="sources" aria-labelledby="sources">
+        <h2 id="sources">Sources</h2>
+        <ul><li lang="en" translate="no"><a href="https://www.ic3.gov/PSA/2022/PSA220721" target="_blank" rel="noopener noreferrer">FBI: Scammers Target and Exploit Owners of Cryptocurrencies in Liquidity Mining Scam</a></li><li lang="en" translate="no"><a href="https://www.ic3.gov/PSA/2023/PSA230314" target="_blank" rel="noopener noreferrer">FBI: The FBI Warns of a Spike in Cryptocurrency Investment Schemes</a></li><li lang="en" translate="no"><a href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/investor-7" target="_blank" rel="noopener noreferrer">SEC: Investor Alert on Ponzi Schemes Using Virtual Currencies</a></li><li lang="en" translate="no"><a href="https://solana.com/developers/docs/core/transactions/confirmation" target="_blank" rel="noopener noreferrer">Solana: Transaction confirmation</a></li><li lang="en" translate="no"><a href="https://solana.com/learn/what-is-staking" target="_blank" rel="noopener noreferrer">Solana: What is staking?</a></li><li lang="en" translate="no"><a href="https://kamino.com/docs/build/developers/rewards/overview" target="_blank" rel="noopener noreferrer">Kamino: Rewards overview</a></li><li lang="en" translate="no"><a href="https://go.jito.network/docs/jitosol/get-started/viewing-jitosol-rewards" target="_blank" rel="noopener noreferrer">Jito: Viewing JitoSOL rewards</a></li><li lang="en" translate="no"><a href="https://developers.circle.com/stablecoins/usdc-contract-addresses" target="_blank" rel="noopener noreferrer">Circle: USDC contract addresses</a></li></ul>
+        <p>We checked both transactions on 29 December 2026. This guide isn’t financial advice.</p>
+      </section>
     </div>
   </article></main>
   <footer id="footer" class="signature-footer" aria-label="SolShield site footer">
