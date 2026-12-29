@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import catalog from "../src/lib/tool-messages.json";
 import { knownPlace } from "../src/lib/known-places";
 import { findStart, followMoney, leavers, type Holding, type Outflow, type TrailSource, type TrailStart } from "../src/lib/money-trail";
@@ -84,10 +84,20 @@ describe("following the money", () => {
     expect(proofs.at(-1)).toMatchObject({ hash: hash(7), arrived: { hash: hash(8), url: "https://etherscan.io/tx/" + hash(8) } });
     expect(end).toMatchObject({ reason: "still", balance: { amount: "989", token: "DAI" } });
   });
+  it("says it when the coin changes on the way over", async () => {
+    const { steps } = await walk(start(), source({ [THIEF]: [out({ to: POOL })] }, { crossed: async ({ network }) => network === "base" ? { via: "NEAR Intents", network: "ethereum", wallet: wallet(9), coin: { id: PEPE, symbol: "USDT" }, amount: 998, hash: hash(8), block: 5, time: 1_200 } : null }));
+    expect(stepLine(steps[1])).toEqual(["Moved {0} to {1} as {2}", "1,000 USDC", "Ethereum", "998 USDT"]);
+  });
+  it("still follows money that was split over many wallets", async () => {
+    const { steps } = await walk(start(), source({ [THIEF]: Array.from({ length: 20 }, (_, i) => out({ hash: hash(20 + i), to: wallet(20 + i), amount: 50 })) }));
+    expect(steps[1]).toMatchObject({ kind: "move", others: 7 });
+  });
   it("admits when it can't go on", async () => {
     expect((await walk(start(), source({ [THIEF]: "busy" }))).end.reason).toBe("busy");
     expect((await walk(start(), source({ [THIEF]: Array.from({ length: 45 }, (_, i) => out({ hash: hash(50 + i), amount: 100, to: wallet(60 + i) })) }))).end.reason).toBe("busy");
     expect((await walk(start(), source({}, { balance: async () => 3 }))).end.reason).toBe("lost");
+    // A small part left, and the rest is gone without a payment we can read.
+    expect((await walk(start(), source({ [THIEF]: [out({ amount: 150 })] }, { balance: async () => 3 }))).end.reason).toBe("lost");
     expect((await walk(start(), source({}, { outflows: async () => { throw new Error("offline"); } }))).end.reason).toBe("lost");
     expect((await walk(start({}, { contract: true }), source({}))).end.reason).toBe("app");
     // Two wallets that keep sending it back and forth can't keep us busy forever.
@@ -163,7 +173,7 @@ describe("what people get to see", () => {
   });
   it("has every line in every language", () => {
     const ends = REASONS.flatMap(reason => [null, "Relay"].flatMap(name => [null, { amount: "1", token: "USDC" }].flatMap(balance => { const { title, points } = trailVerdict({ ...facts, steps: name ? steps : steps.slice(0, 1), end: { reason, name, balance } }); return [title, ...points]; })));
-    const lines: Line[] = [...ends, ...[...steps, step(), step({ kind: "swap" }), step({ kind: "bridge" })].map(stepLine), ...[10, 60, 600, 9_000, 900_000].map(time => gap(0, time * 1_000)!)];
+    const lines: Line[] = [...ends, ...[...steps, step(), step({ kind: "swap" }), step({ kind: "bridge" }), step({ kind: "bridge", toNetwork: "Ethereum", got: { amount: "1", token: "USDT" } })].map(stepLine), ...[10, 60, 600, 9_000, 900_000].map(time => gap(0, time * 1_000)!)];
     for (const [text] of lines) expect(Object.keys(catalog), text).toContain(text);
   });
 });
@@ -180,5 +190,36 @@ describe("the whole way", () => {
     globalThis.fetch = async () => Response.json({ jsonrpc: "2.0", id: 1, result: null });
     try { for await (const event of traceMoney(hash(9), Date.now() + 1_000, source({}))) events.push(event); } finally { globalThis.fetch = real; }
     expect(events).toEqual([{ type: "none", reason: "missing" }]);
+  });
+});
+
+describe("POST /api/terminal/trail", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  const call = async (id: unknown, key = "test-trail-secret") => {
+    vi.stubEnv("SOLSHIELD_API_SECRET", "test-trail-secret");
+    const mock = vi.fn(async () => Response.json({ jsonrpc: "2.0", id: 1, result: null })); vi.stubGlobal("fetch", mock);
+    const { POST } = await import("../src/app/api/terminal/trail/route");
+    const response = await POST(new Request("http://localhost:3000/api/terminal/trail", { method: "POST", headers: { "Content-Type": "application/json", "x-solshield-api-key": key }, body: JSON.stringify({ id }) }));
+    return { response, mock };
+  };
+  it("sends one line per event, and caches nothing", async () => {
+    const { response } = await call(hash(9));
+    expect(response.headers.get("Content-Type")).toContain("x-ndjson");
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect((await response.text()).trim().split("\n").map(line => JSON.parse(line))).toEqual([{ type: "none", reason: "missing" }]);
+  });
+  it("asks nobody about anything but a transaction", async () => {
+    for (const id of [ME, "hello", 12, null]) {
+      const { response, mock } = await call(id);
+      expect(response.status).toBe(400);
+      expect(mock).not.toHaveBeenCalled();
+    }
+    expect((await call(hash(9), "wrong")).response.status).toBe(401);
+  });
+  it("stops at the daily maximum", async () => {
+    vi.stubEnv("TERMINAL_DAILY_TRAILS", "0");
+    const { response, mock } = await call(hash(9));
+    expect([response.status, (await response.json()).limit]).toEqual([429, "everyone"]);
+    expect(mock).not.toHaveBeenCalled();
   });
 });
