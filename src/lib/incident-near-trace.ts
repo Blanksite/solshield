@@ -1,3 +1,4 @@
+import { EVM_CHAINS } from "./evm-security";
 import { isEvmTxHash } from "./evm-incident";
 import {
   asRecord, bridgeAmount, evmAddress, wordAddress, wordNumber, zeroAddress,
@@ -87,6 +88,7 @@ export async function matchNearIntents(
     const target = matches[0]!;
     return {
       title: "NEAR Intents · Confirmed bridge",
+      arrival: { chainId: EVM_CHAINS[target.network].chainId, hash: target.hash, recipient },
       steps: [
         { label: cow ? "CoW Swap → NEAR Intents deposit" : "NEAR Intents deposit",
           detail: bridgeAmount(origin.network, transfer.token, transfer.amount) + " sent to " + transfer.to + ".",

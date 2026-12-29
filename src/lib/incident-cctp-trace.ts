@@ -1,3 +1,4 @@
+import { EVM_CHAINS } from "./evm-security";
 import { isEvmTxHash } from "./evm-incident";
 import {
   asRecord, bridgeAmount, bridgeUsdc, eventBytes, wordAddress, wordNumber, zeroAddress,
@@ -99,6 +100,7 @@ export function hasCctpBurn(receipt: BridgeReceipt) {
 function path(source: BridgeReceipt, target: BridgeReceipt, body: BurnBody): TracePath {
   return {
     title: "Circle CCTP V2 · Confirmed bridge",
+    arrival: { chainId: EVM_CHAINS[target.network].chainId, hash: target.hash, recipient: body.recipient },
     steps: [
       { label: "USDC burned on source chain", detail: bridgeAmount(source.network, body.token, body.amount),
         receipts: [{ network: source.network, hash: source.hash }] },

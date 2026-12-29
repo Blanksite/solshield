@@ -2,22 +2,13 @@ import { findCompromisedContract } from "./compromised-spenders";
 import { loadEvmIncident, receiptRpc } from "./evm-incident";
 import { EVM_CHAINS, type EvmChainConfig } from "./evm-security";
 import { analyzeIncident, loadIncidentTransaction } from "./solana-incident";
+import { readable } from "./readable";
 import { borrowedCoin } from "./terminal-token";
 import { cleanTransaction, type Amount, type TxFacts } from "./terminal-transaction";
 import { getVerifiedCanonicalAsset } from "./token-scanner";
 import type { IncidentReport, IncidentTransfer } from "./wallet-incident";
 
-/** "1234.56789" becomes "1,234.57", and dust stays visible as "<0.0001". */
-export function readable(value: string | number): string {
-  const number = Math.abs(Number(value));
-  if (!Number.isFinite(number)) return "some";
-  if (number === 0) return "0";
-  if (number < 0.0001) return "<0.0001";
-  if (number >= 1e15) return "some";
-  return number.toLocaleString("en-US", { maximumFractionDigits: number >= 1000 ? 0 : number >= 1 ? 2 : 4 });
-}
-
-async function solanaNames(mints: string[]): Promise<Map<string, string>> {
+export async function solanaNames(mints: string[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   for (const mint of mints) { const known = getVerifiedCanonicalAsset(mint); if (known) names.set(mint, known.symbol); }
   const rest = mints.filter(mint => !names.has(mint)).slice(0, 20);
@@ -80,16 +71,22 @@ async function findChain(hash: string): Promise<EvmChainConfig | null> {
   return chains.find((_, i) => found[i]) ?? null;
 }
 
-/** What a transaction did, or null when no network we read has it. */
-export async function readTransaction(id: string): Promise<{ facts: TxFacts; network: string } | null> {
+/** The transaction itself with the names of its coins, or null when no network we read has it. */
+export async function loadReport(id: string): Promise<{ report: IncidentReport; names: Map<string, string> } | null> {
   if (id.startsWith("0x")) {
     const chain = await findChain(id);
     const report = chain && await loadEvmIncident(id, chain, null);
-    return report ? { facts: summarize(report, new Map()), network: report.network } : null;
+    return report ? { report, names: new Map() } : null;
   }
   const transaction = await loadIncidentTransaction(id);
   if (!transaction) return null;
   const report = analyzeIncident(id, transaction, null);
   const mints = [...new Set([...report.transfers, ...report.approvals].map(item => item.mint).filter((mint): mint is string => !!mint))];
-  return { facts: summarize(report, await solanaNames(mints)), network: "solana" };
+  return { report, names: await solanaNames(mints) };
+}
+
+/** What a transaction did, or null when no network we read has it. */
+export async function readTransaction(id: string): Promise<{ facts: TxFacts; network: string } | null> {
+  const loaded = await loadReport(id);
+  return loaded && { facts: summarize(loaded.report, loaded.names), network: loaded.report.network };
 }
