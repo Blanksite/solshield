@@ -19,6 +19,8 @@ export type TracePath = {
   steps: TraceStep[];
   attributionUnconfirmed?: boolean;
   payout?: { amount: string; asset: string };
+  /** The matched transfer on the other network. */
+  arrival?: { chainId: number; hash: string; recipient: string };
 };
 export type TraceResult = {
   summary: string;

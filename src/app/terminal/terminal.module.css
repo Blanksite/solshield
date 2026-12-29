@@ -6,7 +6,7 @@
 @property --glow { syntax: "<color>"; inherits: true; initial-value: #2934ff; }
 @property --signal { syntax: "<color>"; inherits: true; initial-value: #97a4ff; }
 
-.page { --ink: #f3f5ff; --on-ink: #0a0d24; --good: #5fe9b7; --bad: #ff946e; --well: #000; --spread: 78%; --soft: color-mix(in srgb, var(--signal) 42%, #e6eaff); --line: color-mix(in srgb, var(--signal) 34%, transparent);
+.page { --ink: #f3f5ff; --on-ink: #0a0d24; --good: #5fe9b7; --bad: #ff946e; --gold: #ffc061; --well: #000; --spread: 78%; --soft: color-mix(in srgb, var(--signal) 42%, #e6eaff); --line: color-mix(in srgb, var(--signal) 34%, transparent);
   --deep: #060a2c; --glow: #2934ff; --signal: #97a4ff; min-height: 100svh; background: var(--deep); color: var(--ink); color-scheme: dark;
   font-family: var(--sans), system-ui, sans-serif; transition: --deep .9s ease, --glow .9s ease, --signal .5s ease; }
 .page:has([data-signal=scan]) { --deep: #070d3d; --glow: #3d4bff; --signal: #aab5ff; }
@@ -15,7 +15,7 @@
 .page:has([data-signal=clear]) { --deep: #02231b; --glow: #00a679; --signal: #5fe9b7; }
 
 /* Light: the same instrument on paper, with the dots in ink. */
-:global(html:not(.dark)) .page { --ink: #0a1040; --on-ink: #fff; --good: #00855f; --bad: #c93a08; --well: #fff; --spread: 26%; --soft: color-mix(in srgb, var(--signal) 45%, #2c3358);
+:global(html:not(.dark)) .page { --ink: #0a1040; --on-ink: #fff; --good: #00855f; --bad: #c93a08; --gold: #c47600; --well: #fff; --spread: 26%; --soft: color-mix(in srgb, var(--signal) 45%, #2c3358);
   --deep: #eef0ff; --glow: #5a68ff; --signal: #2934ff; color-scheme: light; }
 :global(html:not(.dark)) .page:has([data-signal=scan]) { --deep: #e6e9ff; --glow: #3d4bff; --signal: #2934ff; }
 :global(html:not(.dark)) .page:has([data-signal=danger]) { --deep: #ffeae2; --glow: #ff5a26; --signal: #bd3306; }
@@ -103,6 +103,23 @@
 .steps [data-state=ok] .mark { background: var(--good); }
 .steps [data-state=warn] .mark { background: var(--bad); }
 .steps [data-state=fail] .mark { background: none; box-shadow: inset 0 0 0 2px var(--soft); }
+.trail { display: grid; margin: 0; padding: 0; list-style: none; }
+.trail li { position: relative; display: grid; gap: 4px; padding: 0 0 24px 38px; animation: arrive .3s both steps(4); }
+.trail li:not(:last-child)::before { content: ""; position: absolute; top: 24px; bottom: -4px; left: 9px; width: 3px; background: repeating-linear-gradient(var(--line) 0 6px, transparent 6px 12px); }
+.trail[data-running] li:nth-last-child(2)::before { background: repeating-linear-gradient(var(--signal) 0 6px, transparent 6px 12px); background-size: 3px 12px; animation: run .5s linear infinite; }
+@keyframes run { to { background-position: 0 12px; } }
+.node { position: absolute; top: 4px; left: 0; width: 21px; height: 21px; background: var(--deep); box-shadow: inset 0 0 0 3px var(--signal); }
+.trail [data-place=start] .node { background: var(--signal); }
+.trail [data-place=exchange] .node { background: var(--gold); box-shadow: none; }
+.trail [data-place=mixer] .node, .trail [data-place=reported] .node { background: var(--bad); box-shadow: none; }
+.trail [data-place=bridge] .node, .trail [data-place=app] .node, .trail [data-place=swap] .node { background: var(--soft); box-shadow: none; }
+.trail p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 1.16rem; font-weight: 550; line-height: 1.35; letter-spacing: -.02em; }
+.trail em { color: var(--soft); font-size: .98rem; font-style: normal; font-weight: 450; letter-spacing: -.01em; }
+.trail small { color: var(--soft); font-size: .98rem; line-height: 1.4; }
+.trail small b { margin-left: 8px; color: var(--bad); font-weight: 600; }
+.trail a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.trail a:hover { text-decoration-color: currentColor; }
+.next .pulse { position: absolute; top: 6px; left: 3px; }
 .done, .list { color: var(--soft); font-size: 1rem; }
 .done summary, .list summary { display: inline-flex; align-items: center; gap: 9px; min-height: 34px; cursor: pointer; list-style: none; }
 .done summary::-webkit-details-marker, .list summary::-webkit-details-marker { display: none; }
@@ -122,6 +139,30 @@
 .links { display: flex; flex-wrap: wrap; gap: 10px; }
 .result .links { margin-top: 24px; }
 .links > a { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 22px; background: var(--ink); color: var(--on-ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
+.main { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 22px; background: var(--ink); color: var(--on-ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
+.main:hover { background: var(--signal); }
+.main:disabled { opacity: .5; }
+.second { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 20px; border: 1px solid var(--signal); color: var(--ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
+.second:hover { background: color-mix(in srgb, var(--signal) 20%, transparent); }
+.second:disabled { opacity: .5; }
+.ask { display: grid; justify-items: start; gap: 8px; animation: arrive .3s both steps(4); }
+.ask > p { display: grid; gap: 4px; margin-bottom: 6px; font-family: var(--pixel); font-size: clamp(1.45rem, 2.1vw, 1.9rem); line-height: 1.12; letter-spacing: -.04em; text-wrap: balance; }
+.ask small { color: var(--soft); font-family: var(--sans), system-ui, sans-serif; font-size: .98rem; line-height: 1.4; letter-spacing: -.01em; }
+.ask > button:not(.main) { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 10px 16px; border: 1px solid var(--line); color: var(--ink); font-size: 1.08rem; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; text-align: left; }
+.ask > button:not(.main):hover { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 14%, transparent); }
+.ask > button[aria-pressed=true]:not(.main) { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 24%, transparent); }
+.ask i { display: grid; flex: none; place-items: center; width: 21px; height: 21px; box-shadow: inset 0 0 0 2px var(--signal); }
+.ask > button[aria-pressed=true] i { background: var(--signal); color: var(--deep); }
+.ask .main { margin: 6px 0; }
+.answered { display: grid; gap: 3px; font-size: 1.05rem; line-height: 1.45; }
+.answered span { color: var(--soft); }
+.answered b { font-weight: 550; }
+.todo { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+.todo h3 { font-size: 1.2rem; font-weight: 600; letter-spacing: -.03em; }
+.todo ol { display: grid; gap: 14px; margin: 16px 0 0; padding: 0; list-style: none; counter-reset: step; font-size: 1.14rem; line-height: 1.45; }
+.result .todo li { padding-left: 42px; counter-increment: step; }
+.result .todo li::before { content: counter(step); top: 0; display: grid; place-items: center; width: 27px; height: 27px; background: var(--signal); color: var(--deep); font-family: var(--pixel); font-size: 1.05rem; line-height: 1; }
+.main ~ a { border: 1px solid var(--signal); background: none; color: var(--ink); }
 .links:empty { display: none; }
 .share { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 20px; border: 1px solid var(--signal); color: var(--ink); font-size: 1.08rem; font-weight: 600; letter-spacing: -.02em; }
 .share:hover { background: color-mix(in srgb, var(--signal) 20%, transparent); }
@@ -185,7 +226,7 @@
   .numbers div:nth-child(even) { padding-left: 18px; border-left: 1px solid var(--line); }
   .numbers div:nth-child(3) { grid-column: 1 / -1; border-top: 1px solid var(--line); }
   .result ul, .answer, .say { font-size: 1.08rem; }
-  .links > a, .share { flex: 1; justify-content: center; }
+  .links > a, .share, .main, .second { flex: 1 0 auto; justify-content: center; padding: 0 12px; font-size: 1rem; white-space: nowrap; }
   .foot { grid-template-columns: minmax(0, 1fr); gap: 34px; padding: 48px 18px 60px; }
 }
 /* Small phones: the result needs the room more than the statue does. */
@@ -196,6 +237,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .page { transition: none; }
-  .answer p span, .result h2 { animation: none; }
+  .answer p span, .result h2, .trail li, .trail li::before { animation: none; }
   .pulse i { animation-duration: 2.4s; }
 }

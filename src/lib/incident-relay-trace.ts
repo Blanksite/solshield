@@ -552,6 +552,8 @@ export async function matchRelayBridge(
         ? `Relay Protocol · Bridged to ${trace.destinationChainName}`
         : "Relay Protocol · Cross-chain deposit detected",
       steps,
+      ...(trace.destinationChainId && trace.destinationTxHashes[0] && trace.destinationLive?.recipient
+        ? { arrival: { chainId: trace.destinationChainId, hash: trace.destinationTxHashes[0], recipient: trace.destinationLive.recipient } } : {}),
       ...(trace.destinationLive?.amountReceivedUi && trace.destinationLive.tokenSymbol
         ? {
             payout: {

@@ -42,6 +42,7 @@ export default function TerminalPage() {
         <p><ToolText text="We send the address to blockchain providers and GoPlus to look up permissions. The AI sees the results and your question, never the address. SolShield doesn’t store the chat." /></p>
         <p><ToolText text="When you paste a link, we check it with GoPlus, open the page for you, and the AI reads the start of it." /></p>
         <p><ToolText text="When you send a screenshot, the AI sees the whole picture. Cut out anything private first. We don’t store it." /></p>
+        <p><ToolText text="When you follow money, we ask public indexes about every wallet it passed. Names of exchanges come from public lists." /></p>
         <p><ToolText text="Automated checks can miss risks. Always read what your wallet shows before you sign." /></p>
         <p><Link href="/" prefetch={false}><ToolText text="Home" /></Link><Link href="/privacy" prefetch={false}><ToolText text="Privacy Policy" /></Link></p>
       </div>
