@@ -121,7 +121,7 @@ async function logOutflows(network: EvmChainKey, from: Holding, decimals: number
     const parts = await Promise.all(Array.from({ length: 5 }, (_, index) => at + index * node.blocks).filter(block => block <= last).map(async block => {
       const range = [{ address: from.coin.id, topics: [TRANSFER, topic], fromBlock: "0x" + block.toString(16), toBlock: "0x" + Math.min(last, block + node.blocks - 1).toString(16) }];
       const read = (timeoutMs: number) => receiptRpc<unknown[]>([node.url], "eth_getLogs", range, { timeoutMs }).catch(() => null);
-      const logs = await read(3_000) ?? await read(7_000);
+      const logs = await read(3_000) ?? await read(3_000) ?? await read(7_000);
       if (!Array.isArray(logs)) throw new Error("Logs unavailable");
       return logs;
     }));
