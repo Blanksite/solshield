@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, ArrowUp, Check, ChevronDown, Coins, Copy, ImageUp, Link2, Route, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ArrowUp, Check, ChevronDown, Coins, Copy, ImageUp, KeyRound, Link2, Route, Wallet, X } from "lucide-react";
 import { useSiteLanguage } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/ToolText";
 import type { Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
 import type { EvmDetoxReport } from "@/lib/evm-detox";
 import type { WalletDetoxReport } from "@/lib/wallet-detox";
 import type { TerminalTurn } from "@/lib/terminal-answer";
+import { causeSteps, NO_ANSWERS, nextQuestion, QUESTIONS, type CauseEvidence, type CauseFacts, type CauseQuestion } from "@/lib/terminal-cause";
 import type { ImageFacts } from "@/lib/terminal-image";
 import type { CoinFacts } from "@/lib/terminal-token";
 import { gap, stepLine, trailReport, type TrailEvent, type TrailFacts, type TrailProof, type TrailStep } from "@/lib/terminal-trail";
@@ -30,7 +31,8 @@ type Entry = { id: number } & (
   | { type: "you"; text: string; picture?: string }
   | { type: "say"; lines: Line[]; tone?: "warn" | "alarm"; go?: Go }
   | { type: "check"; steps: Step[]; done?: boolean }
-  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean; tokenAddress?: string; follow?: string; proofs?: TrailProof[] }
+  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean; tokenAddress?: string; follow?: string; cause?: string; proofs?: TrailProof[] }
+  | { type: "ask"; question: CauseQuestion; answer: string[] | null }
   | { type: "trail"; steps: TrailStep[]; proofs: TrailProof[]; running: boolean }
   /** `ai` marks what Venice wrote. The fixed answers are ours. */
   | { type: "answer"; text: string | null; ai?: boolean }
@@ -103,6 +105,8 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const input = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const readerScrolled = useRef(false);
+  /** Takes the answer to the question that is on the screen. */
+  const reply = useRef<((values: string[]) => void) | null>(null);
 
   useEffect(() => () => running.current?.abort(), []);
   // Bring each new message to the top once, then leave the scroll position to the reader.
@@ -116,17 +120,18 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     readerScrolled.current = false;
     box.scrollTo({ top: turn.offsetTop - 10, behavior: scrolling() });
   }, [turns.length]);
-  // A money trail grows while people watch: keep its newest step in view, then show where it ended.
+  // Keep the newest step or question in view, then show the result.
   const growing = entries.reduce((sum, entry) => entry.type === "trail" && entry.running ? sum + entry.steps.length + 1 : sum, 0);
-  const ended = entries.filter(entry => entry.type === "result" && entry.facts.kind === "trail").length;
+  const asked = entries.filter(entry => entry.type === "ask").length, waiting = entries.some(entry => entry.type === "ask" && !entry.answer);
+  const ended = entries.filter(entry => entry.type === "result" && (entry.facts.kind === "trail" || entry.facts.kind === "cause")).length;
   useEffect(() => {
-    const box = log.current, trails = box?.querySelectorAll(growing ? "ol[data-running]" : "[data-trail]"), item = trails?.[trails.length - 1];
+    const box = log.current, found = box?.querySelectorAll(growing ? "ol[data-running]" : waiting ? "[data-ask]" : "[data-ended]"), item = found?.[found.length - 1];
     // Before the first step, the new message itself is still on its way to the top.
     if (!box || !item || growing === 1 || readerScrolled.current) return;
     const view = box.getBoundingClientRect(), { top, bottom } = item.getBoundingClientRect();
-    const move = growing ? bottom + 30 - view.bottom : top + Math.min(300, view.height - 110) - view.bottom;
+    const move = growing ? bottom + 30 - view.bottom : waiting ? Math.min(bottom + 40 - view.bottom, top - 14 - view.top) : top + Math.min(300, view.height - 110) - view.bottom;
     if (move > 0) box.scrollTo({ top: box.scrollTop + move, behavior: scrolling() });
-  }, [growing, ended]);
+  }, [growing, asked, waiting, ended]);
 
   type NewEntry = Entry extends infer E ? E extends Entry ? Omit<E, "id"> : never : never;
   function add(entry: NewEntry): number {
@@ -161,7 +166,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     }
   }
 
-  function showResult(found: TerminalFacts, go: Go[], extra: { example?: boolean; tokenAddress?: string; follow?: string; proofs?: TrailProof[] } = {}) {
+  function showResult(found: TerminalFacts, go: Go[], extra: { example?: boolean; tokenAddress?: string; follow?: string; cause?: string; proofs?: TrailProof[] } = {}) {
     facts.current = found;
     history.current = [];
     add({ type: "result", facts: found, go, ...extra });
@@ -256,7 +261,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     showResult(found, [
       ...(found.given.length ? [{ label: ["Remove permissions"], href: "/wallet-detox" } as Go] : []),
       { label: ["See the full record"], href: "/wallet-incident?" + new URLSearchParams({ tx: id, network }) },
-    ], found.status === "success" && (found.taken.length || found.sent.length || found.other.length) ? { follow: id } : {});
+    ], found.status === "success" && (found.taken.length || found.sent.length || found.other.length) ? { follow: id, cause: id } : {});
   }
 
   /** Shows every step as soon as it is found. */
@@ -279,13 +284,48 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     await ask("", signal, true);
   }
 
-  function follow(id: string) {
+  /** Waits until the person picks an answer. */
+  function askPerson(question: CauseQuestion, signal: AbortSignal): Promise<string[]> {
+    const id = add({ type: "ask", question, answer: null });
+    return new Promise((resolve, reject) => {
+      signal.addEventListener("abort", () => { reply.current = null; reject(new Error("Stopped")); }, { once: true });
+      reply.current = values => { reply.current = null; update(id, entry => ({ ...entry, answer: values }) as Entry); resolve(values); };
+    });
+  }
+
+  /** First what the blockchain shows, then what only the owner knows. */
+  async function findCause(id: string, signal: AbortSignal): Promise<void> {
+    const signer: Line = ["Who signed it"], more: Line = ["What else left this wallet"], place: Line = ["Where it went"];
+    const entry = add({ type: "check", steps: [{ id: "signer", label: signer, state: "run" }, { id: "more", label: more, state: "run" }, { id: "place", label: place, state: "run" }] });
+    const result = await post<{ evidence: CauseEvidence | null; reason: "nothing" | "missing" | null }>("/api/terminal/cause", { id }, signal, 70).catch(error => { if (error instanceof Busy) { setEntries(list => list.filter(item => item.id !== entry)); throw error; } return null; });
+    if (signal.aborted) return;
+    if (result?.reason === "nothing") {
+      setEntries(list => list.filter(item => item.id !== entry));
+      return void add({ type: "say", tone: "warn", lines: [["No wallet lost money in this transaction. Paste the one where your money left."]] });
+    }
+    const seen: CauseEvidence = result?.evidence ?? { network: "", way: "unread", lookalike: false, coins: 0, times: 0, networks: 0, minutes: null, permissionDays: null, history: false };
+    const other = seen.way === "permission" || seen.way === "message", unread = seen.way === "unread";
+    update(entry, item => item.type !== "check" ? item : { ...item, done: !unread, steps: [
+      { id: "signer", label: signer, state: unread ? "fail" : other || seen.way === "attached" ? "warn" : "ok", note: unread ? ["not available"] : other ? ["another wallet"] : seen.way === "attached" ? ["unknown contract"] : ["your wallet"] },
+      { id: "more", label: more, state: !seen.history ? "fail" : seen.times > 1 ? "warn" : "ok", note: !seen.history ? ["not available"] : seen.times > 1 ? ["found: {0}", seen.times - 1] : ["nothing"] },
+      { id: "place", label: place, state: unread ? "fail" : seen.lookalike ? "warn" : "ok", note: unread ? ["not available"] : seen.lookalike ? ["a lookalike address"] : ["a new address"] },
+    ] });
+    let found: CauseFacts = { kind: "cause", ...seen, ...NO_ANSWERS };
+    for (let question = nextQuestion(found); question; question = nextQuestion(found)) {
+      const values = await askPerson(question, signal);
+      found = { ...found, [question]: QUESTIONS[question].many ? values : values[0] } as CauseFacts;
+    }
+    const { level } = verdictFor(found);
+    showResult(found, level === "danger" ? [{ label: ["Free emergency help"], href: "https://securityalliance.org/seal-911" }] : other || seen.way === "signed" ? [{ label: ["Remove permissions"], href: "/wallet-detox" }] : [], unread ? {} : { follow: id });
+  }
+
+  function start(text: string, task: (signal: AbortSignal) => Promise<void>) {
     if (running.current) return;
     const controller = new AbortController(), { signal } = controller;
     running.current = controller;
     setBusy(true);
-    add({ type: "you", text: t("Follow the money") });
-    void followTrail(id, signal).catch(error => {
+    add({ type: "you", text: t(text) });
+    void task(signal).catch(error => {
       if (signal.aborted) return;
       setEntries(list => list.flatMap(item => item.type !== "trail" || !item.running ? [item] : item.steps.length ? [{ ...item, running: false }] : []));
       add({ type: "say", tone: "warn", lines: [error instanceof Busy && error.limit ? ["That’s the maximum number of money trails for today. You can still check wallets, links and transactions."] : error instanceof Busy ? ["That’s a lot of questions at once. Wait a few minutes, then ask again."] : ["Something went wrong. Please try again."]] });
@@ -294,6 +334,9 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
       if (!signal.aborted) setBusy(false);
     });
   }
+
+  const follow = (id: string) => start("Follow the money", signal => followTrail(id, signal));
+  const explain = (id: string) => start("How did they get in?", signal => findCause(id, signal));
 
   async function checkPicture(file: File) {
     if (running.current) return;
@@ -428,7 +471,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     running.current?.abort();
     running.current = null;
     setBusy(false);
-    setEntries(list => list.filter(entry => !(entry.type === "answer" && entry.text === null))
+    setEntries(list => list.filter(entry => !(entry.type === "answer" && entry.text === null) && !(entry.type === "ask" && !entry.answer))
       .map((entry): Entry => entry.type === "trail" ? { ...entry, running: false } : entry.type !== "check" ? entry : { ...entry, steps: entry.steps.map(item => item.state === "run" ? { ...item, state: "fail" as const, note: ["stopped"] as Line } : item) }));
   }
 
@@ -457,11 +500,11 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const current = facts.current;
   const hints = !entries.length || !current ? START
     : current.kind === "link" ? ["danger", "look"].includes(verdictFor(current).level) ? AFTER_LINK : AFTER_SITE
-    : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "trail" ? AFTER_TRAIL : current.kind === "image" ? AFTER_LINK
+    : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "trail" || current.kind === "cause" ? AFTER_TRAIL : current.kind === "image" ? AFTER_LINK
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;
 
   const shown = [...entries].reverse().find(entry => entry.type === "result" || (entry.type === "say" && entry.tone === "alarm"));
-  const signal: Signal = busy ? "scan" : !shown ? "ready" : shown.type === "result" ? SIGNAL[verdictFor(shown.facts).level] : "danger";
+  const signal: Signal = busy && !waiting ? "scan" : !shown ? "ready" : shown.type === "result" ? SIGNAL[verdictFor(shown.facts).level] : "danger";
   const started = entries.length > 0;
 
   const questions = <div className={s.hints}>
@@ -492,7 +535,8 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
           if (entry.type === "check") return <Steps key={entry.id} steps={entry.steps} done={entry.done} say={say} />;
           if (entry.type === "answer") return <Answer key={entry.id} text={entry.text} ai={entry.ai} thinking={t("Thinking…")} />;
           if (entry.type === "trail") return <Trail key={entry.id} entry={entry} say={say} />;
-          return <Result key={entry.id} entry={entry} say={say} onFollow={busy ? undefined : follow} />;
+          if (entry.type === "ask") return <Ask key={entry.id} entry={entry} say={say} onAnswer={values => reply.current?.(values)} />;
+          return <Result key={entry.id} entry={entry} say={say} onFollow={busy ? undefined : follow} onExplain={busy ? undefined : explain} />;
         })}</div>)}
       </div>
       <div className={s.dock}>
@@ -595,16 +639,32 @@ function CopyReport({ facts, proofs, say }: { facts: TrailFacts; proofs: TrailPr
     <span aria-live="polite">{say([state === "done" ? "Report copied" : state === "failed" ? "Couldn’t copy. Try again." : "Copy the report"])}</span></button>;
 }
 
-function Result({ entry, say, onFollow }: { entry: Extract<Entry, { type: "result" }>; say: SayLine; onFollow?: (id: string) => void }) {
+/** One question at a time. Once answered, only the answer stays. */
+function Ask({ entry, say, onAnswer }: { entry: Extract<Entry, { type: "ask" }>; say: SayLine; onAnswer: (values: string[]) => void }) {
+  const { text, many, options } = QUESTIONS[entry.question], [picked, setPicked] = useState<string[]>([]);
+  if (entry.answer) return <p className={s.answered}><span>{say(text)}</span>{options.filter(item => entry.answer!.includes(item.value)).map(item => <b key={item.value}>{say(item.label)}</b>)}</p>;
+  const toggle = (value: string) => setPicked(list => value === "none" ? list.includes("none") ? [] : ["none"] : list.includes(value) ? list.filter(item => item !== value) : [...list.filter(item => item !== "none"), value]);
+  return <div className={s.ask} data-ask="" role="group" aria-label={say(text)}>
+    <p>{say(text)}{many && <small>{say(["Pick everything that fits."])}</small>}</p>
+    {options.map(item => <button key={item.value} type="button" aria-pressed={many ? picked.includes(item.value) : undefined} onClick={() => many ? toggle(item.value) : onAnswer([item.value])}>
+      <i aria-hidden="true">{many && picked.includes(item.value) && <Check size={15} />}</i>{say(item.label)}</button>)}
+    {many && <button type="button" className={s.main} disabled={!picked.length} onClick={() => onAnswer(picked)}>{say(["Show me the cause"])}</button>}
+    <small>{say(["We don’t store your answers."])}</small>
+  </div>;
+}
+
+function Result({ entry, say, onFollow, onExplain }: { entry: Extract<Entry, { type: "result" }>; say: SayLine; onFollow?: (id: string) => void; onExplain?: (id: string) => void }) {
   const { level, title, points } = verdictFor(entry.facts);
   const numbers = readouts(entry.facts), rest = numbers.length ? points.filter(([text]) => !SHOWN_AS_NUMBER.has(text)) : points;
   const top = entry.facts.kind === "wallet" ? entry.facts.top : [];
-  return <section className={s.result} data-level={level} data-trail={entry.facts.kind === "trail" || undefined}>
+  return <section className={s.result} data-level={level} data-ended={entry.facts.kind === "trail" || entry.facts.kind === "cause" || undefined}>
     {entry.example && <p className={s.example}>{say(["Example, not a real wallet"])}</p>}
     <h2>{say(title)}</h2>
     {numbers.length > 0 && <dl className={s.numbers}>{numbers.map(({ value, label }) => <div key={label[0]}><dt>{say(label)}</dt><dd>{value}</dd></div>)}</dl>}
     <ul>{rest.map((point, i) => <li key={i}>{say(point)}</li>)}</ul>
+    {entry.facts.kind === "cause" && <div className={s.todo}><h3>{say(["Do this now, in this order"])}</h3><ol>{causeSteps(entry.facts).map((line, i) => <li key={i}>{say(line)}</li>)}</ol></div>}
     <div className={s.links}>{entry.follow && <button type="button" className={s.main} disabled={!onFollow} onClick={() => onFollow?.(entry.follow!)}><Route size={20} aria-hidden="true" />{say(["Follow the money"])}</button>}
+      {entry.cause && <button type="button" className={s.second} disabled={!onExplain} onClick={() => onExplain?.(entry.cause!)}><KeyRound size={20} aria-hidden="true" />{say(["How did they get in?"])}</button>}
       {entry.proofs && entry.facts.kind === "trail" && <CopyReport facts={entry.facts} proofs={entry.proofs} say={say} />}
       {entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={18} aria-hidden="true" /></Link>)}
       <ShareResult facts={entry.facts} tokenAddress={entry.tokenAddress} example={entry.example} say={say} /></div>
