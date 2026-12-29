@@ -188,7 +188,7 @@ function evmSource(network: EvmChainKey): TrailSource {
     async received(from, out) {
       const row = rows.get(out.hash);
       if (row) return row.back;
-      if (!out.contract) return null;
+      // Without the index: read the transaction itself. Some apps take money in with an ordinary wallet, so that says nothing.
       const report = await loadEvmIncident(out.hash, chain, from.wallet);
       const got = report?.transfers.filter(item => item.destination === from.wallet && item.mint !== from.coin.id && item.tokenId === undefined && Number(item.unit === "base units" ? item.currentTokenAmount : item.amount) > 0)
         .sort((a, b) => Number(b.tokenLabelSource === "registry") - Number(a.tokenLabelSource === "registry"))[0];
