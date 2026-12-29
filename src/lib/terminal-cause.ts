@@ -124,7 +124,8 @@ export function causeVerdict(facts: CauseFacts): Verdict {
   if (cause === "permission" || cause === "message") points.push(["Nothing here shows that your recovery phrase leaked."]);
   if (cause === "tricked") points.push(["Your wallet itself wasn’t broken into."]);
   if (!facts.history && facts.way !== "unread") points.push(["We could only read this one transaction, so we may be missing something."]);
-  points.push(["The blockchain can’t show what happened on your device. This is the most likely cause, not proof."]);
+  if (cause === "permission" || cause === "message") points.push(["Do you know the app that took it? Then this can be normal."]);
+  else if (cause !== "lookalike") points.push(["The blockchain can’t show what happened on your device. This is the most likely cause, not proof."]);
   return { level: keyed ? "danger" : "look", title: TITLES[cause], points };
 }
 

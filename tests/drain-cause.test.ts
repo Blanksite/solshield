@@ -65,9 +65,9 @@ describe("what people get to read", () => {
     expect(lines.size).toBeGreaterThan(60);
     for (const text of lines) expect(Object.keys(catalog), text).toContain(text);
   });
-  it("always says that it's no proof, and keeps it short", () => {
+  it("says that it's no proof when it goes by what people remember, and keeps it short", () => {
     for (const item of all) {
-      expect(said(item)).toContain("not proof");
+      if (!["permission", "message", "lookalike"].includes(causeOf(item).cause)) expect(said(item)).toContain("not proof");
       expect(causeVerdict(item).points.length, said(item)).toBeLessThanOrEqual(9);
       expect(causeSteps(item).length).toBeGreaterThan(2);
     }
