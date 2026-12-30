@@ -3,6 +3,18 @@ Paste almost anything and ask about it. This is an early version, and it grows e
 
 [Open Wallet Terminal](/terminal)
 
+## Tell Perisai what happened
+Perisai is the agent inside the terminal. You don’t need to know which check you need. Just tell it, like “My USDC is gone, I clicked an airdrop link last night”.
+
+1. It asks for what is missing, such as your public wallet address.
+2. It picks the checks itself: which payment looks strange, how they got in, where the money went, and what can still be taken.
+3. You get one answer with a list of what to do, in the right order.
+
+An AI from Venice picks the next check, from a fixed list. It never decides if something is dangerous. Our rules do that. It doesn’t see your address, and it can’t move money.
+
+> [!warning] Never type your recovery phrase
+> Perisai never needs it. If you paste one by mistake, the page stops before anything is sent.
+
 ## What it reads
 - **A wallet**: which apps can still take coins out of it, on Solana and seven other networks.
 - **A coin**: if it’s a copy, if you can sell it, and who controls it.
