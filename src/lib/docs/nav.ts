@@ -38,4 +38,3 @@ export const docGroups: { title: string; pages: DocPage[] }[] = [
 
 export const docPages = docGroups.flatMap(group => group.pages);
 export const docHref = (slug: string) => slug === "introduction" ? "/docs" : "/docs/" + slug;
-export const findDoc = (slug: string) => docPages.find(page => page.slug === slug);

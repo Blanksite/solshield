@@ -29,7 +29,7 @@ function Search({ onClose }: { onClose: () => void }) {
   const [at, setAt] = useState(0);
   useEffect(() => {
     let open = true;
-    fetch("/docs/search-index/" + lang).then(reply => reply.ok ? reply.json() : null).then(parts => { if (open && Array.isArray(parts)) setIndex(parts); }).catch(() => undefined);
+    fetch("/docs-search/" + lang + ".json").then(reply => reply.ok ? reply.json() : null).then(parts => { if (open && Array.isArray(parts)) setIndex(parts); }).catch(() => undefined);
     return () => { open = false; };
   }, [lang]);
   const found = useMemo(() => index && words.trim() ? findInDocs(index, words) : [], [index, words]);

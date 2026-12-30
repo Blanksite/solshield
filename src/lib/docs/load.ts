@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { languageNames, type SiteLanguage } from "@/lib/site-language";
+import { languageNames, type SiteLanguage } from "../site-language";
 import { parseDoc, type Doc } from "./markdown";
 
 const languages = Object.keys(languageNames) as SiteLanguage[];

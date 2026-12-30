@@ -4,6 +4,7 @@ import { docIcons } from "../src/lib/docs/icons";
 import { parseDoc, parseInline, searchParts, type Block, type Inline } from "../src/lib/docs/markdown";
 import { docGroups, docHref, docPages } from "../src/lib/docs/nav";
 import { findInDocs } from "../src/lib/docs/search";
+import { docsSearchFile } from "../src/lib/docs/search-file";
 import { docWord, docWords } from "../src/lib/docs/words";
 import { ANSWERS_PER_ADDRESS, IMAGES_PER_ADDRESS, TRAILS_PER_ADDRESS } from "../src/lib/terminal-quota";
 import { FREE_MONITOR_LIMIT } from "../src/lib/detox-monitor/preferences";
@@ -24,6 +25,12 @@ describe("docs", () => {
     expect(docPages.map(page => page.slug).sort()).toEqual(files);
     expect(Object.keys(docIcons).sort()).toEqual(files);
     for (const { page, doc } of docs.values()) expect(doc.title).toBe(page.title);
+  });
+
+  it("has a route for every page and a fresh search list for every language", () => {
+    // Plain folders on purpose: a [slug] route costs a server function, and the hosting plan allows twelve.
+    for (const { slug } of docPages) expect(readFileSync("src/app" + docHref(slug) + "/page.tsx", "utf8"), slug).toContain('<DocArticle slug="' + slug + '" />');
+    for (const lang of ["en", "id", "nl", "fr"] as const) expect(readFileSync("public/docs-search/" + lang + ".json", "utf8") === docsSearchFile(lang), "Run npm run docs:search").toBe(true);
   });
 
   it("only links to pages, headings and pictures that exist", () => {
