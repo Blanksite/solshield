@@ -3,6 +3,7 @@ import catalog from "../src/lib/tool-messages.json";
 import { knownPlace } from "../src/lib/known-places";
 import { findStart, followMoney, leavers, type Holding, type Outflow, type TrailSource, type TrailStart } from "../src/lib/money-trail";
 import { scanAfter, solanaFlow, traceMoney } from "../src/lib/money-trail-sources";
+import { readNearStatus } from "../src/lib/near-intents-solana";
 import { describeFacts } from "../src/lib/terminal-answer";
 import { shareContent } from "../src/lib/terminal-share";
 import { cleanTrail, gap, stepLine, trailReport, trailVerdict, type TrailEndReason, type TrailEvent, type TrailFacts, type TrailProof, type TrailStep } from "../src/lib/terminal-trail";
@@ -222,5 +223,29 @@ describe("POST /api/terminal/trail", () => {
     const { response, mock } = await call(hash(9));
     expect([response.status, (await response.json()).limit]).toEqual([429, "everyone"]);
     expect(mock).not.toHaveBeenCalled();
+  });
+});
+
+describe("NEAR Intents from Solana", () => {
+  // Public answer of NEAR Intents for a real transfer, with a made-up recipient.
+  const answer = (over: object = {}, request: object = {}) => ({
+    status: "SUCCESS", swapDetails: { amountInFormatted: "2986.169661", amountOutFormatted: "2984.684334", originChainTxHashes: [{ hash: "5zYx" }], destinationChainTxHashes: [{ hash: hash(9) }], ...over },
+    quoteResponse: { quote: { depositAddress: "6wao" }, quoteRequest: { depositType: "ORIGIN_CHAIN", recipientType: "DESTINATION_CHAIN", originAsset: "nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near", destinationAsset: "nep141:eth-0x6b175474e89094c44da98b954eedeac495271d0f.omft.near", recipient: THIEF, ...request } },
+  });
+  const sent = { to: "6wao", hash: "5zYx", amount: 2986.169661 };
+  it("finds where it came out", () => {
+    expect(readNearStatus(answer(), sent)).toEqual({ network: "ethereum", name: "Ethereum", hash: hash(9), recipient: THIEF, amount: 2984.684334, symbol: null });
+    expect(readNearStatus(answer({}, { destinationAsset: "nep141:btc.omft.near", recipient: "bc1qexampleexampleexample" }), sent)).toMatchObject({ network: null, name: "Bitcoin", symbol: "BTC" });
+    expect(readNearStatus(answer({}, { destinationAsset: "nep245:v2_1.omni.hot.tg:56_11111111111111111111" }), sent)).toMatchObject({ network: "bsc", symbol: "BNB" });
+  });
+  it("ignores another payment, another address and an unfinished one", () => {
+    for (const [raw, over] of [[answer(), { hash: "other" }], [answer(), { to: "other" }], [answer(), { amount: 12 }], [{ ...answer(), status: "PROCESSING" }, {}], [null, {}], [answer({}, { recipient: "<b>" }), {}], [answer({}, { destinationAsset: "nep141:new.omft.near" }), {}]] as const) expect(readNearStatus(raw, { ...sent, ...over })).toBeNull();
+  });
+  it("ends at a network we can't read, and says which", async () => {
+    const { steps, end, facts } = await walk(start({ network: "solana" }), { ...source({ [THIEF]: [out({})] }), crossed: async from => from.wallet === THIEF ? { via: "NEAR Intents", beyond: "Bitcoin", to: "bc1q", got: { amount: 0.03, symbol: "BTC" } } : null });
+    expect(steps.at(-1)).toMatchObject({ kind: "bridge", toNetwork: "Bitcoin", got: { amount: "0.03", token: "BTC" } });
+    expect(end).toMatchObject({ reason: "bridge", name: "NEAR Intents" });
+    expect(trailVerdict(facts).points[0]).toEqual(["It came out on {0}. We can’t follow it there yet.", "Bitcoin"]);
+    expect(Object.keys(catalog)).toContain("It came out on {0}. We can’t follow it there yet.");
   });
 });

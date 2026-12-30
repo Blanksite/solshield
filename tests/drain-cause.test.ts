@@ -1,13 +1,13 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import catalog from "../src/lib/tool-messages.json";
-import { aroundTheft, evmWay, indexRows, looksLike, solanaWay, type HistoryRow } from "../src/lib/drain-evidence";
+import { aroundTheft, emptiedBy, evmWay, nearest, indexRows, looksLike, solanaWay, type HistoryRow } from "../src/lib/drain-evidence";
 import { describeFacts } from "../src/lib/terminal-answer";
 import { causeOf, causeSteps, causeVerdict, cleanCause, HAPPENED, nextQuestion, NO_ANSWERS, QUESTIONS, SELF, swept, WALLETS, WAYS, type CauseFacts } from "../src/lib/terminal-cause";
 import { shareContent } from "../src/lib/terminal-share";
 import { cleanFacts } from "../src/lib/wallet-terminal";
 import type { IncidentReport, IncidentTransfer } from "../src/lib/wallet-incident";
 
-const facts = (over: Partial<CauseFacts> = {}): CauseFacts => ({ kind: "cause", network: "Base", way: "sent", lookalike: false, coins: 1, times: 1, networks: 1, minutes: 0, permissionDays: null, history: true, ...NO_ANSWERS, ...over });
+const facts = (over: Partial<CauseFacts> = {}): CauseFacts => ({ kind: "cause", network: "Base", way: "sent", lookalike: false, coins: 1, times: 1, networks: 1, minutes: 0, permissionDays: null, history: true, others: null, ...NO_ANSWERS, ...over });
 const sweep = { coins: 6, times: 7, networks: 3, minutes: 4 };
 const said = (item: CauseFacts) => [causeVerdict(item).title[0], ...causeVerdict(item).points.map(([text]) => text)].join(" ");
 
@@ -58,7 +58,7 @@ describe("the most likely cause", () => {
 });
 
 describe("what people get to read", () => {
-  const all = WAYS.flatMap(way => [false, true].flatMap(lookalike => [{}, sweep, { times: 5, minutes: 300 }, { times: 5, minutes: 1 }].flatMap(size => [null, ...SELF].flatMap(self => [null, ...WALLETS].flatMap(wallets =>
+  const all = WAYS.flatMap(way => [false, true].flatMap(lookalike => [{}, sweep, { ...sweep, others: 11 }, { others: 1 }, { times: 5, minutes: 300 }, { times: 5, minutes: 1 }].flatMap(size => [null, ...SELF].flatMap(self => [null, ...WALLETS].flatMap(wallets =>
     [null, ...HAPPENED.map(item => [item]), ["command", "typed"] as const, ["installed", "typed"] as const, ["stored", "installed"] as const].map(happened => facts({ way, lookalike, ...size, self, wallets, happened: happened && [...happened], history: way !== "unread" && self !== "no", permissionDays: way === "permission" ? (wallets === "same" ? 1 : wallets === "one" ? 0 : 40) : null })))))));
   it("has every line in every language", () => {
     const lines = new Set([...all.flatMap(item => [causeVerdict(item).title, ...causeVerdict(item).points, ...causeSteps(item)]).map(([text]) => text), ...Object.values(QUESTIONS).flatMap(item => [item.text, ...item.options.map(option => option.label)]).map(([text]) => text)]);
@@ -144,6 +144,27 @@ describe("who signed it", () => {
     expect(solanaWay(on({}), [...simple, "SomeProgram"], W)).toBe("signed");
     expect(solanaWay(on({ transfers: [move({ mint: "a" }), move({ mint: "b" }), move({ mint: "c" })] }), simple, W)).toBe("signed");
     expect(solanaWay(on(stranger), simple, W)).toBe("permission");
+  });
+});
+
+describe("who else was hit", () => {
+  const on = (over: Partial<IncidentReport>) => report({ network: "solana", feePayer: THIEF, signers: [THIEF, W], transfers: [move({ sourceOwner: W, destinationOwner: THIEF, source: "a", destination: "b" })], ...over });
+  it("counts a wallet that signed while the one who got the money paid the fee", () => {
+    expect(emptiedBy(on({}), THIEF)).toBe(W);
+    // The owner paid the fee: this can be an ordinary payment.
+    expect(emptiedBy(on({ feePayer: W }), THIEF)).toBeNull();
+    expect(emptiedBy(on({ signers: [THIEF] }), THIEF)).toBeNull();
+    expect(emptiedBy(on({ status: "failed" }), THIEF)).toBeNull();
+    // A service that pays the fee for someone else's payment.
+    expect(emptiedBy(on({ transfers: [move({ sourceOwner: W, destinationOwner: APP, source: "a", destination: "c" })] }), THIEF)).toBeNull();
+  });
+  it("reads the closest ones first and fills up from the longer side", () => {
+    expect(nearest(["b1", "b2"], ["a1", "a2", "a3", "a4"], 5)).toEqual(["a1", "b1", "a2", "b2", "a3"]);
+    expect(nearest(["b1", "b2", "b3"], [], 2)).toEqual(["b1", "b2"]);
+  });
+  it("says how many, and that it's a minimum", () => {
+    expect(said(facts({ ...sweep, others: 11, wallets: "one", happened: ["none"] }))).toContain("at least {0} other wallets");
+    expect(said(facts({ ...sweep, others: 0, wallets: "one", happened: ["none"] }))).not.toContain("in the same way");
   });
 });
 

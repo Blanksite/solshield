@@ -303,12 +303,13 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
       setEntries(list => list.filter(item => item.id !== entry));
       return void add({ type: "say", tone: "warn", lines: [["No wallet lost money in this transaction. Paste the one where your money left."]] });
     }
-    const seen: CauseEvidence = result?.evidence ?? { network: "", way: "unread", lookalike: false, coins: 0, times: 0, networks: 0, minutes: null, permissionDays: null, history: false };
+    const seen: CauseEvidence = result?.evidence ?? { network: "", way: "unread", lookalike: false, coins: 0, times: 0, networks: 0, minutes: null, permissionDays: null, history: false, others: null };
     const other = seen.way === "permission" || seen.way === "message", unread = seen.way === "unread";
     update(entry, item => item.type !== "check" ? item : { ...item, done: !unread, steps: [
       { id: "signer", label: signer, state: unread ? "fail" : other || seen.way === "attached" ? "warn" : "ok", note: unread ? ["not available"] : other ? ["another wallet"] : seen.way === "attached" ? ["unknown contract"] : ["your wallet"] },
       { id: "more", label: more, state: !seen.history ? "fail" : seen.times > 1 ? "warn" : "ok", note: !seen.history ? ["not available"] : seen.times > 1 ? ["found: {0}", seen.times - 1] : ["nothing"] },
       { id: "place", label: place, state: unread ? "fail" : seen.lookalike ? "warn" : "ok", note: unread ? ["not available"] : seen.lookalike ? ["a lookalike address"] : ["no lookalike"] },
+      ...(seen.others !== null ? [{ id: "others", label: ["Other wallets it emptied"], state: seen.others ? "warn" : "ok", note: seen.others ? ["at least {0}", seen.others] : ["none found"] } satisfies Step] : []),
     ] });
     let found: CauseFacts = { kind: "cause", ...seen, ...NO_ANSWERS };
     for (let question = nextQuestion(found); question; question = nextQuestion(found)) {

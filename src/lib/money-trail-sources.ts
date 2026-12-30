@@ -9,7 +9,8 @@ import { incidentPublicFetch } from "./incident-public-http";
 import { hasRelayDeposit, matchRelayBridge, RELAY_SOLANA_CHAIN_ID } from "./incident-relay-trace";
 import { isTraceNetwork } from "./incident-trace-types";
 import { knownPlace, placeFromProject, SOLANA_BRIDGES } from "./known-places";
-import { findStart, followMoney, keeper, leavers, type Arrival, type Coin, type Holding, type Outflow, type TrailNetwork, type TrailSource } from "./money-trail";
+import { readNearStatus } from "./near-intents-solana";
+import { findStart, followMoney, keeper, leavers, type Arrival, type Beyond, type Coin, type Holding, type Outflow, type TrailNetwork, type TrailSource } from "./money-trail";
 import { loadReport, solanaNames } from "./read-transaction";
 import { finalizedMainnetRpc } from "./rings-receipt";
 import { analyzeIncident, loadIncidentTransaction } from "./solana-incident";
@@ -246,6 +247,21 @@ export async function solanaRpc(method: string, params: unknown[]): Promise<unkn
   if (!response.ok || body?.error) throw new Error("Solana node unavailable");
   return body.result;
 }
+/** Where the money came out, when it went to a deposit address of NEAR Intents. */
+async function crossedSolana(from: Holding, out: Outflow): Promise<Arrival | Beyond | null> {
+  if (out.contract || (out.place && out.place.kind !== "reported")) return null;
+  const url = new URL("https://1click.chaindefuser.com/v0/status");
+  url.searchParams.set("depositAddress", out.to);
+  const found = readNearStatus(await bridgeJson(url), { to: out.to, hash: out.hash, amount: out.amount }), via = "NEAR Intents";
+  if (!found) return null;
+  const chain = found.network && EVM_CHAINS[found.network], report = chain && found.hash ? await loadEvmIncident(found.hash.toLowerCase(), chain, null).catch(() => null) : null;
+  const got = report?.transfers.filter(item => item.destination === found.recipient && item.tokenId === undefined && Number(item.unit === "base units" ? item.currentTokenAmount : item.amount) > 0)
+    .sort((a, b) => Number(b.unit === "base units" ? b.currentTokenAmount : b.amount) - Number(a.unit === "base units" ? a.currentTokenAmount : a.amount))[0];
+  // Public nodes don't show coins that a contract pays out, but then their own record has the amount.
+  const coin = got ? { id: got.mint, symbol: got.mint ? got.tokenSymbol ?? "unnamed token" : chain!.nativeSymbol } : found.symbol ? { id: null, symbol: found.symbol } : null;
+  if (!found.network || !report || report.status !== "success" || report.slot === null || !coin) return { via, beyond: found.name, to: found.recipient, got: coin ? { amount: found.amount, symbol: coin.symbol } : null };
+  return { via, network: found.network, wallet: found.recipient, hash: report.signature, block: report.slot, time: report.time, amount: found.amount, coin };
+}
 const onCurve = (address: string) => { try { return PublicKey.isOnCurve(new PublicKey(address).toBytes()); } catch { return true; } };
 
 interface SolanaFlow { out: Outflow | null; back: { mint: string | null; amount: number; account?: string } | null }
@@ -321,7 +337,7 @@ function solanaSource(): TrailSource {
       const names = got.mint ? await solanaNames([got.mint]) : null;
       return { amount: got.amount, coin: got.mint ? { id: got.mint, symbol: names?.get(got.mint) ?? "unnamed token", account: got.account } : { id: null, symbol: "SOL" } };
     },
-    crossed: async () => null,
+    crossed: crossedSolana,
     async balance({ wallet, coin }) {
       if (!coin.id) { const result = asRecord(await solanaRpc("getBalance", [wallet, { commitment: "finalized" }])); return typeof result.value === "number" ? result.value / 1e9 : null; }
       if (!coin.account) return null;
