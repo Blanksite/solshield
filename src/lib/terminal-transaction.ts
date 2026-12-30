@@ -21,6 +21,8 @@ export interface TxFacts {
   handedOver: boolean;
   attached: boolean;
   exploited: boolean;
+  /** The wallet that got everything also paid the fee for the one that lost it. */
+  receiverPaid: boolean;
   /** Transfers of nothing. They exist to put a lookalike address in someone's history. */
   empty: boolean;
   /** Coins that use a well-known name without being the real one. */
@@ -52,9 +54,10 @@ export function txVerdict(facts: TxFacts): Verdict {
   const danger = points.length > 0;
   for (const coin of facts.fake.slice(0, 2)) points.push(["The {0} in it isn’t the real {0}.", coin]);
   if (facts.empty) points.push(["It moved nothing at all. Scammers do this to put a lookalike address in your history. Never copy an address from there."]);
-  const trick = !danger && points.length > 0;
+  const trick = !danger && points.length > 0, odd = facts.receiverPaid;
   if (facts.sent.length) points.push(["The wallet that signed it sent {0}.", list(facts.sent)]);
   if (facts.got.length) points.push([facts.sent.length ? "It got back {0}." : "The wallet that signed it received {0}.", list(facts.got)]);
+  if (odd) points.push(["The wallet that got it also paid the network fee. Thieves with a stolen key do that. Exchanges do it too, but only with their own addresses."]);
   if (facts.other.length) points.push(["It moved {0} between other wallets.", list(facts.other)]);
   const wide = facts.given.filter(item => item.unlimited || item.collection);
   for (const item of facts.given.slice(0, 3)) points.push(item.collection ? ["It gave an app control over every NFT in a collection."]
@@ -65,6 +68,7 @@ export function txVerdict(facts: TxFacts): Verdict {
   points.push(...fee, ...time);
   return danger ? { level: "danger", title: ["This transaction needs your attention"], points }
     : trick ? { level: "look", title: ["This looks like a trick"], points }
+    : odd ? { level: "look", title: ["This isn’t a normal payment"], points }
     : wide.length ? { level: "look", title: ["This transaction gave a permission"], points }
     : { level: "info", title: ["Here’s what this transaction did"], points };
 }
@@ -86,7 +90,7 @@ export function cleanTransaction(raw: Record<string, unknown>): TxFacts {
       const row = record(item);
       return { token: label(row.token, 14) ?? "unnamed token", unlimited: row.unlimited === true, collection: row.collection === true };
     }),
-    removed: count(raw.removed), handedOver: raw.handedOver === true, attached: raw.attached === true, exploited: raw.exploited === true, empty: raw.empty === true,
+    removed: count(raw.removed), handedOver: raw.handedOver === true, attached: raw.attached === true, exploited: raw.exploited === true, receiverPaid: raw.receiverPaid === true, empty: raw.empty === true,
     fake: (Array.isArray(raw.fake) ? raw.fake : []).slice(0, 4).map(item => label(item, 14)).filter((item): item is string => !!item), partial: raw.partial === true,
   };
 }

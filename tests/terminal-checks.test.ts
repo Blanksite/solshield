@@ -19,7 +19,7 @@ import type { IncidentReport, IncidentTransfer } from "../src/lib/wallet-inciden
 const ME = "0x" + "11".repeat(20), SHOP = "0x" + "22".repeat(20), THIEF = "0x" + "33".repeat(20);
 const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const COIN: CoinFacts = { kind: "token", network: "Base", name: "Good Coin", symbol: "GOOD", official: null, copyOf: null, signs: [], taxPct: 0, topPct: 20, sellTested: true, traded: true, liquidityUsd: 900_000, marketDays: 400 };
-const TX: TxFacts = { kind: "transaction", network: "Ethereum", status: "success", hoursAgo: 5, fee: "0.0004 ETH", sent: [], got: [], taken: [], other: [], given: [], removed: 0, handedOver: false, attached: false, exploited: false, empty: false, fake: [], partial: false };
+const TX: TxFacts = { kind: "transaction", network: "Ethereum", status: "success", hoursAgo: 5, fee: "0.0004 ETH", sent: [], got: [], taken: [], other: [], given: [], removed: 0, handedOver: false, attached: false, exploited: false, receiverPaid: false, empty: false, fake: [], partial: false };
 const IMAGE: ImageFacts = { kind: "image", risk: "low", trick: null, brand: null, secret: false, links: [], seen: "" };
 const level = (facts: Parameters<typeof verdictFor>[0]) => verdictFor(facts).level;
 
@@ -76,6 +76,20 @@ describe("transactions", () => {
     expect(solana("-1.500005")).toMatchObject({ sent: [{ amount: "1.5", token: "SOL" }], got: [{ amount: "100", token: "USDC" }], fake: [] });
     expect(solana("-0.002044").sent).toEqual([]);
   });
+  it("tells a theft from the side of the wallet that lost the money", () => {
+    const COINS = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", names = new Map([[COINS, "mihao"]]);
+    const theft = (over: Partial<IncidentReport> = {}) => summarize(report({ network: "solana", nativeSymbol: "SOL", fee: "0.00001", feePayer: THIEF, signers: [THIEF, ME],
+      balances: [{ account: THIEF, mint: null, delta: "-0.00205" }], transfers: [move({ mint: COINS, amount: "579908", source: "a", sourceOwner: ME, destination: "b", destinationOwner: THIEF, authorityType: "owner", tokenSymbol: undefined }),
+        move({ mint: null, amount: "0.00203928", source: THIEF, destination: "b", tokenSymbol: undefined, unit: "SOL" })], ...over }), names);
+    expect(theft()).toMatchObject({ sent: [{ amount: "579,908", token: "mihao" }], got: [], receiverPaid: true });
+    expect(verdictFor(theft())).toMatchObject({ level: "look", title: ["This isn’t a normal payment"] });
+    // The owner paid the fee: an ordinary payment.
+    expect(theft({ feePayer: ME, signers: [ME] })).toMatchObject({ sent: [{ amount: "579,908", token: "mihao" }], receiverPaid: false });
+    // A service pays the fee for someone else's payment. Still about the one who paid, but nothing odd.
+    const paid = theft({ transfers: [move({ mint: COINS, amount: "50", source: "a", sourceOwner: ME, destination: "c", destinationOwner: SHOP, authorityType: "owner", tokenSymbol: undefined })] });
+    expect(paid).toMatchObject({ sent: [{ amount: "50", token: "mihao" }], receiverPaid: false });
+    expect(verdictFor(paid).level).toBe("info");
+  });
   it("keeps amounts short", () => expect(["1234567.8", "12.3456", "0.12345678", "0.00000001", "0", "x"].map(readable)).toEqual(["1,234,568", "12.35", "0.1235", "<0.0001", "0", "some"]));
   it("tells a private key from a transaction ID before it leaves the browser", async () => {
     const seed = new Uint8Array(32).fill(7), key = bs58.encode(new Uint8Array([...seed, ...ed25519.getPublicKey(seed)]));
@@ -129,7 +143,7 @@ describe("what all results share", () => {
   it("have every line in all languages", () => {
     const some = [{ amount: "1", token: "USDC" }];
     const tokens: CoinFacts[] = [COIN, { ...COIN, signs: [...TOKEN_SIGNS], taxPct: 9, traded: false, liquidityUsd: 5, marketDays: 1 }, { ...COIN, marketDays: 4, copyOf: "USDC" }, { ...COIN, sellTested: false, traded: null }, { ...COIN, official: "USDC", signs: ["mint"] }];
-    const txs: TxFacts[] = [TX, { ...TX, status: "failed", hoursAgo: 0 }, { ...TX, status: "pending" }, { ...TX, status: "unknown" }, { ...TX, sent: some, got: some, partial: true, hoursAgo: 90 }, { ...TX, got: some }, { ...TX, other: some, removed: 1 },
+    const txs: TxFacts[] = [TX, { ...TX, status: "failed", hoursAgo: 0 }, { ...TX, status: "pending" }, { ...TX, status: "unknown" }, { ...TX, sent: some, got: some, partial: true, hoursAgo: 90 }, { ...TX, got: some }, { ...TX, other: some, removed: 1 }, { ...TX, sent: some, receiverPaid: true },
       { ...TX, attached: true, taken: some, handedOver: true, exploited: true }, { ...TX, empty: true, fake: ["USDT"] }, { ...TX, given: [{ token: "USDC", unlimited: true, collection: false }, { token: "USDC", unlimited: false, collection: false }, { token: "NFT", unlimited: false, collection: true }] }];
     const tricks: ImageTrick[] = ["FAKE_AIRDROP_DRAINER", "SEED_PHRASE_PHISHING", "TYPOSQUAT_DAPP", "FAKE_SUPPORT_DM", "MALICIOUS_SIGN_PROMPT", "QR_CODE_PHISHING", "PROMPT_INJECTION_TRAP"];
     const link = { host: "a.example", brand: null };

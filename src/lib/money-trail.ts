@@ -81,6 +81,12 @@ export function leavers(report: IncidentReport, names: ReadonlyMap<string, strin
   });
 }
 
+/** The wallet that was emptied, when the one who got the money also paid the fee: only someone with the key of both can do that. */
+export function emptiedBy(report: IncidentReport, thief: string): string | null {
+  if (report.status !== "success" || report.feePayer !== thief) return null;
+  return leavers(report, new Map()).find(item => item.signer && item.owner !== thief && (item.transfer.destinationOwner ?? item.transfer.destination) === thief)?.owner ?? null;
+}
+
 /** Follows a coin through a router inside one transaction, to the address that kept it. */
 export function keeper(report: IncidentReport, first: IncidentTransfer): IncidentTransfer {
   let current = first;
