@@ -28,9 +28,6 @@
   <a href="https://sol-shield.xyz/methodology">Methodology</a>
 </p>
 
-<p align="center">
-  <strong>Official $SHIELD token (Solana):</strong> <code>CMYb1BRKQyJBVRkrFdATB14PM62JbULzHsgbozGs2Sqx</code>
-</p>
 
 ---
 
