@@ -60,7 +60,12 @@ describe("Universal Dark & Light Theme Coverage", () => {
       const raw = fs.readFileSync(page, "utf8");
       if (/\bredirect\s*\(/.test(raw)) continue;
 
-      const combined = readWithDirectImports(page, root);
+      // A section can keep its header in a layout. The root layout has the theme script for every page, so it proves nothing.
+      let combined = readWithDirectImports(page, root);
+      for (let dir = path.dirname(page); dir !== path.join(root, "src", "app"); dir = path.dirname(dir)) {
+        const layout = path.join(dir, "layout.tsx");
+        if (fs.existsSync(layout)) combined += "\n" + readWithDirectImports(layout, root);
+      }
       const hasToggle = /ThemeToggleButton|solshield_theme_v3|data-theme-toggle/.test(
         combined
       );

@@ -74,12 +74,6 @@ const titles = [
     "fr": "Historique des développeurs et liens entre portefeuilles · SolShield®"
   },
   {
-    "en": "SolShield Docs | A guide to the research tools",
-    "id": "Dokumentasi SolShield · Panduan alat riset",
-    "nl": "SolShield-documentatie · Gids voor onderzoekstools",
-    "fr": "Documentation SolShield · Guide des outils de recherche"
-  },
-  {
     "en": "SolShield Methodology | Reading the evidence",
     "id": "Metodologi SolShield · Memahami bukti",
     "nl": "SolShield-methodologie · Bewijs interpreteren",
