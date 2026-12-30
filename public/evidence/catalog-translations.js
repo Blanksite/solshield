@@ -13,7 +13,7 @@ for (const [source, translations] of [
   ["After a theft", {"id":"Setelah kecurian","nl":"Na een diefstal","fr":"Après un vol"}],
   ["For your privacy", {"id":"Untuk privasimu","nl":"Voor je privacy","fr":"Pour votre vie privée"}],
   ["What can other people see?", {"id":"Apa yang bisa dilihat orang lain?","nl":"Wat kunnen anderen zien?","fr":"Que peuvent voir les autres ?"}],
-  ["For builders and holders", {"id":"Untuk pengembang dan pemegang token","nl":"Voor bouwers en houders","fr":"Pour les développeurs et détenteurs"}],
+  ["For builders and holders", {"id":"Untuk developer dan holder","nl":"Voor bouwers en houders","fr":"Pour les développeurs et détenteurs"}],
   ["Can my AI agent use this?", {"id":"Bisa dipakai AI agent-ku?","nl":"Kan mijn AI-agent dit gebruiken?","fr":"Mon agent IA peut-il s’en servir ?"}],
   ["Paste a coin or a website. We open the product, try it, and tell you if the tech works.", {"id":"Tempel koin atau website. Kami buka produknya, coba, lalu beri tahu apakah teknologinya jalan.","nl":"Plak een munt of een website. We openen het product, proberen het en vertellen of de techniek werkt.","fr":"Collez un token ou un site. Nous ouvrons le produit, l’essayons et vous disons si la technologie fonctionne."}],
   ["See new token launches, and check one from the same screen.", {"id":"Lihat token yang baru rilis, lalu cek dari layar yang sama.","nl":"Bekijk nieuwe tokens en controleer er een vanaf hetzelfde scherm.","fr":"Voyez les nouveaux tokens et vérifiez-en un depuis le même écran."}],
