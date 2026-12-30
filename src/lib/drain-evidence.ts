@@ -3,7 +3,7 @@ import { EVM_CHAINS, type EvmChainKey } from "./evm-security";
 import { parseEip7702Code } from "./eip7702-inspector";
 import { asRecord, evmAddress } from "./incident-bridge-evidence";
 import { historyChainIds } from "./incident-investigation";
-import { leavers, type TrailStart } from "./money-trail";
+import { leavers, type TrailStart, emptiedBy } from "./money-trail";
 import { getJson, HOUR, programsOf, solanaRpc, startOf } from "./money-trail-sources";
 import { loadReport } from "./read-transaction";
 import { analyzeIncident, loadIncidentTransaction } from "./solana-incident";
@@ -168,12 +168,6 @@ async function solanaHistory(id: string, wallet: string, time: number): Promise<
     rows.push(...batch.filter((row): row is HistoryRow => !!row));
   }
   return rows;
-}
-
-/** The wallet that was emptied, when the one who got the money also paid the fee: only someone with the key of both can do that. */
-export function emptiedBy(report: IncidentReport, thief: string): string | null {
-  if (report.status !== "success" || report.feePayer !== thief) return null;
-  return leavers(report, new Map()).find(item => item.signer && item.owner !== thief && (item.transfer.destinationOwner ?? item.transfer.destination) === thief)?.owner ?? null;
 }
 
 const OTHERS_TIME = 10_000, OTHERS_READ = 56;

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import catalog from "../src/lib/tool-messages.json";
-import { aroundTheft, emptiedBy, evmWay, nearest, indexRows, looksLike, solanaWay, type HistoryRow } from "../src/lib/drain-evidence";
+import { emptiedBy } from "../src/lib/money-trail";
+import { aroundTheft, evmWay, nearest, indexRows, looksLike, solanaWay, type HistoryRow } from "../src/lib/drain-evidence";
 import { describeFacts } from "../src/lib/terminal-answer";
 import { causeOf, causeSteps, causeVerdict, cleanCause, HAPPENED, nextQuestion, NO_ANSWERS, QUESTIONS, SELF, swept, WALLETS, WAYS, type CauseFacts } from "../src/lib/terminal-cause";
 import { shareContent } from "../src/lib/terminal-share";

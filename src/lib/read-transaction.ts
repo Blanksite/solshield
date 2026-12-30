@@ -6,6 +6,7 @@ import { readable } from "./readable";
 import { borrowedCoin } from "./terminal-token";
 import { cleanTransaction, type Amount, type TxFacts } from "./terminal-transaction";
 import { getVerifiedCanonicalAsset } from "./token-scanner";
+import { emptiedBy } from "./money-trail";
 import type { IncidentReport, IncidentTransfer } from "./wallet-incident";
 
 export async function solanaNames(mints: string[]): Promise<Map<string, string>> {
@@ -22,7 +23,7 @@ export async function solanaNames(mints: string[]): Promise<Map<string, string>>
 }
 
 export function summarize(report: IncidentReport, names: ReadonlyMap<string, string>, now = Date.now()): TxFacts {
-  const solana = report.network === "solana", signer = report.feePayer ?? report.signers[0] ?? null;
+  const solana = report.network === "solana", payer = report.feePayer ?? report.signers[0] ?? null;
   const tokenOf = (item: { mint?: string | null; tokenSymbol?: string }) => !item.mint ? report.nativeSymbol : names.get(item.mint) ?? item.tokenSymbol ?? "unnamed token";
   const isReal = (item: IncidentTransfer) => !item.mint || (solana ? !!getVerifiedCanonicalAsset(item.mint) : item.tokenLabelSource === "registry");
   const sides = (item: IncidentTransfer) => ({ from: item.sourceOwner ?? item.source, to: item.destinationOwner ?? item.destination });
@@ -31,6 +32,9 @@ export function summarize(report: IncidentReport, names: ReadonlyMap<string, str
 
   const moves = report.transfers.filter(item => sides(item).from !== sides(item).to);
   const real = moves.filter(item => size(item) !== 0);
+  // Someone else can pay the fee, like a thief who has the key. Then this is about the wallet that signed and lost something.
+  const lost = (wallet: string | null) => real.some(item => sides(item).from === wallet && (item.mint || size(item) > 0.005));
+  const signer = solana && !lost(payer) ? report.signers.find(wallet => wallet !== payer && lost(wallet)) ?? payer : payer;
   const taken = real.filter(item => ["delegate", "transfer-from", "other"].includes(item.authorityType) && !item.approvalInstruction && sides(item).from !== signer);
   // Net per coin, so a trade through five pools still reads as "sent this, got that".
   const net = new Map<string, number>();
@@ -41,7 +45,7 @@ export function summarize(report: IncidentReport, names: ReadonlyMap<string, str
     if (from === signer) add(show(item).token, -size(item)); else if (to === signer) add(show(item).token, size(item));
   }
   // On Solana the balance change of the signer already covers every SOL movement, and the fee.
-  const sol = solana ? report.balances.filter(item => item.mint === null && item.account === signer).reduce((sum, item) => sum + Number(item.delta), 0) + Number(report.fee ?? 0) : 0;
+  const sol = solana ? report.balances.filter(item => item.mint === null && item.account === signer).reduce((sum, item) => sum + Number(item.delta), 0) + (signer === payer ? Number(report.fee ?? 0) : 0) : 0;
   // Opening a token account costs about 0.002 SOL. That isn't a payment.
   if (Math.abs(sol) > 0.005 || (!net.size && Math.abs(sol) > 0)) add("SOL", sol);
   const part = (sign: 1 | -1) => [...net].filter(([, amount]) => amount * sign > 1e-9).map(([token, amount]): Amount => ({ token, amount: readable(amount) }));
@@ -58,6 +62,7 @@ export function summarize(report: IncidentReport, names: ReadonlyMap<string, str
     removed: approvals.filter(item => item.action === "revoke" || item.action === "operator-revoked" || (item.action === "allowance" && Number(item.amount ?? 1) === 0)).length,
     handedOver: approvals.some(item => item.action === "change-owner"), attached: !!report.attachedContract,
     exploited: approvals.some(item => given.includes(item) && findCompromisedContract(item.target)) || report.transfers.some(item => findCompromisedContract(item.authority)),
+    receiverPaid: !!payer && solana && emptiedBy(report, payer) !== null,
     empty: moves.length > 0 && !real.length && !given.length,
     fake: [...new Set(moves.filter(item => item.tokenId === undefined && !isReal(item)).map(item => borrowedCoin(tokenOf(item))).filter(Boolean))],
     // Public nodes only log token transfers, not coins that a contract pays out.
