@@ -212,8 +212,8 @@
         </svg>
       </div>
       <div class="intro">
-        <h1 id="headline"><span>What has</span> <span>this project</span> <span class="line">actually built?</span></h1>
-        <p class="dek">BuildCheck opens the project, uses it like a visitor, and tells you if the tech works.</p>
+        <h1 id="headline"><span class="line">Paste it.</span> <span class="line">We’ll check it.</span></h1>
+        <p class="dek">A coin, a website, a wallet or a transaction. We pick the right check and tell you what we find.</p>
         <form id="check-form" action="/buildcheck" method="get" novalidate>
           <div class="form-row">
             <label class="contract-field" for="project-address">
@@ -226,11 +226,11 @@
                 <svg class="paste-symbol" viewBox="0 0 24 24" focusable="false"><path d="m5.5 12 4.5 4.5 8.5-9"/></svg>
               </span>
               <span class="contract-entry">
-                <span class="contract-label" id="project-address-label">Coin address or website</span>
+                <span class="contract-label" id="project-address-label">Address, link or transaction</span>
                 <input id="project-address" name="target" placeholder="Paste it here" autocomplete="off" spellcheck="false" autocapitalize="none" aria-labelledby="project-address-label" aria-describedby="form-hint feedback">
               </span>
             </label>
-            <button type="submit" class="primary"><span class="check-label">Check project <svg class="check-arrow" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 10h12M10.5 5l5 5-5 5"/></svg></span></button>
+            <button type="submit" class="primary"><span class="check-label"><span data-check-label>Check</span> <svg class="check-arrow" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 10h12M10.5 5l5 5-5 5"/></svg></span></button>
           </div>
           <div id="feedback" role="status" aria-live="polite"></div>
           <span id="paste-status" class="visually-hidden" role="status"></span>
@@ -238,10 +238,10 @@
             <span id="form-hint">No wallet needed</span>
             <details class="address-help">
               <summary>
-                <span>Address help</span>
+                <span>What can I paste?</span>
                 <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg>
               </summary>
-              <p>Copy the coin’s address from its project page or a block explorer. A website, GitHub link or X post works too.</p>
+              <p>A coin’s address. A project’s website, GitHub or X link. A wallet address. Or a transaction ID, if money left your wallet.</p>
             </details>
           </div>
         </form>
@@ -252,7 +252,7 @@
       <div class="wrap">
         <div class="watch-intro">
           <h2 id="watch-heading">We don’t just read the website. <span class="line">We use it.</span></h2>
-          <p>Our browser opens the project, presses its buttons and checks the answers. Here it tests Arc, an AI project on Solana.</p>
+          <p>BuildCheck opens a project, presses its buttons and checks the answers. Here it tests Arc, an AI project on Solana.</p>
         </div>
         <div class="film" data-state="still">
           <figure class="film-window">
@@ -329,9 +329,9 @@
               </div>
               <a class="film-action" href="/terminal" data-app-route="/terminal">Open the terminal <span aria-hidden="true">→</span></a>
             </div>
-            <button type="button" class="ask" id="ask-transfer" aria-expanded="false" aria-controls="path-transfer"><span>Where did my money go?</span><small>Wallet Incident Check</small></button>
+            <button type="button" class="ask" id="ask-transfer" aria-expanded="false" aria-controls="path-transfer"><span>Where did my money go?</span><small>Wallet Terminal</small></button>
             <div class="ask-screen" id="path-transfer" data-tone="bad" role="region" aria-labelledby="ask-transfer">
-              <p class="ask-bar"><span>Wallet Incident Check</span><small>Example</small></p>
+              <p class="ask-bar"><span>Wallet Terminal</span><small>Example</small></p>
               <div class="ask-body">
                 <p class="ask-lead">It went to an address that looks like your friend’s.</p>
                 <ul class="ask-facts ask-path">
@@ -340,7 +340,7 @@
                   <li data-tone="warn"><strong>Collection wallet</strong><span>The money moved here four minutes later.</span></li>
                 </ul>
               </div>
-              <a class="film-action" href="/wallet-incident" data-app-route="/wallet-incident">Trace my transfer <span aria-hidden="true">→</span></a>
+              <a class="film-action" href="/terminal#money" data-app-route="/terminal#money">Follow my money <span aria-hidden="true">→</span></a>
             </div>
             <button type="button" class="ask" id="ask-airdrop" aria-expanded="false" aria-controls="path-airdrop"><span>Is this airdrop a scam?</span><small>Airdrop Check</small></button>
             <div class="ask-screen" id="path-airdrop" data-tone="bad" role="region" aria-labelledby="ask-airdrop">
@@ -377,6 +377,45 @@
         </ul>
       </div>
     </section>
+    <section class="case" id="real-case" aria-labelledby="case-heading">
+      <div class="wrap case-intro">
+        <h2 id="case-heading"><span class="line">Stolen on Solana.</span> <span class="line">Found on Ethereum.</span></h2>
+        <p>A real theft from 28 December 2026. The money changed networks in under an hour, and Wallet Terminal followed it.</p>
+      </div>
+      <div class="case-ground">
+        <ol class="case-trail wrap">
+          <li>
+            <p class="case-when"><b>Solana</b><span>00:13 UTC</span></p>
+            <strong>579,908 coins</strong>
+            <p>One wallet is emptied.</p>
+            <small>We leave out the owner’s address.</small>
+          </li>
+          <li>
+            <p class="case-when"><b>Solana</b><span>00:47 UTC</span></p>
+            <strong>2,156 USDC</strong>
+            <p>The thief sells the coins.</p>
+            <a href="https://solscan.io/tx/53ZVZEduFK3tD9FLRwXuyyfD51GhvoitFcg757vJK79th3WbCpjjjy4HTGhjNgKBo6Brx3G2AXwMvuMRHziU66E3" rel="noopener">See the proof</a>
+          </li>
+          <li>
+            <p class="case-when"><b>Ethereum</b><span>00:51 UTC</span></p>
+            <strong>2,985 DAI</strong>
+            <p>With other money added, it crosses over through NEAR Intents.</p>
+            <a href="https://etherscan.io/tx/0x0095773b4e948d686889533ba97ceec911b6df8c129e729371b0307fa6e28681" rel="noopener">See the proof</a>
+          </li>
+          <li>
+            <p class="case-when"><b>Ethereum</b><span>01:04 UTC</span></p>
+            <strong>3,173 DAI</strong>
+            <p>It moves to a wallet that still held 16,267 DAI when we looked.</p>
+            <a href="https://etherscan.io/tx/0x618f47a9ca1694795b6d515bbfc6cca596754115bef9fe223d685917346a6094" rel="noopener">See the proof</a>
+          </li>
+        </ol>
+      </div>
+      <div class="wrap case-end">
+        <p>The same wallet also took money from at least 12 others, in the same way.</p>
+        <a class="film-action" href="/terminal#money" data-app-route="/terminal#money">Follow my money <span aria-hidden="true">→</span></a>
+        <small>Checked on 30 December 2026. Other money was mixed in, so not all of it belongs to this wallet. We can’t promise that stolen money comes back.</small>
+      </div>
+    </section>
     <section class="latest" id="latest" aria-labelledby="latest-heading">
       <div class="latest-layout wrap">
         <div class="latest-heading">
@@ -408,15 +447,6 @@
         <a class="latest-index-link" href="/articles">All articles <span aria-hidden="true">→</span></a>
       </div>
     </section>
-    <section class="about" id="about" aria-labelledby="about-heading" tabindex="-1">
-      <div class="wrap about-layout">
-        <h2 id="about-heading">Behind the Shield</h2>
-        <p class="about-copy">Check project claims and follow funds across chains.</p>
-        <div class="about-portrait">
-          <img src="/evidence/about-solshield.png" width="859" height="876" loading="lazy" decoding="async" alt="SolShield’s halftone portrait with the labels “zero-log” and “venice ai”.">
-        </div>
-      </div>
-    </section>
     <section class="technology" id="technology" aria-labelledby="technology-heading">
       <div class="wrap">
         <div class="tech-heading">
@@ -444,7 +474,7 @@
   <footer id="footer" class="signature-footer" aria-label="SolShield site footer">
     <div class="signature-inner">
       <div class="footer-directory">
-        <div class="footer-about">
+        <div class="footer-about" id="about">
           <div class="footer-identity"><img src="/evidence/solshield.png" width="38" height="38" alt=""><strong>SolShield</strong></div>
           <p>Check what a project has built, see what a signature allows, and follow the funds after a transfer.</p>
           <a class="footer-venice" href="https://github.com/veniceai/builtinvenice/blob/main/content/projects/Blanksite-solshield.yaml"><img src="/evidence/tech/venice.svg" width="19" height="19" alt="">Built in Venice</a>
@@ -462,7 +492,7 @@
           <div>
             <h2>Resources</h2>
             <ul>
-              <li><a href="#about">About SolShield</a></li>
+              <li><a href="#real-case">A real case</a></li>
               <li><a href="/methodology" data-app-route="/methodology">How we check</a></li>
               <li><a href="/docs" data-app-route="/docs">Documentation</a></li>
               <li><a href="/articles">Articles</a></li>

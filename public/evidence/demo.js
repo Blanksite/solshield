@@ -408,16 +408,25 @@ function restoreLanding() {
 window.addEventListener("pageshow", () => requestAnimationFrame(restoreLanding));
 window.addEventListener("popstate", () => requestAnimationFrame(restoreLanding));
 
+const formHint = document.querySelector("#form-hint"), restingHint = formHint.textContent;
+const HEARD = {
+  coin: "That’s an address. We’ll see if it’s a coin or a wallet.",
+  link: "That’s a link. We’ll check the project behind it.",
+  transaction: "That’s a transaction. We’ll show what happened.",
+  question: "We’ll answer that in Wallet Terminal."
+};
 let pasteEffect;
 input.addEventListener("input", event => {
   feedback.replaceChildren();
   input.removeAttribute("aria-invalid");
   pasteEffect?.cancel();
-  const address = input.value.trim();
-  const pasted = event.inputType === "insertFromPaste" && address !== "";
-  const ready = pasted && !addressError(address);
-  addressRow.toggleAttribute("data-address-pasted", ready);
-  pasteStatus.textContent = ready ? "Address pasted. Ready to check." : "";
+  const { kind } = readPaste(input.value);
+  const pasted = event.inputType === "insertFromPaste" && kind !== "empty";
+  if (kind === "secret") return refuseSecret();
+  const heard = pasted ? HEARD[kind] : undefined;
+  formHint.textContent = heard ?? restingHint;
+  addressRow.toggleAttribute("data-address-pasted", Boolean(heard) && kind !== "question");
+  pasteStatus.textContent = heard ?? "";
   if (!pasted || reducedMotion.matches) return;
 
   const restingStyles = getComputedStyle(addressRow);
@@ -569,29 +578,92 @@ shieldCopyButton?.addEventListener("click", async () => {
   }
 });
 
-function addressError(address) {
-  if (!address) return "Paste a coin address or a website to check it.";
-  if (address === "11111111111111111111111111111111" || /^0x0{40}$/i.test(address)) {
-    return "This is a system address. Paste the coin’s own address instead.";
+const EXPLORERS = /(?:^|\.)(?:etherscan\.io|basescan\.org|arbiscan\.io|bscscan\.com|polygonscan\.com|blockscan\.com|debank\.com|solscan\.io|explorer\.solana\.com|solana\.fm)$/i;
+/** Everyday words that no recovery phrase can contain. The terminal uses the same list. */
+const NOT_PHRASE_WORDS = new Set(("the and are for not how why who was were has did does from them but its checking wallet tokens " +
+  "thanks approval could should would money crypto scam hack hacked site your mine which been being show send sent").split(" "));
+
+function looksLikeSecret(text) {
+  if (/(?:^|[^0-9a-zA-Z])[0-9a-f]{64}(?![0-9a-zA-Z])/i.test(text)) return true;
+  if (/\[\s*(?:\d{1,3}\s*,\s*){31,}\d{1,3}\s*\]/.test(text)) return true;
+  let run = 0;
+  for (const word of text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean)) {
+    run = /^[a-z]{3,8}$/.test(word) && !NOT_PHRASE_WORDS.has(word) ? run + 1 : 0;
+    if (run >= 12) return true;
   }
-  if (/^0x[0-9a-fA-F]{40}$/.test(address) || isSolanaAddress(address)) return "";
-  // A website, a repository or a post. BuildCheck reads the address itself.
-  if (/^(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:[\/?#]\S*)?$/i.test(address)) return "";
-  return "Paste a complete coin address, or a link to the project.";
+  return false;
 }
 
-document.querySelector("#check-form").addEventListener("submit", event => {
+/** What did the person paste? Nothing leaves the page here. */
+function readPaste(raw) {
+  const text = raw.trim();
+  if (!text) return { kind: "empty" };
+  if (looksLikeSecret(text)) return { kind: "secret" };
+  if (/^0x[0-9a-fA-F]{40}$/.test(text) || isSolanaAddress(text)) return { kind: "coin", text };
+  // Also a transaction inside an explorer link. A Solana private key has the same shape, so the terminal checks that before it sends anything.
+  if (/(?<![0-9a-zA-Z])(?:0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{85,90})(?![0-9a-zA-Z])/.test(text)) return { kind: "transaction", text };
+  if (/^(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:[\/?#]\S*)?$/i.test(text) && !/\.(?:eth|sol)$/i.test(text)) {
+    try {
+      const { hostname, pathname } = new URL(/^https?:/i.test(text) ? text : "https://" + text);
+      // BuildCheck reads the coin on an explorer page by itself. Wallet pages are for the terminal.
+      if (EXPLORERS.test(hostname) && /\/(?:account|address|profile)\//i.test(pathname)) return { kind: "coin", text: pathname.split("/").find(part => /^0x[0-9a-fA-F]{40}$/.test(part) || isSolanaAddress(part)) ?? text };
+    } catch { /* Not a link after all. */ }
+    return { kind: "link", text };
+  }
+  return { kind: "question", text };
+}
+
+function refuseSecret() {
+  input.value = "";
+  addressRow.removeAttribute("data-address-pasted");
+  formHint.textContent = restingHint;
+  pasteStatus.textContent = "";
+  feedback.textContent = "Stop. That looks like a recovery phrase or private key. We didn’t send it anywhere. Never paste it on a website.";
+}
+
+/** The terminal picks this up in the same tab. An address or transaction never goes into the link, where other sites could see it. */
+function openTerminal(text) {
+  try {
+    sessionStorage.setItem("solshield-paste", text);
+  } catch { /* Without storage the terminal opens empty, and the person can paste again. */ }
+  location.assign(new URL("/terminal", localApp).href);
+}
+const openBuildCheck = target => location.assign(new URL("/buildcheck?target=" + encodeURIComponent(target), localApp).href);
+
+const checkForm = document.querySelector("#check-form"), checkLabel = document.querySelector("[data-check-label]");
+function setLooking(looking) {
+  checkLabel.textContent = looking ? "Looking…" : "Check";
+  checkButton.setAttribute("aria-busy", String(looking));
+}
+let looking = null;
+// Back in the browser can show this page exactly as it was left.
+window.addEventListener("pageshow", () => { looking = null; setLooking(false); });
+
+checkForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (looking) return;
   pasteEffect?.cancel();
-  const address = input.value.trim();
-  const message = addressError(address);
-  if (message) {
-    event.preventDefault();
-    feedback.textContent = message;
+  const { kind, text } = readPaste(input.value);
+  if (kind === "secret") return refuseSecret();
+  const system = text === "11111111111111111111111111111111" || /^0x0{40}$/i.test(text ?? "");
+  if (kind === "empty" || system) {
+    feedback.textContent = system ? "This is a system address. Paste the coin’s own address instead." : "Paste something first: an address, a link or a transaction.";
     input.setAttribute("aria-invalid", "true");
     input.focus();
     return;
   }
   input.removeAttribute("aria-invalid");
-  input.value = address;
+  input.value = input.value.trim();
   rememberLanding(input);
+  if (kind === "link") return openBuildCheck(text);
+  if (kind !== "coin") return openTerminal(text);
+  const mine = looking = {};
+  setLooking(true);
+  // When this fails, the terminal still reads both coins and wallets.
+  const found = await fetch(new URL("/api/terminal/kind", localApp), {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: text }), signal: AbortSignal.timeout(6000)
+  }).then(response => response.ok ? response.json() : null, () => null);
+  if (looking !== mine) return;
+  if (found?.kind === "coin") openBuildCheck(text);
+  else openTerminal(text);
 });
