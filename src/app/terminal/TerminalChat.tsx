@@ -61,9 +61,12 @@ const READY: Record<string, string> = {
   "How do I stay safe?": "Keep your recovery phrase offline and never type it on a website. Read what your wallet shows before you confirm. Open sites from the project’s official profile, not from messages. Check your permissions now and then and remove the ones you don’t use.",
   "I already opened it. What now?": "Only opening a page usually doesn’t move any money. If you connected your wallet or confirmed something, paste your wallet address here so I can check it. If you typed your recovery phrase, move everything to a new wallet with a new phrase now.",
   "Can I get it back?": "Sometimes. A crypto payment can’t be undone, but when the money sits at an exchange, that exchange can freeze it while the police look into it. Speed matters most, so report it today. Anyone who asks for a fee to get your money back is almost always another scammer.",
+  "How do I find the transaction?": "Open your wallet and look at the activity or history. Tap the payment you didn’t make. Choose to view it on an explorer such as Solscan or Etherscan, and copy that link. Paste it here and I’ll follow the money.",
   "How do I report it?": "Copy the report and send it to two places. First the exchange, through the support page on its official website: say that stolen money arrived there. Then the police where you live, and give the exchange your case number. Never share your recovery phrase, not even with support.",
 };
 const START = ["What is a permission?", "How do scammers empty wallets?"];
+/** For someone who comes from “Where did my money go?”. */
+const START_MONEY = ["How do I find the transaction?", "How do scammers empty wallets?"];
 const AFTER_RISK = ["What should I do first?", "What does “no limit” mean?", "How do I remove a permission?"];
 const AFTER_TOKENS = ["Should I worry about these tokens?", "How do I stay safe?"];
 const AFTER_CLEAR = ["What did you check?", "How do I stay safe?"];
@@ -97,6 +100,8 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState<string>("Paste or ask");
+  const [money, setMoney] = useState(false);
+  const [handed, setHanded] = useState("");
   const facts = useRef<TerminalFacts | null>(null);
   const history = useRef<TerminalTurn[]>([]);
   const running = useRef<AbortController | null>(null);
@@ -497,9 +502,22 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     if (file) void checkPicture(file);
   }
 
+  // The box on the front page hands over what was pasted. It never travels in the link.
+  useEffect(() => {
+    if (location.hash === "#money") { setMoney(true); setHint("Paste a transaction ID"); }
+    let pasted: string | null = null;
+    try {
+      pasted = sessionStorage.getItem("solshield-paste");
+      sessionStorage.removeItem("solshield-paste");
+    } catch { /* The browser blocks storage. */ }
+    if (pasted) setHanded(pasted.slice(0, 2000));
+  }, []);
+  // One render later, so the answer comes in the reader's own language.
+  useEffect(() => { if (handed) void run(handed); }, [handed]);
+
   const submit = (event: FormEvent) => { event.preventDefault(); void run(draft); };
   const current = facts.current;
-  const hints = !entries.length || !current ? START
+  const hints = !entries.length || !current ? money ? START_MONEY : START
     : current.kind === "link" ? ["danger", "look"].includes(verdictFor(current).level) ? AFTER_LINK : AFTER_SITE
     : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "trail" || current.kind === "cause" ? AFTER_TRAIL : current.kind === "image" ? AFTER_LINK
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;

@@ -3538,5 +3538,7 @@
   "The same wallet took money from at least {0} other wallets in the same way.": ["Wallet yang sama mengambil uang dari sedikitnya {0} wallet lain dengan cara yang sama.", "Dezelfde wallet nam op dezelfde manier geld uit minstens {0} andere wallets.", "Le même portefeuille a pris l’argent d’au moins {0} autres portefeuilles de la même façon."],
   "Other wallets it emptied": ["Wallet lain yang dikurasnya", "Andere wallets die het leeghaalde", "Autres portefeuilles vidés"],
   "at least {0}": ["sedikitnya {0}", "minstens {0}", "au moins {0}"],
-  "none found": ["tidak ditemukan", "geen gevonden", "aucun trouvé"]
+  "none found": ["tidak ditemukan", "geen gevonden", "aucun trouvé"],
+  "How do I find the transaction?": ["Cari transaksinya di mana?", "Waar vind ik de transactie?", "Où trouver la transaction ?"],
+  "Open your wallet and look at the activity or history. Tap the payment you didn’t make. Choose to view it on an explorer such as Solscan or Etherscan, and copy that link. Paste it here and I’ll follow the money.": ["Buka wallet kamu dan lihat bagian aktivitas atau riwayat. Ketuk pembayaran yang tidak kamu buat. Pilih buka di explorer seperti Solscan atau Etherscan, lalu salin linknya. Tempel di sini, nanti aku ikuti uangnya.", "Open je wallet en kijk bij de activiteit of geschiedenis. Tik op de betaling die jij niet deed. Kies voor bekijken in een explorer zoals Solscan of Etherscan en kopieer die link. Plak hem hier, dan volg ik het geld.", "Ouvrez votre portefeuille et regardez l’activité ou l’historique. Touchez le paiement que vous n’avez pas fait. Choisissez de l’afficher dans un explorateur comme Solscan ou Etherscan, puis copiez ce lien. Collez-le ici et je suivrai l’argent."]
 }
