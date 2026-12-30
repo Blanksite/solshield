@@ -2,6 +2,7 @@ import bs58 from "bs58";
 import type { Eip7702MultiChainReport } from "./eip7702-inspector";
 import type { EvmDetoxReport } from "./evm-detox";
 import { validateRecipientAddress } from "./recipient-check";
+import { caseVerdict, cleanCaseFacts, type CaseFacts } from "./terminal-case";
 import { cleanImage, imageVerdict, type ImageFacts } from "./terminal-image";
 import { count, label, one, record, siteCopy, siteName, type Line, type Verdict } from "./terminal-text";
 import { cleanCoin, tokenVerdict, type CoinFacts } from "./terminal-token";
@@ -97,6 +98,21 @@ export function readTerminalInput(raw: string): TerminalInput {
   return { kind: "question", question: text };
 }
 
+/** Everything in a longer message that can be checked, in the order it was written. */
+export function findPasted(text: string): { kind: "wallet" | "link" | "payment"; value: string; raw: string; host?: string }[] {
+  const found: ReturnType<typeof findPasted> = [];
+  for (const part of text.slice(0, 2000).split(/[\s,;"'“”()<>]+/)) {
+    const raw = part.replace(/^[.:!?]+|[.:!?]+$/g, "");
+    if (!raw || found.some(item => item.raw === raw) || found.length >= 6) continue;
+    const id = findTransaction(raw), address = id ? null : findAddress(raw);
+    if (id) { found.push({ kind: "payment", value: id, raw }); continue; }
+    const read = readTerminalInput(raw);
+    if (read.kind === "link") found.push({ kind: "link", value: read.url, raw, host: new URL(read.url).hostname });
+    else if (address && address !== "typo") found.push({ kind: "wallet", value: address.address, raw });
+  }
+  return found;
+}
+
 /* What did the checks find? Only this summary reaches the AI, never an address. */
 
 export interface PermissionFact {
@@ -164,7 +180,7 @@ export interface LinkFacts {
   page: { title: string; about: string; text: string } | null;
 }
 
-export type TerminalFacts = WalletFacts | LinkFacts | CoinFacts | TxFacts | ImageFacts | TrailFacts | CauseFacts;
+export type TerminalFacts = WalletFacts | LinkFacts | CoinFacts | TxFacts | ImageFacts | TrailFacts | CauseFacts | CaseFacts;
 
 const MAX_TOP = 6;
 export function emptyWalletFacts(family: "evm" | "solana"): WalletFacts {
@@ -382,6 +398,7 @@ export function verdictFor(facts: TerminalFacts): Verdict {
   if (facts.kind === "link") return linkVerdict(facts);
   if (facts.kind === "trail") return trailVerdict(facts);
   if (facts.kind === "cause") return causeVerdict(facts);
+  if (facts.kind === "case") return caseVerdict(facts, verdictFor);
   return facts.kind === "token" ? tokenVerdict(facts) : facts.kind === "transaction" ? txVerdict(facts) : imageVerdict(facts);
 }
 
@@ -396,6 +413,7 @@ export function cleanFacts(value: unknown): TerminalFacts | null {
   if (raw.kind === "image") return cleanImage(raw);
   if (raw.kind === "trail") return cleanTrail(raw);
   if (raw.kind === "cause") return cleanCause(raw);
+  if (raw.kind === "case") return cleanCaseFacts(raw, cleanFacts);
   if (raw.kind === "link") {
     const host = typeof raw.host === "string" && /^[a-z0-9.-]{3,120}$/i.test(raw.host) ? raw.host.toLowerCase() : null;
     const status = (["VERIFIED", "SUSPICIOUS", "TYPOSQUAT_CRITICAL", "UNVERIFIED"] as const).find(item => item === raw.status);

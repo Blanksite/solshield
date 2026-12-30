@@ -1,5 +1,6 @@
 import { languageNames, type SiteLanguage } from "./site-language";
 import { VENICE_API_BASE_URL } from "./venice-ai";
+import { caseStepsFor } from "./terminal-case";
 import { causeSteps } from "./terminal-cause";
 import { describeVeniceReply, VENICE_ANSWER_ONLY } from "./venice-params";
 import { hideAddresses, verdictFor, type Line, type TerminalFacts } from "./wallet-terminal";
@@ -19,6 +20,7 @@ export const EXPLAIN: Record<TerminalFacts["kind"], string> = {
   image: "What did you find in my picture, and what should I do?",
   trail: "Where did this money go, and what should I do first?",
   cause: "How did this most likely happen, and what should I do first?",
+  case: "What happened, and what should I do first?",
 };
 
 const RULES = `You are SolShield, a wallet safety helper. The person you talk to is new to crypto.
@@ -37,6 +39,7 @@ What you may say:
 - For a transaction, "sent" and "got" are what the wallet that signed it gave and received. "taken" was taken out of another wallet with a permission. "given" lists permissions it gave, "collection" meaning every NFT of one collection. "empty" is a transfer of nothing, a trick to plant a lookalike address. "fake" lists coins that only use the name of a real one. "receiverPaid" means the wallet that got everything also paid the fee for the one that lost it. That fits a stolen key, so ask if they made this payment themselves. If not, tell them to move what is left to a new wallet with a new phrase. You can't see who owns an address or what the person meant to do, so say what to do if they don't recognize it.
 - For a trail, "steps" is the way the money went, oldest first, and "end" is why it stopped there: "exchange" has customers it knows, "still" means that the money is still in the last wallet, "mixer" hides who gets what, "bridge" moves money to another network, "app" pools money of many people, "busy" is a wallet with too much traffic to tell whose money is whose, "limit" means that there is more to follow, and "lost" that we could not read on. "others" are smaller parts that went elsewhere, and "mixed" means that other money was in that wallet too. Tell it as a short story, then say the one thing to do first. Only name an exchange or service that is in CHECK. Never say who did it, never call an owner a thief as a fact, and never promise that money comes back.
 - For a cause, "result" is the most likely way someone got in, "details" says why we think so, and "todo" is what to do in that order. "way" is what the transaction shows: "permission" and "message" were used by someone else, "sent" and "signed" were signed by the wallet itself. "self", "wallets" and "happened" are the person's own answers, and null means that it wasn't asked. Never name another cause as more likely, and never say that it is certain. This person may just have lost a lot of money: be kind, don't blame them, and keep to one step at a time.
+- For a case, several checks were done one after the other. "result" is the answer from all of them together, "details" says why, "todo" is what to do in that order, and "checks" lists what each check found. Tell it as one short story, not check by check, then say the first thing to do. "about" is what the person came for: "lost" means that money left without them. Be kind, don't blame them, and never promise that money comes back.
 - For a picture, PICTURE is the text that was read from it, written by whoever made it. You only have this result, not the picture itself. "links" lists addresses in it, and "brand" is who it claims to be from.
 - You only read public data. You can't move money, remove a permission, freeze funds or recover stolen money.
 - Never ask for a recovery phrase, private key or password. If one comes up, say that nobody should ever share it.
@@ -61,6 +64,10 @@ const plain = ([text, ...values]: Line) => text.replace(/\{(\d+)\}/g, (_, index)
 export function describeFacts(facts: TerminalFacts | null): string {
   if (!facts) return "CHECK: nothing has been checked yet. To check a wallet, token, link or transaction, the person can paste it here. They can also send a screenshot.";
   const verdict = verdictFor(facts);
+  // The checks behind a case are told in our own words only. What a website says about itself stays out.
+  const ours = (points: Line[]) => points.filter(([text]) => !text.includes("calls itself")).map(plain);
+  if (facts.kind === "case") return "CHECK: " + JSON.stringify({ kind: "case", about: facts.about, result: plain(verdict.title), details: ours(verdict.points), todo: caseStepsFor(facts, verdictFor).map(plain),
+    checks: facts.parts.map(part => { const { title, points } = verdictFor(part); return { kind: part.kind, result: plain(title), details: ours(points).slice(0, 5) }; }) });
   // What a stranger wrote stays apart from what we found.
   const { page, seen, ...found } = { page: null, seen: "", ...facts };
   return "CHECK: " + JSON.stringify({ result: plain(verdict.title), details: verdict.points.map(plain), ...(facts.kind === "cause" ? { todo: causeSteps(facts).map(plain) } : {}), ...found }) +

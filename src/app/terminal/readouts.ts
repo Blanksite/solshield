@@ -10,6 +10,8 @@ const age = (days: number): Readout => days < 60 ? { value: String(days), label:
 /** The numbers that matter most, at most three, so a result can be read from across the room. */
 export function readouts(facts: TerminalFacts): Readout[] {
   const list: Readout[] = [];
+  // The numbers of the check that says most: the money first, then how much was taken.
+  if (facts.kind === "case") return facts.parts.filter(part => part.kind !== "link" && part.kind !== "transaction").sort((a, b) => ["trail", "cause", "token", "wallet"].indexOf(a.kind) - ["trail", "cause", "token", "wallet"].indexOf(b.kind)).map(readouts).find(found => found.length) ?? [];
   if (facts.kind === "wallet") {
     if (!facts.checked.length) return [];
     list.push({ value: String(facts.permissions), label: ["permissions"] });

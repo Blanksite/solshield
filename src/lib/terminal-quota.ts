@@ -9,6 +9,9 @@ const DEFAULT_IMAGE_TOTAL = 150;
 /** Following money asks public indexes dozens of questions, so it has a budget too. */
 export const TRAILS_PER_ADDRESS = 25;
 const DEFAULT_TRAIL_TOTAL = 400;
+/** Perisai picks one step at a time. This is about a dozen stories a day for one person. */
+export const STEPS_PER_ADDRESS = 80;
+const DEFAULT_STEP_TOTAL = 900;
 
 export type QuotaResult = "ok" | "yours" | "everyone";
 
@@ -41,6 +44,9 @@ export const takeTerminalImage = (clientIp: string, now = new Date()) =>
 
 export const takeTerminalTrail = (clientIp: string, now = new Date()) =>
   take("trail:", clientIp, TRAILS_PER_ADDRESS, configured(process.env.TERMINAL_DAILY_TRAILS, DEFAULT_TRAIL_TOTAL), now);
+
+export const takeTerminalStep = (clientIp: string, now = new Date()) =>
+  take("step:", clientIp, STEPS_PER_ADDRESS, configured(process.env.TERMINAL_DAILY_STEPS, DEFAULT_STEP_TOTAL), now);
 
 async function take(kind: string, clientIp: string, perAddress: number, total: number, now: Date): Promise<QuotaResult> {
   const day = now.toISOString().slice(0, 10);
