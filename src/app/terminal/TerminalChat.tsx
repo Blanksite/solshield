@@ -70,7 +70,6 @@ const READY: Record<string, string> = {
   "How do I find the transaction?": "Open your wallet and look at the activity or history. Tap the payment you didn’t make. Choose to view it on an explorer such as Solscan or Etherscan, and copy that link. Paste it here and I’ll follow the money.",
   "How do I report it?": "Copy the report and send it to two places. First the exchange, through the support page on its official website: say that stolen money arrived there. Then the police where you live, and give the exchange your case number. Never share your recovery phrase, not even with support.",
 };
-const START = ["What is a permission?", "How do scammers empty wallets?"];
 /** For someone who comes from “Where did my money go?”. */
 const START_MONEY = ["How do I find the transaction?", "How do scammers empty wallets?"];
 const AFTER_RISK = ["What should I do first?", "What does “no limit” mean?", "How do I remove a permission?"];
@@ -84,7 +83,7 @@ const AFTER_SITE = ["Is this a scam?", "Can I connect my wallet here?"];
 
 /** The first taps with Perisai. These start a case instead of a fixed answer. */
 const STORIES = ["My money is gone", "Is this a scam?"];
-const START_AGENT = [...STORIES, "What is a permission?"];
+const START = [...STORIES, "What is a permission?"];
 const NEEDS: Record<AskFor, { line: string; hint: string }> = {
   wallet: { line: "Paste your wallet address. It’s public, so that’s fine to share.", hint: "Paste it here" },
   link: { line: "Paste the link here. We open it for you, so you don’t have to.", hint: "Paste a link" },
@@ -93,7 +92,7 @@ const MOODS: Record<VerdictLevel, GuardMood> = { danger: "bad", look: "warn", cl
 
 const PICTURES = "image/png,image/jpeg,image/webp";
 
-export default function TerminalChat({ networks, top, intro }: { networks: NetworkToCheck[]; top: ReactNode; intro: ReactNode }) {
+export default function TerminalChat({ networks, top }: { networks: NetworkToCheck[]; top: ReactNode }) {
   const t = useToolText();
   const { lang } = useSiteLanguage();
   const say = ([text, ...values]: Line) => text === "{0}" ? String(values[0]) : t(text, ...values);
@@ -113,8 +112,6 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const readerScrolled = useRef(false);
   /** Takes the answer to the question that is on the screen. */
   const reply = useRef<((values: string[]) => void) | null>(null);
-  /** Perisai is still in its trial, so for now it only answers at /terminal#perisai. */
-  const [agent, setAgent] = useState(false);
   const heard = useRef<((text: string | null) => void) | null>(null);
   const chosen = useRef<((loss: Loss | null) => void) | null>(null);
 
@@ -420,10 +417,10 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     if (read.kind === "empty" || running.current) return;
     // On Solana a private key looks just like a transaction ID. Find out here, before anything is shown or sent.
     if (read.kind === "transaction" && !read.id.startsWith("0x") && await isSolanaPrivateKey(read.id).catch(() => true)) read = { kind: "secret" };
-    if (agent && read.kind !== "secret" && await hasSecret(raw)) read = { kind: "secret" };
+    if (read.kind !== "secret" && await hasSecret(raw)) read = { kind: "secret" };
     // A story goes to Perisai. A bare address, link or short question keeps its quick answer.
     const words = ("question" in read ? read.question : raw).split(/\s+/).filter(Boolean).length, heardCase = hear(newCase(), raw);
-    const tell = agent && read.kind !== "secret" && read.kind !== "typo" && (story || (words > 3 && (!facts.current || heardCase.items.length > 0 || ["lost", "phrase"].includes(guessAbout(heardCase)))));
+    const tell = read.kind !== "secret" && read.kind !== "typo" && (story || (words > 3 && (!facts.current || heardCase.items.length > 0 || ["lost", "phrase"].includes(guessAbout(heardCase)))));
     // Never repeat a recovery phrase on screen, not even the one that was just pasted.
     add({ type: "you", text: read.kind === "secret" ? "••••••••••••" : raw.trim().slice(0, 500) });
     setDraft("");
@@ -480,7 +477,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
 
   /** A tapped question. Uses the fixed answer when there is one. */
   function tap(hint: string) {
-    if (agent && STORIES.includes(hint)) return void run(t(hint), true);
+    if (STORIES.includes(hint)) return void run(t(hint), true);
     if (!Object.hasOwn(READY, hint)) return void run(t(hint));
     const question = t(hint), answer = t(READY[hint]);
     add({ type: "you", text: question });
@@ -524,7 +521,6 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
 
   // The box on the front page hands over what was pasted. It never travels in the link.
   useEffect(() => {
-    if (location.hash === "#perisai") setAgent(true);
     if (location.hash === "#money") { setMoney(true); setHint("Paste a transaction ID"); }
     let pasted: string | null = null;
     try {
@@ -539,9 +535,9 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const send = () => void (needing ? answerNeed(draft) : run(draft));
   const submit = (event: FormEvent) => { event.preventDefault(); send(); };
   // The box grows with a longer story.
-  useEffect(() => { const box = input.current; if (box) { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 168) + "px"; } }, [draft, entries.length, agent]);
+  useEffect(() => { const box = input.current; if (box) { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 168) + "px"; } }, [draft, entries.length]);
   const current = facts.current;
-  const hints = !entries.length || !current ? money ? START_MONEY : agent ? START_AGENT : START
+  const hints = !entries.length || !current ? money ? START_MONEY : START
     : current.kind === "link" ? ["danger", "look"].includes(verdictFor(current).level) ? AFTER_LINK : AFTER_SITE
     : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "case" ? current.parts.some(part => part.kind === "trail") ? AFTER_TRAIL : AFTER_LINK : current.kind === "trail" || current.kind === "cause" ? AFTER_TRAIL : current.kind === "image" ? AFTER_LINK
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;
@@ -559,22 +555,22 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const form = <form className={s.form} onSubmit={submit}>
     <textarea ref={input} rows={1} value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} aria-label={t("Address, link, transaction or question")}
       onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (draft.trim() && (!busy || needing)) send(); } }}
-      placeholder={t(needing ? NEEDS[needing.what].hint : started ? "Paste or ask" : agent && hint === "Paste or ask" ? "Tell me here" : hint)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
+      placeholder={t(needing ? NEEDS[needing.what].hint : started ? "Paste or ask" : hint === "Paste or ask" ? "Tell me here" : hint)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
     <input ref={files} type="file" accept={PICTURES} hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void checkPicture(file); }} />
     {!draft && <button type="button" className={s.picture} disabled={busy} onClick={() => files.current?.click()} aria-label={t("Send a screenshot")} title={t("Send a screenshot")}><ImageUp size={22} aria-hidden="true" /></button>}
     {!draft ? <button type="button" className={s.send} onClick={() => void paste()}>{t("Paste")}</button>
       : <button type="submit" className={s.send} disabled={(busy && !needing) || !draft.trim()} aria-label={t(needing ? "Send" : "Check")}>{t(needing ? "Send" : "Check")}<ArrowUp size={20} aria-hidden="true" /></button>}
   </form>;
 
-  return <section className={s.console} data-signal={signal} data-started={started || undefined} data-agent={agent || undefined} aria-label={t("Wallet terminal")} onPaste={pastePicture} onDragOver={event => event.preventDefault()} onDrop={dropPicture}>
+  return <section className={s.console} data-signal={signal} data-started={started || undefined} aria-label={t("Wallet terminal")} onPaste={pastePicture} onDragOver={event => event.preventDefault()} onDrop={dropPicture}>
     {top}
     <ScanFigure signal={signal} className={s.figure} />
     <div className={s.work}>
-      <div className={started ? s.hidden : s.intro}>{agent ? <>
+      <div className={started ? s.hidden : s.intro}>
         <ShieldGuard mood="good" className={s.hello} label={t("Perisai, the SolShield agent")} />
         <h1>{t("What happened?")}</h1>
-        <p>{t("I’m Perisai, Indonesian for “shield”. Tell me in your own words, or paste a wallet, link or transaction. I only read, so I can’t touch your money.")}</p>
-      </> : intro}</div>
+        <p>{t("I’m Perisai. Tell me in your own words, or paste a wallet, link or transaction. I only read, so I can’t touch your money.")}</p>
+      </div>
       <div className={s.log} ref={log} onWheel={() => { readerScrolled.current = true; }} onTouchMove={() => { readerScrolled.current = true; }} role="log" aria-live="polite" tabIndex={started ? 0 : -1} aria-label={t("Conversation")}>
         {turns.map(turn => <div key={turn[0].id} className={s.turn}>{turn.map(entry => {
           if (entry.type === "you") return <p key={entry.id} className={s.you}><Decode text={entry.text} />{entry.picture && <img src={entry.picture} alt="" />}</p>;

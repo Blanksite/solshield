@@ -223,7 +223,6 @@
 .foot .venice .veniceMark { width: 54px; height: 54px; }
 
 @media (max-width: 980px) {
-  .intro .hello { width: 92px; margin-bottom: 16px; }
   .agent .face { width: 62px; }
   .console { grid-template-columns: minmax(0, 1fr); padding: 0 18px; }
   .console::before { background: radial-gradient(130vw 46svh at 50% 22%, color-mix(in srgb, var(--glow) var(--spread), transparent), transparent 76%); }
@@ -233,13 +232,12 @@
   .early { display: none; }
   .work { grid-column: 1; }
   .figure { top: 34px; right: auto; left: 50%; place-items: center; width: min(104vw, 47svh); height: min(104vw, 47svh); transform: translateX(-50%); -webkit-mask: linear-gradient(#000 66%, transparent 96%); mask: linear-gradient(#000 66%, transparent 96%); }
-  .intro { padding: 38svh 0 20px; }
+  .intro { padding: 27svh 0 20px; }
   .intro h1 { font-size: clamp(2.5rem, 11.4vw, 4.4rem); }
   .intro p { margin-top: 14px; font-size: 1.05rem; }
   .console:not([data-started]) { height: auto; min-height: 100svh; }
-  .console[data-agent]:not([data-started]) .figure { width: min(76vw, 32svh); height: min(76vw, 32svh); }
-  .console[data-agent] .intro { padding-top: 27svh; }
-  .console[data-agent] .intro .hello { width: 72px; margin-bottom: 10px; }
+  .console:not([data-started]) .figure { width: min(76vw, 32svh); height: min(76vw, 32svh); }
+  .intro .hello { width: 72px; margin-bottom: 10px; }
   .console[data-started] .figure { top: 42px; width: 190px; height: 190px; }
   .console[data-started] .work { margin-top: 128px; }
   .form { height: 62px; }

@@ -3,6 +3,18 @@ Tempel hampir apa saja lalu tanyakan. Ini masih versi awal, dan bertambah setiap
 
 [Buka Wallet Terminal](/terminal)
 
+## Ceritakan ke Perisai apa yang terjadi
+Perisai adalah agen di dalam terminal. Anda tidak perlu tahu pengecekan mana yang dibutuhkan. Ceritakan saja, misalnya “USDC saya hilang, semalam saya klik link airdrop”.
+
+1. Perisai menanyakan yang belum ada, misalnya alamat publik wallet Anda.
+2. Perisai memilih pengecekannya sendiri: pembayaran mana yang aneh, bagaimana mereka masuk, ke mana uangnya pergi, dan apa yang masih bisa diambil.
+3. Anda mendapat satu jawaban berisi hal yang harus dilakukan, sesuai urutannya.
+
+AI dari Venice memilih pengecekan berikutnya dari daftar yang sudah tetap. AI tidak pernah menentukan apakah sesuatu berbahaya. Itu tugas aturan kami. AI tidak melihat alamat Anda dan tidak bisa memindahkan uang.
+
+> [!warning] Jangan pernah mengetik frasa pemulihan
+> Perisai tidak pernah membutuhkannya. Kalau Anda tidak sengaja menempelnya, halaman ini berhenti sebelum ada yang terkirim.
+
 ## Yang bisa dibaca
 - **Wallet**: aplikasi mana yang masih bisa mengambil koin dari sana, di Solana dan tujuh jaringan lain.
 - **Koin**: apakah itu tiruan, apakah bisa dijual, dan siapa yang mengendalikannya.

@@ -3,6 +3,18 @@ Collez presque n’importe quoi et posez vos questions. C’est une première ve
 
 [Ouvrir Wallet Terminal](/terminal)
 
+## Racontez à Perisai ce qui s’est passé
+Perisai est l’agent du terminal. Vous n’avez pas besoin de savoir quelle vérification choisir. Racontez simplement, par exemple « Mes USDC ont disparu, j’ai cliqué sur un lien d’airdrop hier soir ».
+
+1. Il demande ce qui manque, comme l’adresse publique de votre wallet.
+2. Il choisit lui-même les vérifications : quel paiement est étrange, comment ils sont entrés, où l’argent est allé et ce qui peut encore être pris.
+3. Vous recevez une seule réponse avec ce qu’il faut faire, dans le bon ordre.
+
+Une IA de Venice choisit la vérification suivante dans une liste fixe. Elle ne décide jamais si quelque chose est dangereux. Ce sont nos règles qui le font. Elle ne voit pas votre adresse et ne peut pas déplacer d’argent.
+
+> [!warning] Ne tapez jamais votre phrase de récupération
+> Perisai n’en a jamais besoin. Si vous la collez par erreur, la page s’arrête avant tout envoi.
+
 ## Ce qu’il lit
 - **Un portefeuille** : quelles applications peuvent encore en retirer des tokens, sur Solana et sept autres réseaux.
 - **Un token** : si c’est une copie, si vous pouvez le vendre et qui le contrôle.

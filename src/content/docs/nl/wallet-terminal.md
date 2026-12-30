@@ -3,6 +3,18 @@ Plak bijna alles en stel je vraag. Dit is een vroege versie, die elke week groei
 
 [Open Wallet Terminal](/terminal)
 
+## Vertel Perisai wat er is gebeurd
+Perisai is de agent in de terminal. Je hoeft niet te weten welke controle je nodig hebt. Vertel het gewoon, zoals “Mijn USDC is weg, ik klikte gisteren op een airdrop-link”.
+
+1. Hij vraagt wat er nog ontbreekt, zoals je openbare walletadres.
+2. Hij kiest zelf de controles: welke betaling vreemd is, hoe ze binnenkwamen, waar het geld heen ging en wat er nog weg kan.
+3. Je krijgt één antwoord met wat je moet doen, in de juiste volgorde.
+
+Een AI van Venice kiest de volgende controle uit een vaste lijst. De AI bepaalt nooit of iets gevaarlijk is. Dat doen onze regels. De AI ziet je adres niet en kan geen geld verplaatsen.
+
+> [!warning] Typ nooit je herstelzin
+> Perisai heeft die nooit nodig. Plak je hem per ongeluk, dan stopt de pagina voordat er iets wordt verstuurd.
+
 ## Wat het leest
 - **Een wallet**: welke apps er nog munten uit kunnen halen, op Solana en zeven andere netwerken.
 - **Een munt**: of het een kopie is, of je hem kunt verkopen en wie er de controle heeft.

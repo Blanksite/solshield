@@ -10,7 +10,7 @@ import s from "./terminal.module.css";
 
 export const metadata: Metadata = {
   title: "Wallet Terminal | SolShield",
-  description: "Paste a wallet, token, link or transaction, or send a screenshot. Get a plain answer about what can go wrong, on Solana and EVM networks. No wallet connection.",
+  description: "Tell Perisai what happened, or paste a wallet, token, link or transaction. It picks the checks and says what to do first. On Solana and EVM networks, without connecting your wallet.",
   alternates: { canonical: "/terminal" },
 };
 
@@ -31,11 +31,7 @@ export default function TerminalPage() {
         <span className={s.early}><ToolText text="Early version" /></span>
         <span className={s.built}><span className={s.veniceMark} aria-hidden="true" />Built in Venice</span>
         <ThemeToggleButton />
-      </nav>}
-      intro={<>
-        <h1><ToolText text="Paste a wallet. Ask anything." /></h1>
-        <p><ToolText text="Wallets, tokens, links, transactions and screenshots, explained in plain words. No wallet connection needed." /></p>
-      </>} />
+      </nav>} />
     <footer className={s.foot}>
       <p className={s.venice}><span className={s.veniceMark} aria-hidden="true" />Built in Venice</p>
       <div>
