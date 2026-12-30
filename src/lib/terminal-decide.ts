@@ -46,8 +46,8 @@ const NOT_ALLOWED = /\b(?:safe|legit|guarantee\w*|seed|phrase|private key|passwo
 /** Short, plain, and without anything that could mislead. Empty when in doubt: the step itself says enough. */
 export function tidySay(raw: unknown): string {
   if (typeof raw !== "string" || /https?:|www\.|\b[a-z0-9-]+\.(?:com|io|xyz|app|net|org|fun|ai|me)\b|0x[0-9a-f]{6}/i.test(raw)) return "";
-  // "wallet 1" means nothing to the reader.
-  const text = (tidyAnswer(raw)?.replace(/\s+/g, " ") ?? "").split(/(?<=[.!?]) /).filter(sentence => !/\b(?:wallet|payment|link) \d\b/i.test(sentence)).join(" ");
+  // "wallet 1" means nothing to the reader, and a profile or a phone number is nothing we can check.
+  const text = (tidyAnswer(raw)?.replace(/\s+/g, " ") ?? "").split(/(?<=[.!?]) /).filter(sentence => !/\b(?:wallet|payment|link) \d\b|\b(?:handle|username|user name|profiel?e?|profil|phone number|nomor (?:hp|telepon)|telefoonnummer|numéro de téléphone|gebruikersnaam)\b/i.test(sentence)).join(" ");
   return !text || text.length > 260 || NOT_ALLOWED.test(text) || text.includes("[address]") ? "" : text;
 }
 
