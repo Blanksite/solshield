@@ -5,9 +5,9 @@ import { JsonBodyTooLargeError, readBoundedJsonObject } from "./bounded-json";
 type Reply = { status?: number; body: unknown };
 
 /** The shared part of the terminal's routes: same callers, same limits, nothing cached. */
-export function terminalRoute(profile: "web-ai" | "web-tool", maxBytes: number, handle: (body: Record<string, unknown>, clientIp: string) => Promise<Reply>) {
+export function terminalRoute(profile: "web-ai" | "web-tool", maxBytes: number, handle: (body: Record<string, unknown>, clientIp: string) => Promise<Reply>, kind: "fresh" | "read" = "fresh") {
   return async (req: Request) => {
-    const guard = await guardApiRoute(req, { profile, kind: "fresh", consumeDailyBudget: false });
+    const guard = await guardApiRoute(req, { profile, kind, consumeDailyBudget: false });
     if (!guard.ok) return buildGuardErrorResponse(guard);
     const json = ({ status = 200, body }: Reply) => NextResponse.json(body, { status, headers: { ...guard.rateHeaders, "Cache-Control": "private, no-store" } });
     let body: Record<string, unknown>;

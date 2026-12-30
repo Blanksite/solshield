@@ -1,5 +1,5 @@
 import { languageNames, type SiteLanguage } from "./site-language";
-import { choices, describeCase, type Case, type Choice } from "./terminal-agent";
+import { choices, describeCase, ruleChoice, type Case, type Choice } from "./terminal-agent";
 import { TERMINAL_MODEL, tidyAnswer } from "./terminal-answer";
 import { ABOUT, type About } from "./terminal-case";
 import { VENICE_API_BASE_URL } from "./venice-ai";
@@ -31,6 +31,9 @@ Reply with one JSON object and nothing else: {"about": "...", "choose": "...", "
 - "finish" ends with the answer. Choose it as soon as another check can't change what the person should do.
 
 "say" is what the person reads before that step: one or two short sentences, at most 30 words, in {language}. Use everyday words and show that you understood them. When you ask for something, say why you need it. Leave it empty ("") when there is nothing useful to say, and always when you choose "finish".
+- Say sorry only once, and only when DONE is empty and money is gone. After that, just say what you do next and why.
+- Write "your wallet", "that payment" or "that link", never a name with a number such as "wallet 1".
+- You can only open web addresses. Never ask for a profile, name, phone number, screenshot or file.
 - Never say that something is safe or that money will come back. Never name a cause or a culprit. The checks do that.
 - Never write about recovery phrases or keys in "say". The page already warns about them.
 - Never invent a check that isn't in CAN DO.
@@ -43,9 +46,13 @@ const NOT_ALLOWED = /\b(?:safe|legit|guarantee\w*|seed|phrase|private key|passwo
 /** Short, plain, and without anything that could mislead. Empty when in doubt: the step itself says enough. */
 export function tidySay(raw: unknown): string {
   if (typeof raw !== "string" || /https?:|www\.|\b[a-z0-9-]+\.(?:com|io|xyz|app|net|org|fun|ai|me)\b|0x[0-9a-f]{6}/i.test(raw)) return "";
-  const text = tidyAnswer(raw)?.replace(/\s+/g, " ").replace(/\b(wallet|payment|link) \d\b/gi, "$1") ?? "";
+  // "wallet 1" means nothing to the reader.
+  const text = (tidyAnswer(raw)?.replace(/\s+/g, " ") ?? "").split(/(?<=[.!?]) /).filter(sentence => !/\b(?:wallet|payment|link) \d\b/i.test(sentence)).join(" ");
   return !text || text.length > 260 || NOT_ALLOWED.test(text) || text.includes("[address]") ? "" : text;
 }
+
+/** Once is kind, three times is a script. */
+const SORRY = /^(?:(?:I['’]?m|I am|we['’]re|we are) )?(?:so |very |really |truly )*sorry\b[^.!?]*[.!?]\s*|^(?:maaf|saya turut|het spijt|wat vervelend|désolée?|je suis (?:vraiment )?désolée?)\b[^.!?]*[.!?]\s*/i;
 
 /** Accepts only what the rules allow at this point. */
 export function readDecision(raw: unknown, state: Case): Decision | null {
@@ -53,10 +60,11 @@ export function readDecision(raw: unknown, state: Case): Decision | null {
   if (!reply) return null;
   const about = state.about ?? ABOUT.find(item => item === reply.about);
   if (!about) return null;
-  const choice = choices({ ...state, about }).find(item => item === reply.choose);
-  // Someone who can't be helped here, or who only has a question, needs no check.
-  if (about === "question" || about === "other") return { about, choice: "finish", say: "" };
-  return choice ? { about, choice, say: choice === "finish" ? "" : tidySay(reply.say) } : null;
+  const now = { ...state, about }, choice = choices(now).find(item => item === reply.choose);
+  // It understood the person but picked something that can't be done now. Then our own order decides.
+  if (!choice) return { about, choice: ruleChoice(now), say: "" };
+  const say = choice === "finish" ? "" : tidySay(reply.say);
+  return { about, choice, say: state.done.length || state.asked.length ? say.replace(SORRY, "") : say };
 }
 
 export async function decideNext(input: { state: Case; lang: SiteLanguage; apiKey: string; fetchImpl?: typeof fetch }): Promise<Decision> {

@@ -9,17 +9,27 @@ import { getVerifiedCanonicalAsset } from "./token-scanner";
 import { emptiedBy } from "./money-trail";
 import type { IncidentReport, IncidentTransfer } from "./wallet-incident";
 
-export async function solanaNames(mints: string[]): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  for (const mint of mints) { const known = getVerifiedCanonicalAsset(mint); if (known) names.set(mint, known.symbol); }
-  const rest = mints.filter(mint => !names.has(mint)).slice(0, 20);
-  if (!rest.length) return names;
+export const solanaNames = async (mints: string[]): Promise<Map<string, string>> => {
+  const known = new Map(mints.flatMap(mint => { const asset = getVerifiedCanonicalAsset(mint); return asset ? [[mint, asset.symbol] as const] : []; }));
+  for (const [mint, { symbol }] of await solanaCoins(mints.filter(mint => !known.has(mint)))) known.set(mint, symbol);
+  return known;
+};
+
+/** What coins are called and what one is worth, from the pool with the most money in it. */
+export async function solanaCoins(mints: string[]): Promise<Map<string, { symbol: string; usd: number | null }>> {
+  const coins = new Map<string, { symbol: string; usd: number | null; depth: number }>(), rest = mints.slice(0, 25);
+  if (!rest.length) return coins;
   try {
     const response = await fetch("https://api.dexscreener.com/tokens/v1/solana/" + rest.join(","), { signal: AbortSignal.timeout(4000), cache: "no-store" });
-    const pairs = response.ok ? await response.json() as { baseToken?: { address?: string; symbol?: string } }[] : [];
-    for (const { baseToken } of Array.isArray(pairs) ? pairs : []) if (baseToken?.address && baseToken.symbol && rest.includes(baseToken.address)) names.set(baseToken.address, baseToken.symbol);
+    const pairs = response.ok ? await response.json() as { baseToken?: { address?: string; symbol?: string }; priceUsd?: string; liquidity?: { usd?: number } }[] : [];
+    for (const { baseToken, priceUsd, liquidity } of Array.isArray(pairs) ? pairs : []) {
+      const depth = Number(liquidity?.usd ?? 0), price = Number(priceUsd);
+      if (!baseToken?.address || !baseToken.symbol || !rest.includes(baseToken.address) || (coins.get(baseToken.address)?.depth ?? -1) >= depth) continue;
+      // An empty pool can show any price.
+      coins.set(baseToken.address, { symbol: baseToken.symbol, usd: price > 0 && depth >= 1000 ? price : null, depth });
+    }
   } catch { /* Without a name the amount still says something. */ }
-  return names;
+  return coins;
 }
 
 export function summarize(report: IncidentReport, names: ReadonlyMap<string, string>, now = Date.now()): TxFacts {

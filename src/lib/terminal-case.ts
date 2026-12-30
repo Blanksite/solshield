@@ -47,6 +47,10 @@ export function caseVerdict(facts: CaseFacts, verdictOf: (part: TerminalFacts) =
   // How it happened matters most. Where the money is comes next.
   const lead = cause && cause.way !== "unread" ? cause : trail ?? [...facts.parts].sort((a, b) => ORDER.indexOf(verdictOf(a).level) - ORDER.indexOf(verdictOf(b).level))[0];
   const unfound: Line = ["No payment in the recent history of this wallet stood out."];
+  if (!lead && facts.about === "scam") return { level: "look", title: ["Treat it as a scam until you can check it"], points: [
+    ["We can’t look up a person. These rules work for almost every scam."], ["Someone who messages you first about crypto is almost always a scammer."],
+    ["Nobody can get stolen coins back for a fee."], ["Real support never asks for your recovery phrase, and never asks you to connect your wallet."],
+  ] };
   if (!lead) return facts.unfound ? { level: "unfinished", title: ["We didn’t find that payment"], points: [unfound, ["It can be older, on a network we don’t read, or in another wallet."]] }
     : { level: "unfinished", title: ["We need a bit more to help you"], points: [["Without an address, a link or a transaction there is nothing to check."]] };
   const main = verdictOf(lead);
@@ -73,6 +77,7 @@ export function caseStepsFor(facts: CaseFacts, verdictOf: (part: TerminalFacts) 
     ["Make a new wallet with a new phrase. Write it on paper, not in a photo or a file."], ["Move what’s left from every wallet with the old phrase. Start with the most valuable."],
     ["Never use the old phrase again. A new password doesn’t help, because they have the phrase."], ["Don’t send new money to the old wallet. It can be gone within seconds."], ...report,
   ];
+  if (facts.about === "scam" && !facts.parts.length) return [["Don’t pay, don’t connect your wallet and don’t sign anything."], ["Add a screenshot of the chat here and I’ll look at it."], ["Did they send you a link? Paste it here before you open it."]];
   if (cause && cause.way !== "unread") {
     const permission = ["permission", "message"].includes(causeOf(cause).cause);
     return causeSteps(cause).flatMap(line => line[0] === REPORT ? trail ? report : [line]
