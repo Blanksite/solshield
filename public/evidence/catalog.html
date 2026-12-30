@@ -6,59 +6,115 @@
 <title>All SolShield tools</title>
 <script src="/evidence/landing-back.js" defer></script>
 <style>
-:root { color-scheme:dark; background:#121314; color:#f1eee8; font-family:Geist,system-ui,sans-serif; }
+@font-face { font-family:Geist; src:url("/evidence/geist.woff2") format("woff2"); font-weight:100 900; font-display:swap; }
+@font-face { font-family:"Geist Pixel"; src:url("/evidence/geist-pixel.woff2") format("woff2"); font-weight:400; font-display:swap; }
+:root { --night:#070b30; --ink:#0b1150; --line:#ffffff24; --soft:#c3caf5; --focus:#ffb83c; color-scheme:dark; color:#f3f5ff; background:var(--night); font-family:Geist,Arial,sans-serif; scroll-behavior:smooth; }
+@media(prefers-reduced-motion:reduce) { :root { scroll-behavior:auto; } }
 * { box-sizing:border-box; }
-body { margin:0; }
-.shell { max-width:1280px; margin:0 auto; padding-inline:clamp(16px,5vw,76px); }
-header { border-bottom:1px solid #363536; }
-header a { display:inline-flex; align-items:center; gap:.65em; min-height:62px; color:inherit; text-decoration:none; font-weight:530; }
-header a:hover { text-decoration:underline; text-underline-offset:4px; }
-header a:focus-visible, .library summary:focus-visible, .library select:focus-visible, .library a:focus-visible { outline:2px solid #ff9f76; outline-offset:2px; }
+body { margin:0; -webkit-font-smoothing:antialiased; }
+a { color:inherit; }
+:where(a,input,summary,select,button):focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+.shell { width:min(100% - 40px,1240px); margin-inline:auto; }
 .sr { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 [hidden] { display:none !important; }
-.ic { fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; }
-.tool-directory { margin-block:clamp(32px,5.2vw,75px) 36px; color:#f1eee8; }
-.directory-head { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:20px; padding-bottom:16px; border-bottom:1px solid #464544; }
-.directory-head h1 { margin:0; font:420 clamp(34px,4.6vw,66px)/1.03 Geist,system-ui,sans-serif; letter-spacing:-.04em; }
-.tool-filters { display:flex; gap:8px; flex-wrap:wrap; }
-.tool-search,.tool-filters select { border:1px solid #565554; background:#17181a; border-radius:7px; color:inherit; }
-.tool-search { display:flex; align-items:center; gap:8px; min-height:44px; padding-inline:12px; }
-.tool-search .ic { width:17px; height:17px; color:#c4c1bb; }
-.tool-search input { width:15ch; min-width:0; padding:0; border:0; outline:none; color:inherit; background:transparent; font:inherit; }
-.tool-search input::placeholder { color:#c8c5bf; opacity:1; }
-.tool-filters select { max-width:100%; height:44px; padding-inline:10px; color-scheme:dark; }
-.tool-filters select,.tool-search input { font:450 14px/1.25 Geist,system-ui,sans-serif; }
-.tool-search:focus-within,.tool-filters select:focus-visible,.tool-group a:focus-visible,.directory-related a:focus-visible,.directory-empty button:focus-visible { outline:2px solid #ff9f76; outline-offset:3px; }
-#tool-count { margin:12px 0 clamp(20px,2.4vw,35px); font-size:14px; color:#c2bdb5; font-variant-numeric:tabular-nums; }
-.directory-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(28px,3.8vw,60px) clamp(30px,6.5vw,105px); align-items:start; }
-.tool-group h2 { margin:0; padding-bottom:11px; color:#f5b18d; font:520 clamp(19px,1.9vw,27px)/1.2 Geist,system-ui,sans-serif; letter-spacing:-.025em; border-bottom:1px solid #514944; }
-.tool-group ul { list-style:none; margin:0; padding:0; }
-.tool-group li { border-bottom:1px solid #333435; }
-.tool-group a { position:relative; display:grid; gap:4px; padding:12px 24px 12px 0; color:inherit; text-decoration:none; }
-.tool-group a::after { content:'↗'; position:absolute; inset-inline-end:2px; top:12px; color:#aaa69f; }
-.tool-group a:hover strong,.directory-related a:hover { text-decoration:underline; text-underline-offset:4px; color:#ffd1b9; }
-.tool-group strong { font-size:17px; font-weight:580; letter-spacing:-.015em; line-height:1.28; }
-.tool-group a span,.directory-empty p { max-width:65ch; font-size:14px; line-height:1.42; color:#c8c4be; }
-.directory-related { display:flex; flex-wrap:wrap; gap:0 24px; margin-top:32px; padding-top:8px; border-top:1px solid #39393a; }
-.directory-related a,.directory-empty button { display:inline-flex; align-items:center; min-height:44px; color:#dedad4; font:500 14px/1.35 Geist,system-ui,sans-serif; text-underline-offset:4px; }
-.directory-empty button { padding:0; background:none; border:0; color:#ffd1b9; text-decoration:underline; cursor:pointer; }
-@media(max-width:680px) {
-  .directory-groups { grid-template-columns:1fr; gap:30px; }
-  .directory-head { display:grid; align-items:start; gap:16px; }
-  .tool-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-  .tool-filters select,.tool-search input { width:100%; }
-  .tool-group a { padding-block:13px; }
-  .directory-related { gap:0 16px; }
+[data-kind="buy"] { --c:#ffb83c; }
+[data-kind="sign"] { --c:#3be3a1; }
+[data-kind="hold"] { --c:#dfe3ff; }
+[data-kind="theft"] { --c:#ff8f5e; }
+[data-kind="private"] { --c:#9aa6ff; }
+[data-kind="build"] { --c:#fff27a; }
+.px { display:block; fill:currentColor; shape-rendering:crispEdges; }
+.top a { display:inline-flex; align-items:center; gap:.65em; min-height:64px; font-weight:530; text-decoration:none; }
+.top a:hover { text-decoration:underline; text-underline-offset:4px; }
+
+.finder { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:32px clamp(32px,6vw,96px); align-items:end; padding-block:clamp(18px,2.6vw,40px) clamp(34px,4vw,60px); }
+.finder h1 { margin:0; font-size:clamp(46px,7.2vw,104px); font-weight:560; line-height:.94; letter-spacing:-.062em; text-wrap:balance; }
+.finder .hint { margin:clamp(16px,1.7vw,24px) 0 0; max-width:40ch; color:var(--soft); font-size:clamp(17px,1.35vw,20px); line-height:1.45; }
+.finder .hint a { color:#fff; text-underline-offset:.22em; }
+.tool-search { display:flex; align-items:center; gap:12px; width:min(100%,520px); min-height:64px; margin-top:clamp(24px,2.6vw,38px); padding-inline:20px; color:#161b33; background:#fff; border-radius:20px; cursor:text; }
+.tool-search svg { flex:none; width:22px; height:22px; fill:none; stroke:#414eb2; stroke-width:1.9; stroke-linecap:round; }
+.tool-search input { flex:1; min-width:0; height:60px; padding:0; color:inherit; background:none; border:0; outline:0; font:500 19px/1.2 Geist,Arial,sans-serif; }
+.tool-search input::placeholder { color:#5a6180; opacity:1; }
+.tool-search input::-webkit-search-cancel-button { filter:grayscale(1); }
+.tool-search:focus-within { outline:3px solid var(--focus); outline-offset:3px; }
+/* One tile for each tool. Searching keeps the ones that match lit. */
+.wall { display:grid; grid-template-columns:repeat(5,clamp(62px,6.1vw,88px)); gap:6px; }
+.wall a { display:grid; place-items:center; aspect-ratio:1; color:var(--ink); background:var(--c); transition:color .16s,background-color .16s; }
+.wall .px { width:50%; }
+.wall a[data-off] { color:#3b468f; background:#121950; }
+.wall a:hover { color:var(--c); background:var(--ink); box-shadow:inset 0 0 0 3px var(--c); }
+.tally { position:relative; min-height:34px; margin:14px 0 0; font:400 27px/1.2 "Geist Pixel",ui-monospace,monospace; letter-spacing:-.03em; }
+.tally p { margin:0; }
+.tally[data-name] p { visibility:hidden; }
+.tally[data-name]::after { content:attr(data-name); position:absolute; inset:0; white-space:nowrap; }
+
+.jump { position:sticky; z-index:3; top:0; background:var(--night); border-block:1px solid var(--line); }
+.jump div { display:flex; gap:4px 26px; overflow-x:auto; scrollbar-width:none; }
+.jump div::-webkit-scrollbar { display:none; }
+.jump a { display:inline-flex; flex:none; align-items:center; gap:9px; min-height:54px; font-size:15px; font-weight:560; text-decoration:none; }
+.jump a::before { content:""; width:12px; height:12px; background:var(--c); }
+.jump a:hover { text-decoration:underline; text-underline-offset:5px; }
+.jump a:focus-visible { outline-offset:-3px; }
+
+.tool-group { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,9fr); gap:24px clamp(28px,4.4vw,72px); align-items:start; padding-block:clamp(38px,4.4vw,68px); scroll-margin-top:55px; }
+.tool-group + .tool-group { border-top:1px solid var(--line); }
+.group-name { position:sticky; top:86px; }
+.group-name h2 { margin:0; font-size:clamp(32px,3.3vw,48px); font-weight:560; line-height:1; letter-spacing:-.052em; text-wrap:balance; }
+.group-name p { margin:12px 0 0; color:var(--soft); font-size:17px; line-height:1.4; }
+.tool-group ul { list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px clamp(18px,2.4vw,36px); margin:0; padding:0; }
+.tool-group li a { display:grid; grid-template-columns:56px minmax(0,1fr); gap:16px; align-items:start; height:100%; padding-block:12px; text-decoration:none; }
+.tool-group .px { box-sizing:border-box; width:56px; height:56px; padding:12px; color:var(--ink); background:var(--c); }
+.tool-group strong { display:block; font-size:19px; font-weight:620; line-height:1.2; letter-spacing:-.028em; }
+.tool-group small { display:block; margin-top:5px; max-width:44ch; color:var(--soft); font-size:15px; line-height:1.42; }
+.tool-group li a:hover strong { text-decoration:underline; text-underline-offset:.2em; text-decoration-thickness:2px; }
+.tool-group .lead { grid-column:1 / -1; margin-bottom:12px; }
+.lead a { grid-template-columns:auto minmax(0,1fr) !important; gap:clamp(20px,2.4vw,36px) !important; align-items:center !important; padding:clamp(20px,2vw,30px) !important; color:var(--ink); background:var(--c); }
+.tool-group .lead .px { width:clamp(84px,8.4vw,122px); height:auto; aspect-ratio:1; padding:clamp(16px,1.7vw,24px); color:var(--c); background:var(--ink); }
+.tool-group .lead strong { font-size:clamp(28px,2.7vw,40px); font-weight:600; line-height:1; letter-spacing:-.05em; }
+.tool-group .lead small { margin-top:11px; max-width:46ch; color:var(--ink); font-size:clamp(16px,1.25vw,18px); font-weight:500; }
+.tool-group .lead a:focus-visible { outline-color:#fff; }
+
+.directory-empty { padding-block:44px 60px; }
+.directory-empty p { margin:0 0 6px; font-size:24px; font-weight:560; letter-spacing:-.03em; }
+.directory-empty button { min-height:44px; padding:0; color:#fff; background:none; border:0; font:500 17px/1.4 Geist,Arial,sans-serif; text-decoration:underline; text-underline-offset:.22em; cursor:pointer; }
+.directory-related { display:flex; flex-wrap:wrap; gap:0 28px; padding-block:14px; border-top:1px solid var(--line); }
+.directory-related a { display:inline-flex; align-items:center; min-height:48px; font-size:16px; font-weight:540; text-underline-offset:.24em; }
+.library { border-block:1px solid var(--line); }
+.library summary { min-height:64px; display:flex; align-items:center; gap:12px; font-size:19px; font-weight:560; letter-spacing:-.02em; cursor:pointer; list-style:none; }
+.library summary::-webkit-details-marker { display:none; }
+.library summary::before { content:""; width:0; height:0; border-block:7px solid transparent; border-inline-start:11px solid #fff; transition:transform .15s; }
+.library[open] summary::before { transform:rotate(90deg); }
+.library summary span { color:var(--soft); font-size:15px; font-weight:450; }
+.library-body { max-width:820px; padding:4px 0 28px; }
+.library label { display:grid; gap:7px; color:var(--soft); font-size:15px; }
+.library select { width:min(100%,390px); min-height:48px; padding:8px 12px; color:#fff; background:#121950; border:1px solid #ffffff3d; border-radius:12px; font:inherit; }
+.library video { display:block; width:100%; aspect-ratio:16/9; margin:14px 0 4px; background:#04061c; }
+.library a { display:inline-flex; align-items:center; min-height:44px; text-underline-offset:.22em; font-size:15px; }
+.library .media-status { margin:0; color:var(--soft); font-size:14px; }
+.catalog-footer { width:min(100% - 40px,1240px); }
+@media(max-width:900px) {
+  .tool-group { grid-template-columns:minmax(0,1fr); }
+  .group-name { position:static; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; }
+  .group-name p { margin:0; }
 }
-.library { margin-block:26px 80px; border-block:1px solid #464544; }
-.library summary { width:fit-content; padding:16px 3px; color:#ece8e3; cursor:pointer; }
-.library summary span { margin-left:5px; color:#c8c4be; font-size:13px; }
-.library-body { max-width:820px; padding:4px 0 24px; }
-.library label { display:grid; gap:7px; font-size:14px; color:#c8c4be; }
-.library select { width:min(100%,390px); min-height:44px; padding:8px 12px; background:#19191a; color:inherit; border:1px solid #565554; border-radius:7px; font:inherit; }
-.library video { display:block; width:100%; aspect-ratio:16/9; margin:14px 0 4px; background:#090909; }
-.library a { display:inline-flex; align-items:center; min-height:44px; color:#f2c2a5; text-underline-offset:3px; font-size:14px; }
-.library .media-status { margin:0; color:#c8c4be; font-size:14px; }
+@media(max-width:760px) {
+  .shell,.catalog-footer { width:calc(100% - 32px); }
+  .finder { grid-template-columns:minmax(0,1fr); gap:0; padding-block:14px 26px; }
+  .wall { display:none; }
+  .tally { min-height:0; margin-top:14px; font-size:21px; }
+  .tool-search { width:100%; min-height:60px; }
+  .jump div { width:100%; padding-inline:16px; }
+  .jump a { min-height:50px; }
+  .tool-group { gap:16px; padding-block:34px 26px; }
+  .tool-group ul { grid-template-columns:minmax(0,1fr); gap:2px; }
+  .tool-group li a { grid-template-columns:48px minmax(0,1fr); gap:14px; padding-block:11px; }
+  .tool-group .px { width:48px; height:48px; padding:10px; }
+  .tool-group .lead { margin-bottom:8px; }
+  .lead a { align-items:start !important; gap:16px !important; padding:16px !important; }
+  .tool-group .lead .px { width:70px; padding:14px; }
+  .tool-group .lead small { margin-top:8px; }
+}
+@media(prefers-reduced-motion:reduce) { .wall a,.library summary::before { transition:none; } }
 </style>
 <link rel="stylesheet" href="/evidence/language.css">
   <link rel="stylesheet" href="/evidence/library-pages.css">
@@ -67,12 +123,12 @@ header a:focus-visible, .library summary:focus-visible, .library select:focus-vi
   <script src="/language-menu.js" defer></script>
   <script src="/evidence/language.js" defer></script>
   <link rel="icon" href="/evidence/solshield.png">
-<meta name="description" content="Find the SolShield tool for checking a project, reviewing a wallet request, tracing a transfer, or protecting your privacy.">
+<meta name="description" content="Find the SolShield tool for the moment you’re in: before you buy, before you sign, while you hold, or after a theft.">
   <link rel="canonical" href="https://sol-shield.xyz/tools">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SolShield">
   <meta property="og:title" content="All SolShield tools">
-  <meta property="og:description" content="Find the SolShield tool for checking a project, reviewing a wallet request, tracing a transfer, or protecting your privacy.">
+  <meta property="og:description" content="Find the SolShield tool for the moment you’re in: before you buy, before you sign, while you hold, or after a theft.">
   <meta property="og:url" content="https://sol-shield.xyz/tools">
   <meta property="og:image" content="https://sol-shield.xyz/og-image.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -80,77 +136,148 @@ header a:focus-visible, .library summary:focus-visible, .library select:focus-vi
   <script src="/visitor-count.js" defer></script>
 </head>
 <body>
-<header><nav class="shell" aria-label="Page navigation"><a href="/#tools" data-landing-back><span aria-hidden="true">←</span> Back to SolShield</a></nav></header>
-<main class="shell">
-<section class="tool-directory" id="more-tools" aria-labelledby="directory-title" tabindex="-1">
-    <div class="directory-head">
-      <h1 id="directory-title">All SolShield tools</h1>
-      <div class="tool-filters" hidden>
-        <label class="tool-search"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span class="sr">Search tools</span><input id="tool-search" type="search" placeholder="Search tools" autocomplete="off"></label>
-        <label><span class="sr">Filter tools by category</span><select id="tool-category"><option value="">All categories</option><option value="research">Research a project</option><option value="safety">Before you sign</option><option value="investigation">Investigate a transfer</option><option value="privacy">Check your privacy</option><option value="build">For developers and holders</option></select></label>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-buildcheck" viewBox="0 0 11 11"><path d="M2 0h5v1h-5zM1 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM8 2h1v1h-1zM0 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM5 4h1v1h-1zM8 4h1v1h-1zM0 5h1v1h-1zM3 5h2v1h-2zM8 5h1v1h-1zM0 6h1v1h-1zM8 6h1v1h-1zM1 7h1v1h-1zM7 7h1v1h-1zM2 8h5v1h-5zM8 8h1v1h-1zM9 9h1v1h-1zM10 10h1v1h-1z"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 11 11"><path d="M4 1h1v1h-1zM4 2h1v1h-1zM3 3h2v1h-2zM3 4h2v1h-2zM8 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM7 5h2v1h-2zM0 6h3v1h-3zM5 6h1v1h-1zM7 6h1v1h-1zM9 6h2v1h-2zM5 7h1v1h-1zM7 7h1v1h-1zM6 8h2v1h-2zM6 9h1v1h-1z"/></symbol>
+  <symbol id="i-lineage" viewBox="0 0 11 11"><path d="M4 0h3v1h-3zM4 1h3v1h-3zM4 2h3v1h-3zM5 3h1v1h-1zM1 4h9v1h-9zM1 5h1v1h-1zM9 5h1v1h-1zM1 6h1v1h-1zM9 6h1v1h-1zM0 7h3v1h-3zM8 7h3v1h-3zM0 8h3v1h-3zM8 8h3v1h-3zM0 9h3v1h-3zM8 9h3v1h-3z"/></symbol>
+  <symbol id="i-token" viewBox="0 0 11 11"><path d="M3 0h5v1h-5zM2 1h1v1h-1zM5 1h1v1h-1zM8 1h1v1h-1zM1 2h1v1h-1zM4 2h3v1h-3zM9 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM4 5h3v1h-3zM10 5h1v1h-1zM0 6h1v1h-1zM5 6h1v1h-1zM7 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM10 7h1v1h-1zM1 8h1v1h-1zM4 8h3v1h-3zM9 8h1v1h-1zM2 9h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM3 10h5v1h-5z"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 11 11"><path d="M1 1h4v1h-4zM1 2h4v1h-4zM1 3h4v1h-4zM7 3h3v1h-3zM1 4h4v1h-4zM7 4h3v1h-3zM1 5h4v1h-4zM7 5h3v1h-3zM1 6h4v1h-4zM7 6h3v1h-3zM1 7h4v1h-4zM7 7h3v1h-3zM1 8h4v1h-4zM7 8h3v1h-3zM0 10h11v1h-11z"/></symbol>
+  <symbol id="i-wallets" viewBox="0 0 11 11"><path d="M3 2h5v1h-5zM1 3h2v1h-2zM8 3h2v1h-2zM0 4h1v1h-1zM4 4h3v1h-3zM10 4h1v1h-1zM0 5h1v1h-1zM4 5h3v1h-3zM10 5h1v1h-1zM0 6h1v1h-1zM4 6h3v1h-3zM10 6h1v1h-1zM1 7h2v1h-2zM8 7h2v1h-2zM3 8h5v1h-5z"/></symbol>
+  <symbol id="i-guard" viewBox="0 0 11 11"><path d="M5 0h1v1h-1zM2 1h7v1h-7zM0 2h11v1h-11zM0 3h8v1h-8zM9 3h2v1h-2zM0 4h7v1h-7zM8 4h3v1h-3zM0 5h2v1h-2zM3 5h3v1h-3zM7 5h4v1h-4zM1 6h2v1h-2zM4 6h1v1h-1zM6 6h4v1h-4zM1 7h3v1h-3zM5 7h5v1h-5zM2 8h7v1h-7zM3 9h5v1h-5zM5 10h1v1h-1z"/></symbol>
+  <symbol id="i-firewall" viewBox="0 0 11 11"><path d="M0 0h4v1h-4zM5 0h6v1h-6zM0 1h4v1h-4zM5 1h6v1h-6zM0 3h1v1h-1zM2 3h6v1h-6zM9 3h2v1h-2zM0 4h1v1h-1zM2 4h6v1h-6zM9 4h2v1h-2zM0 6h5v1h-5zM6 6h5v1h-5zM0 7h5v1h-5zM6 7h5v1h-5zM0 9h2v1h-2zM3 9h6v1h-6zM10 9h1v1h-1zM0 10h2v1h-2zM3 10h6v1h-6zM10 10h1v1h-1z"/></symbol>
+  <symbol id="i-phishing" viewBox="0 0 11 11"><path d="M6 0h2v1h-2zM6 1h2v1h-2zM7 2h1v1h-1zM7 3h1v1h-1zM7 4h1v1h-1zM1 5h1v1h-1zM7 5h1v1h-1zM1 6h2v1h-2zM7 6h1v1h-1zM1 7h3v1h-3zM7 7h1v1h-1zM1 8h1v1h-1zM7 8h1v1h-1zM1 9h2v1h-2zM6 9h2v1h-2zM2 10h5v1h-5z"/></symbol>
+  <symbol id="i-recipient" viewBox="0 0 11 11"><path d="M4 0h3v1h-3zM3 1h5v1h-5zM3 2h5v1h-5zM3 3h5v1h-5zM4 4h3v1h-3zM2 6h7v1h-7zM1 7h9v1h-9zM1 8h9v1h-9zM1 9h9v1h-9z"/></symbol>
+  <symbol id="i-airdrop" viewBox="0 0 11 11"><path d="M3 0h5v1h-5zM1 1h9v1h-9zM0 2h11v1h-11zM0 3h11v1h-11zM0 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM10 4h1v1h-1zM1 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM3 7h5v1h-5zM3 8h5v1h-5zM3 9h5v1h-5z"/></symbol>
+  <symbol id="i-intent" viewBox="0 0 11 11"><path d="M1 1h9v1h-9zM0 2h11v1h-11zM0 3h2v1h-2zM3 3h2v1h-2zM6 3h2v1h-2zM9 3h2v1h-2zM0 4h2v1h-2zM3 4h2v1h-2zM6 4h2v1h-2zM9 4h2v1h-2zM0 5h11v1h-11zM1 6h9v1h-9zM3 7h2v1h-2zM2 8h2v1h-2zM2 9h1v1h-1z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 11 11"><path d="M0 0h11v1h-11zM0 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM5 6h4v1h-4zM10 6h1v1h-1zM0 7h1v1h-1zM10 7h1v1h-1zM0 8h11v1h-11zM3 10h5v1h-5z"/></symbol>
+  <symbol id="i-detox" viewBox="0 0 11 11"><path d="M9 0h2v1h-2zM8 1h2v1h-2zM7 2h2v1h-2zM6 3h2v1h-2zM3 4h4v1h-4zM2 5h5v1h-5zM1 6h7v1h-7zM0 7h1v1h-1zM2 7h1v1h-1zM4 7h4v1h-4zM0 8h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM5 9h1v1h-1z"/></symbol>
+  <symbol id="i-watchdog" viewBox="0 0 11 11"><path d="M0 0h2v1h-2zM9 0h2v1h-2zM0 1h3v1h-3zM8 1h3v1h-3zM0 2h11v1h-11zM0 3h1v1h-1zM2 3h7v1h-7zM10 3h1v1h-1zM2 4h1v1h-1zM4 4h3v1h-3zM8 4h1v1h-1zM2 5h7v1h-7zM2 6h2v1h-2zM5 6h1v1h-1zM7 6h2v1h-2zM2 7h3v1h-3zM6 7h3v1h-3zM3 8h5v1h-5zM4 9h3v1h-3z"/></symbol>
+  <symbol id="i-follow" viewBox="0 0 11 11"><path d="M0 0h2v1h-2zM0 1h2v1h-2zM2 2h1v1h-1zM3 3h1v1h-1zM4 4h3v1h-3zM4 5h3v1h-3zM4 6h3v1h-3zM7 7h1v1h-1zM8 8h1v1h-1zM9 9h2v1h-2zM9 10h2v1h-2z"/></symbol>
+  <symbol id="i-incident" viewBox="0 0 11 11"><path d="M1 0h8v1h-8zM1 1h1v1h-1zM8 1h2v1h-2zM1 2h1v1h-1zM9 2h1v1h-1zM1 3h1v1h-1zM3 3h5v1h-5zM9 3h1v1h-1zM1 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM3 5h5v1h-5zM9 5h1v1h-1zM1 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM3 7h3v1h-3zM9 7h1v1h-1zM1 8h1v1h-1zM9 8h1v1h-1zM1 9h9v1h-9z"/></symbol>
+  <symbol id="i-autopsy" viewBox="0 0 11 11"><path d="M0 1h2v1h-2zM0 2h2v1h-2zM0 3h4v1h-4zM0 4h4v1h-4zM1 5h4v1h-4zM3 6h4v1h-4zM6 7h2v1h-2zM10 7h1v1h-1zM7 8h4v1h-4zM8 9h3v1h-3zM7 10h4v1h-4z"/></symbol>
+  <symbol id="i-privacy" viewBox="0 0 11 11"><path d="M3 0h5v1h-5zM2 1h2v1h-2zM7 1h2v1h-2zM2 2h1v1h-1zM8 2h1v1h-1zM2 3h1v1h-1zM8 3h1v1h-1zM1 4h9v1h-9zM1 5h9v1h-9zM1 6h4v1h-4zM6 6h4v1h-4zM1 7h4v1h-4zM6 7h4v1h-4zM1 8h9v1h-9zM1 9h9v1h-9z"/></symbol>
+  <symbol id="i-rings" viewBox="0 0 11 11"><path d="M3 0h5v1h-5zM2 1h1v1h-1zM8 1h1v1h-1zM1 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM4 3h3v1h-3zM10 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM7 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM4 7h3v1h-3zM10 7h1v1h-1zM1 8h1v1h-1zM9 8h1v1h-1zM2 9h1v1h-1zM8 9h1v1h-1zM3 10h5v1h-5z"/></symbol>
+  <symbol id="i-mcp" viewBox="0 0 11 11"><path d="M2 0h2v1h-2zM7 0h2v1h-2zM2 1h2v1h-2zM7 1h2v1h-2zM2 2h2v1h-2zM7 2h2v1h-2zM0 3h11v1h-11zM0 4h11v1h-11zM0 5h11v1h-11zM1 6h9v1h-9zM2 7h7v1h-7zM4 8h3v1h-3zM5 9h1v1h-1zM5 10h1v1h-1z"/></symbol>
+  <symbol id="i-policy" viewBox="0 0 11 11"><path d="M3 0h5v1h-5zM4 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM2 5h1v1h-1zM8 5h1v1h-1zM1 6h1v1h-1zM9 6h1v1h-1zM1 7h9v1h-9zM0 8h11v1h-11zM0 9h11v1h-11zM1 10h9v1h-9z"/></symbol>
+  <symbol id="i-blinks" viewBox="0 0 11 11"><path d="M6 0h3v1h-3zM5 1h3v1h-3zM4 2h3v1h-3zM3 3h3v1h-3zM2 4h8v1h-8zM1 5h8v1h-8zM5 6h3v1h-3zM4 7h3v1h-3zM3 8h3v1h-3zM2 9h2v1h-2zM1 10h1v1h-1z"/></symbol>
+  <symbol id="i-lean" viewBox="0 0 11 11"><path d="M9 1h2v1h-2zM8 2h2v1h-2zM1 3h2v1h-2zM7 3h2v1h-2zM2 4h2v1h-2zM6 4h2v1h-2zM3 5h4v1h-4zM4 6h2v1h-2zM1 8h9v1h-9zM1 10h6v1h-6z"/></symbol>
+  <symbol id="i-shadow" viewBox="0 0 11 11"><path d="M0 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM0 2h1v1h-1zM6 2h1v1h-1zM0 3h1v1h-1zM6 3h1v1h-1zM0 4h1v1h-1zM4 4h7v1h-7zM0 5h1v1h-1zM4 5h7v1h-7zM0 6h4v1h-4zM5 6h6v1h-6zM4 7h7v1h-7zM4 8h7v1h-7zM4 9h7v1h-7zM4 10h7v1h-7z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 11 11"><path d="M2 1h7v1h-7zM1 2h1v1h-1zM3 2h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM0 3h11v1h-11zM1 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM3 6h1v1h-1zM5 6h1v1h-1zM7 6h1v1h-1zM4 7h3v1h-3zM5 8h1v1h-1z"/></symbol>
+</svg>
+<header class="top"><nav class="shell" aria-label="Page navigation"><a href="/#tools" data-landing-back><span aria-hidden="true">←</span> Back to SolShield</a></nav></header>
+<main>
+  <section class="tool-directory" id="more-tools" aria-labelledby="directory-title" tabindex="-1">
+    <div class="finder shell">
+      <div>
+        <h1 id="directory-title">Find the right tool.</h1>
+        <p class="hint">Not sure which one? <a href="/">Paste it on the front page</a> and we’ll pick for you.</p>
+        <label class="tool-search" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span class="sr">Search tools</span><input id="tool-search" type="search" placeholder="Search tools" autocomplete="off"></label>
+      </div>
+      <div>
+        <div class="wall" aria-hidden="true">
+        <a href="/buildcheck" data-kind="buy" data-for="buildcheck" data-name="BuildCheck" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-buildcheck"/></svg></a>
+        <a href="/buildcheck/pulse" data-kind="buy" data-for="pulse" data-name="BuildCheck Pulse" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-pulse"/></svg></a>
+        <a href="/dev-lineage" data-kind="buy" data-for="lineage" data-name="Dev Lineage" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-lineage"/></svg></a>
+        <a href="/token-audit" data-kind="buy" data-for="token" data-name="Token Audit" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-token"/></svg></a>
+        <a href="/buildcheck/compare" data-kind="buy" data-for="compare" data-name="Holder Snapshot Compare" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-compare"/></svg></a>
+        <a href="/wallets" data-kind="buy" data-for="wallets" data-name="Wallets to Watch" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-wallets"/></svg></a>
+        <a href="/browser-guard" data-kind="sign" data-for="guard" data-name="Browser Guard" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-guard"/></svg></a>
+        <a href="/tx-firewall" data-kind="sign" data-for="firewall" data-name="Tx Firewall" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-firewall"/></svg></a>
+        <a href="/phishing-check" data-kind="sign" data-for="phishing" data-name="Phishing Vision" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-phishing"/></svg></a>
+        <a href="/recipient-check" data-kind="sign" data-for="recipient" data-name="Recipient Check" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-recipient"/></svg></a>
+        <a href="/airdrop" data-kind="sign" data-for="airdrop" data-name="Airdrop Check" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-airdrop"/></svg></a>
+        <a href="/tx-firewall#security-tab-intent" data-kind="sign" data-for="intent" data-name="Intent Copilot" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-intent"/></svg></a>
+        <a href="/terminal" data-kind="hold" data-for="terminal" data-name="Wallet Terminal" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-terminal"/></svg></a>
+        <a href="/wallet-detox" data-kind="hold" data-for="detox" data-name="Wallet Detox" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-detox"/></svg></a>
+        <a href="/watchdog" data-kind="hold" data-for="watchdog" data-name="Proof-of-Ship Watchdog" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-watchdog"/></svg></a>
+        <a href="/wallet-incident" data-kind="theft" data-for="incident" data-name="Wallet Incident" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-incident"/></svg></a>
+        <a href="/autopsy" data-kind="theft" data-for="autopsy" data-name="Rug Autopsy" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-autopsy"/></svg></a>
+        <a href="/privacy-check" data-kind="private" data-for="privacy" data-name="Privacy Check" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-privacy"/></svg></a>
+        <a href="/privacy-check/watch" data-kind="private" data-for="rings" data-name="Privacy Watch" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-rings"/></svg></a>
+        <a href="/agent-firewall" data-kind="build" data-for="mcp" data-name="SolShield MCP" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-mcp"/></svg></a>
+        <a href="/vault" data-kind="build" data-for="policy" data-name="Policy Lab (Devnet)" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-policy"/></svg></a>
+        <a href="/vault#security-tab-blinks" data-kind="build" data-for="blinks" data-name="Blinks Studio" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-blinks"/></svg></a>
+        <a href="/proofs#lean-verifier" data-kind="build" data-for="lean" data-name="Lean Repo Verifier" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-lean"/></svg></a>
+        <a href="/proofs#shadow-simulator" data-kind="build" data-for="shadow" data-name="Shadow Simulator" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-shadow"/></svg></a>
+        <a href="/shield" data-kind="build" data-for="shield" data-name="$SHIELD Holder Utility" tabindex="-1"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-shield"/></svg></a>
+        </div>
+        <div class="tally"><p id="tool-count" role="status">25 tools</p></div>
       </div>
     </div>
-    <p id="tool-count" role="status">24 tools</p>
-    <div class="directory-groups">
-      <section class="tool-group" aria-labelledby="group-research" data-category="research">
-        <h2 id="group-research">Research a project</h2>
+    <nav class="jump" aria-label="Moments"><div class="shell">
+        <a href="#buy" data-kind="buy">Before you buy</a>
+        <a href="#sign" data-kind="sign">Before you sign</a>
+        <a href="#hold" data-kind="hold">While you hold</a>
+        <a href="#theft" data-kind="theft">After a theft</a>
+        <a href="#private" data-kind="private">For your privacy</a>
+        <a href="#build" data-kind="build">For builders and holders</a>
+    </div></nav>
+    <div class="directory-groups shell">
+      <section class="tool-group" id="buy" data-kind="buy" aria-labelledby="group-buy">
+        <div class="group-name"><h2 id="group-buy">Before you buy</h2><p>Is this project real?</p></div>
         <ul>
-          <li data-tool data-keywords="who’s selling staking contracts"><a href="/buildcheck"><strong>BuildCheck</strong><span>Check project claims against code, websites, and onchain activity. Use Baby mode on X for a plain-English summary.</span></a></li>
-          <li data-tool data-keywords="launch radar migration"><a href="/buildcheck/pulse"><strong>BuildCheck Pulse</strong><span>Find newly launched tokens and open a project check from the same screen.</span></a></li>
-          <li data-tool data-keywords="developer funding creator"><a href="/dev-lineage"><strong>Dev Lineage</strong><span>Trace who funded a deployer wallet.</span></a></li>
-          <li data-tool data-keywords="authority mint freeze"><a href="/token-audit"><strong>Token Audit</strong><span>Check who can mint more tokens or freeze a Solana token account.</span></a></li>
-          <li data-tool data-keywords="snapshot owners distribution"><a href="/buildcheck/compare"><strong>Holder Snapshot Compare</strong><span>Compare holder concentration across two saved BuildCheck reports.</span></a></li>
-          <li data-tool data-keywords="monitor github"><a href="/watchdog"><strong>Proof-of-Ship Watchdog</strong><span>Follow changes to a project’s code, website, and onchain activity.</span></a></li>
+          <li data-tool="buildcheck" data-keywords="who’s selling staking contracts baby mode claims code" class="lead"><a href="/buildcheck"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-buildcheck"/></svg><span><strong>BuildCheck</strong><small>Paste a coin or a website. We open the product, try it, and tell you if the tech works.</small></span></a></li>
+          <li data-tool="pulse" data-keywords="launch radar migration"><a href="/buildcheck/pulse"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-pulse"/></svg><span><strong>BuildCheck Pulse</strong><small>See new token launches, and check one from the same screen.</small></span></a></li>
+          <li data-tool="lineage" data-keywords="developer funding creator deployer"><a href="/dev-lineage"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-lineage"/></svg><span><strong>Dev Lineage</strong><small>See who funded the wallet that made a token.</small></span></a></li>
+          <li data-tool="token" data-keywords="authority mint freeze"><a href="/token-audit"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-token"/></svg><span><strong>Token Audit</strong><small>Check who can still make more of a Solana token, or freeze it.</small></span></a></li>
+          <li data-tool="compare" data-keywords="snapshot owners distribution concentration"><a href="/buildcheck/compare"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-compare"/></svg><span><strong>Holder Snapshot Compare</strong><small>See how a token’s biggest holders changed between two checks.</small></span></a></li>
+          <li data-tool="wallets" data-keywords="watchlist"><a href="/wallets"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-wallets"/></svg><span><strong>Wallets to Watch</strong><small>See a token’s early buyers, and follow what a wallet does.</small></span></a></li>
         </ul>
       </section>
-      <section class="tool-group" aria-labelledby="group-safety" data-category="safety">
-        <h2 id="group-safety">Before you sign</h2>
+      <section class="tool-group" id="sign" data-kind="sign" aria-labelledby="group-sign">
+        <div class="group-name"><h2 id="group-sign">Before you sign</h2><p>What am I agreeing to?</p></div>
         <ul>
-          <li data-tool data-keywords="terminal ai chat ask beginner wallet check permissions approval link scam"><a href="/terminal"><strong>Wallet Terminal</strong><span>Paste a wallet or a link and ask about it in plain words.</span></a></li>
-          <li data-tool data-keywords="extension chrome approval"><a href="/browser-guard"><strong>Browser Guard</strong><span>Review a supported wallet request in Chrome before it reaches your wallet.</span></a></li>
-          <li data-tool data-keywords="pre-sign sandbox transaction firewall simulate"><a href="/tx-firewall"><strong>Tx Firewall</strong><span>Preview what a Solana transaction could move before signing it.</span></a></li>
-          <li data-tool data-keywords="screenshot phishing vision venice popup dm scam ocr"><a href="/phishing-check"><strong>Phishing Vision</strong><span>Upload or paste a suspicious wallet popup, airdrop, or DM screenshot for zero-retention Venice AI phishing inspection.</span></a></li>
-          <li data-tool data-keywords="destination address"><a href="/recipient-check"><strong>Recipient Check</strong><span>Check the address you’re about to send funds to.</span></a></li>
-          <li data-tool data-keywords="website phishing claim"><a href="/airdrop"><strong>Airdrop Check</strong><span>Inspect an airdrop claim link before connecting your wallet.</span></a></li>
-          <li data-tool data-keywords="allowance permissions revoke"><a href="/wallet-detox"><strong>Wallet Detox</strong><span>See which approvals are still active and choose which to revoke.</span></a></li>
-          <li data-tool data-keywords="swap quote"><a href="/tx-firewall#security-tab-intent"><strong>Intent Copilot</strong><span>Describe a swap in your own words and inspect the proposed transaction.</span></a></li>
+          <li data-tool="guard" data-keywords="extension chrome approval" class="lead"><a href="/browser-guard"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-guard"/></svg><span><strong>Browser Guard</strong><small>A Chrome extension that checks a wallet request before it reaches your wallet.</small></span></a></li>
+          <li data-tool="firewall" data-keywords="pre-sign sandbox transaction firewall simulate"><a href="/tx-firewall"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-firewall"/></svg><span><strong>Tx Firewall</strong><small>See what a Solana transaction could take before you sign it.</small></span></a></li>
+          <li data-tool="phishing" data-keywords="screenshot phishing vision venice popup dm scam ocr"><a href="/phishing-check"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-phishing"/></svg><span><strong>Phishing Vision</strong><small>Upload a screenshot of a popup or message. Venice AI looks for signs of a scam.</small></span></a></li>
+          <li data-tool="recipient" data-keywords="destination address"><a href="/recipient-check"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-recipient"/></svg><span><strong>Recipient Check</strong><small>Check an address before you send money to it.</small></span></a></li>
+          <li data-tool="airdrop" data-keywords="website phishing claim"><a href="/airdrop"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-airdrop"/></svg><span><strong>Airdrop Check</strong><small>Check a claim link before you connect your wallet.</small></span></a></li>
+          <li data-tool="intent" data-keywords="swap quote"><a href="/tx-firewall#security-tab-intent"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-intent"/></svg><span><strong>Intent Copilot</strong><small>Describe a swap in your own words, then check the transaction it makes.</small></span></a></li>
         </ul>
       </section>
-      <section class="tool-group" aria-labelledby="group-investigation" data-category="investigation">
-        <h2 id="group-investigation">Investigate a transfer</h2>
+      <section class="tool-group" id="hold" data-kind="hold" aria-labelledby="group-hold">
+        <div class="group-name"><h2 id="group-hold">While you hold</h2><p>Is my wallet still safe?</p></div>
         <ul>
-          <li data-tool data-keywords="analyst drain missing funds bridge cctp"><a href="/wallet-incident"><strong>Wallet Incident</strong><span>Follow a transfer, check the receipts, and use Trace Further to follow the next hop.</span></a></li>
-          <li data-tool data-keywords="rugpull postmortem"><a href="/autopsy"><strong>Rug Autopsy</strong><span>Reconstruct what happened around a suspected token rug pull.</span></a></li>
-          <li data-tool data-keywords="watchlist"><a href="/wallets"><strong>Wallets to Watch</strong><span>Explore early buyers and the activity of wallets you’re following.</span></a></li>
+          <li data-tool="terminal" data-keywords="terminal ai chat ask beginner wallet check permissions approval link scam" class="lead"><a href="/terminal"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-terminal"/></svg><span><strong>Wallet Terminal</strong><small>Paste a wallet and ask anything. You get a plain answer about what can go wrong.</small></span></a></li>
+          <li data-tool="detox" data-keywords="allowance permissions revoke approvals reminder"><a href="/wallet-detox"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-detox"/></svg><span><strong>Wallet Detox</strong><small>See which old permissions are still active, and choose which to remove.</small></span></a></li>
+          <li data-tool="watchdog" data-keywords="monitor github"><a href="/watchdog"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-watchdog"/></svg><span><strong>Proof-of-Ship Watchdog</strong><small>Follow changes to a project’s code, website and onchain activity.</small></span></a></li>
         </ul>
       </section>
-      <section class="tool-group" aria-labelledby="group-privacy" data-category="privacy">
-        <h2 id="group-privacy">Check your privacy</h2>
+      <section class="tool-group" id="theft" data-kind="theft" aria-labelledby="group-theft">
+        <div class="group-name"><h2 id="group-theft">After a theft</h2><p>Where did my money go?</p></div>
         <ul>
-          <li data-tool data-keywords="amount visible unsigned finalized"><a href="/privacy-check"><strong>Privacy Check</strong><span>See what a Privacy Rings transaction reveals before or after it lands.</span></a></li>
-          <li data-tool data-keywords="rings amount monitor"><a href="/privacy-check/watch"><strong>Privacy Watch</strong><span>Monitor finalized Rings transactions for amounts that are visible onchain.</span></a></li>
+          <li data-tool="follow" data-again data-keywords="stolen drained hacked trace wallet terminal" class="lead"><a href="/terminal#money"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-follow"/></svg><span><strong>Follow the money</strong><small>Paste the transaction in Wallet Terminal. We follow the money and help you find out how they got in.</small></span></a></li>
+          <li data-tool="incident" data-keywords="analyst drain missing funds bridge cctp trace further"><a href="/wallet-incident"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-incident"/></svg><span><strong>Wallet Incident</strong><small>Go deeper into one transfer, with a receipt for every step.</small></span></a></li>
+          <li data-tool="autopsy" data-keywords="rugpull postmortem rug pull"><a href="/autopsy"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-autopsy"/></svg><span><strong>Rug Autopsy</strong><small>See what happened around a token that collapsed.</small></span></a></li>
         </ul>
       </section>
-      <section class="tool-group" aria-labelledby="group-build" data-category="build">
-        <h2 id="group-build">For developers and holders</h2>
+      <section class="tool-group" id="private" data-kind="private" aria-labelledby="group-private">
+        <div class="group-name"><h2 id="group-private">For your privacy</h2><p>What can other people see?</p></div>
         <ul>
-          <li data-tool data-keywords="model context protocol cli"><a href="/agent-firewall"><strong>SolShield MCP</strong><span>Give your AI agent read-only tools for inspecting wallets, tokens, and websites.</span></a></li>
-          <li data-tool data-keywords="vault limits policy"><a href="/vault"><strong>Policy Lab (Devnet)</strong><span>Try wallet spending rules on Solana’s test network.</span></a></li>
-          <li data-tool data-keywords="blockchain links"><a href="/vault#security-tab-blinks"><strong>Blinks Studio</strong><span>Inspect Solana Actions delivered through shareable links.</span></a></li>
-          <li data-tool data-keywords="formal verification sorry"><a href="/proofs#lean-verifier"><strong>Lean Repo Verifier</strong><span>Inspect a public GitHub repository for Lean 4 proofs and unfinished steps.</span></a></li>
-          <li data-tool data-keywords="rpc spoofing proofs"><a href="/proofs#shadow-simulator"><strong>Shadow Simulator</strong><span>Compare a Solana simulation with a second check for inconsistent results.</span></a></li>
-          <li data-tool data-keywords="token tier access"><a href="/shield"><strong>$SHIELD Holder Utility</strong><span>Check which holder tier a wallet qualifies for.</span></a></li>
+          <li data-tool="privacy" data-keywords="amount visible unsigned finalized" class="lead"><a href="/privacy-check"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-privacy"/></svg><span><strong>Privacy Check</strong><small>See what a Privacy Rings transaction reveals, before or after it lands.</small></span></a></li>
+          <li data-tool="rings" data-keywords="rings amount monitor"><a href="/privacy-check/watch"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-rings"/></svg><span><strong>Privacy Watch</strong><small>Watch finished Rings transactions for amounts that anyone can see.</small></span></a></li>
+        </ul>
+      </section>
+      <section class="tool-group" id="build" data-kind="build" aria-labelledby="group-build">
+        <div class="group-name"><h2 id="group-build">For builders and holders</h2><p>Can my AI agent use this?</p></div>
+        <ul>
+          <li data-tool="mcp" data-keywords="model context protocol cli" class="lead"><a href="/agent-firewall"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-mcp"/></svg><span><strong>SolShield MCP</strong><small>Give your AI agent our wallet, token and website checks. It can only read.</small></span></a></li>
+          <li data-tool="policy" data-keywords="vault limits policy"><a href="/vault"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-policy"/></svg><span><strong>Policy Lab (Devnet)</strong><small>Try spending rules for a wallet on Solana’s test network.</small></span></a></li>
+          <li data-tool="blinks" data-keywords="blockchain links actions"><a href="/vault#security-tab-blinks"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-blinks"/></svg><span><strong>Blinks Studio</strong><small>Look inside Solana links that ask you to sign something.</small></span></a></li>
+          <li data-tool="lean" data-keywords="formal verification sorry"><a href="/proofs#lean-verifier"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-lean"/></svg><span><strong>Lean Repo Verifier</strong><small>Check a GitHub repository for Lean 4 proofs and unfinished steps.</small></span></a></li>
+          <li data-tool="shadow" data-keywords="rpc spoofing proofs"><a href="/proofs#shadow-simulator"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-shadow"/></svg><span><strong>Shadow Simulator</strong><small>Run a Solana simulation a second way, and see if the answers match.</small></span></a></li>
+          <li data-tool="shield" data-keywords="token tier access"><a href="/shield"><svg class="px" aria-hidden="true" viewBox="0 0 11 11"><use href="#i-shield"/></svg><span><strong>$SHIELD Holder Utility</strong><small>See which holder tier your wallet has.</small></span></a></li>
         </ul>
       </section>
     </div>
-    <div class="directory-empty" hidden><p>No tools match these filters.</p><button type="button" id="clear-tool-search">Show all tools</button></div>
-    <nav class="directory-related" aria-label="More ways to explore">
-      <a href="/buildcheck/feed">Audit feed ↗</a>
-      <a href="/buildcheck/deployers">Deployer leaderboard ↗</a>
-      <a href="/agents">Security agents ↗</a>
+    <div class="directory-empty shell" hidden><p>No tools match your search.</p><button type="button" id="clear-tool-search">Show all tools</button></div>
+    <nav class="directory-related shell" aria-label="More ways to explore">
+      <a href="/buildcheck/feed">Audit feed</a>
+      <a href="/buildcheck/deployers">Deployer leaderboard</a>
+      <a href="/agents">Security agents</a>
     </nav>
   </section>
-<details class="library">
+<details class="library shell">
   <summary>Video library <span>12 demos</span></summary>
   <div class="library-body">
     <label for="choose-demo">Choose a walkthrough
@@ -174,60 +301,58 @@ header a:focus-visible, .library summary:focus-visible, .library select:focus-vi
     <a id="direct-video" href="/media/buildcheck.mp4">Open video file <span aria-hidden="true">↗</span></a>
   </div>
 </details>
-</main><footer class="library-footer catalog-footer"><solshield-language-menu class="landing-language" value="en"></solshield-language-menu></footer>
+</main>
+<footer class="library-footer catalog-footer"><solshield-language-menu class="landing-language" value="en"></solshield-language-menu></footer>
 <script>
 
 (() => {
   const directory = document.querySelector('.tool-directory');
   const search = document.getElementById('tool-search');
-  const category = document.getElementById('tool-category');
-  const savedFilters = history.state?.directoryFilters;
-  if (savedFilters) {
-    search.value = savedFilters.query;
-    category.value = savedFilters.category;
-  }
   const count = document.getElementById('tool-count');
-  const groups = Array.from(directory.querySelectorAll('.tool-group'), section => {
-    const name = section.querySelector('h2').textContent;
-    const entries = Array.from(section.querySelectorAll('[data-tool]'), item => ({
-      item,
-      keywords: [name, item.querySelector('strong').textContent, item.querySelector('a span').textContent, item.dataset.keywords].join(' ').toLowerCase()
-    }));
-    return { section, entries };
-  });
-  const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
+  const tally = document.querySelector('.tally');
+  search.value = history.state?.directoryFilters?.query ?? '';
+  const tiles = new Map(Array.from(directory.querySelectorAll('.wall a'), tile => [tile.dataset.for, tile]));
+  const groups = Array.from(directory.querySelectorAll('.tool-group'), section => ({
+    section, link: directory.querySelector('.jump a[href="#' + section.id + '"]'),
+    // The English words still work after the page is translated.
+    entries: Array.from(section.querySelectorAll('[data-tool]'), item => ({ item, words: [section.querySelector('.group-name').textContent, item.textContent, item.dataset.keywords].join(' ').toLowerCase() }))
+  }));
   function updateDirectory() {
-    const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    let visible = 0;
-    for (const { section, entries } of groups) {
+    const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean), found = new Set();
+    for (const { section, link, entries } of groups) {
+      const heading = section.querySelector('.group-name').textContent.toLowerCase();
       let matches = 0;
-      for (const { item, keywords } of entries) {
-        item.hidden = (category.value !== '' && category.value !== section.dataset.category) || !terms.every(term => (keywords + ' ' + item.textContent.toLowerCase() + ' ' + section.querySelector('h2').textContent.toLowerCase()).includes(term));
-        if (!item.hidden) matches++;
+      for (const { item, words } of entries) {
+        const text = words + ' ' + item.textContent.toLowerCase() + ' ' + heading;
+        item.hidden = !terms.every(term => text.includes(term));
+        // “Follow the money” is part of Wallet Terminal, so it isn’t a tool of its own.
+        if (!item.hidden) { matches++; found.add('again' in item.dataset ? 'terminal' : item.dataset.tool); }
       }
-      section.hidden = matches === 0;
-      visible += matches;
+      section.hidden = link.hidden = matches === 0;
     }
+    for (const [tool, tile] of tiles) tile.toggleAttribute('data-off', !found.has(tool));
     const lang = document.documentElement.lang;
     const suffix = {en:'tools',id:'alat',nl:'tools',fr:'outils'}[lang] || 'tools';
     const of = {en:'of',id:'dari',nl:'van',fr:'sur'}[lang] || 'of';
-    count.textContent = (terms.length || category.value ? visible + ' ' + of + ' ' : '') + total + ' ' + suffix;
-    directory.querySelector('.directory-empty').hidden = visible !== 0;
+    count.textContent = (terms.length ? found.size + ' ' + of + ' ' : '') + tiles.size + ' ' + suffix;
+    directory.querySelector('.directory-empty').hidden = found.size !== 0;
   }
   function applyFilters() {
-    history.replaceState({ ...history.state, directoryFilters: { query: search.value, category: category.value } }, '');
+    history.replaceState({ ...history.state, directoryFilters: { query: search.value } }, '');
     updateDirectory();
   }
-  document.addEventListener('solshield:languagechange',updateDirectory);
+  document.addEventListener('solshield:languagechange', updateDirectory);
   search.addEventListener('input', applyFilters);
-  category.addEventListener('change', applyFilters);
   document.getElementById('clear-tool-search').addEventListener('click', () => {
     search.value = '';
-    category.value = '';
     applyFilters();
     search.focus();
   });
-  directory.querySelector('.tool-filters').hidden = false;
+  for (const tile of tiles.values()) {
+    tile.addEventListener('pointerenter', () => { tally.dataset.name = tile.dataset.name; });
+    tile.addEventListener('pointerleave', () => { delete tally.dataset.name; });
+  }
+  directory.querySelector('.tool-search').hidden = false;
   updateDirectory();
 })();
 (() => {
