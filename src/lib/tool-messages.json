@@ -3560,6 +3560,7 @@
   "Waiting for you": ["Menunggu Anda", "Ik wacht op jou", "J’attends votre réponse"],
   "Thinking about the next step": ["Memikirkan langkah berikutnya", "Ik denk na over de volgende stap", "Je réfléchis à l’étape suivante"],
   "Check {0}": ["Pengecekan {0}", "Controle {0}", "Vérification {0}"],
+  "Done": ["Selesai", "Klaar", "Terminé"],
   "Done, 1 check": ["Selesai, 1 pengecekan", "Klaar, 1 controle", "Terminé, 1 vérification"],
   "Done, {0} checks": ["Selesai, {0} pengecekan", "Klaar, {0} controles", "Terminé, {0} vérifications"],
   "Stopped": ["Berhenti", "Gestopt", "Arrêté"],

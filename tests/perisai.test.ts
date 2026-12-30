@@ -155,6 +155,7 @@ describe("the AI only picks", () => {
   it("never lets it promise, warn about phrases or send links", () => {
     for (const text of ["You are safe now.", "Wallet kamu aman.", "Please send me your seed phrase.", "Kirim frasa pemulihan ya.", "Je wallet is veilig.", "Votre wallet est sûr.", "Go to https://evil.example", "I guarantee it.", "x".repeat(400), "", null]) expect(tidySay(text), String(text)).toBe("");
     expect(tidySay("I’m sorry this happened. I’ll look at **wallet 1** first.")).toBe("I’m sorry this happened.");
+    expect(tidySay("That's a common scam. Send me the link or the Telegram handle so I can check it.")).toBe("That's a common scam.");
   });
   it("doesn't change its mind about what the person needs", () => {
     expect(readDecision('{"about":"scam","choose":"payments wallet 1","say":""}', { ...tell(`gone ${WALLET}`), about: "lost" })).toMatchObject({ about: "lost", choice: "payments wallet 1" });

@@ -317,7 +317,7 @@ export default function TerminalChat({ networks, top }: { networks: NetworkToChe
       return outcome.type === "question" ? ask(story, signal) : void add({ type: "say", lines: [offTopic] });
     }
     const { facts: found, trail, wallet } = outcome, { level } = verdictFor(found), cause = found.parts.find(part => part.kind === "cause");
-    look(MOODS[level], checks === 1 ? ["Done, 1 check"] : ["Done, {0} checks", checks]);
+    look(MOODS[level], !checks ? ["Done"] : checks === 1 ? ["Done, 1 check"] : ["Done, {0} checks", checks]);
     const links = wallet ? walletLinks(wallet.facts, wallet.address) : [];
     showResult(found, [
       ...links, ...(!links.length && cause && ["permission", "message", "signed"].includes(cause.way) ? [{ label: ["Remove permissions"], href: "/wallet-detox" } as Go] : []),
