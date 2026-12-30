@@ -75,6 +75,16 @@ export const COMPROMISED_SPENDERS: readonly CompromisedSpender[] = [
     reportUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
     addressSourceUrl: "https://docs.butternetwork.io/butter-swap-integration/deployed-contracts-v3.0",
   },
+  // Same address on seven networks. Blockaid reported theft on the first three, Revoke.cash also on Arbitrum.
+  {
+    address: "0x65c49e9996a877d062085b71e1460ffbe3c4c5aa",
+    label: "Sifi",
+    reportedOn: "2026-12-25",
+    exploitedOn: ["ethereum", "polygon", "optimism", "arbitrum"],
+    alsoDeployedOn: ["base", "bsc"],
+    reportUrl: "https://www.tronweekly.com/sifi-exploit-drains-320k-across-four/",
+    addressSourceUrl: "https://docs.sifi.org/contracts/addresses/",
+  },
 ];
 
 /**
