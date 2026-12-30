@@ -21,4 +21,4 @@ export const POST = terminalRoute("web-ai", 32_768, async (body, clientIp) => {
     warnVeniceFallback("terminal agent", error);
     return { body: { decision: null } };
   }
-});
+}, "read"); // One story takes about five short steps, so these don't count as five answers. The daily limit still holds.

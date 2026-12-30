@@ -59,7 +59,8 @@ export function choices(state: Case): Choice[] {
   const did = (check: Check, ref: string) => done.some(item => item.check === check && item.ref === ref);
   const has = (kind: ItemKind) => items.some(item => item.kind === kind);
   const list: Choice[] = [];
-  if (about === "question" || about === "other") return ["finish"];
+  // Someone who gave their phrase away can't wait for a check.
+  if (about === "question" || about === "other" || about === "phrase") return ["finish"];
   if (done.length < MAX_CHECKS) {
     for (const { kind, ref } of items) {
       if (kind === "wallet") {
@@ -74,12 +75,12 @@ export function choices(state: Case): Choice[] {
       }
     }
     if (asked.length < MAX_ASKS) {
-      if (!has("wallet") && !has("payment") && !declined.includes("wallet") && about !== "phrase") list.push("ask wallet");
+      if (!has("wallet") && !has("payment") && !declined.includes("wallet")) list.push("ask wallet");
       if (!has("link") && !declined.includes("link") && (about === "scam" || about === "lost")) list.push("ask link");
     }
   }
-  // Without any check there is nothing to say yet, except to someone who gave their phrase away. They can't wait.
-  if (done.length || about === "phrase" || !list.length) list.push("finish");
+  // Without any check there is nothing to say yet.
+  if (done.length || !list.length) list.push("finish");
   return list;
 }
 
@@ -89,7 +90,6 @@ const MENTIONS_LINK = /\b(?:links?|sites?|website|web|airdrop|claim|mint|situs|k
 export function ruleChoice(state: Case): Choice {
   const list = choices(state), first = (...starts: string[]) => { for (const start of starts) { const hit = list.find(item => item.startsWith(start)); if (hit) return hit; } return null; };
   const told = state.story.join(" "), link = MENTIONS_LINK.test(told);
-  if (state.about === "phrase") return "finish";
   if (state.about === "lost") return first("payments", "cause", "trail", ...(state.items.some(item => item.kind !== "link") ? [] : ["ask wallet"]), "wallet", "link", ...(link ? ["ask link"] : [])) ?? "finish";
   if (state.about === "scam") return first("link", "payment", "wallet", ...(state.items.length ? [] : ["ask link"])) ?? "finish";
   return first("wallet", "link", "payment", ...(state.items.length ? [] : ["ask wallet"])) ?? "finish";
@@ -97,6 +97,8 @@ export function ruleChoice(state: Case): Choice {
 
 const WORDS: [About, RegExp][] = [
   ["phrase", /\b(?:typed|entered|gave|shared|sent|put|ketik|masukin|masukkan|kasih|kirim|ingevuld|ingevoerd|gegeven|gedeeld|saisi|tapé|donné|partagé)\b.{0,60}\b(?:seed|recovery phrase|secret phrase|private key|frasa|herstelzin|privésleutel|phrase de récupération|clé privée)/i],
+  // The other way around: "mijn herstelzin ingevuld op een site".
+  ["phrase", /\b(?:seed phrase|recovery phrase|secret phrase|private key|frasa(?: pemulihan)?|herstelzin|privésleutel|phrase de récupération|clé privée)\b.{0,40}\b(?:typed|entered|given|shared|sent|leaked|diketik|dikasih|dikirim|ketahuan|bocor|ingevuld|ingevoerd|gegeven|gedeeld|gelekt|saisie?|tapée?|donnée?|partagée?)\b/i],
   ["lost", /\b(?:gone|missing|stolen|stole|drained|hacked|emptied|disappeared|lost|took|hilang|dicuri|kecurian|dikuras|dibobol|raib|lenyap|kena hack|kehack|weg|gestolen|leeggehaald|gehackt|kwijt|verdwenen|volé|volés|disparu|piraté|vidé|perdu)\b/i],
   ["scam", /\b(?:scam|legit|fake|phishing|trust|penipuan|penipu|palsu|nipu|asli|oplichting|oplichter|nep|betrouwbaar|arnaque|escroc|faux|fiable)\b/i],
   ["buy", /\b(?:buy|invest|ape|beli|kopen|kope|acheter|investir)\b/i],
