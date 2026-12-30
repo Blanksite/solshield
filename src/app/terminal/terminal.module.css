@@ -45,10 +45,10 @@
 .console:not([data-started]) .dock { margin-bottom: auto; }
 
 .dock { flex: none; }
-.form { display: flex; align-items: stretch; height: 70px; border: 1px solid var(--signal); background: color-mix(in srgb, var(--deep) 82%, var(--well)); }
+.form { display: flex; align-items: stretch; min-height: 70px; border: 1px solid var(--signal); background: color-mix(in srgb, var(--deep) 82%, var(--well)); }
 .form:focus-within { outline: 3px solid color-mix(in srgb, var(--signal) 45%, transparent); }
-.form input { flex: 1; min-width: 0; padding: 0 22px; border: 0; background: none; color: var(--ink); font: 450 1.12rem var(--mono), monospace; letter-spacing: -.03em; outline: none; text-overflow: ellipsis; caret-color: var(--signal); }
-.form input::placeholder { color: var(--soft); opacity: .82; }
+.form textarea { flex: 1; min-width: 0; align-self: center; padding: 14px 22px; resize: none; line-height: 1.45; border: 0; background: none; color: var(--ink); font: 450 1.12rem var(--mono), monospace; letter-spacing: -.03em; outline: none; text-overflow: ellipsis; caret-color: var(--signal); }
+.form textarea::placeholder { overflow: hidden; color: var(--soft); opacity: .82; text-overflow: ellipsis; white-space: nowrap; }
 .picture { display: grid; flex: none; place-items: center; width: 62px; color: var(--ink); }
 .picture:hover { background: color-mix(in srgb, var(--signal) 20%, transparent); }
 .picture:disabled { opacity: .4; }
@@ -57,7 +57,7 @@
 .send:disabled { opacity: .5; }
 
 .kinds { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 14px; border: solid var(--line); border-width: 1px 0 1px 1px; }
-.kinds button { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; padding: 14px 12px 13px 14px; border-right: 1px solid var(--line); color: var(--ink); font-size: 1rem; font-weight: 500; letter-spacing: -.02em; }
+.kinds button { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; padding: 14px 12px 13px 14px; border-right: 1px solid var(--line); color: var(--ink); font-size: 1rem; font-weight: 500; letter-spacing: -.02em; text-align: left; }
 .kinds svg { color: var(--signal); }
 .kinds button:hover, .kinds [aria-pressed=true] { background: color-mix(in srgb, var(--signal) 18%, transparent); }
 .hints { display: flex; gap: 8px; padding: 14px 0; overflow-x: auto; scrollbar-width: none; }
@@ -149,6 +149,7 @@
 .ask > p { display: grid; gap: 4px; margin-bottom: 6px; font-family: var(--pixel); font-size: clamp(1.45rem, 2.1vw, 1.9rem); line-height: 1.12; letter-spacing: -.04em; text-wrap: balance; }
 .ask small { color: var(--soft); font-family: var(--sans), system-ui, sans-serif; font-size: .98rem; line-height: 1.4; letter-spacing: -.01em; }
 .ask > button:not(.main) { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 10px 16px; border: 1px solid var(--line); color: var(--ink); font-size: 1.08rem; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; text-align: left; }
+.ask > button small { display: block; margin-top: 3px; font-weight: 450; }
 .ask > button:not(.main):hover { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 14%, transparent); }
 .ask > button[aria-pressed=true]:not(.main) { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 24%, transparent); }
 .ask i { display: grid; flex: none; place-items: center; width: 21px; height: 21px; box-shadow: inset 0 0 0 2px var(--signal); }
@@ -157,6 +158,28 @@
 .answered { display: grid; gap: 3px; font-size: 1.05rem; line-height: 1.45; }
 .answered span { color: var(--soft); }
 .answered b { font-weight: 550; }
+/* Perisai: a face, one line for each check, and what it needs from the person. */
+.intro .hello { width: clamp(104px, 11vw, 150px); margin-bottom: 26px; }
+.agent { display: flex; align-items: center; gap: 18px; }
+.agent .face { flex: none; width: 74px; }
+.agent p { display: grid; gap: 3px; }
+.agent strong { font: 400 1.9rem / 1 var(--pixel), monospace; letter-spacing: -.04em; }
+.agent span[role=status] { color: var(--soft); font-size: 1.02rem; line-height: 1.35; }
+.told { font-size: 1.16rem; line-height: 1.55; }
+.job { position: relative; display: grid; grid-template-columns: 21px minmax(0, 1fr); gap: 16px; animation: arrive .3s both steps(4); }
+.job .mark { width: 21px; height: 21px; margin-top: 3px; background: var(--signal); }
+.job .pulse { margin: 6px 0 0 3px; align-self: start; }
+.job[data-state=ok] .mark { background: var(--good); }
+.job[data-state=warn] .mark { background: var(--bad); }
+.job[data-state=fail] .mark { background: none; box-shadow: inset 0 0 0 3px var(--soft); }
+.job p { font-size: 1.16rem; font-weight: 550; line-height: 1.35; letter-spacing: -.02em; }
+.job small { display: block; margin-top: 4px; color: var(--soft); font-size: 1.04rem; font-weight: 450; line-height: 1.45; letter-spacing: -.01em; }
+.job + .job { margin-top: 6px; }
+.job + .job::before { content: ""; position: absolute; top: -24px; left: 9px; width: 3px; height: 20px; background: repeating-linear-gradient(var(--line) 0 6px, transparent 6px 12px); }
+.need { display: grid; justify-items: start; gap: 12px; font-size: 1.16rem; line-height: 1.55; animation: arrive .3s both steps(4); }
+.need button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); color: var(--ink); font-size: 1.02rem; }
+.need button:hover { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 14%, transparent); }
+.need .you { overflow-wrap: anywhere; }
 .todo { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
 .todo h3 { font-size: 1.2rem; font-weight: 600; letter-spacing: -.03em; }
 .todo ol { display: grid; gap: 14px; margin: 16px 0 0; padding: 0; list-style: none; counter-reset: step; font-size: 1.14rem; line-height: 1.45; }
@@ -200,6 +223,8 @@
 .foot .venice .veniceMark { width: 54px; height: 54px; }
 
 @media (max-width: 980px) {
+  .intro .hello { width: 92px; margin-bottom: 16px; }
+  .agent .face { width: 62px; }
   .console { grid-template-columns: minmax(0, 1fr); padding: 0 18px; }
   .console::before { background: radial-gradient(130vw 46svh at 50% 22%, color-mix(in srgb, var(--glow) var(--spread), transparent), transparent 76%); }
   .top { gap: 10px; min-height: 64px; }
@@ -212,10 +237,13 @@
   .intro h1 { font-size: clamp(2.5rem, 11.4vw, 4.4rem); }
   .intro p { margin-top: 14px; font-size: 1.05rem; }
   .console:not([data-started]) { height: auto; min-height: 100svh; }
+  .console[data-agent]:not([data-started]) .figure { width: min(76vw, 32svh); height: min(76vw, 32svh); }
+  .console[data-agent] .intro { padding-top: 27svh; }
+  .console[data-agent] .intro .hello { width: 72px; margin-bottom: 10px; }
   .console[data-started] .figure { top: 42px; width: 190px; height: 190px; }
   .console[data-started] .work { margin-top: 128px; }
   .form { height: 62px; }
-  .form input { padding: 0 14px; font-size: 1rem; }
+  .form textarea { padding: 12px 14px; font-size: 1rem; }
   .picture { width: 48px; }
   .send { padding: 0 18px; }
   .kinds { grid-template-columns: repeat(3, 1fr); }

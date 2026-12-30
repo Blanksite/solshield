@@ -5,33 +5,39 @@ import Link from "next/link";
 import { ArrowLeftRight, ArrowRight, ArrowUp, Check, ChevronDown, Coins, Copy, ImageUp, KeyRound, Link2, Route, Wallet, X } from "lucide-react";
 import { useSiteLanguage } from "@/components/SiteLanguage";
 import { useToolText } from "@/components/ToolText";
-import type { Eip7702MultiChainReport } from "@/lib/eip7702-inspector";
-import type { EvmDetoxReport } from "@/lib/evm-detox";
-import type { WalletDetoxReport } from "@/lib/wallet-detox";
+import ShieldGuard, { type GuardMood } from "@/components/buildcheck/ShieldGuard";
+import type { Loss } from "@/lib/recent-losses";
+import { guessAbout, hear, newCase, type AskFor } from "@/lib/terminal-agent";
+import { caseStepsFor } from "@/lib/terminal-case";
 import type { TerminalTurn } from "@/lib/terminal-answer";
 import { causeSteps, NO_ANSWERS, nextQuestion, QUESTIONS, type CauseEvidence, type CauseFacts, type CauseQuestion } from "@/lib/terminal-cause";
 import type { ImageFacts } from "@/lib/terminal-image";
-import type { CoinFacts } from "@/lib/terminal-token";
-import { gap, stepLine, trailReport, type TrailEvent, type TrailFacts, type TrailProof, type TrailStep } from "@/lib/terminal-trail";
+import { gap, stepLine, trailReport, type TrailFacts, type TrailProof, type TrailStep } from "@/lib/terminal-trail";
 import type { TxFacts } from "@/lib/terminal-transaction";
 import {
-  addEvmReport, emptyWalletFacts, isSolanaPrivateKey, planEvmCheck, readTerminalInput, solanaFacts, verdictFor,
+  emptyWalletFacts, isSolanaPrivateKey, readTerminalInput, verdictFor,
   type LinkFacts, type Line, type NetworkToCheck, type TerminalFacts, type VerdictLevel, type WalletFacts,
 } from "@/lib/wallet-terminal";
+import { Busy, loadAddress, post, trailEvents, type Step } from "./checks";
+import { hasSecret, lossLine, runPerisai, type Desk } from "./perisai";
 import { readouts, SHOWN_AS_NUMBER } from "./readouts";
 import ScanFigure, { type Signal } from "./ScanFigure";
 import ShareResult from "./ShareResult";
 import { shrinkImage } from "./shrink-image";
 import s from "./terminal.module.css";
 
-type StepState = "run" | "ok" | "warn" | "fail";
-interface Step { id: string; label: Line; state: StepState; note?: Line }
 interface Go { label: Line; href: string }
 type Entry = { id: number } & (
   | { type: "you"; text: string; picture?: string }
   | { type: "say"; lines: Line[]; tone?: "warn" | "alarm"; go?: Go }
   | { type: "check"; steps: Step[]; done?: boolean }
-  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean; tokenAddress?: string; follow?: string; cause?: string; proofs?: TrailProof[] }
+  | { type: "result"; facts: TerminalFacts; go: Go[]; example?: boolean; tokenAddress?: string; follow?: string; cause?: string; proofs?: TrailProof[]; trail?: TrailFacts }
+  /** Perisai at work: who is talking, each check, and what it needs from the person. */
+  | { type: "agent"; mood: GuardMood; status: Line }
+  | { type: "job"; label: Line; state: Step["state"]; finding?: Line }
+  | { type: "note"; text: string }
+  | { type: "need"; what: AskFor; text: string; answer?: string | null }
+  | { type: "pick"; losses: Loss[]; answer?: Loss | null }
   | { type: "ask"; question: CauseQuestion; answer: string[] | null }
   | { type: "trail"; steps: TrailStep[]; proofs: TrailProof[]; running: boolean }
   /** `ai` marks what Venice wrote. The fixed answers are ours. */
@@ -76,21 +82,16 @@ const AFTER_TX = ["What does this mean for me?", "What should I do now?"];
 const AFTER_TRAIL = ["Can I get it back?", "How do I report it?"];
 const AFTER_SITE = ["Is this a scam?", "Can I connect my wallet here?"];
 
+/** The first taps with Perisai. These start a case instead of a fixed answer. */
+const STORIES = ["My money is gone", "Is this a scam?"];
+const START_AGENT = [...STORIES, "What is a permission?"];
+const NEEDS: Record<AskFor, { line: string; hint: string }> = {
+  wallet: { line: "Paste your wallet address. It’s public, so that’s fine to share.", hint: "Paste it here" },
+  link: { line: "Paste the link here. We open it for you, so you don’t have to.", hint: "Paste a link" },
+};
+const MOODS: Record<VerdictLevel, GuardMood> = { danger: "bad", look: "warn", clear: "good", unfinished: "none", unused: "none", info: "none" };
+
 const PICTURES = "image/png,image/jpeg,image/webp";
-
-/** Too many requests. `limit` says whose daily number ran out, if that is the reason. */
-class Busy extends Error { constructor(readonly limit?: "yours" | "everyone") { super("Busy"); } }
-
-async function post<T>(url: string, body: unknown, signal: AbortSignal, seconds: number): Promise<T> {
-  const response = await fetch(url, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(seconds * 1000)]),
-  });
-  const data = await response.json().catch(() => null);
-  if (response.status === 429) throw new Busy(data?.limit);
-  if (!response.ok || !data || data.ok === false) throw new Error("Unavailable");
-  return data as T;
-}
 
 export default function TerminalChat({ networks, top, intro }: { networks: NetworkToCheck[]; top: ReactNode; intro: ReactNode }) {
   const t = useToolText();
@@ -107,11 +108,15 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   const running = useRef<AbortController | null>(null);
   const nextId = useRef(1);
   const log = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const readerScrolled = useRef(false);
   /** Takes the answer to the question that is on the screen. */
   const reply = useRef<((values: string[]) => void) | null>(null);
+  /** Perisai is still in its trial, so for now it only answers at /terminal#perisai. */
+  const [agent, setAgent] = useState(false);
+  const heard = useRef<((text: string | null) => void) | null>(null);
+  const chosen = useRef<((loss: Loss | null) => void) | null>(null);
 
   useEffect(() => () => running.current?.abort(), []);
   // Bring each new message to the top once, then leave the scroll position to the reader.
@@ -127,8 +132,18 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   }, [turns.length]);
   // Keep the newest step or question in view, then show the result.
   const growing = entries.reduce((sum, entry) => entry.type === "trail" && entry.running ? sum + entry.steps.length + 1 : sum, 0);
-  const asked = entries.filter(entry => entry.type === "ask").length, waiting = entries.some(entry => entry.type === "ask" && !entry.answer);
-  const ended = entries.filter(entry => entry.type === "result" && (entry.facts.kind === "trail" || entry.facts.kind === "cause")).length;
+  const asked = entries.filter(entry => entry.type === "ask" || entry.type === "pick").length;
+  const needing = entries.find(entry => entry.type === "need" && entry.answer === undefined) as Extract<Entry, { type: "need" }> | undefined;
+  const waiting = !!needing || entries.some(entry => (entry.type === "ask" && !entry.answer) || (entry.type === "pick" && entry.answer === undefined));
+  const ended = entries.filter(entry => entry.type === "result" && ["trail", "cause", "case"].includes(entry.facts.kind)).length;
+  // Perisai adds one line at a time. Follow it, unless the reader went somewhere else.
+  const told = entries.reduce((sum, entry) => sum + (entry.type === "job" ? entry.state === "run" ? 1 : 2 : entry.type === "need" || entry.type === "note" ? 1 : 0), 0);
+  useEffect(() => {
+    const box = log.current, lines = box?.querySelectorAll("[data-told]"), line = lines?.[lines.length - 1];
+    if (!box || !line || readerScrolled.current) return;
+    const move = line.getBoundingClientRect().bottom + 44 - box.getBoundingClientRect().bottom;
+    if (move > 0) box.scrollTo({ top: box.scrollTop + move, behavior: scrolling() });
+  }, [told]);
   useEffect(() => {
     const box = log.current, found = box?.querySelectorAll(growing ? "ol[data-running]" : waiting ? "[data-ask]" : "[data-ended]"), item = found?.[found.length - 1];
     // Before the first step, the new message itself is still on its way to the top.
@@ -171,7 +186,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     }
   }
 
-  function showResult(found: TerminalFacts, go: Go[], extra: { example?: boolean; tokenAddress?: string; follow?: string; cause?: string; proofs?: TrailProof[] } = {}) {
+  function showResult(found: TerminalFacts, go: Go[], extra: { example?: boolean; tokenAddress?: string; follow?: string; cause?: string; proofs?: TrailProof[]; trail?: TrailFacts } = {}) {
     facts.current = found;
     history.current = [];
     add({ type: "result", facts: found, go, ...extra });
@@ -186,70 +201,13 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     ];
   }
 
-  /** Null when it isn't a token, or when that can't be looked up right now. The wallet check then goes on as usual. */
-  const findToken = (address: string, family: "evm" | "solana", signal: AbortSignal) =>
-    post<{ facts: CoinFacts | null }>("/api/terminal/token", { address, family }, signal, 30).then(result => result.facts, () => null);
-
-  async function checkEvm(address: string, signal: AbortSignal): Promise<WalletFacts | CoinFacts> {
-    const id = add({ type: "check", steps: [{ id: "attached", label: ["Contracts attached to this wallet"], state: "run" }] });
-    const report = await post<Eip7702MultiChainReport>("/api/eip7702", { address }, signal, 30).catch(() => null);
-    if (signal.aborted) throw new Error("Stopped");
-    const plan = planEvmCheck(Array.isArray(report?.statuses) ? report : null, networks);
-    let found = plan.facts;
-    step(id, {
-      id: "attached", label: ["Contracts attached to this wallet"], state: !found.attachedChecked ? "fail" : found.attachedUnknown.length ? "warn" : "ok",
-      note: !found.attachedChecked ? ["not available"] : found.attachedUnknown.length ? ["unknown contract"] : found.attachedKnown.length ? ["{0}", found.attachedKnown.join(", ")] : ["none"],
+  /** Shows every step of a check. */
+  function checkAddress(address: string, signal: AbortSignal) {
+    let id = 0;
+    return loadAddress(address, networks, signal, {
+      set: next => { id ||= add({ type: "check", steps: [] }); step(id, next); },
+      clear: () => { const old = id; id = 0; setEntries(list => list.filter(entry => entry.id !== old)); },
     });
-    if (found.contract) {
-      const label: Line = ["What this address is"];
-      step(id, { id: "kind", label, state: "run" });
-      const coin = await findToken(address, "evm", signal);
-      if (signal.aborted) throw new Error("Stopped");
-      step(id, { id: "kind", label, state: "ok", note: [coin ? "a token" : "a contract"] });
-      if (coin) return coin;
-    }
-    for (const { key, name } of plan.networks) step(id, { id: key, label: ["Permissions on {0}", name], state: "run" });
-    await Promise.all(plan.networks.map(async network => {
-      const { key, name } = network;
-      const result = await post<{ report: EvmDetoxReport }>("/api/wallet-detox", { address, chain: key, localSummary: true }, signal, 60).catch(() => null);
-      if (signal.aborted) return;
-      const before = found;
-      found = addEvmReport(before, network, result?.report ?? null);
-      const total = found.permissions - before.permissions, risky = found.unlimited - before.unlimited + found.exploited - before.exploited + found.personal - before.personal;
-      step(id, {
-        id: key, label: ["Permissions on {0}", name], state: !result?.report ? "fail" : risky ? "warn" : found.incomplete.includes(name) ? "fail" : "ok",
-        note: !result?.report ? ["not available"] : total ? ["found: {0}", total] : found.incomplete.includes(name) ? ["not complete"] : ["none"],
-      });
-    }));
-    return found;
-  }
-
-  async function checkSolana(address: string, signal: AbortSignal): Promise<WalletFacts | CoinFacts> {
-    const kind: Line = ["What this address is"];
-    const first = add({ type: "check", steps: [{ id: "kind", label: kind, state: "run" }] });
-    const coin = await findToken(address, "solana", signal);
-    if (signal.aborted) throw new Error("Stopped");
-    if (coin) {
-      step(first, { id: "kind", label: kind, state: "ok", note: ["a token"] });
-      return coin;
-    }
-    setEntries(list => list.filter(entry => entry.id !== first));
-    const label: Line = ["Permissions on {0}", "Solana"], tokens: Line = ["Tokens in this wallet"];
-    const id = add({ type: "check", steps: [{ id: "solana", label, state: "run" }, { id: "tokens", label: tokens, state: "run" }] });
-    const result = await post<{ report: WalletDetoxReport }>("/api/wallet-detox", { address, localSummary: true }, signal, 60).catch(() => null);
-    if (signal.aborted) throw new Error("Stopped");
-    if (!result?.report) {
-      step(id, { id: "solana", label, state: "fail", note: ["not available"] });
-      step(id, { id: "tokens", label: tokens, state: "fail", note: ["not available"] });
-      return { ...emptyWalletFacts("solana"), incomplete: ["Solana"] };
-    }
-    const found = solanaFacts(result.report);
-    step(id, { id: "solana", label, state: found.permissions ? "warn" : "ok", note: found.permissions ? ["found: {0}", found.permissions] : ["none"] });
-    step(id, {
-      id: "tokens", label: tokens, state: found.tokens.length ? "warn" : found.incomplete.length ? "fail" : "ok",
-      note: found.tokens.length ? ["to look at: {0}", found.tokens.length] : found.incomplete.length ? ["not complete"] : ["checked: {0}", result.report.totalTokenAccounts],
-    });
-    return found;
   }
 
   async function checkTransaction(id: string, signal: AbortSignal): Promise<void> {
@@ -325,6 +283,65 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     showResult(found, level === "danger" ? [{ label: ["Free help from SEAL 911"], href: "https://securityalliance.org/seal-911" }] : other || seen.way === "signed" ? [{ label: ["Remove permissions"], href: "/wallet-detox" }] : [], unread ? {} : { follow: id });
   }
 
+  const offTopic: Line = ["I can only help with wallet safety: permissions, tokens, links and scams."];
+  const alarm = () => add({ type: "say", tone: "alarm", lines: [
+    ["Stop. That looks like a recovery phrase or private key."],
+    ["We didn’t send it anywhere. Never paste it on a website or give it to anyone. We only need your public address."],
+  ] });
+
+  /** Perisai picks the checks, runs them and asks for what is missing. */
+  async function tellPerisai(story: string, signal: AbortSignal): Promise<void> {
+    const face = add({ type: "agent", mood: "work", status: ["Reading what you wrote"] });
+    let checks = 0;
+    const look = (mood: GuardMood, status: Line) => update(face, entry => ({ ...entry, mood, status }) as Entry);
+    const wait = <T,>(entry: NewEntry, slot: { current: ((value: T) => void) | null }) => new Promise<T>((resolve, reject) => {
+      look("idle", ["Waiting for you"]);
+      const id = add(entry);
+      signal.addEventListener("abort", () => { slot.current = null; reject(new Error("Stopped")); }, { once: true });
+      slot.current = value => { slot.current = null; update(id, old => ({ ...old, answer: value }) as Entry); look("work", ["Thinking about the next step"]); resolve(value); };
+    });
+    const desk: Desk = {
+      signal, lang, networks,
+      job: label => {
+        look("work", ["Check {0}", ++checks]);
+        const id = add({ type: "job", label, state: "run" });
+        return (state, finding) => { update(id, entry => ({ ...entry, state, finding }) as Entry); look("work", ["Thinking about the next step"]); };
+      },
+      say: text => void add({ type: "note", text }),
+      need: (what, text) => { setTimeout(() => input.current?.focus({ preventScroll: true })); return wait<string | null>({ type: "need", what, text }, heard); },
+      pick: losses => wait<Loss | null>({ type: "pick", losses }, chosen),
+      question: async question => { look("idle", ["Waiting for you"]); const values = await askPerson(question, signal); look("work", ["Thinking about the next step"]); return values; },
+    };
+    const outcome = await runPerisai(story, desk);
+    if (signal.aborted) return;
+    if (outcome.type === "secret") { look("bad", ["Stopped"]); return void alarm(); }
+    if (outcome.type !== "case") {
+      setEntries(list => list.filter(entry => entry.id !== face));
+      return outcome.type === "question" ? ask(story, signal) : void add({ type: "say", lines: [offTopic] });
+    }
+    const { facts: found, trail, wallet } = outcome, { level } = verdictFor(found), cause = found.parts.find(part => part.kind === "cause");
+    look(MOODS[level], checks === 1 ? ["Done, 1 check"] : ["Done, {0} checks", checks]);
+    const links = wallet ? walletLinks(wallet.facts, wallet.address) : [];
+    showResult(found, [
+      ...links, ...(!links.length && cause && ["permission", "message", "signed"].includes(cause.way) ? [{ label: ["Remove permissions"], href: "/wallet-detox" } as Go] : []),
+      ...(level === "danger" && (found.about === "lost" || found.about === "phrase") ? [{ label: ["Free help from SEAL 911"], href: "https://securityalliance.org/seal-911" } as Go] : []),
+    ], trail ? { proofs: trail.proofs, trail: trail.facts } : {});
+    await ask("", signal, true);
+  }
+
+  /** What the person types while Perisai waits for it. Null: they don't have it. */
+  async function answerNeed(text: string | null) {
+    const give = heard.current;
+    if (!give || (text !== null && !text.trim())) return;
+    setDraft("");
+    // Never repeat a recovery phrase on screen. Perisai stops when it sees one.
+    if (text !== null && await hasSecret(text)) {
+      give(text);
+      return setEntries(list => list.map(entry => entry.type === "need" && entry.answer === text ? { ...entry, answer: "••••••••••••" } : entry));
+    }
+    give(text === null ? null : text.trim().slice(0, 2000));
+  }
+
   function start(text: string, task: (signal: AbortSignal) => Promise<void>) {
     if (running.current) return;
     const controller = new AbortController(), { signal } = controller;
@@ -398,22 +415,23 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     return found;
   }
 
-  async function run(raw: string) {
+  async function run(raw: string, story = false) {
     let read = readTerminalInput(raw);
     if (read.kind === "empty" || running.current) return;
     // On Solana a private key looks just like a transaction ID. Find out here, before anything is shown or sent.
     if (read.kind === "transaction" && !read.id.startsWith("0x") && await isSolanaPrivateKey(read.id).catch(() => true)) read = { kind: "secret" };
+    if (agent && read.kind !== "secret" && await hasSecret(raw)) read = { kind: "secret" };
+    // A story goes to Perisai. A bare address, link or short question keeps its quick answer.
+    const words = ("question" in read ? read.question : raw).split(/\s+/).filter(Boolean).length, heardCase = hear(newCase(), raw);
+    const tell = agent && read.kind !== "secret" && read.kind !== "typo" && (story || (words > 3 && (!facts.current || heardCase.items.length > 0 || ["lost", "phrase"].includes(guessAbout(heardCase)))));
     // Never repeat a recovery phrase on screen, not even the one that was just pasted.
     add({ type: "you", text: read.kind === "secret" ? "••••••••••••" : raw.trim().slice(0, 500) });
     setDraft("");
     if (read.kind === "secret") {
-      add({ type: "say", tone: "alarm", lines: [
-        ["Stop. That looks like a recovery phrase or private key."],
-        ["We didn’t send it anywhere. Never paste it on a website or give it to anyone. We only need your public address."],
-      ] });
+      alarm();
       return;
     }
-    if (read.kind === "name") {
+    if (read.kind === "name" && !tell) {
       add({ type: "say", lines: [["We can’t look up names yet. Copy the full address from your wallet and paste it here."]] });
       return;
     }
@@ -427,6 +445,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     running.current = controller;
     setBusy(true);
     try {
+      if (tell) return await tellPerisai(raw.trim(), signal);
       if (read.kind === "question") return await ask(read.question, signal);
       facts.current = null;
       if (read.kind === "transaction") {
@@ -440,17 +459,17 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
           return;
         }
         showResult(found, []);
-      } else {
-        const found = read.kind === "evm" ? await checkEvm(read.address, signal) : await checkSolana(read.address, signal);
+      } else if (read.kind !== "name") {
+        const found = await checkAddress(read.address, signal);
         if (signal.aborted) return;
         setEntries(list => list.map(entry => entry.type === "check" ? { ...entry, done: true } : entry));
         if (found.kind === "token") showResult(found, [], { tokenAddress: read.address }); else showResult(found, walletLinks(found, read.address));
       }
       // "is 0x… ok?" is the same as pasting the address. Longer questions get their own answer.
-      const own = read.question.split(/\s+/).filter(Boolean).length > 3;
+      const own = ("question" in read ? read.question : "").split(/\s+/).filter(Boolean).length > 3;
       const current = facts.current as TerminalFacts | null, level = current && verdictFor(current).level;
       // A calm wallet speaks for itself. A web page always deserves a sentence about what it is.
-      if (own || level === "danger" || level === "look" || (current?.kind === "link" && current.page)) await ask(read.question, signal, !own);
+      if (own || level === "danger" || level === "look" || (current?.kind === "link" && current.page)) await ask("question" in read ? read.question : "", signal, !own);
     } catch {
       if (!signal.aborted) add({ type: "say", tone: "warn", lines: [["Something went wrong. Please try again."]] });
     } finally {
@@ -461,6 +480,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
 
   /** A tapped question. Uses the fixed answer when there is one. */
   function tap(hint: string) {
+    if (agent && STORIES.includes(hint)) return void run(t(hint), true);
     if (!Object.hasOwn(READY, hint)) return void run(t(hint));
     const question = t(hint), answer = t(READY[hint]);
     add({ type: "you", text: question });
@@ -477,8 +497,8 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     running.current?.abort();
     running.current = null;
     setBusy(false);
-    setEntries(list => list.filter(entry => !(entry.type === "answer" && entry.text === null) && !(entry.type === "ask" && !entry.answer))
-      .map((entry): Entry => entry.type === "trail" ? { ...entry, running: false } : entry.type !== "check" ? entry : { ...entry, steps: entry.steps.map(item => item.state === "run" ? { ...item, state: "fail" as const, note: ["stopped"] as Line } : item) }));
+    setEntries(list => list.filter(entry => !(entry.type === "answer" && entry.text === null) && !(entry.type === "ask" && !entry.answer) && !((entry.type === "need" || entry.type === "pick") && entry.answer === undefined))
+      .map((entry): Entry => entry.type === "agent" && ["work", "idle"].includes(entry.mood) ? { ...entry, mood: "none", status: ["Stopped"] } : entry.type === "job" && entry.state === "run" ? { ...entry, state: "fail", finding: ["stopped"] } : entry.type === "trail" ? { ...entry, running: false } : entry.type !== "check" ? entry : { ...entry, steps: entry.steps.map(item => item.state === "run" ? { ...item, state: "fail" as const, note: ["stopped"] as Line } : item) }));
   }
 
   async function paste() {
@@ -504,6 +524,7 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
 
   // The box on the front page hands over what was pasted. It never travels in the link.
   useEffect(() => {
+    if (location.hash === "#perisai") setAgent(true);
     if (location.hash === "#money") { setMoney(true); setHint("Paste a transaction ID"); }
     let pasted: string | null = null;
     try {
@@ -515,11 +536,14 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
   // One render later, so the answer comes in the reader's own language.
   useEffect(() => { if (handed) void run(handed); }, [handed]);
 
-  const submit = (event: FormEvent) => { event.preventDefault(); void run(draft); };
+  const send = () => void (needing ? answerNeed(draft) : run(draft));
+  const submit = (event: FormEvent) => { event.preventDefault(); send(); };
+  // The box grows with a longer story.
+  useEffect(() => { const box = input.current; if (box) { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 168) + "px"; } }, [draft, entries.length, agent]);
   const current = facts.current;
-  const hints = !entries.length || !current ? money ? START_MONEY : START
+  const hints = !entries.length || !current ? money ? START_MONEY : agent ? START_AGENT : START
     : current.kind === "link" ? ["danger", "look"].includes(verdictFor(current).level) ? AFTER_LINK : AFTER_SITE
-    : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "trail" || current.kind === "cause" ? AFTER_TRAIL : current.kind === "image" ? AFTER_LINK
+    : current.kind === "token" ? AFTER_COIN : current.kind === "transaction" ? AFTER_TX : current.kind === "case" ? current.parts.some(part => part.kind === "trail") ? AFTER_TRAIL : AFTER_LINK : current.kind === "trail" || current.kind === "cause" ? AFTER_TRAIL : current.kind === "image" ? AFTER_LINK
     : current.permissions || verdictFor(current).level === "danger" ? AFTER_RISK : current.tokens.length ? AFTER_TOKENS : AFTER_CLEAR;
 
   const shown = [...entries].reverse().find(entry => entry.type === "result" || (entry.type === "say" && entry.tone === "alarm"));
@@ -533,19 +557,24 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
     </>}
   </div>;
   const form = <form className={s.form} onSubmit={submit}>
-    <input ref={input} value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} aria-label={t("Address, link, transaction or question")}
-      placeholder={t(started ? "Paste or ask" : hint)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
+    <textarea ref={input} rows={1} value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} aria-label={t("Address, link, transaction or question")}
+      onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (draft.trim() && (!busy || needing)) send(); } }}
+      placeholder={t(needing ? NEEDS[needing.what].hint : started ? "Paste or ask" : agent && hint === "Paste or ask" ? "Tell me here" : hint)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
     <input ref={files} type="file" accept={PICTURES} hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void checkPicture(file); }} />
     {!draft && <button type="button" className={s.picture} disabled={busy} onClick={() => files.current?.click()} aria-label={t("Send a screenshot")} title={t("Send a screenshot")}><ImageUp size={22} aria-hidden="true" /></button>}
     {!draft ? <button type="button" className={s.send} onClick={() => void paste()}>{t("Paste")}</button>
-      : <button type="submit" className={s.send} disabled={busy || !draft.trim()} aria-label={t("Check")}>{t("Check")}<ArrowUp size={20} aria-hidden="true" /></button>}
+      : <button type="submit" className={s.send} disabled={(busy && !needing) || !draft.trim()} aria-label={t(needing ? "Send" : "Check")}>{t(needing ? "Send" : "Check")}<ArrowUp size={20} aria-hidden="true" /></button>}
   </form>;
 
-  return <section className={s.console} data-signal={signal} data-started={started || undefined} aria-label={t("Wallet terminal")} onPaste={pastePicture} onDragOver={event => event.preventDefault()} onDrop={dropPicture}>
+  return <section className={s.console} data-signal={signal} data-started={started || undefined} data-agent={agent || undefined} aria-label={t("Wallet terminal")} onPaste={pastePicture} onDragOver={event => event.preventDefault()} onDrop={dropPicture}>
     {top}
     <ScanFigure signal={signal} className={s.figure} />
     <div className={s.work}>
-      <div className={started ? s.hidden : s.intro}>{intro}</div>
+      <div className={started ? s.hidden : s.intro}>{agent ? <>
+        <ShieldGuard mood="good" className={s.hello} label={t("Perisai, the SolShield agent")} />
+        <h1>{t("What happened?")}</h1>
+        <p>{t("I’m Perisai, Indonesian for “shield”. Tell me in your own words, or paste a wallet, link or transaction. I only read, so I can’t touch your money.")}</p>
+      </> : intro}</div>
       <div className={s.log} ref={log} onWheel={() => { readerScrolled.current = true; }} onTouchMove={() => { readerScrolled.current = true; }} role="log" aria-live="polite" tabIndex={started ? 0 : -1} aria-label={t("Conversation")}>
         {turns.map(turn => <div key={turn[0].id} className={s.turn}>{turn.map(entry => {
           if (entry.type === "you") return <p key={entry.id} className={s.you}><Decode text={entry.text} />{entry.picture && <img src={entry.picture} alt="" />}</p>;
@@ -554,6 +583,12 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
           if (entry.type === "check") return <Steps key={entry.id} steps={entry.steps} done={entry.done} say={say} />;
           if (entry.type === "answer") return <Answer key={entry.id} text={entry.text} ai={entry.ai} thinking={t("Thinking…")} />;
           if (entry.type === "trail") return <Trail key={entry.id} entry={entry} say={say} />;
+          if (entry.type === "agent") return <div key={entry.id} className={s.agent}><ShieldGuard mood={entry.mood} className={s.face} label={t("Perisai, the SolShield agent")} /><p><strong>Perisai</strong><span role="status">{say(entry.status)}</span></p></div>;
+          if (entry.type === "note") return <p key={entry.id} className={s.told} data-told="">{entry.text}</p>;
+          if (entry.type === "job") return <div key={entry.id} className={s.job} data-state={entry.state} data-told="">{entry.state === "run" ? <Pulse /> : <span className={s.mark} aria-hidden="true" />}<p>{say(entry.label)}{entry.finding && <small>{say(entry.finding)}</small>}</p></div>;
+          if (entry.type === "need") return <div key={entry.id} className={s.need} data-told="">{entry.text && <p>{entry.text}</p>}<p>{t(NEEDS[entry.what].line)}</p>
+            {entry.answer === undefined ? <button type="button" onClick={() => void answerNeed(null)}>{t("I don’t have it")}</button> : <p className={s.you}><Decode text={entry.answer ?? t("I don’t have it")} /></p>}</div>;
+          if (entry.type === "pick") return <PickLoss key={entry.id} entry={entry} say={say} onPick={loss => chosen.current?.(loss)} />;
           if (entry.type === "ask") return <Ask key={entry.id} entry={entry} say={say} onAnswer={values => reply.current?.(values)} />;
           return <Result key={entry.id} entry={entry} say={say} onFollow={busy ? undefined : follow} onExplain={busy ? undefined : explain} />;
         })}</div>)}
@@ -572,24 +607,6 @@ export default function TerminalChat({ networks, top, intro }: { networks: Netwo
       </div>
     </div>
   </section>;
-}
-
-/** One JSON object per line, as they arrive. */
-async function* trailEvents(id: string, signal: AbortSignal): AsyncGenerator<TrailEvent> {
-  const response = await fetch("/api/terminal/trail", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }), signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]) });
-  if (!response.ok || !response.body) {
-    const data = await response.json().catch(() => null);
-    if (response.status === 429) throw new Busy(data?.limit);
-    throw new Error("Unavailable");
-  }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  for (let rest = ""; ;) {
-    const { value, done } = await reader.read();
-    const lines = (rest + (value ?? "")).split("\n");
-    rest = done ? "" : lines.pop() ?? "";
-    for (const line of lines) if (line.trim()) yield JSON.parse(line) as TrailEvent;
-    if (done) return;
-  }
 }
 
 const SCRAMBLE = "0123456789abcdefABCDEF";
@@ -633,7 +650,7 @@ const ends = (address: string) => address.slice(0, address.startsWith("0x") ? 6 
 /** The way the money went, one stop under the other. */
 const scrolling = (): ScrollBehavior => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-function Trail({ entry, say }: { entry: Extract<Entry, { type: "trail" }>; say: SayLine }) {
+function Trail({ entry, say }: { entry: Pick<Extract<Entry, { type: "trail" }>, "steps" | "proofs" | "running">; say: SayLine }) {
   return <ol className={s.trail} data-running={entry.running || undefined} aria-label={say(["The way the money went"])}>
     {entry.steps.map((step, index) => {
       const proof = entry.proofs[index], later = index ? gap(entry.steps[index - 1].time, step.time) : null;
@@ -672,21 +689,35 @@ function Ask({ entry, say, onAnswer }: { entry: Extract<Entry, { type: "ask" }>;
   </div>;
 }
 
+/** Only the owner knows which payment they didn't make. */
+function PickLoss({ entry: { losses, answer }, say, onPick }: { entry: Extract<Entry, { type: "pick" }>; say: SayLine; onPick: (loss: Loss | null) => void }) {
+  const single = losses.length === 1, text: Line = [single ? "Did you make this payment yourself?" : "Which payment did you not make?"], none: Line = [single ? "Yes, that was me" : "I made all of these"];
+  if (answer !== undefined) return <p className={s.answered}><span>{say(text)}</span><b>{answer ? say(lossLine(answer)) : say(none)}</b></p>;
+  return <div className={s.ask} data-ask="" role="group" aria-label={say(text)}>
+    <p>{say(text)}</p>
+    {losses.map(loss => <button key={loss.id} type="button" onClick={() => onPick(loss)}><span>{single && <>{say(["No, that wasn’t me"])}<br /></>}{say(lossLine(loss))}
+      <small>{loss.network}, {say(["to {0}", loss.to])}{loss.taken && <>, {say(["taken by someone else with a permission"])}</>}{loss.more > 0 && <>, {say(loss.more === 1 ? ["and 1 more"] : ["and {0} more", loss.more])}</>}</small></span></button>)}
+    <button type="button" onClick={() => onPick(null)}>{say(none)}</button>
+  </div>;
+}
+
 function Result({ entry, say, onFollow, onExplain }: { entry: Extract<Entry, { type: "result" }>; say: SayLine; onFollow?: (id: string) => void; onExplain?: (id: string) => void }) {
   const { level, title, points } = verdictFor(entry.facts);
   const numbers = readouts(entry.facts), rest = numbers.length ? points.filter(([text]) => !SHOWN_AS_NUMBER.has(text)) : points;
-  const top = entry.facts.kind === "wallet" ? entry.facts.top : [];
-  return <section className={s.result} data-level={level} data-ended={entry.facts.kind === "trail" || entry.facts.kind === "cause" || undefined}>
+  const top = entry.facts.kind === "wallet" ? entry.facts.top : [], todo = entry.facts.kind === "cause" ? causeSteps(entry.facts) : entry.facts.kind === "case" ? caseStepsFor(entry.facts, verdictFor) : [];
+  const trail = entry.facts.kind === "trail" ? entry.facts : entry.trail;
+  return <section className={s.result} data-level={level} data-ended={["trail", "cause", "case"].includes(entry.facts.kind) || undefined}>
     {entry.example && <p className={s.example}>{say(["Example, not a real wallet"])}</p>}
     <h2>{say(title)}</h2>
     {numbers.length > 0 && <dl className={s.numbers}>{numbers.map(({ value, label }) => <div key={label[0]}><dt>{say(label)}</dt><dd>{value}</dd></div>)}</dl>}
     <ul>{rest.map((point, i) => <li key={i}>{say(point)}</li>)}</ul>
-    {entry.facts.kind === "cause" && <div className={s.todo}><h3>{say(["Do this now, in this order"])}</h3><ol>{causeSteps(entry.facts).map((line, i) => <li key={i}>{say(line)}</li>)}</ol></div>}
+    {todo.length > 0 && <div className={s.todo}><h3>{say(["Do this now, in this order"])}</h3><ol>{todo.map((line, i) => <li key={i}>{say(line)}</li>)}</ol></div>}
     <div className={s.links}>{entry.follow && <button type="button" className={s.main} disabled={!onFollow} onClick={() => onFollow?.(entry.follow!)}><Route size={20} aria-hidden="true" />{say(["Follow the money"])}</button>}
       {entry.cause && <button type="button" className={s.second} disabled={!onExplain} onClick={() => onExplain?.(entry.cause!)}><KeyRound size={20} aria-hidden="true" />{say(["How did they get in?"])}</button>}
-      {entry.proofs && entry.facts.kind === "trail" && <CopyReport facts={entry.facts} proofs={entry.proofs} say={say} />}
+      {entry.proofs && trail && <CopyReport facts={trail} proofs={entry.proofs} say={say} />}
       {entry.go.map(item => <Link key={item.href} href={item.href}>{say(item.label)} <ArrowRight size={18} aria-hidden="true" /></Link>)}
       <ShareResult facts={entry.facts} tokenAddress={entry.tokenAddress} example={entry.example} say={say} /></div>
+    {entry.trail && entry.proofs && <details className={s.list}><summary>{say(["The way the money went"])}<ChevronDown size={18} aria-hidden="true" /></summary><Trail entry={{ steps: entry.trail.steps, proofs: entry.proofs, running: false }} say={say} /></details>}
     {top.length > 0 && <details className={s.list}><summary>{say(["Who can take what"])}<ChevronDown size={18} aria-hidden="true" /></summary><table><tbody>{top.map((item, i) => <tr key={i}>
       <th scope="row">{item.token === "unnamed token" ? say(["unnamed token"]) : item.token}</th>
       <td>{item.spender ?? say([item.personal ? "a personal wallet" : "an app we don’t know"])}<small>{item.network}</small></td>
