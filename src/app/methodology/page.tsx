@@ -101,7 +101,7 @@ const sections: GuideSection[] = [
         nl={"Na bevestiging kunnen transactiebewijzen en transfergebeurtenissen tonen welk activum tussen twee adressen is verplaatst. De omliggende geschiedenis is een steekproef. Een eerdere machtiging kan een aanwijzing zijn, maar de timing alleen bewijst niet waarop iemand klikte, wie een adres beheerde of hoe toegang tot een sleutel is verkregen."}
         fr={"Après confirmation, les reçus et événements de transfert peuvent indiquer quel actif a circulé entre deux adresses. L’historique autour de l’opération reste un échantillon. Une autorisation antérieure peut être une piste, mais la chronologie seule n’établit ni le clic du propriétaire, ni le contrôle d’une adresse, ni l’accès à une clé."}
       >After settlement, transaction receipts and transfer events can show which asset moved between two addresses. The surrounding history is a sample. An earlier approval can be a lead, but timing alone cannot establish what the wallet owner clicked, who controlled an address, or how a key was accessed.</GuideText></p>
-      <p><Link href="/docs#incident"><ToolText text={"Follow a transfer in Wallet Incident Check →"} /></Link></p>
+      <p><Link href="/docs/wallet-terminal#follow-the-money"><ToolText text={"Follow a transfer in Wallet Incident Check →"} /></Link></p>
     </>,
   },
 ];

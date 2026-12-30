@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { docHref, docPages } from "@/lib/docs/nav";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://sol-shield.xyz";
@@ -89,12 +90,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.9,
     },
-    {
-      url: `${baseUrl}/docs`,
+    ...docPages.map(({ slug }) => ({
+      url: baseUrl + docHref(slug),
       lastModified,
-      changeFrequency: "monthly",
-      priority: 0.7,
-    },
+      changeFrequency: "monthly" as const,
+      priority: slug === "introduction" ? 0.8 : 0.6,
+    })),
     {
       url: `${baseUrl}/proofs`,
       lastModified,

@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
+    "docs:search": "tsx scripts/build-docs-search.ts",
     "test:watch": "vitest",
     "ext:typecheck": "tsc -p extension/tsconfig.json --noEmit",
     "ext:build": "node extension/scripts/build.mjs",
