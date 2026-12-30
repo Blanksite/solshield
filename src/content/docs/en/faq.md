@@ -2,7 +2,7 @@
 Short answers. If yours isn’t here, ask us on [X](https://x.com/usesolshield).
 
 ## Is SolShield free?
-Yes. The checks are free. Some tools have a daily limit, so everyone gets a turn. Holding $SHIELD raises some limits. You never need the token to check something.
+Yes. The checks are free. Some tools have a daily limit, so everyone gets a turn.
 
 ## Do I need to connect my wallet?
 Not to check something. You only connect when you want to remove a permission, or sign in for reminders.

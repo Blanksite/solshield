@@ -1,14 +1,13 @@
 import Link from "next/link";
 import ScanFigure from "@/app/terminal/ScanFigure";
 import { docIcons } from "@/lib/docs/icons";
-import { loadDoc } from "@/lib/docs/load";
+import { loadDoc, type LoadedDoc } from "@/lib/docs/load";
 import type { Doc } from "@/lib/docs/markdown";
 import { docHref, docPages, type DocSlug } from "@/lib/docs/nav";
-import type { SiteLanguage } from "@/lib/site-language";
-import { CopyPage } from "./CopyButtons";
+import { PageTools } from "./CopyButtons";
 import DocBlocks, { DocText } from "./DocBlocks";
 import DocContents from "./DocContents";
-import InLanguage from "./InLanguage";
+import InLanguage, { type InEach } from "./InLanguage";
 import { DocWord } from "./DocWord";
 import s from "./docs.module.css";
 
@@ -29,17 +28,17 @@ function Page({ slug, doc }: { slug: DocSlug; doc: Doc }) {
 }
 
 export default function DocArticle({ slug }: { slug: DocSlug }) {
-  const { source, docs } = loadDoc(slug);
+  const loaded = loadDoc(slug);
+  const each = <T,>(pick: (copy: LoadedDoc) => T) => Object.fromEntries(loaded.map(copy => [copy.lang, pick(copy)])) as InEach<T>;
   const at = docPages.findIndex(page => page.slug === slug), before = docPages[at - 1], after = docPages[at + 1];
-  const copies = Object.fromEntries(Object.entries(docs).map(([lang, doc]) => [lang, <Page key={lang} slug={slug} doc={doc} />])) as Partial<Record<SiteLanguage, React.ReactNode>> & { en: React.ReactNode };
   return <>
-    <InLanguage copies={copies} />
+    <InLanguage copies={each(({ lang, doc }) => <Page key={lang} slug={slug} doc={doc} />)} titles={each(({ doc }) => doc.title)} />
     <footer className={s.end}>
       <nav className={s.steps} aria-label="Docs">
         {before ? <Link href={docHref(before.slug)} rel="prev"><span><DocWord text="Previous" /></span><DocWord text={before.title} /></Link> : <span />}
         {after ? <Link href={docHref(after.slug)} rel="next"><span><DocWord text="Next" /></span><DocWord text={after.title} /></Link> : null}
       </nav>
-      <p><a href={"https://github.com/Blanksite/solshield/edit/main/src/content/docs/en/" + slug + ".md"} target="_blank" rel="noreferrer"><DocWord text="Found a mistake? Fix this page on GitHub" /></a><CopyPage text={source} /></p>
+      <PageTools slug={slug} sources={each(({ source }) => source)} />
     </footer>
   </>;
 }

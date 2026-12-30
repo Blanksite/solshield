@@ -57,8 +57,6 @@ export const docWords: Record<string, readonly [string, string, string]> = {
   "Let your agent check something before it signs.": ["Biarkan agenmu mengecek sebelum tanda tangan.", "Laat je agent iets controleren voordat hij tekent.", "Laissez votre agent vérifier avant de signer."],
   "Run it yourself": ["Jalankan sendiri", "Zelf draaien", "L’utiliser chez vous"],
   "Get the code and start it on your computer.": ["Ambil kodenya dan jalankan di komputermu.", "Haal de code op en start het op je computer.", "Récupérez le code et lancez-le sur votre ordinateur."],
-  "$SHIELD": ["$SHIELD", "$SHIELD", "$SHIELD"],
-  "What the tiers give you, and what we don’t promise.": ["Yang didapat di tiap tingkat, dan yang tidak kami janjikan.", "Wat elk niveau je geeft, en wat we niet beloven.", "Ce que donne chaque niveau, et ce que nous ne promettons pas."],
   "Contact and brand": ["Kontak dan merek", "Contact en merk", "Contact et marque"],
   "Our official places, and how to use the logo.": ["Tempat resmi kami, dan cara memakai logonya.", "Onze officiële plekken, en hoe je het logo gebruikt.", "Nos canaux officiels et l’usage du logo."],
 };

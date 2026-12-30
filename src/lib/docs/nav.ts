@@ -32,7 +32,6 @@ export const docGroups: { title: string; pages: DocPage[] }[] = [
     { slug: "open-source", title: "Run it yourself", about: "Get the code and start it on your computer." },
   ] },
   { title: "About", pages: [
-    { slug: "shield", title: "$SHIELD", about: "What the tiers give you, and what we don’t promise." },
     { slug: "contact", title: "Contact and brand", about: "Our official places, and how to use the logo." },
   ] },
 ];

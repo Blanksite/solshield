@@ -37,13 +37,13 @@ Add this to `.cursor/mcp.json`:
 | `solshield_sanitize_prompt` | Does this text try to give my agent orders? |
 | `solshield_simulate_lean` | Does a second check of this Solana simulation agree? |
 | `solshield_verify_lean4_repo` | Are the proofs in this repository finished? |
-| `solshield_check_shield_tier` | Which $SHIELD tier does this wallet have? |
+| `solshield_check_shield_tier` | Which holder tier does this wallet have? |
 
 ## A good first test
 Ask your agent: “Use SolShield to check if jup.ag is the real website.” It should call `solshield_verify_domain` and come back with an answer and reasons.
 
 ## Limits
-Without a wallet you get 20 requests a minute. You can pass a public Solana wallet that holds $SHIELD in the `x-solshield-holder-wallet` header for more. See [$SHIELD](/docs/shield).
+An agent can send 20 requests a minute. After that, it has to wait a moment.
 
 > [!warning] An answer isn’t a permission
 > Let your agent treat a block as a stop. Keep a person in the loop for anything large.

@@ -24,10 +24,7 @@ You can let us check again later.
 
 You get an email when permissions are still active at a planned check, and a warning when an app you allowed gets hacked. After the last planned check, we remove your email address.
 
-| | Wallets | History |
-| --- | --- | --- |
-| Free | 2 | 7 days |
-| 1,000,000 $SHIELD or more | 20 | 90 days |
+You can watch two wallets for free. The history of changes goes back seven days.
 
 > [!note] What a scan can miss
 > On some networks we can only read recent history, so a very old permission can stay out of sight. The result tells you when that happens.

@@ -16,6 +16,5 @@ export const docIcons = {
   "privacy": "M3 0h5v1h-5zM2 1h2v1h-2zM7 1h2v1h-2zM2 2h1v1h-1zM8 2h1v1h-1zM2 3h1v1h-1zM8 3h1v1h-1zM1 4h9v1h-9zM1 5h9v1h-9zM1 6h4v1h-4zM6 6h4v1h-4zM1 7h4v1h-4zM6 7h4v1h-4zM1 8h9v1h-9zM1 9h9v1h-9z",
   "mcp": "M2 0h2v1h-2zM7 0h2v1h-2zM2 1h2v1h-2zM7 1h2v1h-2zM2 2h2v1h-2zM7 2h2v1h-2zM0 3h11v1h-11zM0 4h11v1h-11zM0 5h11v1h-11zM1 6h9v1h-9zM2 7h7v1h-7zM4 8h3v1h-3zM5 9h1v1h-1zM5 10h1v1h-1z",
   "open-source": "M3 2h1v1h-1zM7 2h1v1h-1zM2 3h1v1h-1zM8 3h1v1h-1zM1 4h1v1h-1zM9 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM9 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM3 8h1v1h-1zM7 8h1v1h-1z",
-  "shield": "M3 0h5v1h-5zM2 1h1v1h-1zM5 1h1v1h-1zM8 1h1v1h-1zM1 2h1v1h-1zM4 2h3v1h-3zM9 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM4 5h3v1h-3zM10 5h1v1h-1zM0 6h1v1h-1zM5 6h1v1h-1zM7 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM10 7h1v1h-1zM1 8h1v1h-1zM4 8h3v1h-3zM9 8h1v1h-1zM2 9h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM3 10h5v1h-5z",
   "contact": "M0 1h11v1h-11zM0 2h2v1h-2zM9 2h2v1h-2zM0 3h1v1h-1zM2 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM5 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM10 7h1v1h-1zM0 8h11v1h-11z"
 } as const;

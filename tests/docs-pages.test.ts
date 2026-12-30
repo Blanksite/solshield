@@ -6,7 +6,7 @@ import { docGroups, docHref, docPages } from "../src/lib/docs/nav";
 import { findInDocs } from "../src/lib/docs/search";
 import { docWord, docWords } from "../src/lib/docs/words";
 import { ANSWERS_PER_ADDRESS, IMAGES_PER_ADDRESS, TRAILS_PER_ADDRESS } from "../src/lib/terminal-quota";
-import { FREE_MONITOR_LIMIT, MAX_MONITORED_WALLETS } from "../src/lib/detox-monitor/preferences";
+import { FREE_MONITOR_LIMIT } from "../src/lib/detox-monitor/preferences";
 
 const folder = "src/content/docs/";
 const read = (slug: string, lang = "en") => readFileSync(folder + lang + "/" + slug + ".md", "utf8");
@@ -44,8 +44,8 @@ describe("docs", () => {
   it("states the limits that the code really uses", () => {
     const limits = read("networks-and-limits");
     for (const line of [ANSWERS_PER_ADDRESS + " AI answers", IMAGES_PER_ADDRESS + " screenshots", TRAILS_PER_ADDRESS + " money trails"]) expect(limits).toContain("- " + line);
-    expect(read("wallet-detox")).toContain("| Free | " + FREE_MONITOR_LIMIT + " |");
-    expect(read("wallet-detox")).toContain("| 1,000,000 $SHIELD or more | " + MAX_MONITORED_WALLETS + " |");
+    expect(FREE_MONITOR_LIMIT).toBe(2);
+    expect(read("wallet-detox")).toContain("You can watch two wallets for free.");
   });
 
   it("names every tool of the MCP server", () => {
@@ -60,6 +60,27 @@ describe("docs", () => {
       expect(text, page.slug).not.toMatch(/guarantee|100% safe|risk-free|will get your money back/i);
       expect(text, page.slug).not.toMatch(/(?:enter|send us|give us) your (?:recovery|seed) phrase/i);
     }
+  });
+
+  it.each(["id", "nl", "fr"] as const)("says the same in %s as in English", lang => {
+    expect(readdirSync(folder + lang).sort()).toEqual(readdirSync(folder + "en").sort());
+    for (const { page, doc } of docs.values()) {
+      const ids = doc.blocks.flatMap(block => block.type === "heading" ? [block.id] : []), copy = parseDoc(read(page.slug, lang), ids), where = lang + "/" + page.slug;
+      expect(copy.title, where).toBe(docWord(lang, page.title));
+      const shape = ({ blocks }: typeof doc) => blocks.map(block => block.type === "list" ? block.type + block.items.length : block.type === "table" ? "table" + block.head.length + "x" + block.rows.length
+        : block.type === "heading" ? "heading" + block.level + block.id : block.type === "figure" ? block.src + block.width + block.height : block.type === "callout" ? block.kind : block.type);
+      expect(shape(copy), where).toEqual(shape(doc));
+      const targets = (one: typeof doc) => [...links(one.lead), ...one.blocks.flatMap(allLinks)].sort();
+      expect(targets(copy), where).toEqual(targets(doc));
+      const programs = (one: typeof doc) => one.blocks.flatMap(block => block.type === "code" && block.language !== "text" ? [block.text] : []);
+      expect(programs(copy), where).toEqual(programs(doc));
+      const numbers = (text: string) => (text.replace(/\]\([^)]*\)/g, "").match(/\d+/g) ?? []).sort();
+      expect(numbers(read(page.slug, lang)), where).toEqual(numbers(read(page.slug)));
+    }
+  });
+
+  it("leaves the token out for now", () => {
+    for (const lang of ["en", "id", "nl", "fr"]) for (const { page } of docs.values()) expect(read(page.slug, lang), lang + "/" + page.slug).not.toMatch(/\$SHIELD|\]\(\/shield/);
   });
 
   it("has the menu and buttons in all four languages", () => {
