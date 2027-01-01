@@ -333,6 +333,7 @@ function readCoin(report: BuildCheckReport) {
   if (codes.has("TOKEN_2022_DEFAULT_FROZEN")) danger.push("New wallets start frozen and need approval before they can sell.");
   if (codes.has("TOKEN_2022_PAUSABLE")) (official ? care : danger).push("Someone can stop everyone from sending or selling.");
   if (codes.has("TOKEN_2022_TRANSFER_HOOK")) care.push("An outside program runs on every transfer and can block it.");
+  if (codes.has("TOKEN_2022_TRANSFER_HOOK_LATER") && !official) care.push("Someone can add a program later that blocks transfers.");
   if (evm?.verdict === "CRITICAL" && !danger.length) danger.push("The contract gives its owner powers that can be used against holders.");
   const sellTax = evm?.sellTaxPct ?? null;
   if (sellTax !== null && sellTax >= 10) (sellTax >= 50 ? danger : care).push(fill("Selling costs {0}% in tax.", pct(sellTax)));

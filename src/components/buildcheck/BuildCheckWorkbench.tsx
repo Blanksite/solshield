@@ -1856,7 +1856,14 @@ export default function BuildCheckWorkbench({
                             {report.chain.tokenReport.transferHookProgramId}
                           </a>
                         </div>}
-                        {!report.chain.tokenReport.permanentDelegate && !report.chain.tokenReport.transferHookProgramId &&
+                        {!report.chain.tokenReport.transferHookProgramId && report.chain.tokenReport.transferHookAuthority && <div className="mb-2">
+                          <p>{bt("No program runs on transfers now, but this address can add one later.")}</p>
+                          <a className="break-all font-mono text-blue-300 underline" target="_blank" rel="noreferrer"
+                            href={`https://explorer.solana.com/address/${encodeURIComponent(report.chain.tokenReport.transferHookAuthority)}`}>
+                            {report.chain.tokenReport.transferHookAuthority}
+                          </a>
+                        </div>}
+                        {!report.chain.tokenReport.permanentDelegate && !report.chain.tokenReport.transferHookProgramId && !report.chain.tokenReport.transferHookAuthority &&
                           <p>{bt("This scan found no active permanent delegate or transfer hook.")}</p>}
                         <a className="text-blue-300 underline" target="_blank" rel="noreferrer"
                           href={`https://explorer.solana.com/address/${encodeURIComponent(report.chain.tokenReport.mintAddress)}`}>

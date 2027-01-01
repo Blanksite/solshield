@@ -3,10 +3,12 @@ import { PublicKey } from "@solana/web3.js";
 
 export function readToken2022Controls(mint: Mint) {
   const delegate = getPermanentDelegate(mint)?.delegate;
-  const program = getTransferHook(mint)?.programId;
+  const hook = getTransferHook(mint), active = (address?: PublicKey | null) => address && !address.equals(PublicKey.default) ? address.toBase58() : null;
   return {
-    permanentDelegate: delegate && !delegate.equals(PublicKey.default) ? delegate.toBase58() : null,
-    transferHookProgramId: program && !program.equals(PublicKey.default) ? program.toBase58() : null,
+    permanentDelegate: active(delegate),
+    transferHookProgramId: active(hook?.programId),
+    /** Who can set or swap the program later. A token can wait with an empty hook and get one once people hold it. */
+    transferHookAuthority: active(hook?.authority),
   };
 }
 

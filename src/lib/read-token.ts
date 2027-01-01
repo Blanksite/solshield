@@ -45,7 +45,7 @@ async function readSolanaToken(address: string): Promise<CoinFacts | null> {
   const signs: TokenSign[] = [
     ...(codes.has("TOKEN_2022_NON_TRANSFERABLE") ? ["unsellable" as const] : []), ...(report.permanentDelegate ? ["take" as const] : []),
     ...(report.freezeAuthority || codes.has("TOKEN_2022_DEFAULT_FROZEN") ? ["freeze" as const] : []), ...(codes.has("TOKEN_2022_PAUSABLE") ? ["pause" as const] : []),
-    ...(report.transferHookProgramId ? ["code" as const] : []), ...(report.mintAuthority ? ["mint" as const] : []),
+    ...(report.transferHookProgramId ? ["code" as const] : []), ...(codes.has("TOKEN_2022_TRANSFER_HOOK_LATER") ? ["change" as const] : []), ...(report.mintAuthority ? ["mint" as const] : []),
     ...(codes.has("HIGH_TOP5_CONCENTRATION") || codes.has("MODERATE_TOP5_CONCENTRATION") ? ["holders" as const] : []),
   ];
   const found = await market, symbol = report.symbol ?? found.symbol;
