@@ -44,6 +44,15 @@
 .ring { fill: none; stroke: #5a68ff; stroke-width: 7; stroke-dasharray: 7 23.15; opacity: 0; transform-origin: 100px 106px; }
 .shadow { fill: #020417; opacity: .6; }
 
+.guard[data-shape="stop"] .fins { fill: #d94a14; stroke: #ffc3a6; }
+.guard[data-shape="stop"] .fins rect { fill: var(--eye); stroke: none; }
+.guard[data-shape="stop"] .left { fill: #ff8a52; }
+.guard[data-shape="stop"] .right { fill: #e2541c; }
+.guard[data-shape="stop"] .edge { stroke: #ffd6c2; }
+.guard[data-shape="stop"] .inner { fill: #4a1204; stroke: #ff9a6b; }
+.guard[data-shape="stop"] .glass { stroke: #ffb596; }
+.guard[data-shape="stop"] .lights rect:not([data-tone]) { fill: #8c2f10; }
+
 @media (prefers-reduced-motion: no-preference) {
   .body svg { animation: hover 4.2s ease-in-out infinite; }
   .shadow { transform-origin: 100px 229px; animation: shade 4.2s ease-in-out infinite; }

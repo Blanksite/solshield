@@ -7,7 +7,7 @@ import s from "./before-you-run.module.css";
 
 export const metadata: Metadata = {
   title: "Before You Run It | SolShield",
-  description: "Someone gave you a command to paste? Paste it here first. See what it would do to your computer and your wallet, in plain words. It is read, never run.",
+  description: "Someone gave you a command to paste? Show it to Siaga first. See what it would do to your computer and your wallet, in plain words. It is read, never run.",
   alternates: { canonical: "/before-you-run" },
 };
 

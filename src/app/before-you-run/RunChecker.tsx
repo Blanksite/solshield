@@ -64,9 +64,9 @@ export default function RunChecker() {
   const empty = () => navigator.clipboard.writeText(" ").then(() => setEmptied(true)).catch(() => setEmptied(false));
 
   if (!result) return <div className={s.start}>
-    <header><h1>{t("Before you run it")}</h1><p>{t("Someone gave you a command to paste? Paste it here first. We read it, we never run it.")}</p></header>
+    <header><h1>{t("Before you run it")}</h1><p>{t("I’m Siaga. Did someone give you a command to paste? Paste it here first. I read it, I never run it.")}</p></header>
     <form onSubmit={submit}>
-      <ShieldGuard mood="idle" focus={watched} className={s.peek} label={t("The SolShield guard")} />
+      <ShieldGuard shape="stop" mood="idle" focus={watched} className={s.peek} label={t("Siaga, who reads commands for you")} />
       <label className={s.hidden} htmlFor="command">{t("The command")}</label>
       <textarea id="command" ref={box} value={draft} maxLength={MAX_COMMAND} rows={4} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" placeholder={t("Paste the command here")}
         onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void run(draft, source); } }} />
@@ -79,7 +79,7 @@ export default function RunChecker() {
   const { command, check, secret, explained } = result, { parts } = check, number = (n: number) => <i key={n}>{n + 1}</i>;
   return <div className={s.result} data-level={check.level}>
     <section className={s.verdict}>
-      <ShieldGuard mood={explained === "waiting" && check.level !== "bad" ? "work" : MOOD[check.level]} className={s.guard} label={t("The SolShield guard")} />
+      <ShieldGuard shape="stop" mood={explained === "waiting" && check.level !== "bad" ? "work" : MOOD[check.level]} className={s.guard} label={t("Siaga, who reads commands for you")} />
       <h1 ref={head} tabIndex={-1}>{line(check.title)}</h1>
     </section>
     <pre className={s.command} tabIndex={0} aria-label={t("The command")}><code>{pieces(command, parts).map((piece, i) => piece.part === null ? <Fragment key={i}>{piece.text}</Fragment>
@@ -91,7 +91,7 @@ export default function RunChecker() {
         {check.scrambled && <div className={s.opened}><h3>{t("The scrambled part says")}</h3><code>{check.scrambled}</code></div>}
       </section>}
       {(explained || secret) && <section className={s.venice} aria-live="polite">
-        <h2><span className={s.mark} aria-hidden="true" />{t("Venice AI")}</h2>
+        <h2><span className={s.mark} aria-hidden="true" />{t("Siaga, with Venice AI")}</h2>
         {secret ? <p>{t("This looks like it holds a recovery phrase or private key, so we didn’t send it to the AI.")}</p>
           : explained === "waiting" ? <p className={s.waiting}>{t("Reading it so you don’t have to")}</p> : explained && <p>{explained.says}</p>}
       </section>}
