@@ -13,6 +13,10 @@ const DEFAULT_TRAIL_TOTAL = 400;
 export const STEPS_PER_ADDRESS = 80;
 const DEFAULT_STEP_TOTAL = 900;
 
+/** Explaining a pasted command, on the page Before You Run It. */
+export const COMMANDS_PER_ADDRESS = 40;
+const DEFAULT_COMMAND_TOTAL = 400;
+
 export type QuotaResult = "ok" | "yours" | "everyone";
 
 const counts = new Map<string, number>();
@@ -47,6 +51,9 @@ export const takeTerminalTrail = (clientIp: string, now = new Date()) =>
 
 export const takeTerminalStep = (clientIp: string, now = new Date()) =>
   take("step:", clientIp, STEPS_PER_ADDRESS, configured(process.env.TERMINAL_DAILY_STEPS, DEFAULT_STEP_TOTAL), now);
+
+export const takeCommand = (clientIp: string, now = new Date()) =>
+  take("command:", clientIp, COMMANDS_PER_ADDRESS, configured(process.env.TERMINAL_DAILY_COMMANDS, DEFAULT_COMMAND_TOTAL), now);
 
 async function take(kind: string, clientIp: string, perAddress: number, total: number, now: Date): Promise<QuotaResult> {
   const day = now.toISOString().slice(0, 10);
