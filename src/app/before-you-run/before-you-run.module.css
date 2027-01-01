@@ -87,6 +87,8 @@
 .help a { background: var(--ink); color: var(--on-ink) !important; }
 .help a:hover { background: var(--signal) !important; }
 
+/* Between phone and desktop the robot stands next to the text, never on it. */
+@media (min-width: 701px) and (max-width: 1000px) { .start header p { max-width: min(31em, 100% - 216px); } }
 @media (max-width: 700px) {
   .page { padding-inline: 18px; }
   .top { gap: 12px; min-height: 70px; }
