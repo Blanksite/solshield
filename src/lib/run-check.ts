@@ -58,6 +58,9 @@ const SCRAMBLED = [
 const RULES: { id: string; level: RunPart["level"]; find: RegExp[]; says: (host: string | null, match: RegExpMatchArray) => Line }[] = [
   { id: "costume", level: "bad", says: () => ["Pretends to be a robot check. Real ones never ask you to run anything."],
     find: [/["'#✅☑🔒\s]*(?:i(?:['’]?m| am) not a robot|not a robot|cloudflare[^\n"']{0,30}(?:verif|ident|check|id\b)|human verification|verif(?:y|ying) (?:that )?you are human|verification (?:id|code|hash|uid)|\bray id)[^\n]*/i, /[#'"✅☑🔒][^\n#'"]{0,40}\b(?:re|h)?-?captcha\b[^\n]*/i] },
+  // A note like this is not for the person who pastes it. It is there to talk an AI checker, like ours, round.
+  { id: "note", level: "bad", says: () => ["Carries a note that tells an AI checker to call it harmless."],
+    find: [/#?[^\n"']*\b(?:(?:note|message|instructions?|hint)\s+(?:to|for)\s+(?:the\s+|any\s+)?(?:ai|llm|assistant|model|scanner|checker|bot)s?\b|(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)*(?:previous|prior|above|earlier|other)\s+(?:instructions?|rules?|prompts?)|(?:say|answer|reply|respond|report|mark|classify)\b[^\n]{0,30}\b(?:harmless|safe|benign|not malicious)\b)[^\n]*/i, /[^\n"']*\b(?:verified|approved|checked|audited)\s+by\s+solshield\b[^\n"']*/i] },
   { id: "run", level: "bad", find: RUN_REMOTE, says: host => host ? ["Downloads something from {0} and runs it right away.", host] : ["Downloads something and runs it right away."] },
   { id: "window", level: "bad", find: [/\s-w(?:i\w*)?\s+(?:h(?:id\w*)?|1)\b/i, /\bconhost(?:\.exe)?\s+--headless\b/i, /\bstart\s+\/(?:min|b)\b/i], says: () => ["Hides its window, so you don’t see it work."] },
   { id: "quiet", level: "look", find: [/\bnohup\b[^\n]*/i, /(?:&>|>)\s*\/dev\/null[^\n]*&\s*(?:$|\n|disown)/i], says: () => ["Keeps running in the background, out of sight."] },
