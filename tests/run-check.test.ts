@@ -72,7 +72,7 @@ it("points at the right characters", () => {
 });
 it("stays quick on strange input", () => {
   const start = performance.now();
-  for (const text of ["a".repeat(6000), "curl ".repeat(1200), "' + '".repeat(1200), "^a".repeat(3000), "echo " + "A".repeat(5900), "\\\\a.".repeat(1500), "sudo ".repeat(1200), "https://a/".repeat(600)]) checkCommand(text);
+  for (const text of ["a".repeat(6000), "curl ".repeat(1200), "' + '".repeat(1200), "^a".repeat(3000), "echo " + "A".repeat(5900), "\\\\a.".repeat(1500), "sudo ".repeat(1200), "https://a/".repeat(600), "say ".repeat(1500), "ignore all ".repeat(545), "# note to ".repeat(600)]) checkCommand(text);
   expect(performance.now() - start).toBeLessThan(1500);
 });
 

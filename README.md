@@ -18,7 +18,9 @@
 <p align="center">
   <a href="https://sol-shield.xyz/"><strong>Live App</strong></a> ·
   <a href="https://sol-shield.xyz/tools">All Tools</a> ·
+  <a href="https://sol-shield.xyz/docs">Docs</a> ·
   <a href="https://sol-shield.xyz/terminal">Wallet Terminal</a> ·
+  <a href="https://sol-shield.xyz/before-you-run">Before You Run It</a> ·
   <a href="https://sol-shield.xyz/phishing-check">Phishing Vision</a> ·
   <a href="https://sol-shield.xyz/wallet-detox/monitor">Wallet Detox Monitor</a> ·
   <a href="https://sol-shield.xyz/buildcheck">BuildCheck</a> ·
@@ -32,6 +34,29 @@
 ---
 
 SolShield is an open-source, non-custodial security suite for inspecting public onchain activity, auditing project claims, monitoring wallet spending permissions across chains, and reviewing Solana transactions before signing. Every public scanner works read-only by address, signature, or repo URL without connecting a wallet.
+
+## Two Guards, One Job
+
+<p align="center">
+  <img src="./.github/assets/perisai-and-siaga.png" alt="Perisai, a blue shield with a friendly face, helps when something is wrong with your wallet. Siaga, an orange stop sign, reads a command before you run it." width="860" />
+</p>
+
+**[Perisai](https://sol-shield.xyz/terminal)** is for when something already feels wrong. Tell it what happened in your own words, like “My USDC is gone, I clicked an airdrop link last night”. It asks for what is missing, picks the checks itself, follows the money, and ends with a list of what to do first.
+
+**[Siaga](https://sol-shield.xyz/before-you-run)** is for the moment before. Some fake “prove you’re human” pages, job tests and helpful strangers ask you to paste a command on your computer. Show it to Siaga first. It takes the command apart, opens scrambled text, and says in plain words what it would do. It reads the command. It never runs it, and it isn’t saved.
+
+Siaga runs on **DeepSeek V4.1 Flash Uncensored** (`deepseek-v4-1-flash-1017-uncensored`), on Venice’s private tier. A careful model may refuse to look at malware just when someone needs to know what it does. This one reads it.
+
+| | Perisai | Siaga |
+| --- | --- | --- |
+| What Venice AI does | Picks the next check from a fixed list, and explains the result | Explains the command in plain words |
+| What it can’t do | See your wallet address, call something safe by itself, or move money | Call a command safe, or make a warning smaller |
+| Who decides if it’s dangerous | Fixed rules | Fixed rules. The AI can only raise the alarm |
+| Source | [`perisai.ts`](./src/app/terminal/perisai.ts) | [`run-check.ts`](./src/lib/run-check.ts) · [`run-explain.ts`](./src/lib/run-explain.ts) |
+
+Neither one needs your recovery phrase. If you paste one by mistake, the page stops before anything is sent.
+
+---
 
 ## Why Venice AI Is Core to SolShield
 
@@ -62,6 +87,8 @@ flowchart LR
 | **Token Security Scanner** | Produces grounded briefings on mint/freeze authorities, Token-2022 extensions, and holder risk signals. | [`src/lib/token-scanner.ts`](./src/lib/token-scanner.ts) |
 | **BuildCheck Live Try** | Reads the page of a crypto project and picks which button to press next, only from a list that fixed rules call safe. Fixed rules, not the AI, judge what happened. | [`src/lib/buildcheck/product-try.ts`](./src/lib/buildcheck/product-try.ts) (`pickWithVenice`) |
 | **Wallet Terminal** | Explains a finished wallet, token, link, transaction or screenshot check in plain words and answers follow-up questions. Recovery phrases are stopped before they reach the AI. | [`src/lib/terminal-answer.ts`](./src/lib/terminal-answer.ts) · [`/terminal`](https://sol-shield.xyz/terminal) |
+| **Perisai, the Terminal Agent** | Reads what happened to someone’s wallet and picks the next check from a fixed list, until there is an answer. Fixed rules decide what is dangerous, and the AI never sees the address. | [`src/app/terminal/perisai.ts`](./src/app/terminal/perisai.ts) · [`/terminal`](https://sol-shield.xyz/terminal) |
+| **Siaga, the Command Reader** | Explains a pasted command in plain words with an uncensored private model, because a careful one may refuse to look at real malware. Fixed rules give the verdict. The AI can raise it, never lower it. | [`src/lib/run-explain.ts`](./src/lib/run-explain.ts) · [`/before-you-run`](https://sol-shield.xyz/before-you-run) |
 | **Dev Lineage &amp; Launch Forensics** | Explains in a few plain sentences which wallet made a token, how many tokens that wallet has made, and what could not be seen. Fixed rules decide the verdict. | [`src/lib/dev-lineage.ts`](./src/lib/dev-lineage.ts) |
 | **Privacy Rings Visibility Explainer** | Answers user privacy questions (`participants`, `payment`, `implication`) strictly grounded in observed cryptographic facts. | [`src/lib/rings-explanation.ts`](./src/lib/rings-explanation.ts) (`explainRingVisibility`) |
 | **Onchain Policy Vault Gate** | Experimental Anchor instruction `verify_and_record_execution` enforces `venice_risk_score <= policy.max_allowed_risk_score` onchain alongside a 24h lamport cap. | [`programs/solshield-policy/`](./programs/solshield-policy) · [`src/lib/anchor-idl.ts`](./src/lib/anchor-idl.ts) |
@@ -77,19 +104,39 @@ flowchart LR
 | Tool | What it does |
 | --- | --- |
 | [BuildCheck](https://sol-shield.xyz/buildcheck) | Paste a coin, website, GitHub link or X post and get three plain answers: does the tech work, is this its coin, and can this coin hurt you. Then watch our browser [try the product live](#buildcheck-try-the-product-live). [BuildCheck Pulse](https://sol-shield.xyz/buildcheck/pulse) tracks launches and migrations. |
-| [Wallet Terminal](https://sol-shield.xyz/terminal) (early version) | Paste a wallet, token, link or transaction, or send a screenshot, and get a plain answer about what can go wrong on Solana and EVM networks. No wallet connection. |
+| [Wallet Terminal](https://sol-shield.xyz/terminal) (early version) | Tell Perisai what happened, or paste a wallet, token, link, transaction or screenshot, and get a plain answer about what can go wrong on Solana and EVM networks. After a theft it follows the money and helps you find out how they got in. No wallet connection. |
+| [Before You Run It](https://sol-shield.xyz/before-you-run) | Paste a command someone gave you. Siaga says what each piece does and what you could lose, before you run it. There is also a list for when you already did. |
 | [Airdrop Check](https://sol-shield.xyz/airdrop) | Inspect an airdrop link and preview its transaction before signing. |
 | [Wallet Detox](https://sol-shield.xyz/wallet-detox) | Scan active Solana delegates and EVM spending approvals across **8 chains** (Solana, Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, Robinhood Chain L2) and review revoke transactions before signing. |
 | [Wallet Detox Monitor](https://sol-shield.xyz/wallet-detox/monitor) | Mobile-first multi-chain physical wallet card deck &amp; stacked reminder schedule. Monitor Solana &amp; EVM wallets (2 free slots, expandable up to 20) with scheduled email digests for approvals that remain active, plus a warning if an approved EVM contract joins the exploited list. |
 | [Wallets to Watch](https://sol-shield.xyz/wallets) | Track smart money, early buyers, and dev wallets across Solana &amp; EVM with chain-differentiated physical cards, live activity timelines, and EIP-7702 delegation drift checks. |
 | [Tx Firewall](https://sol-shield.xyz/tx-firewall) | Decode and simulate Solana transactions (including Agave v4.5.0 `txv1` &amp; Token-2022 `BurnChecked` / `TransferHook`) with Venice AI private risk scoring before signing. |
 | [Phishing Vision](https://sol-shield.xyz/phishing-check) | Upload or paste any suspicious wallet popup, fake airdrop page, or support DM screenshot for zero-retention Venice AI Vision phishing inspection fused with Domain Guard &amp; prompt-injection defense. |
-| [Browser Guard (v1.0.2)](https://sol-shield.xyz/browser-guard) | Review supported Solana and EVM wallet requests in Chrome. Optional **Claim Only** lets you share your address while blocking supported EVM spending approvals, signatures and unverified calls in that tab. [Download the ZIP](https://sol-shield.xyz/downloads/solshield-browser-guard-v1.0.2.zip) or try the [signing demo](https://sol-shield.xyz/demos/browser-guard/index.html) with a mock wallet. |
+| [Browser Guard (v1.0.2)](https://sol-shield.xyz/browser-guard) | Review supported Solana and EVM wallet requests in Chrome. Optional **Claim Only** lets you share your address while blocking supported EVM spending approvals, signatures and unverified calls in that tab. [Add it from the Chrome Web Store](https://chromewebstore.google.com/detail/solshield-browser-guard/dkddplibjobnngcgdhiglallpgclfhih), [download the ZIP](https://sol-shield.xyz/downloads/solshield-browser-guard-v1.0.2.zip) or try the [signing demo](https://sol-shield.xyz/demos/browser-guard/index.html) with a mock wallet. |
 | [Wallet Incident Check](https://sol-shield.xyz/wallet-incident) | Start from a wallet, transaction signature, or public X post and trace fund movements vs permission changes across Solana and supported EVM networks. |
-| [SolShield MCP](https://sol-shield.xyz/agent-firewall) | Give autonomous AI agents and MCP clients read-only access to SolShield pre-sign and forensic checks (`mcp-server/`). |
+| [SolShield MCP](https://sol-shield.xyz/agent-firewall) | Give autonomous AI agents and MCP clients read-only access to SolShield pre-sign and forensic checks. [Connect yours in one line](#connect-your-ai-agent). |
 | [Formal Proofs](https://sol-shield.xyz/proofs) | Inspect machine-checked security proofs across **Harmonic Aristotle Rust kernels** and **Lean 4 / sBPF** verification suites. |
 
 The [tool catalog](https://sol-shield.xyz/tools) also includes **Dev Lineage**, **Rug Autopsy**, **Token Audit**, **Recipient Check**, **Privacy Check**, and **Proof-of-Ship Watchdog**. The app supports **English, Indonesian, Dutch, and French**.
+
+---
+
+## Connect Your AI Agent
+
+Your agent can check a coin, a website or a transaction before it signs anything. It can only read, and it never asks for a key.
+
+```bash
+# Claude Code
+claude mcp add --transport http solshield https://sol-shield.xyz/api/mcp
+
+# Codex
+codex mcp add solshield --url https://sol-shield.xyz/api/mcp
+
+# Antigravity
+agy mcp add solshield https://sol-shield.xyz/api/mcp
+```
+
+Any other client that speaks Streamable HTTP can use the same address. Then ask: “Use SolShield to check if jup.ag is the real website.” The [MCP guide](https://sol-shield.xyz/docs/mcp) lists all 11 tools.
 
 ---
 
@@ -171,7 +218,7 @@ Open [http://localhost:3000](http://localhost:3000). See [`.env.example`](./.env
 ### Test &amp; Build Commands
 
 ```bash
-npm test              # Full Vitest suite (1,350+ unit & integration tests)
+npm test              # Full Vitest suite (1,570+ unit & integration tests)
 npm run build         # Next.js production build
 npm run ext:typecheck # Chrome Browser Guard TypeScript check
 npm run ext:build     # Build Chrome Browser Guard MV3 bundle into extension/dist
@@ -197,7 +244,9 @@ Load `extension/dist` as an unpacked extension in Chrome for local development. 
 | [`src/app/`](./src/app) &amp; [`src/lib/`](./src/lib) | Next.js App Router pages, API routes, multi-chain scanners, and Venice synthesis modules |
 | [`src/components/`](./src/components) | Mobile-first physical wallet card decks, Wallet Detox Monitor, BuildCheck UI, and Report Agent |
 | [`extension/`](./extension) | Chrome Browser Guard MV3 extension (`v1.0.2`) |
-| [`mcp-server/`](./mcp-server) | SolShield MCP server for read-only AI agent security guardrails |
+| [`mcp-server/`](./mcp-server), [`packages/`](./packages) | SolShield MCP server for read-only AI agent security guardrails, and the [`solshield-mcp`](https://www.npmjs.com/package/solshield-mcp) command line client |
+| [`src/content/docs/`](./src/content/docs) | The [documentation](https://sol-shield.xyz/docs) in English, Indonesian, Dutch and French |
+| [`vendor/`](./vendor) | Small replacements we wrote ourselves for libraries with known security notes |
 | [`experiments/`](./experiments), [`formal/`](./formal), [`formal-svm/`](./formal-svm) | Harmonic Aristotle Rust verification specs (`27/27 Proved`), Lean 4 proofs, and sBPF artifacts |
 | [`programs/solshield-policy/`](./programs/solshield-policy) | Experimental Anchor Policy Vault program on Solana Devnet (`venice_risk_score` gate) |
 | [`public/evidence/`](./public/evidence) | Homepage, tool catalog, methodology, and multilingual articles |
@@ -213,6 +262,10 @@ The Anchor lab is separate from mainnet analysis.
 - Configure your ingress to overwrite any incoming client header used in `SOLSHIELD_TRUSTED_CLIENT_IP_HEADER` with a validated client IP.
 - For remote Chromium in BuildCheck, configure matching `CDP_AUTH_TOKEN` and `BUILDCHECK_BROWSER_AUTH_TOKEN`, use TLS, and isolate browser egress from internal services. See [`BUILDCHECK_SETUP.md`](./BUILDCHECK_SETUP.md).
 - Configure Redis for shared quotas across instances and tune `BUILDCHECK_DAILY_WORK_LIMIT` and `SOLSHIELD_DAILY_SERVER_SCANS` to deployment capacity.
+
+## Security
+
+Found a way in? Please [tell us privately](https://github.com/Blanksite/solshield/security/advisories/new) instead of opening a public issue. [`SECURITY.md`](./SECURITY.md) says what to send.
 
 ## License
 
