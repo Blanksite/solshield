@@ -37,12 +37,14 @@ interface Props {
   /** One light for every answer that is in. */
   lights?: Array<"good" | "warn" | "bad" | "none" | null>;
   label: string;
+  /** Siaga, who reads commands, has the shape of a stop sign. */
+  shape?: "shield" | "stop";
   onPoke?: () => void;
   className?: string;
 }
 
 /** The SolShield guard: a shield that looks around, watches the work and shows what it thinks of the result. */
-export default function ShieldGuard({ mood, focus = null, lights = [null, null, null], label, onPoke, className = "" }: Props) {
+export default function ShieldGuard({ mood, focus = null, lights = [null, null, null], label, shape = "shield", onPoke, className = "" }: Props) {
   const root = useRef<HTMLButtonElement>(null);
   const focusRef = useRef<HTMLElement | null>(focus);
   const wake = useRef<() => void>(() => undefined);
@@ -133,26 +135,31 @@ export default function ShieldGuard({ mood, focus = null, lights = [null, null, 
   const sleeping = asleep && mood === "idle" && !focus;
   const face = short ?? (sleeping ? "sleep" : MOOD_FACE[mood]);
   return (
-    <button ref={root} type="button" aria-label={label} data-mood={mood} data-asleep={sleeping || undefined}
+    <button ref={root} type="button" aria-label={label} data-mood={mood} data-shape={shape} data-asleep={sleeping || undefined}
       className={styles.guard + " " + className} onClick={() => { setPoked(count => count + 1); onPoke?.(); }}>
       <span key={poked} className={styles.body} data-poked={poked > 0 || undefined}>
         <svg viewBox="0 -24 200 262" aria-hidden="true" focusable="false">
           <defs>
             <pattern id="guard-dots" width={DOT} height={DOT} patternUnits="userSpaceOnUse"><rect width={DOT - 1.4} height={DOT - 1.4} fill="#141b52" /></pattern>
           </defs>
-          <ellipse className={styles.shadow} cx="100" cy="229" rx="46" ry="6" />
+          <ellipse className={styles.shadow} cx="100" cy={shape === "stop" ? 219 : 229} rx="46" ry="6" />
           <circle className={styles.ring} cx="100" cy="106" r="96" />
           <g className={styles.fins}>
-            <path d="M17 58 5 66v38l12 10z" /><path d="m183 58 12 8v38l-12 10z" />
-            <rect x="8.5" y="80" width="5" height="9" /><rect x="186.5" y="80" width="5" height="9" />
+            {shape === "stop" ? <><path d="M12 82 1 89v34l11 7z" /><path d="m188 82 11 7v34l-11 7z" /><rect x="4" y="101" width="5" height="9" /><rect x="191" y="101" width="5" height="9" /></>
+              : <><path d="M17 58 5 66v38l12 10z" /><path d="m183 58 12 8v38l-12 10z" /><rect x="8.5" y="80" width="5" height="9" /><rect x="186.5" y="80" width="5" height="9" /></>}
           </g>
-          <g className={styles.plate}>
+          {shape === "stop" ? <g className={styles.plate}>
+            <path className={styles.left} d="M100 18H64L12 70v72l52 52h36z" />
+            <path className={styles.right} d="M100 18h36l52 52v72l-52 52h-36z" />
+            <path className={styles.edge} d="M64 18h72l52 52v72l-52 52H64l-52-52V70z" />
+            <path className={styles.inner} d="M70.500 34h59l42.500 42.500v59L129.500 178h-59L28 135.500v-59z" />
+          </g> : <g className={styles.plate}>
             <path className={styles.left} d="M100 6 22 34v70c0 54 36 90 78 108z" />
             <path className={styles.right} d="m100 6 78 28v70c0 54-36 90-78 108z" />
             <path className={styles.edge} d="m100 6 78 28v70c0 54-36 90-78 108-42-18-78-54-78-108V34z" />
             <path className={styles.inner} d="m100 22 64 23v59c0 45-29 75-64 91-35-16-64-46-64-91V45z" />
-          </g>
-          <rect className={styles.tip} x="94" y="-18" width="12" height="12" />
+          </g>}
+          <rect className={styles.tip} x="94" y={shape === "stop" ? -6 : -18} width="12" height="12" />
           <g className={styles.visor}>
             <path className={styles.glass} d="M50 56h100l8 8v54l-10 10H52l-10-10V64z" />
             <g className={styles.face} transform="translate(49 64)">
