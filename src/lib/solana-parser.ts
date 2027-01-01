@@ -117,6 +117,24 @@ export const KNOWN_SOLANA_PROGRAMS: Record<
   },
 };
 
+const TRANSFER_FEE_INSTRUCTIONS = ["InitializeTransferFeeConfig", "TransferCheckedWithFee", "WithdrawWithheldTokensFromMint", "WithdrawWithheldTokensFromAccounts", "HarvestWithheldTokensToMint", "SetTransferFee"];
+
+/**
+ * Names the hook only when it is certain: wallets put the hook program second to last and its list of accounts last,
+ * and the address of that list follows from the mint and the program. Without a list, the program stands alone.
+ */
+function hookProgram(mint: string | undefined, extra: string[]): string | null {
+  if (extra.length === 1) return extra[0];
+  const [program, list] = extra.slice(-2);
+  try {
+    const seeds = [Buffer.from("extra-account-metas"), new PublicKey(mint ?? "").toBuffer()];
+    return PublicKey.findProgramAddressSync(seeds, new PublicKey(program))[0].toBase58() === list ? program : null;
+  } catch {
+    // An account from a lookup table has no address here.
+    return null;
+  }
+}
+
 /**
  * Decodes an SPL Token or Token-2022 instruction tag (first byte) into human-readable form
  * and detects high-risk authority / delegate / extension operations.
@@ -149,36 +167,63 @@ function inspectSplTokenInstruction(
 
   const tag = data[0];
 
+  function flagHook(severity: ThreatFlag["severity"], title: string, warning: string, description: string) {
+    hasUnverifiedTransferHook = true;
+    warnings.push(warning);
+    threats.push({ code: "TOKEN_2022_UNVERIFIED_TRANSFER_HOOK", severity, title, description, instructionIndex: ixIndex });
+  }
+
+  /** Whatever follows source, mint, destination and authority is there for a hook. The order proves nothing, because Token-2022 looks the hook up by address. */
+  function inspectHookAccounts(ixName: string) {
+    const extra = accounts.slice(4);
+    // Co-signers of a multisig stand here too. A multisig never signs itself, so next to an owner who signs, a signer is no excuse.
+    const suspects = accounts[3]?.isSigner ? extra : extra.filter(account => !account.isSigner);
+    if (!suspects.length) return;
+    const program = hookProgram(accounts[1]?.pubkey, suspects.map(account => account.pubkey));
+    flagHook("CRITICAL", "Unverified Token-2022 Transfer Hook CPI",
+      program ? `Token-2022 ${ixName} invokes unverified TransferHook program (${program}).`
+        : `Token-2022 ${ixName} carries ${suspects.length} extra account${suspects.length === 1 ? "" : "s"} for a TransferHook program we could not name.`,
+      "This Token-2022 transfer executes custom third-party hook code during transfer, which can block sales (honeypot) or manipulate state.");
+  }
+
   switch (tag) {
     case 3:
     case 12: {
-      // Transfer (3) or TransferChecked (12)
+      // Transfer (3) or TransferChecked (12). Token-2022 refuses a plain Transfer of a token with a hook
+      // (MintRequiredForTransfer), so what follows its three accounts can only be co-signers.
       const ixName = tag === 12 ? "TransferChecked" : "Transfer";
-      // Check if Token-2022 transfer includes extra accounts (e.g. TransferHook external program)
-      if (isToken2022 && accounts.length > 4) {
-        const extraProgram = accounts[4]?.pubkey;
-        const isKnownHook =
-          extraProgram && Boolean(KNOWN_SOLANA_PROGRAMS[extraProgram]?.verified);
-        if (!isKnownHook) {
-          hasUnverifiedTransferHook = true;
-          const warnMsg = `Token-2022 TransferChecked invokes unverified TransferHook program (${extraProgram ?? "unknown"}).`;
-          warnings.push(warnMsg);
-          threats.push({
-            code: "TOKEN_2022_UNVERIFIED_TRANSFER_HOOK",
-            severity: "CRITICAL",
-            title: "Unverified Token-2022 Transfer Hook CPI",
-            description:
-              "This Token-2022 transfer executes custom third-party hook code during transfer, which can block sales (honeypot) or manipulate state.",
-            instructionIndex: ixIndex,
-          });
-        }
-      }
+      if (isToken2022 && tag === 12) inspectHookAccounts(ixName);
       return {
         instructionName: isToken2022 ? `Token2022::${ixName}` : `SPL::${ixName}`,
         warnings,
         threats,
         hasUnverifiedTransferHook,
       };
+    }
+
+    case 26: {
+      // TransferFeeExtension. TransferCheckedWithFee (1) runs the same hook as TransferChecked, with the same four accounts first.
+      if (!isToken2022) break;
+      const ixName = TRANSFER_FEE_INSTRUCTIONS[data[1]] ?? `TransferFeeExtension(${data[1] ?? "unknown"})`;
+      if (data[1] === 1) inspectHookAccounts(ixName);
+      return { instructionName: `Token2022::${ixName}`, warnings, threats, hasUnverifiedTransferHook };
+    }
+
+    case 36: {
+      // TransferHookExtension: Initialize (0) holds an authority and a program, Update (1) only the new program.
+      if (!isToken2022) break;
+      const ixName = data[1] === 0 ? "InitializeTransferHook" : data[1] === 1 ? "UpdateTransferHook" : `TransferHookExtension(${data[1] ?? "unknown"})`;
+      const start = data[1] === 0 ? 34 : 2, program = data.slice(start, start + 32);
+      if (data[1] === 0 || data[1] === 1) {
+        const cut = program.length < 32;
+        if (cut || program.some(byte => byte !== 0)) {
+          const name = cut ? "a program we could not read" : new PublicKey(program).toBase58();
+          flagHook("HIGH", "Token-2022 Transfer Hook Is Being Set",
+            `Sets ${name} to run on every transfer of this token.`,
+            "This instruction puts custom code on a token. From then on that code runs every time the token moves, and it can block a sale.");
+        }
+      }
+      return { instructionName: `Token2022::${ixName}`, warnings, threats, hasUnverifiedTransferHook };
     }
 
     case 4:
@@ -286,16 +331,15 @@ function inspectSplTokenInstruction(
         hasUnverifiedTransferHook,
       };
 
-    default:
-      return {
-        instructionName: isToken2022
-          ? `Token2022::Instruction(tag=${tag})`
-          : `SPL::Instruction(tag=${tag})`,
-        warnings,
-        threats,
-        hasUnverifiedTransferHook,
-      };
   }
+  return {
+    instructionName: isToken2022
+      ? `Token2022::Instruction(tag=${tag})`
+      : `SPL::Instruction(tag=${tag})`,
+    warnings,
+    threats,
+    hasUnverifiedTransferHook,
+  };
 }
 
 export function base64ToUint8Array(base64: string): Uint8Array {

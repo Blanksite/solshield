@@ -35,6 +35,7 @@ export interface TokenRiskFlag {
     | "FREEZE_AUTHORITY_ACTIVE"
     | "TOKEN_2022_PERMANENT_DELEGATE"
     | "TOKEN_2022_TRANSFER_HOOK"
+    | "TOKEN_2022_TRANSFER_HOOK_LATER"
     | "TOKEN_2022_TRANSFER_FEE"
     | "TOKEN_2022_NON_TRANSFERABLE"
     | "TOKEN_2022_DEFAULT_FROZEN"
@@ -196,6 +197,8 @@ export interface TokenScanReport {
   transferFeeBps: number | null;
   permanentDelegate: string | null;
   transferHookProgramId: string | null;
+  /** Who can put a program on every transfer later, also while there is none yet. */
+  transferHookAuthority?: string | null;
   defaultAccountState: string | null;
   topHolders: TopHolderEntry[];
   holderSnapshot?: HolderSnapshot;
@@ -373,6 +376,7 @@ export function analyzeMintState(params: {
   let transferFeeBps: number | null = null;
   let permanentDelegate: string | null = null;
   let transferHookProgramId: string | null = null;
+  let transferHookAuthority: string | null = null;
   let defaultAccountState: string | null = null;
 
   if (isToken2022 && mint.tlvData.length > 0) {
@@ -381,7 +385,7 @@ export function analyzeMintState(params: {
       extensions.push(EXTENSION_LABELS[ext] || `Extension(${ext})`);
     }
 
-    ({ permanentDelegate, transferHookProgramId } = readToken2022Controls(mint));
+    ({ permanentDelegate, transferHookProgramId, transferHookAuthority } = readToken2022Controls(mint));
     if (permanentDelegate) {
       pushCustodyAwareFlag({
         code: "TOKEN_2022_PERMANENT_DELEGATE",
@@ -403,6 +407,16 @@ export function analyzeMintState(params: {
         riskTitle: "Token-2022 Custom TransferHook Program",
         riskDescription: `Every buy/sell executes custom CPI logic in ${transferHookProgramId}, which can restrict or block transfers.`,
         riskPoints: 30,
+      });
+    } else if (transferHookAuthority) {
+      pushCustodyAwareFlag({
+        code: "TOKEN_2022_TRANSFER_HOOK_LATER",
+        custodialTitle: `Compliance TransferHook Reserved (${verifiedAsset?.issuer})`,
+        custodialDescription: `No TransferHook program is set. ${verifiedAsset?.issuer} (${transferHookAuthority}) can set one later.`,
+        riskSeverity: "MEDIUM",
+        riskTitle: "Token-2022 TransferHook Can Be Added Later",
+        riskDescription: `No program runs on transfers now, but ${transferHookAuthority} can add one at any time, which could then restrict or block selling.`,
+        riskPoints: 15,
       });
     }
 
@@ -553,6 +567,7 @@ export function analyzeMintState(params: {
     transferFeeBps,
     permanentDelegate,
     transferHookProgramId,
+    transferHookAuthority,
     defaultAccountState,
     topHolders,
     holderSnapshot: snapshot,
@@ -816,6 +831,7 @@ export async function scanSolanaTokenMint(
                 transferFeeBps: report.transferFeeBps,
                 permanentDelegate: report.permanentDelegate,
                 transferHookProgramId: report.transferHookProgramId,
+                transferHookCanBeAddedLaterBy: report.transferHookProgramId ? null : report.transferHookAuthority ?? null,
                 top5SampledWalletsPct: report.holderSnapshot?.walletTop5Pct,
                 knownPoolVaultsPct: report.holderSnapshot?.poolPct,
                 riskScore: report.riskScore,
