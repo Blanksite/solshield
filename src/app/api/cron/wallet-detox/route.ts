@@ -3,6 +3,7 @@ import { runChangeCheck } from "@/lib/detox-monitor/change-worker";
 import { runExploitCheck } from "@/lib/detox-monitor/exploit-worker";
 import { recheckPermissions } from "@/lib/detox-monitor/permissions";
 import { detoxStore } from "@/lib/detox-monitor/store";
+import { syncWebhookAddresses } from "@/lib/detox-monitor/webhook";
 import { runDetoxReview, sendDigest } from "@/lib/detox-monitor/worker";
 
 export const runtime = "nodejs";
@@ -25,6 +26,8 @@ export async function GET(req: Request) {
 
   try {
     const store = await detoxStore();
+    // A failed sync must not stop the scheduled reviews.
+    await syncWebhookAddresses(store.db).catch(() => console.error("Helius webhook address sync failed."));
     const deadline = Date.now() + 180_000;
     const services = { check: recheckPermissions, send: sendDigest, now: Date.now };
     let processed = 0;
