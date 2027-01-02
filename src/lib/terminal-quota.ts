@@ -62,3 +62,7 @@ async function take(kind: string, clientIp: string, perAddress: number, total: n
   if (await add(kind + "ip:" + await sha256HexPrefix(day + clientIp, 16), day) > perAddress) return "yours";
   return await add(kind + "all", day) > total ? "everyone" : "ok";
 }
+
+// Encrypted chat checks have their own budget, independent of the terminal.
+export const takeBisik = (clientIp: string, now = new Date()) =>
+  take("bisik:", clientIp, 8, configured(process.env.BISIK_DAILY_CHECKS, 100), now);

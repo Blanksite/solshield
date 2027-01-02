@@ -6,7 +6,8 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/bisik/setup.mjs && next build",
+    "bisik:build": "npm ci --prefix scripts/bisik --ignore-scripts --no-audit --no-fund && npm run build --prefix scripts/bisik",
     "start": "next start",
     "test": "vitest run",
     "docs:search": "tsx scripts/build-docs-search.ts",

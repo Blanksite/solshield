@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f7f9ff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://api.trustedservices.intel.com https://nras.attestation.nvidia.com; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>Bisik · SolShield</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/bisik-assets/style.css">
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5m0-9v.5"/></symbol>
+ <symbol id="paste" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H5v16h14V5h-3M9 12h6m-6 4h4"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+ <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
+ <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+ <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v7c0 4-4 8-8 10-4-2-8-6-8-10V5zM8.7 12l2.2 2.3 4.7-5"/></symbol>
+ <symbol id="star" viewBox="0 0 24 24"><path d="M10 4c.9 6 2 7.1 8 8-6 .9-7.1 2-8 8-.9-6-2-7.1-8-8 6-.9 7.1-2 8-8ZM19 2v6m-3-3h6"/></symbol>
+ <symbol id="device" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></symbol>
+</svg>
+<header>
+ <div class="brand"><img alt="" src="/logo.png" width="31" height="31">SolShield<span>/</span><b>Bisik</b></div>
+ <nav><button id="about"><svg><use href="#lock"/></svg><span data-t="privacy"></span></button><button id="lang"></button></nav>
+</header>
+<main>
+ <div id="art" aria-hidden="true"><canvas width="300" height="70"></canvas></div>
+ <section id="intro">
+  <h1><span data-t="heading"></span> <em data-t="accent"></em></h1>
+  <p data-t="intro"></p>
+ </section>
+ <section id="editor">
+  <div class="card">
+   <div class="row top"><label for="chat" data-t="label"></label>
+    <button id="pasteBtn" class="ink"><svg><use href="#paste"/></svg><span data-t="paste"></span></button>
+    <button id="clear" class="ink" hidden><svg><use href="#trash"/></svg><span data-t="delete"></span></button>
+   </div>
+   <textarea id="chat" rows="5" dir="auto" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="caution error count"></textarea>
+   <div class="row meta"><span id="caution" data-t="caution"></span><span id="count"></span></div>
+   <p role="alert" id="error" hidden></p>
+   <div class="row bottom">
+    <div id="modes" role="group" aria-label="Mode">
+     <button id="local" aria-pressed="true"><svg><use href="#device"/></svg><span data-t="local"></span></button>
+     <button id="ai" aria-pressed="false"><svg><use href="#star"/></svg>Venice AI</button>
+    </div>
+    <button class="primary" id="check"><span data-t="check"></span><svg><use href="#arrow"/></svg></button>
+   </div>
+  </div>
+  <div class="hint"><svg><use href="#lock"/></svg><span id="hint"></span></div>
+  <div class="samples"><span data-t="try"></span>
+   <button data-eg="0"><svg viewBox="0 0 14 14"><path fill="#6f66eb" d="M2 2h10v1h1v8H7v1H5v1H3v-2H1V3h1z"/><path fill="white" d="M3 5h8v1H3zm0 3h6v1H3z"/></svg><span data-t="admin"></span></button>
+   <button data-eg="1"><svg viewBox="0 0 14 14"><path fill="#f16e94" d="M2 2h4v1h2V2h4v1h1v5h-1v1h-1v1h-1v1H9v1H8v1H6v-1H5v-1H4v-1H3V9H2V8H1V3h1z"/><path fill="#ffc9d9" d="M3 4h2v1H4v1H3z"/></svg><span data-t="love"></span></button>
+   <button data-eg="2"><svg viewBox="0 0 14 14"><path fill="#bd7433" d="M2 4h2V2h6v2h3v8H1V4zM5 3v1h4V3z" fill-rule="evenodd"/><path fill="#ffba51" d="M1 4h12v4H1zM2 9h10v2H2z"/><path fill="#fff6da" d="M6 7h2v2H6z"/></svg><span data-t="work"></span></button>
+  </div>
+ </section>
+ <section id="results" hidden>
+  <div class="summary"><div class="tag" id="mode"></div><h1 tabindex="-1" id="verdict"></h1><p id="advice"></p></div>
+  <div class="card report">
+   <div class="row"><h2 id="found"></h2><button id="edit" class="ink" data-t="edit"></button></div>
+   <div id="evidence"></div>
+   <div id="answer"><div class="row"><h2 data-t="reply"></h2><button id="copyBtn" class="ink"><svg><use href="#copy"/></svg><span data-t="copy"></span></button></div><p id="reply"></p></div>
+   <p class="note" data-t="limit"></p>
+  </div>
+  <div class="actions"><button id="reset"><svg><use href="#trash"/></svg><span data-t="reset"></span></button><button id="deeper" class="primary"><svg><use href="#star"/></svg><span data-t="deeper"></span></button></div>
+ </section>
+ <noscript>Aktifkan JavaScript untuk menggunakan Bisik. Enable JavaScript to use Bisik.</noscript>
+</main>
+<footer><span>Bisik <i>by</i> SolShield</span><button id="how"><svg><use href="#info"/></svg><span data-t="how"></span></button></footer>
+<dialog id="modal" aria-labelledby="title"><div class="row"><h2 id="title"></h2><button id="close"><svg><use href="#cross"/></svg></button></div>
+ <div id="detail"></div><pre id="preview" hidden></pre><div id="progress" role="status" hidden></div>
+ <div class="actions"><button id="cancel"></button><button id="confirm" class="primary" hidden></button></div>
+</dialog>
+<script type="module" src="/bisik-assets/app.mjs"></script>
+</body>
+</html>

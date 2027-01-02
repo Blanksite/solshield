@@ -18,6 +18,7 @@ export const config = {
     "/vault",
     "/terminal",
     "/before-you-run",
+    "/bisik",
     "/wallet-detox",
     "/wallet-detox/monitor",
     "/wallet-incident",
