@@ -27,7 +27,7 @@ const csp =
   hash(style) +
   "; font-src data:; img-src data:; base-uri 'none'; form-action 'none'";
 const html = readFileSync(folder + "index.html", "utf8")
-  .replace('<html lang="id"', '<html data-offline lang="id"')
+  .replace('<html lang="en"', '<html data-offline lang="en"')
   .replace(
     /<meta http-equiv="Content-Security-Policy"[^>]*>/,
     '<meta http-equiv="Content-Security-Policy" content="' + csp + '">',

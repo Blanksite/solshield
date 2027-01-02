@@ -1,6 +1,6 @@
 # Bisik
 
-Open `/bisik` from the privacy section of `/tools`. The Indonesian and English interface runs as a static page with same-origin assets. The local checker scans nine types of language, cites redacted excerpts, and offers a suggested reply. It never connects to a wallet, follows a link, or posts a reply. False positives and missed signals are possible.
+Open `/bisik` from the privacy section of `/tools`. The interface supports English, Indonesian, Dutch and French. It defaults to English and honors a previously selected SolShield language. The standalone file starts in English and never persists preferences. Switching languages changes examples and advice while preserving user input. Local detection checks all four languages regardless of the selected interface language. The local checker scans nine types of language, cites redacted excerpts, and offers a suggested reply. It never connects to a wallet, follows a link, or posts a reply. False positives and missed signals are possible.
 
 ## Local checks
 

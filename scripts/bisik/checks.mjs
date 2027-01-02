@@ -150,3 +150,37 @@ test("real SDK envelope through a mocked Venice endpoint, signed session binding
   assert.equal((await run(data)).status, 421);
   assert.equal((await run({ action: "receipt", id: "mock-id" })).body.signature_kind, "provider_tee");
 });
+
+import { copy } from "../../public/bisik-assets/copy.mjs";
+import { signals } from "../../public/bisik-assets/core.mjs";
+
+test("All four languages include the full interface, signals, advice and working examples", () => {
+  assert.deepEqual(Object.keys(copy), ["en", "id", "nl", "fr"]);
+  for (const [lang, strings] of Object.entries(copy)) {
+    assert.deepEqual(Object.keys(strings).sort(), Object.keys(copy.en).sort());
+    for (const [key, value] of Object.entries(strings))
+      if (key !== "examples") assert.ok(typeof value === "string" && value.trim(), lang + " " + key);
+    for (const signal of Object.values(signals)) {
+      assert.equal(signal[lang].length, 4);
+      assert.ok(signal[lang].every((v) => typeof v === "string" && v.trim()));
+    }
+    const wanted = [
+      ["authority", "urgency", "link", "wallet", "secrets"],
+      ["affection", "money", "isolation", "urgency"],
+      ["money", "urgency"],
+    ];
+    assert.equal(strings.examples.length, wanted.length);
+    strings.examples.forEach((s, i) => {
+      assert.deepEqual(ids(s).sort(), wanted[i].sort(), lang + " example " + i);
+      assert.ok(!sensitive(s), lang + " example " + i);
+    });
+  }
+});
+test("Dutch and French pattern checks also work outside examples", () => {
+  assert.deepEqual(ids("Deel nooit je wachtwoord. Ne communiquez jamais votre mot de passe."), []);
+  assert.deepEqual(ids("Geen probleem. On déjeune ensemble demain ?"), []);
+  assert.deepEqual(ids("Rendement garanti sans risque. Gegarandeerde winst!"), ["promise"]);
+  assert.deepEqual(ids("Onderteken de transactie. Envoyez le code de vérification."), ["secrets", "wallet"]);
+  assert.equal(sensitive("verificatiecode 123456"), true);
+  assert.equal(sensitive("mot de passe: exemple"), true);
+});
