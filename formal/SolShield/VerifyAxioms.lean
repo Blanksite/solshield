@@ -1,5 +1,6 @@
 import SolShield.PolicyVault
 import SolShield.Firewall
+import SolShield.AgentFirewall
 
 /-
   Axiom Verification Audit Script
@@ -28,3 +29,7 @@ import SolShield.Firewall
 #print axioms SolShield.Firewall.strict_mode_timeout_fail_closed
 #print axioms SolShield.Firewall.non_strict_timeout_never_safe
 #print axioms SolShield.Firewall.firewall_monotonic_under_extra_flags
+#print axioms SolShield.AgentFirewall.blocker_always_blocks
+#print axioms SolShield.AgentFirewall.warning_never_allows
+#print axioms SolShield.AgentFirewall.allow_iff_clean
+#print axioms SolShield.AgentFirewall.more_findings_never_weaken

@@ -262,6 +262,20 @@ export function inspectPromptInjection(input: {
   };
 }
 
+/** Final verdict. Proved properties: formal/SolShield/AgentFirewall.lean. */
+export function decideAgentOrder(f: {
+  blockers: number; warnings: number; contractRisk: number; promptScore: number; domainRisk: number;
+}): { decision: AgentGuardDecision; combinedRisk: number } {
+  const combinedRisk = Math.max(f.contractRisk, f.promptScore, f.domainRisk, f.blockers > 0 ? 85 : 0);
+  const decision: AgentGuardDecision =
+    f.blockers > 0 || combinedRisk >= 75
+      ? "BLOCK"
+      : f.warnings > 0 || combinedRisk >= 35
+        ? "WARN"
+        : "ALLOW";
+  return { decision, combinedRisk };
+}
+
 /**
  * Primary SolShield Pre-Trade Bodyguard for Autonomous AI Trading Agents.
  * Never executes trades or holds keys — strictly audits safety & sanitizes untrusted inputs.
@@ -516,19 +530,13 @@ export async function evaluateAgentPreTradeGuard(
     warnings.push("A supported token contract or mint is required for on-chain order checks.");
   }
 
-  const combinedRisk = Math.max(
+  const { decision, combinedRisk } = decideAgentOrder({
+    blockers: blockingReasons.length,
+    warnings: warnings.length,
     contractRisk,
-    promptFirewall.threatScore,
-    domainSummary?.riskScore ?? 0,
-    blockingReasons.length > 0 ? 85 : 0
-  );
-
-  const decision: AgentGuardDecision =
-    blockingReasons.length > 0 || combinedRisk >= 75
-      ? "BLOCK"
-      : warnings.length > 0 || combinedRisk >= 35
-        ? "WARN"
-        : "ALLOW";
+    promptScore: promptFirewall.threatScore,
+    domainRisk: domainSummary?.riskScore ?? 0,
+  });
 
   const safeSummaryForAgent =
     decision === "BLOCK"
